@@ -1,0 +1,32 @@
+[role="tablist"] {
+  margin-left: 2px;
+}
+
+a.subheading-anchor {
+  opacity: 0.3;
+  transition: opacity 150ms ease-in-out;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+html:not(.dark) body {
+  background-color: #f4f4f5;
+}
+
+html:not(.dark) .nextra-nav-container-blur {
+  background-color: rgba(244, 244, 245, 0.85);
+}
+
+html:not(.dark) .nx-bg-white {
+  background-color: #f4f4f5;
+}
+
+html:not(.dark) [class*="nx-shadow-[0_-12px_16px"] {
+  box-shadow: 0 -12px 16px #f4f4f5;
+}
+
+html:not(.dark) footer {
+  background-color: #ececef;
+}

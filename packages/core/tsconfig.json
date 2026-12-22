@@ -1,7 +1,5 @@
 {
-  "extends": "./../tsconfig.base.json",
-  "compilerOptions": {
-    "baseUrl": "./"
-  },
-  "include": ["*.ts", "**/*.ts"]
+  "extends": "@fuchsiajs/typescript-config/library.json",
+  "include": ["src"],
+  "exclude": ["dist", "build", "node_modules"]
 }

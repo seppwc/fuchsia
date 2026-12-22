@@ -1,0 +1,34 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in FuchsiaJS
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal Reproduction
+      description: Share a code snippet or link to a minimal reproduction repository.
+      placeholder: |
+        import { ... } from "@fuchsiajs/core";
+        ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+  - type: input
+    id: versions
+    attributes:
+      label: Package & Environment Versions
+      description: e.g. @fuchsiajs/core@0.0.1, Node 22
+    validations:
+      required: true
