@@ -17,7 +17,7 @@ import {
   invalidInputOutcome,
   mapOperationOutcome,
 } from "./operation-result";
-import { bindPort, type Port, type PortAdapter, type PortKind } from "./ports";
+import { bindUsesRecord, type PortAdapter, type PortKind } from "./ports";
 import { bindUnitOfWorkUses, RepositoryConflictError, UnitOfWork } from "./unit-of-work";
 
 export interface RpcCall {
@@ -255,22 +255,4 @@ function mapGuardDenyOutcome(reason: GuardDenyReason): RpcErrorOutcome {
     return { status: 401, body: { ok: false, error: "unauthenticated" } };
   }
   return { status: 403, body: { ok: false, error: "forbidden" } };
-}
-
-function bindUsesRecord(
-  ownerLabel: string,
-  usesRecord: Readonly<Record<string, Port<unknown, PortKind>>>,
-  adaptersByToken: ReadonlyMap<symbol, unknown>,
-): Record<string, unknown> {
-  const uses: Record<string, unknown> = {};
-  for (const [key, portDef] of Object.entries(usesRecord)) {
-    if (!adaptersByToken.has(portDef.token)) {
-      throw new Error(
-        `${ownerLabel} requires an adapter for port "${portDef.name}" (uses.${key}).`,
-      );
-    }
-    const impl = adaptersByToken.get(portDef.token);
-    uses[key] = bindPort(portDef, impl);
-  }
-  return uses;
 }

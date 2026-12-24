@@ -109,4 +109,58 @@ describe("ContextLayout", () => {
       expect(ContextLayout.parseLocation(filePath, projectRoot)).toEqual(expected);
     },
   );
+
+  it.each([
+    {
+      filePath: "src/contexts/order-management/pages/order-list.page.ts",
+      expected: {
+        context: "orderManagement",
+        page: "orderList",
+        pageName: "orderManagement.orderList",
+        slug: "order-list",
+      },
+    },
+    {
+      filePath: "contexts\\billing\\pages\\invoice-detail.page.mjs",
+      expected: {
+        context: "billing",
+        page: "invoiceDetail",
+        pageName: "billing.invoiceDetail",
+        slug: "invoice-detail",
+      },
+    },
+    {
+      filePath: "contexts/billing/operations/get-invoice.op.ts",
+      expected: null,
+    },
+  ])("parsePagePath($filePath) === $expected", ({ filePath, expected }) => {
+    expect(ContextLayout.parsePagePath(filePath)).toEqual(expected);
+  });
+
+  it.each([
+    {
+      filePath: "src/contexts/inventory/policies/reserve-stock.policy.ts",
+      expected: {
+        context: "inventory",
+        policy: "reserveStock",
+        policyName: "inventory.reserveStock",
+        slug: "reserve-stock",
+      },
+    },
+    {
+      filePath: "contexts\\order-management\\policies\\send-email.policy.mjs",
+      expected: {
+        context: "orderManagement",
+        policy: "sendEmail",
+        policyName: "orderManagement.sendEmail",
+        slug: "send-email",
+      },
+    },
+    {
+      filePath: "contexts/inventory/pages/stock.page.ts",
+      expected: null,
+    },
+  ])("parsePolicyPath($filePath) === $expected", ({ filePath, expected }) => {
+    expect(ContextLayout.parsePolicyPath(filePath)).toEqual(expected);
+  });
 });

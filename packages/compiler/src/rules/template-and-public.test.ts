@@ -1,0 +1,186 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { checkProject } from "../index";
+
+const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
+
+describe("template-and-public rules", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("flags unknown template expressions against page data schema", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/order.page.ts": `
+        import { page, t } from "fuchsiajs";
+        export default page({
+          access: "public",
+          input: t.object({ id: t.string() }),
+          data: t.object({
+            orderNumber: t.string(),
+            items: t.array(t.object({ sku: t.string() })),
+          }),
+          uses: {},
+          template: "<h1>{{ orderNumber }} - {{ missingField }}</h1><ul><li for=\\"item in items\\">{{ item.unknownProp }}</li></ul>",
+          examples: [{ name: "ok", input: { id: "1" }, expect: { contains: "ORD" } }],
+          async load({ ok }) {
+            return ok({ orderNumber: "ORD-1", items: [{ sku: "A1" }] });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const templateDiagnostics = diagnostics.filter((d) => d.rule === "template-and-public");
+    expect(templateDiagnostics).toHaveLength(2);
+    expect(templateDiagnostics[0]!.message).toContain("missingField");
+    expect(templateDiagnostics[1]!.message).toContain("item.unknownProp");
+  });
+
+  it("allows valid template expressions including for-loop items and if directives", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "public/styles.css": "body { color: black; }\n",
+      "contexts/ordering/pages/order.page.ts": `
+        import { page, t } from "fuchsiajs";
+        export default page({
+          access: "public",
+          input: t.object({ id: t.string() }),
+          data: t.object({
+            orderNumber: t.string(),
+            showSummary: t.boolean(),
+            items: t.array(t.object({ sku: t.string(), qty: t.int() })),
+          }),
+          uses: {},
+          template: '<link rel="stylesheet" href="/public/styles.css"><h1 if="showSummary">{{ orderNumber }}</h1><ul><li for="item in items">{{ item.sku }} ({{ item.qty }})</li></ul>',
+          examples: [{ name: "ok", input: { id: "1" }, expect: { contains: "ORD" } }],
+          async load({ ok }) {
+            return ok({ orderNumber: "ORD-1", showSummary: true, items: [{ sku: "A1", qty: 2 }] });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics.filter((d) => d.rule === "template-and-public")).toEqual([]);
+  });
+
+  it("flags missing /public/ files referenced in templates", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "public/app.js": "console.log('ok');\n",
+      "contexts/ordering/pages/home.page.ts": `
+        import { page, t } from "fuchsiajs";
+        export default page({
+          access: "public",
+          input: t.object({}),
+          data: t.object({ title: t.string() }),
+          uses: {},
+          template: '<link rel="stylesheet" href="/public/missing.css"><script-like src="/public/app.js?v=1"></script-like><h1>{{ title }}</h1>',
+          examples: [{ name: "ok", input: {}, expect: { contains: "Hi" } }],
+          async load({ ok }) {
+            return ok({ title: "Hi" });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const publicDiagnostics = diagnostics.filter((d) => d.rule === "template-and-public");
+    expect(publicDiagnostics).toHaveLength(1);
+    expect(publicDiagnostics[0]!.message).toContain("/public/missing.css");
+  });
+
+  it("enforces shared template security rules during checkProject", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/unsafe.page.ts": `
+        import { page, t } from "fuchsiajs";
+        export default page({
+          access: "public",
+          input: t.object({}),
+          data: t.object({ title: t.string() }),
+          uses: {},
+          template: '<button onclick="alert(1)">{{ title }}</button>',
+          examples: [{ name: "ok", input: {}, expect: { contains: "Hi" } }],
+          async load({ ok }) {
+            return ok({ title: "Hi" });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const templateDiagnostics = diagnostics.filter((d) => d.rule === "template-and-public");
+    expect(templateDiagnostics).toHaveLength(1);
+    expect(templateDiagnostics[0]!.message).toContain("onclick");
+  });
+
+  it("enforces thin-run rules on page load", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/orders.page.ts": `
+        import { page, t } from "fuchsiajs";
+        export default page({
+          access: "public",
+          input: t.object({ count: t.int() }),
+          data: t.object({ total: t.int() }),
+          uses: {},
+          template: "<p>{{ total }}</p>",
+          examples: [{ name: "ok", input: { count: 2 }, expect: { contains: "2" } }],
+          async load({ input, ok }) {
+            let sum = 0;
+            for (let i = 0; i < input.count; i++) {
+              sum += i;
+            }
+            return ok({ total: sum });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const thinDiagnostics = diagnostics.filter((d) => d.rule === "thin-run");
+    expect(thinDiagnostics.length).toBeGreaterThanOrEqual(1);
+    expect(thinDiagnostics[0]!.message).toContain("Loops are not allowed");
+  });
+
+  function createTempProject(
+    dirs: string[],
+    files: Record<string, string>,
+  ): string {
+    const dir = mkdtempSync(join(tmpdir(), "fuchsia-compiler-template-public-"));
+    dirs.push(dir);
+
+    const tsconfig = {
+      compilerOptions: {
+        target: "ES2022",
+        module: "ESNext",
+        moduleResolution: "Bundler",
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+        paths: {
+          fuchsiajs: [CORE_ENTRY],
+        },
+      },
+      include: ["contexts/**/*.ts"],
+    };
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig, null, 2), "utf8");
+
+    for (const [relativePath, content] of Object.entries(files)) {
+      const fullPath = join(dir, relativePath);
+      mkdirSync(join(fullPath, ".."), { recursive: true });
+      writeFileSync(fullPath, content, "utf8");
+    }
+
+    return dir;
+  }
+});

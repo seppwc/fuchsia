@@ -1,0 +1,73 @@
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { runBuildCommand } from "./build";
+
+const CLI_PACKAGE_ROOT = resolve(__dirname, "../..");
+const CORE_PACKAGE_ROOT = resolve(CLI_PACKAGE_ROOT, "../core");
+const BIN_PATH = resolve(CLI_PACKAGE_ROOT, "dist/bin.mjs");
+const MINIMAL_APP_FIXTURE = resolve(CLI_PACKAGE_ROOT, "test/fixtures/minimal-app");
+
+describe("fuchsia build", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("emits runnable dist/ output via runBuildCommand", () => {
+    const projectDir = createTempProject(tempDirs);
+
+    const result = runBuildCommand(projectDir);
+
+    expect(existsSync(join(result.outDir, "app.js"))).toBe(true);
+    expect(
+      existsSync(join(result.outDir, "contexts/greeting/operations/say-hello.op.js")),
+    ).toBe(true);
+  });
+
+  it("runs fuchsia build CLI subcommand", () => {
+    const projectDir = createTempProject(tempDirs);
+
+    const cliResult = spawnSync(process.execPath, [BIN_PATH, "build"], {
+      cwd: projectDir,
+      encoding: "utf8",
+    });
+
+    expect(cliResult.stderr).toBe("");
+    expect(cliResult.status).toBe(0);
+    expect(cliResult.stdout).toContain("Built ");
+    expect(existsSync(join(projectDir, "dist/app.js"))).toBe(true);
+  });
+
+  it("supports --out <dir> on fuchsia build CLI subcommand", () => {
+    const projectDir = createTempProject(tempDirs);
+
+    const cliResult = spawnSync(
+      process.execPath,
+      [BIN_PATH, "build", "--out", "custom-out"],
+      {
+        cwd: projectDir,
+        encoding: "utf8",
+      },
+    );
+
+    expect(cliResult.stderr).toBe("");
+    expect(cliResult.status).toBe(0);
+    expect(cliResult.stdout).toContain("custom-out");
+    expect(existsSync(join(projectDir, "custom-out/app.js"))).toBe(true);
+  });
+
+  function createTempProject(dirs: string[]): string {
+    const dir = mkdtempSync(join(tmpdir(), "fuchsia-build-test-"));
+    dirs.push(dir);
+    cpSync(MINIMAL_APP_FIXTURE, dir, { recursive: true });
+    mkdirSync(join(dir, "node_modules"), { recursive: true });
+    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/fuchsiajs"), "dir");
+    return dir;
+  }
+});

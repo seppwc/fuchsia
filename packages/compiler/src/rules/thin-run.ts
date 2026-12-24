@@ -80,7 +80,7 @@ function countStatementsInRun(body: ts.ConciseBody): number {
   return count;
 }
 
-function checkRunBody(
+export function checkRunBody(
   sourceFile: ts.SourceFile,
   runNode: RunFunctionNode,
   diagnostics: Diagnostic[],

@@ -175,3 +175,21 @@ export function bindPort<TMethods, TKind extends PortKind>(
     },
   }) as unknown as TMethods;
 }
+
+export function bindUsesRecord(
+  ownerLabel: string,
+  usesRecord: Readonly<Record<string, Port<unknown, PortKind>>>,
+  adaptersByToken: ReadonlyMap<symbol, unknown>,
+): Record<string, unknown> {
+  const uses: Record<string, unknown> = {};
+  for (const [key, portDef] of Object.entries(usesRecord)) {
+    if (!adaptersByToken.has(portDef.token)) {
+      throw new Error(
+        `${ownerLabel} requires an adapter for port "${portDef.name}" (uses.${key}).`,
+      );
+    }
+    const impl = adaptersByToken.get(portDef.token);
+    uses[key] = bindPort(portDef, impl);
+  }
+  return uses;
+}

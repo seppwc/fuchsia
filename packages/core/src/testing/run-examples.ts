@@ -6,8 +6,18 @@ import {
   type OperationExample,
 } from "../application/operation";
 import { OperationExecutor, type RpcOutcome } from "../application/operation-executor";
+import {
+  isPage,
+  type PageDefinition,
+  type PageExample,
+  type PageExampleExpect,
+  type Renderer,
+  type TemplateRenderer,
+} from "../application/page";
+import { PageExecutor, type PageOutcome } from "../application/page-executor";
 import type { Port, PortAdapter, PortKind } from "../application/ports";
 import type { Schema } from "../schema/t";
+import { HtmlTemplateRenderer } from "../template/html-renderer";
 
 type AnyExample = OperationExample<
   unknown,
@@ -15,6 +25,20 @@ type AnyExample = OperationExample<
   Record<string, Schema<unknown>>,
   Record<string, Port<unknown, PortKind>>
 >;
+
+type AnyPageExample = PageExample<
+  unknown,
+  unknown,
+  Record<string, Schema<unknown>>,
+  Record<string, Port<unknown, PortKind>>
+>;
+
+export type ExampleRunnable = OperationDefinition | PageDefinition;
+
+export interface RunExamplesOptions<TView = unknown> {
+  readonly templateRenderer?: TemplateRenderer;
+  readonly renderer?: Renderer<TView>;
+}
 
 export interface ExampleFailure {
   readonly operationName: string;
@@ -133,9 +157,9 @@ function buildFakeImplementation(
 }
 
 function buildExampleAdapters(
-  operationName: string,
-  operation: OperationDefinition,
-  example: AnyExample,
+  entryName: string,
+  entry: ExampleRunnable,
+  example: AnyExample | AnyPageExample,
 ): PortAdapter<unknown, PortKind>[] {
   const adaptersByToken = new Map<symbol, PortAdapter<unknown, PortKind>>();
   const given = example.given as
@@ -152,7 +176,7 @@ function buildExampleAdapters(
         kind: "adapter",
         port: portDef,
         implementation: buildFakeImplementation(
-          operationName,
+          entryName,
           example.name,
           useName,
           portDef,
@@ -162,17 +186,44 @@ function buildExampleAdapters(
     }
   };
 
-  registerUses(operation.uses);
-  if (isGuard(operation.access)) {
-    registerUses(operation.access.uses);
+  registerUses(entry.uses);
+  if (isGuard(entry.access)) {
+    registerUses(entry.access.uses);
   }
 
   return Array.from(adaptersByToken.values());
 }
 
+function assertErrorExpectation(
+  targetName: string,
+  exampleName: string,
+  expected: { readonly error: string; readonly data?: unknown },
+  actual:
+    | { readonly ok: true; readonly data: unknown }
+    | { readonly ok: false; readonly error: string; readonly data?: unknown },
+): string | null {
+  if (actual.ok) {
+    return `Example "${exampleName}" on "${targetName}" expected error "${expected.error}", but succeeded with ${formatValue(actual.data)}.`;
+  }
+
+  if (actual.error !== expected.error) {
+    return `Example "${exampleName}" on "${targetName}" expected error "${expected.error}", but got "${actual.error}".`;
+  }
+
+  if (expected.data !== undefined && !isDeepEqual(actual.data, expected.data)) {
+    return `Example "${exampleName}" on "${targetName}" expected error "${expected.error}" with data ${formatValue(expected.data)}, but got ${formatValue(actual.data)}.`;
+  }
+
+  return null;
+}
+
 function assertOutcomeMatchesExpectation(
   operationName: string,
-  example: { readonly name: string; readonly actor?: Actor | null; readonly expect: ExampleExpect<unknown, Record<string, Schema<unknown>>> },
+  example: {
+    readonly name: string;
+    readonly actor?: Actor | null;
+    readonly expect: ExampleExpect<unknown, Record<string, Schema<unknown>>>;
+  },
   outcome: RpcOutcome,
   caughtError: unknown,
 ): string | null {
@@ -190,58 +241,137 @@ function assertOutcomeMatchesExpectation(
     return null;
   }
 
-  if (outcome.body.ok) {
-    return `Example "${example.name}" on "${operationName}" expected error "${example.expect.error}", but succeeded with ${formatValue(outcome.body.data)}.`;
+  const actual = outcome.body.ok
+    ? { ok: true as const, data: outcome.body.data }
+    : {
+        ok: false as const,
+        error: outcome.body.error,
+        data: "data" in outcome.body ? outcome.body.data : undefined,
+      };
+  return assertErrorExpectation(operationName, example.name, example.expect, actual);
+}
+
+function assertPageOutcomeMatchesExpectation(
+  pageName: string,
+  example: {
+    readonly name: string;
+    readonly actor?: Actor | null;
+    readonly expect: PageExampleExpect<unknown, Record<string, Schema<unknown>>>;
+  },
+  outcome: PageOutcome,
+  caughtError: unknown,
+): string | null {
+  if (outcome.status === 500 && caughtError instanceof Error) {
+    return `Example "${example.name}" on "${pageName}" threw: ${caughtError.message}`;
   }
 
-  if (outcome.body.error !== example.expect.error) {
-    return `Example "${example.name}" on "${operationName}" expected error "${example.expect.error}", but got "${outcome.body.error}".`;
-  }
-
-  if (example.expect.data !== undefined) {
-    const actualData = "data" in outcome.body ? outcome.body.data : undefined;
-    if (!isDeepEqual(actualData, example.expect.data)) {
-      return `Example "${example.name}" on "${operationName}" expected error "${example.expect.error}" with data ${formatValue(example.expect.data)}, but got ${formatValue(actualData)}.`;
+  if ("contains" in example.expect) {
+    if (outcome.status !== 200) {
+      return `Example "${example.name}" on "${pageName}" expected HTML containing ${formatValue(example.expect.contains)}, but got status ${outcome.status}: ${formatValue(outcome)}.`;
     }
+    if (!outcome.html.includes(example.expect.contains)) {
+      return `Example "${example.name}" on "${pageName}" expected HTML to contain ${formatValue(example.expect.contains)}, but got ${formatValue(outcome.html)}.`;
+    }
+    return null;
   }
 
-  return null;
+  if ("data" in example.expect && !("error" in example.expect)) {
+    if (outcome.status !== 200) {
+      return `Example "${example.name}" on "${pageName}" expected data ${formatValue(example.expect.data)}, but got status ${outcome.status}: ${formatValue(outcome)}.`;
+    }
+    if (!isDeepEqual(outcome.data, example.expect.data)) {
+      return `Example "${example.name}" on "${pageName}" expected data ${formatValue(example.expect.data)}, but got ${formatValue(outcome.data)}.`;
+    }
+    return null;
+  }
+
+  const actual =
+    outcome.status === 200
+      ? { ok: true as const, data: outcome.data }
+      : {
+          ok: false as const,
+          error: outcome.error,
+          data: "data" in outcome ? outcome.data : undefined,
+        };
+  return assertErrorExpectation(pageName, example.name, example.expect, actual);
 }
 
 export async function runExamples(
-  operations:
-    | ReadonlyMap<string, OperationDefinition>
-    | Readonly<Record<string, OperationDefinition>>,
+  entriesInput:
+    | ReadonlyMap<string, ExampleRunnable>
+    | Readonly<Record<string, ExampleRunnable>>,
+  options?: RunExamplesOptions,
 ): Promise<RunExamplesResult> {
   const entries =
-    operations instanceof Map
-      ? Array.from(operations.entries())
-      : Object.entries(operations);
+    entriesInput instanceof Map
+      ? Array.from(entriesInput.entries())
+      : Object.entries(entriesInput);
 
   let total = 0;
   let passed = 0;
   const failures: ExampleFailure[] = [];
+  const defaultTemplateRenderer = options?.templateRenderer ?? new HtmlTemplateRenderer();
 
-  for (const [operationName, operation] of entries) {
-    for (const example of operation.examples) {
+  for (const [entryName, entry] of entries) {
+    if (isPage(entry)) {
+      for (const example of entry.examples) {
+        total += 1;
+        let caughtError: unknown;
+        const executor = new PageExecutor({
+          pages: { [entryName]: entry },
+          adapters: buildExampleAdapters(entryName, entry, example),
+          templateRenderer: defaultTemplateRenderer,
+          renderer: options?.renderer,
+          onError(error) {
+            caughtError = error;
+          },
+        });
+
+        const outcome = await executor.execute({
+          pageName: entryName,
+          input: example.input,
+          actor: example.actor ?? null,
+        });
+
+        const failureMessage = assertPageOutcomeMatchesExpectation(
+          entryName,
+          example,
+          outcome,
+          caughtError,
+        );
+
+        if (failureMessage) {
+          failures.push({
+            operationName: entryName,
+            exampleName: example.name,
+            message: failureMessage,
+          });
+        } else {
+          passed += 1;
+        }
+      }
+      continue;
+    }
+
+    for (const example of entry.examples) {
       total += 1;
       let caughtError: unknown;
       const executor = new OperationExecutor({
-        operations: { [operationName]: operation },
-        adapters: buildExampleAdapters(operationName, operation, example),
+        operations: { [entryName]: entry },
+        adapters: buildExampleAdapters(entryName, entry, example),
         onError(error) {
           caughtError = error;
         },
       });
 
       const outcome = await executor.execute({
-        operationName,
+        operationName: entryName,
         input: example.input,
         actor: example.actor ?? null,
       });
 
       const failureMessage = assertOutcomeMatchesExpectation(
-        operationName,
+        entryName,
         example,
         outcome,
         caughtError,
@@ -249,7 +379,7 @@ export async function runExamples(
 
       if (failureMessage) {
         failures.push({
-          operationName,
+          operationName: entryName,
           exampleName: example.name,
           message: failureMessage,
         });

@@ -8,11 +8,13 @@ import {
 import { contextBoundaryRule } from "./context-boundary";
 import { domainAndPortsRule } from "./domain-and-ports";
 import { operationRulesRule } from "./operation-rules";
+import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
 
 export { contextBoundaryRule } from "./context-boundary";
 export { domainAndPortsRule } from "./domain-and-ports";
 export { operationRulesRule } from "./operation-rules";
+export { templateAndPublicRule } from "./template-and-public";
 export { thinRunRule } from "./thin-run";
 
 export interface CheckProjectOptions {
@@ -26,6 +28,7 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   domainAndPortsRule,
   thinRunRule,
   operationRulesRule,
+  templateAndPublicRule,
 ]);
 
 function collectTypeScriptDiagnostics(ctx: RuleContext): Diagnostic[] {

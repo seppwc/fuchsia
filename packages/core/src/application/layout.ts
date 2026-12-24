@@ -17,6 +17,20 @@ export interface ParsedOperationPath {
   readonly rpcName: string;
 }
 
+export interface ParsedPagePath {
+  readonly context: string;
+  readonly page: string;
+  readonly pageName: string;
+  readonly slug: string;
+}
+
+export interface ParsedPolicyPath {
+  readonly context: string;
+  readonly policy: string;
+  readonly policyName: string;
+  readonly slug: string;
+}
+
 export interface ParsedContextLocation {
   readonly context: string;
   readonly layer: ContextLayer;
@@ -26,6 +40,10 @@ const CONTEXT_FOLDER_SET = new Set<string>(CONTEXT_FOLDERS);
 const EVENTS_FILE_PATTERN = /^events\.(?:ts|mts|js|mjs)$/;
 const OPERATION_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/operations\/([a-z][a-z0-9-]*)\.op\.(?:ts|mts|js|mjs)$/;
+const PAGE_PATH_PATTERN =
+  /(?:^|\/)([a-z][a-z0-9-]*)\/pages\/([a-z][a-z0-9-]*)\.page\.(?:ts|mts|js|mjs)$/;
+const POLICY_PATH_PATTERN =
+  /(?:^|\/)([a-z][a-z0-9-]*)\/policies\/([a-z][a-z0-9-]*)\.policy\.(?:ts|mts|js|mjs)$/;
 
 const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[]>> = Object.freeze({
   domain: Object.freeze(["domain"] as const),
@@ -142,6 +160,44 @@ export const ContextLayout = Object.freeze({
       );
     }
     return parsed.rpcName;
+  },
+
+  parsePagePath(filePath: string): ParsedPagePath | null {
+    const normalized = normalizePath(filePath);
+    const match = PAGE_PATH_PATTERN.exec(normalized);
+    if (!match) {
+      return null;
+    }
+
+    const context = kebabToCamel(match[1]!);
+    const slug = match[2]!;
+    const page = kebabToCamel(slug);
+
+    return Object.freeze({
+      context,
+      page,
+      pageName: `${context}.${page}`,
+      slug,
+    });
+  },
+
+  parsePolicyPath(filePath: string): ParsedPolicyPath | null {
+    const normalized = normalizePath(filePath);
+    const match = POLICY_PATH_PATTERN.exec(normalized);
+    if (!match) {
+      return null;
+    }
+
+    const context = kebabToCamel(match[1]!);
+    const slug = match[2]!;
+    const policy = kebabToCamel(slug);
+
+    return Object.freeze({
+      context,
+      policy,
+      policyName: `${context}.${policy}`,
+      slug,
+    });
   },
 
   isImportAllowed(from: ContextLayer, to: ContextLayer, sameContext: boolean): boolean {

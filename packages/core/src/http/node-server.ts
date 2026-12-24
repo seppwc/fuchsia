@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { OperationDefinition } from "../application/operation";
+import { ContextLayout } from "../application/layout";
+import type { Actor, OperationDefinition } from "../application/operation";
 import {
   OperationExecutor,
   type AuthPort,
@@ -9,11 +10,26 @@ import {
   type TransactionPort,
 } from "../application/operation-executor";
 import { invalidInputOutcome } from "../application/operation-result";
+import type {
+  PageDefinition,
+  Renderer,
+  TemplateRenderer,
+} from "../application/page";
+import { PageExecutor, type PageAuthPort } from "../application/page-executor";
 import type { PolicyDefinition } from "../application/policy";
 import { PolicyDispatcher } from "../application/policy-dispatcher";
 import type { PortAdapter, PortKind } from "../application/ports";
 import { buildSchemaDocument } from "../application/schema-document";
 import { loadContexts, type LoadedContexts } from "../node/context-loader";
+import { HtmlTemplateRenderer } from "../template/html-renderer";
+import {
+  isFormUrlEncoded,
+  resolveFormRedirectLocation,
+  sendRedirect,
+  verifyCookieCsrf,
+} from "./form-csrf";
+import { servePublicFile } from "./public-files";
+import { parseSearchParamsInput } from "./query-input";
 
 export type ContextsInput =
   | string
@@ -21,13 +37,33 @@ export type ContextsInput =
   | ReadonlyMap<string, OperationDefinition>
   | Readonly<Record<string, OperationDefinition>>;
 
-export interface ServeOptions {
+export type PagesInput =
+  | ReadonlyMap<string, PageDefinition>
+  | Readonly<Record<string, PageDefinition>>;
+
+export interface SessionAuthReader {
+  readonly cookieName: string;
+  readRawSessionToken(
+    headers: Readonly<Record<string, string | string[] | undefined>> | undefined,
+  ): string | null;
+  readSession(
+    headers: Readonly<Record<string, string | string[] | undefined>> | undefined,
+  ): unknown;
+  verifyCsrfToken(token: string, sessionToken?: string): boolean;
+}
+
+export interface ServeOptions<TView = unknown> {
   readonly contexts: ContextsInput;
+  readonly pages?: PagesInput;
   readonly policies?: readonly PolicyDefinition[];
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   readonly authenticate?: AuthPort | AuthPort["resolveActor"];
+  readonly session?: SessionAuthReader;
   readonly transaction?: TransactionPort;
   readonly eventDispatcher?: EventDispatcherPort;
+  readonly renderer?: Renderer<TView>;
+  readonly templateRenderer?: TemplateRenderer;
+  readonly publicDir?: string;
   readonly port?: number;
   readonly hostname?: string;
   readonly maxBodyBytes?: number;
@@ -62,48 +98,109 @@ function isLoadedContexts(value: ContextsInput): value is LoadedContexts {
   );
 }
 
+function toPagesMap(pages?: PagesInput): ReadonlyMap<string, PageDefinition> {
+  if (!pages) {
+    return new Map();
+  }
+  return pages instanceof Map ? pages : new Map(Object.entries(pages));
+}
+
 async function resolveContexts(
   contexts: ContextsInput,
+  explicitPages?: PagesInput,
   explicitPolicies?: readonly PolicyDefinition[],
 ): Promise<{
   operations: ReadonlyMap<string, OperationDefinition>;
+  pages: ReadonlyMap<string, PageDefinition>;
   policies: readonly PolicyDefinition[];
 }> {
   if (typeof contexts === "string") {
     const loaded = await loadContexts(contexts);
     return {
       operations: loaded.operations,
+      pages: explicitPages ? toPagesMap(explicitPages) : loaded.pages,
       policies: explicitPolicies ?? loaded.policies,
     };
   }
   if (isLoadedContexts(contexts)) {
     return {
       operations: contexts.operations,
+      pages: explicitPages ? toPagesMap(explicitPages) : contexts.pages,
       policies: explicitPolicies ?? contexts.policies,
     };
   }
   if (contexts instanceof Map) {
     return {
       operations: contexts,
+      pages: toPagesMap(explicitPages),
       policies: explicitPolicies ?? [],
     };
   }
   return {
     operations: new Map(Object.entries(contexts)),
+    pages: toPagesMap(explicitPages),
     policies: explicitPolicies ?? [],
   };
 }
 
+function findPageEntry(
+  pages: ReadonlyMap<string, PageDefinition>,
+  ctxSegment: string,
+  pageSegment: string,
+): { readonly pageName: string; readonly pageDef: PageDefinition } | null {
+  const directName = `${ctxSegment}.${pageSegment}`;
+  const direct = pages.get(directName);
+  if (direct) {
+    return { pageName: directName, pageDef: direct };
+  }
+
+  const parsed = ContextLayout.parsePagePath(`${ctxSegment}/pages/${pageSegment}.page.ts`);
+  if (parsed) {
+    const camel = pages.get(parsed.pageName);
+    if (camel) {
+      return { pageName: parsed.pageName, pageDef: camel };
+    }
+  }
+
+  return null;
+}
+
+function isActorLike(value: unknown): value is Actor {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { id?: unknown }).id === "string" &&
+    typeof (value as { role?: unknown }).role === "string"
+  );
+}
+
 function resolveAuthPort(
   authenticate: ServeOptions["authenticate"],
+  session?: SessionAuthReader,
 ): AuthPort | undefined {
-  if (!authenticate) {
-    return undefined;
+  if (authenticate) {
+    if (typeof authenticate === "function") {
+      return { resolveActor: authenticate };
+    }
+    return authenticate;
   }
-  if (typeof authenticate === "function") {
-    return { resolveActor: authenticate };
+  if (session) {
+    return {
+      resolveActor: (call) => {
+        const data = session.readSession(call.headers);
+        return isActorLike(data) ? data : null;
+      },
+    };
   }
-  return authenticate;
+  return undefined;
+}
+
+function sendHtml(res: ServerResponse, status: number, html: string): void {
+  res.writeHead(status, {
+    "content-type": "text/html; charset=utf-8",
+    "content-length": Buffer.byteLength(html),
+  });
+  res.end(html);
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -154,9 +251,15 @@ function readRequestBody(req: IncomingMessage, maxBodyBytes: number): Promise<st
   });
 }
 
-export async function serve(options: ServeOptions): Promise<FuchsiaServer> {
-  const { operations, policies } = await resolveContexts(options.contexts, options.policies);
-  const auth = resolveAuthPort(options.authenticate);
+export async function serve<TView = unknown>(
+  options: ServeOptions<TView>,
+): Promise<FuchsiaServer> {
+  const { operations, pages, policies } = await resolveContexts(
+    options.contexts,
+    options.pages,
+    options.policies,
+  );
+  const auth = resolveAuthPort(options.authenticate, options.session);
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const eventDispatcher =
     options.eventDispatcher ??
@@ -183,6 +286,36 @@ export async function serve(options: ServeOptions): Promise<FuchsiaServer> {
     onError: options.onError,
   });
 
+  const pageAuth: PageAuthPort | undefined = auth
+    ? {
+        resolveActor: (call) =>
+          auth.resolveActor({
+            operationName: call.pageName,
+            input: call.input,
+            actor: call.actor,
+            headers: call.headers,
+          }),
+      }
+    : undefined;
+
+  const pageExecutor = new PageExecutor<TView>({
+    pages,
+    adapters: options.adapters,
+    auth: pageAuth,
+    templateRenderer: options.templateRenderer ?? new HtmlTemplateRenderer(),
+    renderer: options.renderer,
+    onError: options.onError
+      ? (error, call) => {
+          options.onError?.(error, {
+            operationName: call.pageName,
+            input: call.input,
+            actor: call.actor,
+            headers: call.headers,
+          });
+        }
+      : undefined,
+  });
+
   const schemaDocument = buildSchemaDocument(operations);
 
   const server = createServer(async (req, res) => {
@@ -196,6 +329,54 @@ export async function serve(options: ServeOptions): Promise<FuchsiaServer> {
         return;
       }
 
+      if (method === "GET" && url.pathname.startsWith("/public/")) {
+        await servePublicFile(res, url.pathname.slice("/public/".length), options.publicDir);
+        return;
+      }
+
+      if (method === "GET") {
+        const pageMatch = /^\/([^/]+)\/([^/]+)$/.exec(url.pathname);
+        if (pageMatch) {
+          let ctxSegment: string;
+          let pageSegment: string;
+          try {
+            ctxSegment = decodeURIComponent(pageMatch[1]!);
+            pageSegment = decodeURIComponent(pageMatch[2]!);
+          } catch {
+            sendJson(res, 400, { ok: false, error: "invalidInput" });
+            return;
+          }
+
+          const matched = findPageEntry(pages, ctxSegment, pageSegment);
+          if (matched) {
+            operationName = matched.pageName;
+            const queryInput = parseSearchParamsInput(
+              url.searchParams,
+              matched.pageDef.input.toIr(),
+            );
+            const outcome = await pageExecutor.execute({
+              pageName: matched.pageName,
+              input: queryInput,
+              headers: req.headers,
+            });
+            if (outcome.status === 200) {
+              sendHtml(res, 200, outcome.html);
+              return;
+            }
+            if (outcome.status === 400 || outcome.status === 422) {
+              sendJson(res, outcome.status, {
+                ok: false,
+                error: outcome.error,
+                data: outcome.data,
+              });
+              return;
+            }
+            sendJson(res, outcome.status, { ok: false, error: outcome.error });
+            return;
+          }
+        }
+      }
+
       if (method === "POST" && url.pathname.startsWith("/rpc/")) {
         operationName = url.pathname.slice("/rpc/".length);
         if (!operationName) {
@@ -203,9 +384,22 @@ export async function serve(options: ServeOptions): Promise<FuchsiaServer> {
           return;
         }
 
+        const matchedOperation = operations.get(operationName);
         const rawBody = await readRequestBody(req, maxBodyBytes);
+        const isFormPost = isFormUrlEncoded(req.headers["content-type"]);
+
         let parsedInput: unknown = {};
-        if (rawBody.trim().length > 0) {
+        let formCsrfToken: string | undefined;
+
+        if (isFormPost) {
+          const formParams = new URLSearchParams(rawBody);
+          formCsrfToken = formParams.get("_csrf") ?? undefined;
+          parsedInput = parseSearchParamsInput(
+            formParams,
+            matchedOperation?.input.toIr(),
+            new Set(["_csrf"]),
+          );
+        } else if (rawBody.trim().length > 0) {
           try {
             parsedInput = JSON.parse(rawBody);
           } catch {
@@ -217,11 +411,33 @@ export async function serve(options: ServeOptions): Promise<FuchsiaServer> {
           }
         }
 
+        if (
+          matchedOperation?.kind === "command" &&
+          options.session &&
+          !verifyCookieCsrf(options.session, req.headers, formCsrfToken)
+        ) {
+          sendJson(res, 403, { ok: false, error: "forbidden" });
+          return;
+        }
+
         const outcome = await executor.execute({
           operationName,
           input: parsedInput,
           headers: req.headers,
         });
+
+        if (isFormPost) {
+          const redirectLocation = resolveFormRedirectLocation(
+            url,
+            req.headers.referer,
+            outcome,
+          );
+          if (redirectLocation) {
+            sendRedirect(res, 303, redirectLocation);
+            return;
+          }
+        }
+
         sendJson(res, outcome.status, outcome.body);
         return;
       }

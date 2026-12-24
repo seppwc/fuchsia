@@ -1,17 +1,16 @@
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ContextLayout } from "../application/layout";
 import type { OperationDefinition } from "../application/operation";
+import { isPage, type PageDefinition } from "../application/page";
 import { isPolicy, type PolicyDefinition } from "../application/policy";
 
 export interface LoadedContexts {
   readonly operations: ReadonlyMap<string, OperationDefinition>;
-  readonly pages: ReadonlyMap<string, unknown>;
+  readonly pages: ReadonlyMap<string, PageDefinition>;
   readonly policies: readonly PolicyDefinition[];
 }
-
-const POLICY_FILE_PATTERN = /^[a-z][a-z0-9-]*\.policy\.(?:ts|mts|js|mjs)$/;
 
 function isOperationDefinition(value: unknown): value is OperationDefinition {
   if (typeof value !== "object" || value === null) {
@@ -95,10 +94,35 @@ function extractPolicy(
   );
 }
 
+function extractPage(
+  moduleExports: Record<string, unknown>,
+  filePath: string,
+): PageDefinition {
+  return extractSingleExport(
+    moduleExports,
+    isPage,
+    {
+      singular: "Page",
+      plural: "pages",
+      expected: "a page() definition",
+    },
+    filePath,
+  );
+}
+
 async function directoryExists(dirPath: string): Promise<boolean> {
   try {
     const info = await stat(dirPath);
     return info.isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    const info = await stat(filePath);
+    return info.isFile();
   } catch {
     return false;
   }
@@ -112,6 +136,7 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
 
   const contextEntries = await readdir(rootDir, { withFileTypes: true });
   const collectedOps: Array<readonly [string, OperationDefinition]> = [];
+  const collectedPages: Array<readonly [string, PageDefinition]> = [];
   const collectedPolicies: Array<readonly [string, PolicyDefinition]> = [];
 
   for (const contextEntry of contextEntries) {
@@ -140,28 +165,71 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
       }
     }
 
+    const pagesDir = join(rootDir, contextEntry.name, "pages");
+    if (await directoryExists(pagesDir)) {
+      const pageEntries = await readdir(pagesDir, { withFileTypes: true });
+      for (const pageEntry of pageEntries) {
+        if (!pageEntry.isFile()) {
+          continue;
+        }
+
+        const relativePath = `${contextEntry.name}/pages/${pageEntry.name}`;
+        const parsedPage = ContextLayout.parsePagePath(relativePath);
+        if (!parsedPage) {
+          continue;
+        }
+
+        const fullPath = join(pagesDir, pageEntry.name);
+        const mod = (await import(pathToFileURL(fullPath).href)) as Record<string, unknown>;
+        let pageDef = extractPage(mod, fullPath);
+
+        const htmlPath = join(pagesDir, `${parsedPage.slug}.html`);
+        if (await fileExists(htmlPath)) {
+          if (pageDef.template !== undefined || pageDef.view !== undefined) {
+            throw new Error(
+              `Page "${fullPath}" defines both an inline ${pageDef.view !== undefined ? "view" : "template"} and a sibling "${parsedPage.slug}.html" file; remove one.`,
+            );
+          }
+          const htmlContent = await readFile(htmlPath, "utf8");
+          pageDef = Object.freeze({
+            ...pageDef,
+            template: htmlContent,
+          });
+        }
+
+        collectedPages.push([parsedPage.pageName, pageDef]);
+      }
+    }
+
     const policiesDir = join(rootDir, contextEntry.name, "policies");
     if (await directoryExists(policiesDir)) {
       const policyEntries = await readdir(policiesDir, { withFileTypes: true });
       for (const policyEntry of policyEntries) {
-        if (!policyEntry.isFile() || !POLICY_FILE_PATTERN.test(policyEntry.name)) {
+        if (!policyEntry.isFile()) {
+          continue;
+        }
+
+        const relativePath = `${contextEntry.name}/policies/${policyEntry.name}`;
+        const parsedPolicy = ContextLayout.parsePolicyPath(relativePath);
+        if (!parsedPolicy) {
           continue;
         }
 
         const fullPath = join(policiesDir, policyEntry.name);
         const mod = (await import(pathToFileURL(fullPath).href)) as Record<string, unknown>;
         const policyDef = extractPolicy(mod, fullPath);
-        collectedPolicies.push([`${contextEntry.name}/policies/${policyEntry.name}`, policyDef]);
+        collectedPolicies.push([parsedPolicy.policyName, policyDef]);
       }
     }
   }
 
   collectedOps.sort(([a], [b]) => a.localeCompare(b));
+  collectedPages.sort(([a], [b]) => a.localeCompare(b));
   collectedPolicies.sort(([a], [b]) => a.localeCompare(b));
 
   return {
     operations: new Map(collectedOps),
-    pages: new Map(),
+    pages: new Map(collectedPages),
     policies: collectedPolicies.map(([, policyDef]) => policyDef),
   };
 }

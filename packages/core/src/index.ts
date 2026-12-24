@@ -91,6 +91,8 @@ export {
   type ContextLayer,
   type ParsedContextLocation,
   type ParsedOperationPath,
+  type ParsedPagePath,
+  type ParsedPolicyPath,
 } from "./application/layout";
 export {
   OperationExecutor,
@@ -115,8 +117,32 @@ export {
   type PolicyDispatcherOptions,
 } from "./application/policy-dispatcher";
 export {
+  isPage,
+  page,
+  type PageConfig,
+  type PageDef,
+  type PageDefinition,
+  type PageExample,
+  type PageExampleExpect,
+  type PageLoadContext,
+  type PageRenderOption,
+  type Renderer,
+  type TemplateRenderer,
+} from "./application/page";
+export {
+  PageExecutor,
+  type PageAuthPort,
+  type PageCall,
+  type PageErrorOutcome,
+  type PageExecutorOptions,
+  type PageOutcome,
+  type PageSuccessOutcome,
+} from "./application/page-executor";
+export {
   runExamples,
   type ExampleFailure,
+  type ExampleRunnable,
+  type RunExamplesOptions,
   type RunExamplesResult,
 } from "./testing/run-examples";
 export {
@@ -127,5 +153,24 @@ export {
   serve,
   type ContextsInput,
   type FuchsiaServer,
+  type PagesInput,
   type ServeOptions,
+  type SessionAuthReader,
 } from "./http/node-server";
+export {
+  createCookieSession,
+  parseCookies,
+  type CookieSameSite,
+  type CookieSession,
+  type CookieSessionOptions,
+} from "./http/session-csrf";
+export {
+  parseTemplate,
+  TemplateError,
+  type BinaryOperator,
+  type ExprNode,
+  type ForDirective,
+  type TemplateAttribute,
+  type TemplateNode,
+  type TextPart,
+} from "./template/template-ast";

@@ -1,5 +1,10 @@
 export const CLI_VERSION = "0.0.1";
 
+export {
+  runBuildCommand,
+  type BuildCommandOptions,
+  type BuildCommandResult,
+} from "./commands/build";
 export { runCheckCommand, type CheckCommandResult } from "./commands/check";
 export {
   runDevCommand,

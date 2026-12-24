@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import { relative } from "node:path";
+import { runBuildCommand } from "./commands/build";
 import { runCheckCommand } from "./commands/check";
 import { runDevCommand } from "./commands/dev";
 import { runNewCommand } from "./commands/new";
@@ -16,6 +18,7 @@ function printHelp(): void {
       "  fuchsia new query <context>/<name>",
       "  fuchsia dev [--port <port>]",
       "  fuchsia check",
+      "  fuchsia build [--out <dir>]",
       "  fuchsia --version",
       "  fuchsia --help",
       "",
@@ -33,6 +36,20 @@ function parseDevPort(args: readonly string[]): number | undefined {
         throw new Error(`Invalid port "${value ?? ""}". Expected a non-negative integer.`);
       }
       return parsed;
+    }
+  }
+  return undefined;
+}
+
+function parseBuildOutDir(args: readonly string[]): string | undefined {
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === "--out") {
+      const value = args[index + 1];
+      if (!value || value.startsWith("-")) {
+        throw new Error('Missing directory path after "--out".');
+      }
+      return value;
     }
   }
   return undefined;
@@ -93,6 +110,19 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     process.stdout.write(
       `Check passed: ${result.examples.passed}/${result.examples.total} examples passed\n`,
+    );
+    return;
+  }
+
+  if (command === "build") {
+    const outDir = parseBuildOutDir(rest);
+    const result = runBuildCommand(
+      process.cwd(),
+      outDir !== undefined ? { outDir } : {},
+    );
+    const outLabel = relative(process.cwd(), result.outDir) || "dist";
+    process.stdout.write(
+      `Built ${result.emittedFiles.length} file(s), ${result.hashedAssets.size} asset(s), ${result.copiedTemplates.length} template(s) -> ${outLabel}\n`,
     );
     return;
   }
