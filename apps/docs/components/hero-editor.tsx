@@ -195,7 +195,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [
@@ -406,7 +406,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [
@@ -597,7 +597,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [
@@ -728,7 +728,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [
@@ -864,7 +864,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [
@@ -947,7 +947,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [],
@@ -1008,7 +1008,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [
@@ -1104,7 +1104,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [
@@ -1252,7 +1252,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [
@@ -1332,7 +1332,7 @@ const TABS: EditorTab[] = [
         t(" } "),
         t("from", "kw"),
         t(" "),
-        t('"@fuchsiajs/core"', "str"),
+        t('"fuchsiajs"', "str"),
         t(";"),
       ],
       [

@@ -15,7 +15,7 @@ Each example specifies:
   - `{ ok: false, error }` for typed `fail()` errors (`422`) or built-in errors (`"unauthenticated"`, `"forbidden"`, `"notFound"`, `"conflict"`, `"validation"`).
 
 ```ts
-import { command, runExamples, t } from "@fuchsiajs/core";
+import { command, runExamples, t } from "fuchsiajs";
 
 export const cancelOrder = command({
   access: "public",

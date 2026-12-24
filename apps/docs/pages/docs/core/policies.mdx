@@ -7,7 +7,7 @@ Policies react to committed domain events asynchronously after a command transac
 Use `policy({ on, uses, run })` in `src/contexts/<ctx>/policies/*.policy.ts`. A policy can subscribe to an event from its own context or another context's `events.ts`.
 
 ```ts
-import { policy, port } from "@fuchsiajs/core";
+import { policy, port } from "fuchsiajs";
 import { OrderPlaced } from "../../ordering/events";
 
 const EmailPort = port("EmailPort").methods<{

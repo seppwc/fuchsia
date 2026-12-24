@@ -1,4 +1,4 @@
-import { ContextLayout } from "@fuchsiajs/core";
+import { ContextLayout } from "fuchsiajs";
 import ts from "typescript";
 import type { CheckRule, Diagnostic } from "../program";
 import { createDiagnostic, resolveImportTarget } from "./ast-helpers";

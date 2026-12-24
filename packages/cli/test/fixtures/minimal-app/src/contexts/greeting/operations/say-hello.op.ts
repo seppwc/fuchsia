@@ -1,4 +1,4 @@
-import { query, t } from "@fuchsiajs/core";
+import { query, t } from "fuchsiajs";
 
 export default query({
   access: "public",

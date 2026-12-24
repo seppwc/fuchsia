@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { CONTEXT_FOLDERS } from "@fuchsiajs/core";
+import { CONTEXT_FOLDERS } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { CLI_VERSION } from "./index";
 
@@ -130,7 +130,7 @@ describe("@fuchsiajs/cli", () => {
     writeFileSync(
       join(projectDir, "src/contexts/ordering/operations/failing.op.ts"),
       [
-        'import { query, t } from "@fuchsiajs/core";',
+        'import { query, t } from "fuchsiajs";',
         "export default query({",
         '  access: "public",',
         "  input: t.object({}),",
@@ -166,8 +166,8 @@ describe("@fuchsiajs/cli", () => {
 
   function createProjectWithCoreLink(dirs: string[]): string {
     const dir = createTempDir(dirs);
-    mkdirSync(join(dir, "node_modules/@fuchsiajs"), { recursive: true });
-    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/@fuchsiajs/core"), "dir");
+    mkdirSync(join(dir, "node_modules"), { recursive: true });
+    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/fuchsiajs"), "dir");
     return dir;
   }
 });

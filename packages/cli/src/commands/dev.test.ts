@@ -78,8 +78,8 @@ describe("fuchsia dev and minimal-app fixture", () => {
     const dir = mkdtempSync(join(tmpdir(), "fuchsia-dev-test-"));
     dirs.push(dir);
     cpSync(MINIMAL_APP_FIXTURE, dir, { recursive: true });
-    mkdirSync(join(dir, "node_modules/@fuchsiajs"), { recursive: true });
-    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/@fuchsiajs/core"), "dir");
+    mkdirSync(join(dir, "node_modules"), { recursive: true });
+    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/fuchsiajs"), "dir");
     return dir;
   }
 });

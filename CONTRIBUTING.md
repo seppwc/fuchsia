@@ -40,7 +40,7 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 
 ## Monorepo Structure
 
-- `packages/core`: Core runtime and framework primitives (`@fuchsiajs/core`)
+- `packages/core`: Core runtime and framework primitives (`fuchsiajs`)
 - `packages/compiler`: Ahead-of-time compiler and build transforms (`@fuchsiajs/compiler`)
 - `packages/cli`: Command-line interface for FuchsiaJS projects (`@fuchsiajs/cli`)
 - `apps/docs`: Documentation site

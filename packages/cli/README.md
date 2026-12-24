@@ -14,4 +14,4 @@ Command-line interface for FuchsiaJS.
 - `fuchsia new command <context>/<name>` — Create a command operation file in `src/contexts/<context>/operations/`.
 - `fuchsia new query <context>/<name>` — Create a query operation file in `src/contexts/<context>/operations/`.
 - `fuchsia dev [--port <port>]` — Start the app with Node native type-stripping and reload on source changes.
-- `fuchsia check` — Run compiler diagnostics (`@fuchsiajs/compiler`) and operation examples (`@fuchsiajs/core`).
+- `fuchsia check` — Run compiler diagnostics (`@fuchsiajs/compiler`) and operation examples (`fuchsiajs`).

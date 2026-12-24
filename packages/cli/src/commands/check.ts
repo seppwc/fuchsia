@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkProject, type Diagnostic } from "@fuchsiajs/compiler";
-import { loadContexts, runExamples, type RunExamplesResult } from "@fuchsiajs/core";
+import { loadContexts, runExamples, type RunExamplesResult } from "fuchsiajs";
 
 export interface CheckCommandResult {
   readonly ok: boolean;

@@ -88,7 +88,7 @@ describe("checkProject", () => {
   it("allows valid failure-guard if in run and returns no thin-run diagnostics", () => {
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/place-order.op.ts": `
-        import { command, defineRoles, t } from "@fuchsiajs/core";
+        import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles(["customer"] as const);
         export default command({
           input: t.object({ id: t.string() }),
@@ -117,7 +117,7 @@ describe("checkProject", () => {
     ].join("\n");
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/fifteen.op.ts": `
-        import { command, defineRoles, t } from "@fuchsiajs/core";
+        import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles(["customer"] as const);
         export default command({
           input: t.object({ id: t.string() }),
@@ -227,7 +227,7 @@ describe("checkProject", () => {
   ])("rejects $name in run", ({ body, expectedMessage }) => {
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/test.op.ts": `
-        import { command, defineRoles, t } from "@fuchsiajs/core";
+        import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles(["customer"] as const);
         export default command({
           input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
@@ -252,7 +252,7 @@ describe("checkProject", () => {
   it("rejects top-level helper functions in operation files", () => {
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/with-helper.op.ts": `
-        import { command, defineRoles, t } from "@fuchsiajs/core";
+        import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles(["customer"] as const);
         function formatId(id: string): string {
           return id;
@@ -279,7 +279,7 @@ describe("checkProject", () => {
   it("rejects operation calling another operation", () => {
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/get-order.op.ts": `
-        import { defineRoles, query, t } from "@fuchsiajs/core";
+        import { defineRoles, query, t } from "fuchsiajs";
         const roles = defineRoles(["customer"] as const);
         export default query({
           input: t.object({ id: t.string() }),
@@ -292,7 +292,7 @@ describe("checkProject", () => {
         });
       `,
       "contexts/ordering/operations/place-order.op.ts": `
-        import { command, defineRoles, t } from "@fuchsiajs/core";
+        import { command, defineRoles, t } from "fuchsiajs";
         import getOrder from "./get-order.op";
         const roles = defineRoles(["customer"] as const);
         export default command({
@@ -321,7 +321,7 @@ describe("checkProject", () => {
   it("rejects actor.role in run", () => {
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/check-role.op.ts": `
-        import { command, defineRoles, t } from "@fuchsiajs/core";
+        import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles(["customer"] as const);
         export default command({
           input: t.object({ id: t.string() }),
@@ -345,7 +345,7 @@ describe("checkProject", () => {
   it("rejects operation missing access property", () => {
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/missing-access.op.ts": `
-        import { query, t } from "@fuchsiajs/core";
+        import { query, t } from "fuchsiajs";
         export default query({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
@@ -367,7 +367,7 @@ describe("checkProject", () => {
   it("rejects operation missing examples property", () => {
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/missing-examples.op.ts": `
-        import { query, t } from "@fuchsiajs/core";
+        import { query, t } from "fuchsiajs";
         export default query({
           access: "public",
           input: t.object({ id: t.string() }),
@@ -389,7 +389,7 @@ describe("checkProject", () => {
   it("rejects operation with empty examples array", () => {
     const projectDir = createTempProject(tempDirs, {
       "contexts/ordering/operations/empty-examples.op.ts": `
-        import { query, t } from "@fuchsiajs/core";
+        import { query, t } from "fuchsiajs";
         export default query({
           access: "public",
           input: t.object({ id: t.string() }),
@@ -426,7 +426,7 @@ function createTempProject(
       noEmit: true,
       skipLibCheck: true,
       paths: {
-        "@fuchsiajs/core": [CORE_ENTRY],
+        "fuchsiajs": [CORE_ENTRY],
       },
     },
     include: ["contexts/**/*.ts"],

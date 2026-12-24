@@ -11,7 +11,7 @@ Before analyzing or changing this repository, read and follow [`CONTRIBUTING.md`
 ## Choose the Smallest Correct Change
 
 - Trace the failure to its root cause. Check existing state and behavior before adding fields, helpers, wrappers, overloads, or dependencies.
-- Keep package-specific corrections in the affected package (`packages/core`, `packages/compiler`, `packages/cli`) when possible. Do not broaden `@fuchsiajs/core` types or behavior to accommodate a single adapter or CLI concern unless a local correction cannot work.
+- Keep package-specific corrections in the affected package (`packages/core`, `packages/compiler`, `packages/cli`) when possible. Do not broaden `fuchsiajs` types or behavior to accommodate a single adapter or CLI concern unless a local correction cannot work.
 - Read relevant tests and previous fixes before changing behavior. Preserve intentional behavior and compatibility, and identify breaking behavior changes even when public signatures stay the same.
 - Add compatibility code only for a demonstrated requirement within supported environments. Do not add fallbacks for hypothetical callers.
 - Verify automated review findings against the code and execution path before expanding a change.
@@ -24,7 +24,7 @@ Before analyzing or changing this repository, read and follow [`CONTRIBUTING.md`
 
 ## Check Related Packages
 
-- Trace shared behavior across `@fuchsiajs/core`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli` when changing runtime contracts, compiler output, or CLI options.
+- Trace shared behavior across `fuchsiajs`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli` when changing runtime contracts, compiler output, or CLI options.
 - Check corresponding behavior, public types, JSDoc, and tests in affected packages while preserving differences justified by each package's responsibility.
 
 ## Document and Report the Result

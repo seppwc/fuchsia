@@ -8,7 +8,7 @@ Operations are the entry points of a bounded context. Every operation declares i
 - `query(config)` — Read-only operation. Restricted to `readPort()`s (enforced at type level and by `@fuchsiajs/compiler`).
 
 ```ts
-import { command, t } from "@fuchsiajs/core";
+import { command, t } from "fuchsiajs";
 
 export const createDraftOrder = command({
   access: "public",
@@ -50,7 +50,7 @@ src/contexts/ticketing/operations/reserveSeat.command.ts
 `serve(options)` starts a `node:http` RPC server exposing `POST /rpc/<context>/<operation>`.
 
 ```ts
-import { loadContexts, serve } from "@fuchsiajs/core";
+import { loadContexts, serve } from "fuchsiajs";
 
 const contexts = await loadContexts("./src/contexts");
 

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { CONTEXT_FOLDERS } from "@fuchsiajs/core";
+import { CONTEXT_FOLDERS } from "fuchsiajs";
 
 const KEBAB_CASE_PATTERN = /^[a-z][a-z0-9-]*$/;
 
@@ -29,7 +29,7 @@ function writeIfMissing(filePath: string, content: string, created: string[], ro
 
 function renderOperationTemplate(kind: ScaffoldOperationKind): string {
   return [
-    `import { ${kind}, t } from "@fuchsiajs/core";`,
+    `import { ${kind}, t } from "fuchsiajs";`,
     "",
     `export default ${kind}({`,
     `  access: "public",`,

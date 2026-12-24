@@ -69,7 +69,7 @@ importers:
       '@fuchsiajs/compiler':
         specifier: workspace:*
         version: link:../compiler
-      '@fuchsiajs/core':
+      fuchsiajs:
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -91,7 +91,7 @@ importers:
 
   packages/compiler:
     dependencies:
-      '@fuchsiajs/core':
+      fuchsiajs:
         specifier: workspace:*
         version: link:../core
       typescript:

@@ -1,6 +1,6 @@
 # Getting Started
 
-Set up a FuchsiaJS service with `@fuchsiajs/core`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli`.
+Set up a FuchsiaJS service with `fuchsiajs`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli`.
 
 > **Note:** The packages below are currently **unreleased** on `main` (version `0.0.1`). FuchsiaJS requires **Node.js `>=22.6`**.
 
@@ -9,7 +9,7 @@ Set up a FuchsiaJS service with `@fuchsiajs/core`, `@fuchsiajs/compiler`, and `@
 Add the core runtime and development tools to a TypeScript project:
 
 ```bash
-pnpm add @fuchsiajs/core
+pnpm add fuchsiajs
 pnpm add -D @fuchsiajs/cli @fuchsiajs/compiler typescript
 ```
 
@@ -41,7 +41,7 @@ src/contexts/billing/
 Keep state transitions in `domain/` and wire input, access, and examples in `operations/`:
 
 ```ts
-import { aggregate, command, defineRoles, event, t } from "@fuchsiajs/core";
+import { aggregate, command, defineRoles, event, t } from "fuchsiajs";
 
 const roles = defineRoles("billing_admin");
 

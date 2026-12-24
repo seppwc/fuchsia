@@ -7,7 +7,7 @@ Define application roles once with `defineRoles(...names)`, then use `"public"`,
 `guard()` checks roles, validates a subset of the operation's `input`, loads data through `ReadPort`s, and returns a typed `subject` passed directly to `operation.run({ subject })` without double-loading.
 
 ```ts
-import { defineRoles, guard, readPort, t } from "@fuchsiajs/core";
+import { defineRoles, guard, readPort, t } from "fuchsiajs";
 
 export const roles = defineRoles("customer", "staff");
 
@@ -42,7 +42,7 @@ export const canEditOrder = guard({
 `repository<TExtra>(Aggregate)` creates a write port with `get(id)` and `save(aggregate, tx, events)` plus any custom lookup methods in `TExtra`.
 
 ```ts
-import { adapter, repository } from "@fuchsiajs/core";
+import { adapter, repository } from "fuchsiajs";
 import { Order } from "../domain/order";
 
 export const Orders = repository<{

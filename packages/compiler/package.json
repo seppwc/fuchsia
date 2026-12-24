@@ -46,7 +46,7 @@
     "dev": "unbuild --stub"
   },
   "dependencies": {
-    "@fuchsiajs/core": "workspace:*",
+    "fuchsiajs": "workspace:*",
     "typescript": "^5.9.3"
   },
   "devDependencies": {

@@ -22,7 +22,7 @@ The `t` schema DSL validates inputs, outputs, value objects, domain events, and 
 Use `.refine(predicate, message)` to attach custom domain invariants and `Infer<typeof schema>` to extract the static TypeScript type.
 
 ```ts
-import { t, type Infer } from "@fuchsiajs/core";
+import { t, type Infer } from "fuchsiajs";
 
 const PositiveCents = t
   .int()

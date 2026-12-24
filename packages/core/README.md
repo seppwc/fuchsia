@@ -1,4 +1,4 @@
-# `@fuchsiajs/core`
+# `fuchsiajs`
 
 Core runtime and framework primitives for FuchsiaJS.
 

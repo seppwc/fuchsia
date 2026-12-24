@@ -1,5 +1,5 @@
 import { builtinModules } from "node:module";
-import { ContextLayout } from "@fuchsiajs/core";
+import { ContextLayout } from "fuchsiajs";
 import ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {

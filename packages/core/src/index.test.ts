@@ -43,7 +43,7 @@ import {
   type WritePort,
 } from "./index";
 
-describe("@fuchsiajs/core", () => {
+describe("fuchsiajs", () => {
   it("exports package version", () => {
     expect(VERSION).toBe("0.0.1");
   });

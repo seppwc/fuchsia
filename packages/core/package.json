@@ -1,5 +1,5 @@
 {
-  "name": "@fuchsiajs/core",
+  "name": "fuchsiajs",
   "description": "Core runtime and framework primitives for FuchsiaJS",
   "author": "Sepp Wikramaratna-Clarke <phl3bas87@gmail.com>",
   "version": "0.0.1",

@@ -7,7 +7,7 @@ Domain modules in `src/contexts/<ctx>/domain/` contain pure business rules with 
 `value(name, schema, methods?)` creates an immutable, JSON-serializable value object constructor with optional static helpers.
 
 ```ts
-import { t, value } from "@fuchsiajs/core";
+import { t, value } from "fuchsiajs";
 
 export const Money = value(
   "Money",
@@ -36,7 +36,7 @@ export const Money = value(
 `event(type, schema)` defines a typed, immutable domain event factory.
 
 ```ts
-import { event, t } from "@fuchsiajs/core";
+import { event, t } from "fuchsiajs";
 
 export const OrderPlaced = event("OrderPlaced", {
   orderId: t.id("order"),
@@ -49,7 +49,7 @@ export const OrderPlaced = event("OrderPlaced", {
 `aggregate(name, config)` manages immutable aggregate state, optimistic concurrency `version`, and pending domain events. Actions return `Result` via `Aggregate.ok(...)`, `Aggregate.emit(...)`, or `Aggregate.fail(...)`.
 
 ```ts
-import { aggregate, event, t } from "@fuchsiajs/core";
+import { aggregate, event, t } from "fuchsiajs";
 
 const OrderConfirmed = event("OrderConfirmed", {
   orderId: t.id("order"),
