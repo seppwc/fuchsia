@@ -8,6 +8,7 @@
     "test:watch": "turbo run test:watch",
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "docs": "pnpm --filter docs dev",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "changeset": "changeset",

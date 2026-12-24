@@ -1,15 +1,15 @@
-# DISABLED: Uncomment push trigger and remove job `if: false` once GitHub Pages is configured.
+
 name: Deploy Docs
 
 on:
   workflow_dispatch:
-  # push:
-  #   branches:
-  #     - main
-  #   paths:
-  #     - "apps/docs/**"
-  #     - "packages/core/**"
-  #     - ".github/workflows/docs.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/docs/**"
+      - "packages/core/**"
+      - ".github/workflows/docs.yml"
 
 permissions:
   contents: read
