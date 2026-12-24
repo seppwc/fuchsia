@@ -1,0 +1,46 @@
+# Compiler & Diagnostics (`@fuchsiajs/compiler`)
+
+`@fuchsiajs/compiler` loads a single TypeScript `Program` for your project, runs type-checking, and executes all built-in architecture rules via `checkProject()`.
+
+> **Note:** All APIs and check rules below are currently **unreleased** on `main` (current package version: `0.0.1`).
+
+## Programmatic Usage (`checkProject`)
+
+```ts
+import { checkProject } from "@fuchsiajs/compiler";
+
+const diagnostics = checkProject(process.cwd());
+if (diagnostics.length > 0) {
+  for (const d of diagnostics) {
+    console.error(`${d.file}:${d.line ?? 1} [${d.rule}] ${d.message}`);
+    console.error(`  Fix: ${d.fix}`);
+  }
+}
+```
+
+## Diagnostic Format
+
+Every `Diagnostic` returned by `checkProject()` includes a `rule` identifier, `message`, location, and a concrete `fix` instruction:
+
+```ts
+export interface Diagnostic {
+  readonly file: string;
+  readonly line?: number;
+  readonly column?: number;
+  readonly rule: string;
+  readonly message: string;
+  readonly fix: string;
+}
+```
+
+## Built-in Rules (`DEFAULT_CHECK_RULES`)
+
+| Rule | Export | What It Enforces |
+| --- | --- | --- |
+| `typescript` | `checkProject` | Pre-emit TypeScript compiler errors across the project. |
+| `context-boundary` | `contextBoundaryRule` | Keeps `domain/` pure of outer layers, restricts cross-context imports, and allows only `policies/` to import another context's `events.ts`. |
+| `no-domain-io` | `domainAndPortsRule` | Rejects Node built-in imports, `require()`, dynamic `import()`, `fetch`, `WebSocket`, `Date.now()`, zero-arg `new Date()`, `performance.now()`, `Math.random()`, `crypto.randomUUID()`, timers, and `process.*` in `domain/`. |
+| `read-port-only` | `domainAndPortsRule` | Restricts `query()`, `guard()`, and `page()` `uses` entries to `readPort()` (rejects `repository()` and write `port()`). |
+| `single-save` | `domainAndPortsRule` | Limits each `command()` `run()` block to at most one aggregate repository `.save()` call (including destructured `uses`). |
+| `thin-run` | `thinRunRule` | Enforces thin coordination in `run()` (at most 15 statements, failure-guard `if` only, no loops, arithmetic, `switch`, `.filter()`, `.reduce()`, or nested helper functions). |
+| `operation-rules` | `operationRulesRule`, `domainAndPortsRule` | Requires explicit `access`, requires non-empty `examples`, forbids operation-to-operation calls, and forbids `actor.role` inside `run()` and `page()` `load()`. |

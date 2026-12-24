@@ -3,12 +3,15 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ContextLayout } from "../application/layout";
 import type { OperationDefinition } from "../application/operation";
+import { isPolicy, type PolicyDefinition } from "../application/policy";
 
 export interface LoadedContexts {
   readonly operations: ReadonlyMap<string, OperationDefinition>;
   readonly pages: ReadonlyMap<string, unknown>;
-  readonly policies: readonly unknown[];
+  readonly policies: readonly PolicyDefinition[];
 }
+
+const POLICY_FILE_PATTERN = /^[a-z][a-z0-9-]*\.policy\.(?:ts|mts|js|mjs)$/;
 
 function isOperationDefinition(value: unknown): value is OperationDefinition {
   if (typeof value !== "object" || value === null) {
@@ -23,34 +26,72 @@ function isOperationDefinition(value: unknown): value is OperationDefinition {
   );
 }
 
-function extractOperation(
+function extractSingleExport<T>(
   moduleExports: Record<string, unknown>,
+  predicate: (value: unknown) => value is T,
+  label: {
+    readonly singular: string;
+    readonly plural: string;
+    readonly expected: string;
+  },
   filePath: string,
-): OperationDefinition {
-  if (isOperationDefinition(moduleExports.default)) {
+): T {
+  if (predicate(moduleExports.default)) {
     return moduleExports.default;
   }
 
-  const namedOperations: Array<readonly [string, OperationDefinition]> = [];
+  const namedExports: Array<readonly [string, T]> = [];
   for (const [exportName, exported] of Object.entries(moduleExports)) {
-    if (exportName !== "default" && isOperationDefinition(exported)) {
-      namedOperations.push([exportName, exported]);
+    if (exportName !== "default" && predicate(exported)) {
+      namedExports.push([exportName, exported]);
     }
   }
 
-  if (namedOperations.length === 1) {
-    return namedOperations[0]![1];
+  if (namedExports.length === 1) {
+    return namedExports[0]![1];
   }
 
-  if (namedOperations.length > 1) {
-    const names = namedOperations.map(([name]) => name).join(", ");
+  if (namedExports.length > 1) {
+    const names = namedExports.map(([name]) => name).join(", ");
     throw new Error(
-      `Operation file "${filePath}" exports multiple operations (${names}); export a single operation or use a default export.`,
+      `${label.singular} file "${filePath}" exports multiple ${label.plural} (${names}); export a single ${label.singular.toLowerCase()} or use a default export.`,
     );
   }
 
   throw new Error(
-    `Operation file "${filePath}" must export a command() or query() definition.`,
+    `${label.singular} file "${filePath}" must export ${label.expected}.`,
+  );
+}
+
+function extractOperation(
+  moduleExports: Record<string, unknown>,
+  filePath: string,
+): OperationDefinition {
+  return extractSingleExport(
+    moduleExports,
+    isOperationDefinition,
+    {
+      singular: "Operation",
+      plural: "operations",
+      expected: "a command() or query() definition",
+    },
+    filePath,
+  );
+}
+
+function extractPolicy(
+  moduleExports: Record<string, unknown>,
+  filePath: string,
+): PolicyDefinition {
+  return extractSingleExport(
+    moduleExports,
+    isPolicy,
+    {
+      singular: "Policy",
+      plural: "policies",
+      expected: "a policy() definition",
+    },
+    filePath,
   );
 }
 
@@ -71,6 +112,7 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
 
   const contextEntries = await readdir(rootDir, { withFileTypes: true });
   const collectedOps: Array<readonly [string, OperationDefinition]> = [];
+  const collectedPolicies: Array<readonly [string, PolicyDefinition]> = [];
 
   for (const contextEntry of contextEntries) {
     if (!contextEntry.isDirectory()) {
@@ -78,34 +120,48 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
     }
 
     const opsDir = join(rootDir, contextEntry.name, "operations");
-    if (!(await directoryExists(opsDir))) {
-      continue;
+    if (await directoryExists(opsDir)) {
+      const opEntries = await readdir(opsDir, { withFileTypes: true });
+      for (const opEntry of opEntries) {
+        if (!opEntry.isFile()) {
+          continue;
+        }
+
+        const relativePath = `${contextEntry.name}/operations/${opEntry.name}`;
+        const parsed = ContextLayout.parseOperationPath(relativePath);
+        if (!parsed) {
+          continue;
+        }
+
+        const fullPath = join(opsDir, opEntry.name);
+        const mod = (await import(pathToFileURL(fullPath).href)) as Record<string, unknown>;
+        const operation = extractOperation(mod, fullPath);
+        collectedOps.push([parsed.rpcName, operation]);
+      }
     }
 
-    const opEntries = await readdir(opsDir, { withFileTypes: true });
-    for (const opEntry of opEntries) {
-      if (!opEntry.isFile()) {
-        continue;
-      }
+    const policiesDir = join(rootDir, contextEntry.name, "policies");
+    if (await directoryExists(policiesDir)) {
+      const policyEntries = await readdir(policiesDir, { withFileTypes: true });
+      for (const policyEntry of policyEntries) {
+        if (!policyEntry.isFile() || !POLICY_FILE_PATTERN.test(policyEntry.name)) {
+          continue;
+        }
 
-      const relativePath = `${contextEntry.name}/operations/${opEntry.name}`;
-      const parsed = ContextLayout.parseOperationPath(relativePath);
-      if (!parsed) {
-        continue;
+        const fullPath = join(policiesDir, policyEntry.name);
+        const mod = (await import(pathToFileURL(fullPath).href)) as Record<string, unknown>;
+        const policyDef = extractPolicy(mod, fullPath);
+        collectedPolicies.push([`${contextEntry.name}/policies/${policyEntry.name}`, policyDef]);
       }
-
-      const fullPath = join(opsDir, opEntry.name);
-      const mod = (await import(pathToFileURL(fullPath).href)) as Record<string, unknown>;
-      const operation = extractOperation(mod, fullPath);
-      collectedOps.push([parsed.rpcName, operation]);
     }
   }
 
   collectedOps.sort(([a], [b]) => a.localeCompare(b));
+  collectedPolicies.sort(([a], [b]) => a.localeCompare(b));
 
   return {
     operations: new Map(collectedOps),
     pages: new Map(),
-    policies: [],
+    policies: collectedPolicies.map(([, policyDef]) => policyDef),
   };
 }

@@ -2,6 +2,12 @@ import type { DomainEvent } from "../domain/event";
 import { ok } from "../domain/result";
 import type { ValidationIssue } from "../schema/t";
 import {
+  guardDeny,
+  isGuard,
+  isGuardDeny,
+  type GuardDenyReason,
+} from "./guard";
+import {
   evaluateOperationAccess,
   type Actor,
   type OperationDefinition,
@@ -11,7 +17,8 @@ import {
   invalidInputOutcome,
   mapOperationOutcome,
 } from "./operation-result";
-import { bindPort, type PortAdapter, type PortKind } from "./ports";
+import { bindPort, type Port, type PortAdapter, type PortKind } from "./ports";
+import { bindUnitOfWorkUses, RepositoryConflictError, UnitOfWork } from "./unit-of-work";
 
 export interface RpcCall {
   readonly operationName: string;
@@ -84,14 +91,18 @@ export interface OperationExecutorOptions {
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   readonly auth?: AuthPort;
   readonly transaction?: TransactionPort;
+  readonly eventDispatcher?: EventDispatcherPort;
   readonly onError?: (error: unknown, call: RpcCall) => void;
 }
 
 export class OperationExecutor {
   private readonly operations: ReadonlyMap<string, OperationDefinition>;
+  private readonly adaptersByToken: ReadonlyMap<symbol, unknown>;
   private readonly boundUsesByOperation: ReadonlyMap<string, Record<string, unknown>>;
+  private readonly boundGuardUsesByOperation: ReadonlyMap<string, Record<string, unknown>>;
   private readonly auth?: AuthPort;
   private readonly transaction?: TransactionPort;
+  private readonly eventDispatcher?: EventDispatcherPort;
   private readonly onError?: (error: unknown, call: RpcCall) => void;
 
   constructor(options: OperationExecutorOptions) {
@@ -104,18 +115,32 @@ export class OperationExecutor {
     for (const entry of options.adapters ?? []) {
       adaptersByToken.set(entry.port.token, entry.implementation);
     }
+    this.adaptersByToken = adaptersByToken;
 
     const boundUsesMap = new Map<string, Record<string, unknown>>();
+    const boundGuardUsesMap = new Map<string, Record<string, unknown>>();
     for (const [operationName, operation] of this.operations) {
       boundUsesMap.set(
         operationName,
-        bindOperationUses(operationName, operation, adaptersByToken),
+        bindUsesRecord(`Operation "${operationName}"`, operation.uses, adaptersByToken),
       );
+      if (isGuard(operation.access)) {
+        boundGuardUsesMap.set(
+          operationName,
+          bindUsesRecord(
+            `Guard on operation "${operationName}"`,
+            operation.access.uses,
+            adaptersByToken,
+          ),
+        );
+      }
     }
 
     this.boundUsesByOperation = boundUsesMap;
+    this.boundGuardUsesByOperation = boundGuardUsesMap;
     this.auth = options.auth;
     this.transaction = options.transaction;
+    this.eventDispatcher = options.eventDispatcher;
     this.onError = options.onError;
   }
 
@@ -139,21 +164,80 @@ export class OperationExecutor {
         return invalidInputOutcome(parsedInput.issues);
       }
 
-      const uses = this.boundUsesByOperation.get(call.operationName) ?? {};
+      let subject: unknown = undefined;
+      if (isGuard(operation.access)) {
+        const parsedGuardInput = operation.access.input.parse(parsedInput.value);
+        if (!parsedGuardInput.ok) {
+          return invalidInputOutcome(parsedGuardInput.issues);
+        }
+        const guardUses = this.boundGuardUsesByOperation.get(call.operationName) ?? {};
+        const guardResult = await operation.access.check({
+          actor: actor as Actor,
+          input: parsedGuardInput.value,
+          uses: guardUses,
+          deny: guardDeny,
+        });
+        if (isGuardDeny(guardResult)) {
+          return mapGuardDenyOutcome(guardResult.reason);
+        }
+        subject = guardResult;
+      }
+
       const fail = createOperationFailFn(operation.errors);
-      const runContext = {
+
+      if (operation.kind === "command") {
+        let uow: UnitOfWork | undefined;
+        try {
+          const runWithUow = async (tx: unknown): Promise<unknown> => {
+            uow = new UnitOfWork(tx);
+            const prebound = this.boundUsesByOperation.get(call.operationName) ?? {};
+            const uses = bindUnitOfWorkUses(
+              operation.uses,
+              prebound,
+              this.adaptersByToken,
+              uow,
+            );
+            return await operation.run({
+              input: parsedInput.value,
+              actor,
+              subject,
+              uses,
+              ok,
+              fail,
+            });
+          };
+
+          const result = this.transaction
+            ? await this.transaction.run(runWithUow)
+            : await runWithUow(undefined);
+
+          const outcome = mapOperationOutcome(operation, result);
+          if (outcome.body.ok && this.eventDispatcher && uow && uow.events.length > 0) {
+            try {
+              await this.eventDispatcher.dispatch(uow.events);
+            } catch (dispatchError) {
+              this.onError?.(dispatchError, call);
+            }
+          }
+          return outcome;
+        } catch (error) {
+          uow?.rollback();
+          if (error instanceof RepositoryConflictError) {
+            return { status: 409, body: { ok: false, error: "conflict" } };
+          }
+          throw error;
+        }
+      }
+
+      const uses = this.boundUsesByOperation.get(call.operationName) ?? {};
+      const result = await operation.run({
         input: parsedInput.value,
         actor,
-        subject: undefined,
+        subject,
         uses,
         ok,
         fail,
-      };
-
-      const result =
-        operation.kind === "command" && this.transaction
-          ? await this.transaction.run(async () => operation.run(runContext))
-          : await operation.run(runContext);
+      });
 
       return mapOperationOutcome(operation, result);
     } catch (error) {
@@ -163,16 +247,26 @@ export class OperationExecutor {
   }
 }
 
-function bindOperationUses(
-  operationName: string,
-  operation: OperationDefinition,
+function mapGuardDenyOutcome(reason: GuardDenyReason): RpcErrorOutcome {
+  if (reason === "notFound") {
+    return { status: 404, body: { ok: false, error: "notFound" } };
+  }
+  if (reason === "unauthenticated") {
+    return { status: 401, body: { ok: false, error: "unauthenticated" } };
+  }
+  return { status: 403, body: { ok: false, error: "forbidden" } };
+}
+
+function bindUsesRecord(
+  ownerLabel: string,
+  usesRecord: Readonly<Record<string, Port<unknown, PortKind>>>,
   adaptersByToken: ReadonlyMap<symbol, unknown>,
 ): Record<string, unknown> {
   const uses: Record<string, unknown> = {};
-  for (const [key, portDef] of Object.entries(operation.uses)) {
+  for (const [key, portDef] of Object.entries(usesRecord)) {
     if (!adaptersByToken.has(portDef.token)) {
       throw new Error(
-        `Operation "${operationName}" requires an adapter for port "${portDef.name}" (uses.${key}).`,
+        `${ownerLabel} requires an adapter for port "${portDef.name}" (uses.${key}).`,
       );
     }
     const impl = adaptersByToken.get(portDef.token);

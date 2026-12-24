@@ -1,7 +1,8 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ok } from "../domain/result";
 import { t } from "../schema/t";
-import { command, evaluateOperationAccess, query, type GuardLike } from "./operation";
+import { guard } from "./guard";
+import { command, evaluateOperationAccess, query } from "./operation";
 import { port, readPort } from "./ports";
 import { defineRoles } from "./roles";
 
@@ -242,15 +243,31 @@ describe("command and query operations", () => {
       expect(evaluateOperationAccess(access, actor)).toEqual(expected);
     });
 
-    it("throws explicitly when encountering GuardLike access", () => {
-      const guardAccess: GuardLike = {
-        kind: "guard",
-        input: t.object({ id: t.string() }),
-      };
+    const customerGuard = guard({
+      roles: roles.any("customer"),
+      input: t.object({ id: t.string() }),
+      uses: {},
+      check: ({ input }) => input,
+    });
 
-      expect(() =>
-        evaluateOperationAccess(guardAccess, { id: "cust_1", role: "customer" }),
-      ).toThrow(/guard/i);
+    it.each([
+      {
+        label: "denies guard access with unauthenticated when actor is null",
+        actor: null,
+        expected: { allowed: false, reason: "unauthenticated" },
+      },
+      {
+        label: "denies guard access with forbidden when actor role does not match",
+        actor: { id: "staff_1", role: "staff" },
+        expected: { allowed: false, reason: "forbidden" },
+      },
+      {
+        label: "allows guard access when actor role matches",
+        actor: { id: "cust_1", role: "customer" },
+        expected: { allowed: true },
+      },
+    ])("$label", ({ actor, expected }) => {
+      expect(evaluateOperationAccess(customerGuard, actor)).toEqual(expected);
     });
   });
 });

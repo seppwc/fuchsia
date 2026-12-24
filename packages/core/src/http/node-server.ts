@@ -4,10 +4,13 @@ import type { OperationDefinition } from "../application/operation";
 import {
   OperationExecutor,
   type AuthPort,
+  type EventDispatcherPort,
   type RpcCall,
   type TransactionPort,
 } from "../application/operation-executor";
 import { invalidInputOutcome } from "../application/operation-result";
+import type { PolicyDefinition } from "../application/policy";
+import { PolicyDispatcher } from "../application/policy-dispatcher";
 import type { PortAdapter, PortKind } from "../application/ports";
 import { buildSchemaDocument } from "../application/schema-document";
 import { loadContexts, type LoadedContexts } from "../node/context-loader";
@@ -20,9 +23,11 @@ export type ContextsInput =
 
 export interface ServeOptions {
   readonly contexts: ContextsInput;
+  readonly policies?: readonly PolicyDefinition[];
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   readonly authenticate?: AuthPort | AuthPort["resolveActor"];
   readonly transaction?: TransactionPort;
+  readonly eventDispatcher?: EventDispatcherPort;
   readonly port?: number;
   readonly hostname?: string;
   readonly maxBodyBytes?: number;
@@ -57,20 +62,36 @@ function isLoadedContexts(value: ContextsInput): value is LoadedContexts {
   );
 }
 
-async function resolveOperations(
+async function resolveContexts(
   contexts: ContextsInput,
-): Promise<ReadonlyMap<string, OperationDefinition>> {
+  explicitPolicies?: readonly PolicyDefinition[],
+): Promise<{
+  operations: ReadonlyMap<string, OperationDefinition>;
+  policies: readonly PolicyDefinition[];
+}> {
   if (typeof contexts === "string") {
     const loaded = await loadContexts(contexts);
-    return loaded.operations;
+    return {
+      operations: loaded.operations,
+      policies: explicitPolicies ?? loaded.policies,
+    };
   }
   if (isLoadedContexts(contexts)) {
-    return contexts.operations;
+    return {
+      operations: contexts.operations,
+      policies: explicitPolicies ?? contexts.policies,
+    };
   }
   if (contexts instanceof Map) {
-    return contexts;
+    return {
+      operations: contexts,
+      policies: explicitPolicies ?? [],
+    };
   }
-  return new Map(Object.entries(contexts));
+  return {
+    operations: new Map(Object.entries(contexts)),
+    policies: explicitPolicies ?? [],
+  };
 }
 
 function resolveAuthPort(
@@ -134,15 +155,31 @@ function readRequestBody(req: IncomingMessage, maxBodyBytes: number): Promise<st
 }
 
 export async function serve(options: ServeOptions): Promise<FuchsiaServer> {
-  const operations = await resolveOperations(options.contexts);
+  const { operations, policies } = await resolveContexts(options.contexts, options.policies);
   const auth = resolveAuthPort(options.authenticate);
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  const eventDispatcher =
+    options.eventDispatcher ??
+    (policies.length > 0
+      ? new PolicyDispatcher({
+          policies,
+          adapters: options.adapters,
+          transaction: options.transaction,
+          onError: (error, domainEvent) => {
+            options.onError?.(error, {
+              operationName: `policy:${domainEvent.type}`,
+              input: domainEvent,
+            });
+          },
+        })
+      : undefined);
 
   const executor = new OperationExecutor({
     operations,
     adapters: options.adapters,
     auth,
     transaction: options.transaction,
+    eventDispatcher,
     onError: options.onError,
   });
 

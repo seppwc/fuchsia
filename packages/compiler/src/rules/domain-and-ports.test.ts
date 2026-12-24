@@ -1,0 +1,424 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { checkProject } from "../index";
+
+const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
+
+describe("domain-and-ports rules", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects fs, http, Date.now, and Math.random in domain/", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/bad-domain.ts": `
+        import fs from "node:fs";
+        import http from "http";
+        export function impure() {
+          const now = Date.now();
+          const rand = Math.random();
+          return { fs, http, now, rand };
+        }
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const domainIoDiagnostics = diagnostics.filter((d) => d.rule === "no-domain-io");
+    expect(domainIoDiagnostics).toHaveLength(4);
+    expect(domainIoDiagnostics.map((d) => d.message)).toEqual([
+      expect.stringContaining("node:fs"),
+      expect.stringContaining("http"),
+      expect.stringContaining("Date.now"),
+      expect.stringContaining("Math.random"),
+    ]);
+  });
+
+  it("allows pure domain code including deterministic Date(timestamp)", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/order.ts": `
+        import { aggregate, t } from "@fuchsiajs/core";
+        export const Order = aggregate("Order", {
+          state: t.object({ id: t.id(), createdAt: t.date() }),
+          errors: {},
+          actions: {},
+        });
+        export function fromEpoch(ms: number): Date {
+          return new Date(ms);
+        }
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics.filter((d) => d.rule === "no-domain-io")).toEqual([]);
+  });
+
+  it("rejects repository or write port in query/page", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/order.ts": `
+        import { aggregate, t } from "@fuchsiajs/core";
+        export const Order = aggregate("Order", {
+          state: t.object({ id: t.id() }),
+          errors: {},
+          actions: {},
+        });
+      `,
+      "contexts/ordering/ports/order-ports.ts": `
+        import { port, readPort, repository } from "@fuchsiajs/core";
+        import { Order } from "../domain/order";
+        export const orderRepo = repository(Order);
+        export const emailPort = port<{ send(): Promise<void> }>("EmailPort");
+        export const orderViews = readPort<{ byId(id: string): Promise<string | null> }>("OrderViews");
+      `,
+      "contexts/ordering/operations/get-order.op.ts": `
+        import { query, t } from "@fuchsiajs/core";
+        import { emailPort, orderRepo, orderViews } from "../ports/order-ports";
+        export default query({
+          access: "public",
+          input: t.object({ id: t.string() }),
+          output: t.object({ id: t.string() }),
+          errors: {},
+          uses: { orders: orderRepo, email: emailPort, views: orderViews } as never,
+          examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
+          async run({ input, ok }) {
+            return ok({ id: input.id });
+          },
+        });
+      `,
+      "contexts/ordering/pages/orders.page.ts": `
+        import { t } from "@fuchsiajs/core";
+        import { orderRepo, orderViews } from "../ports/order-ports";
+        function page<T>(cfg: T): T { return cfg; }
+        export default page({
+          access: "public",
+          input: t.object({}),
+          uses: { orders: orderRepo, views: orderViews },
+          async load({ ok }: { ok: (d: unknown) => unknown }) {
+            return ok({});
+          },
+          template: "<p>orders</p>",
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const readPortDiagnostics = diagnostics.filter((d) => d.rule === "read-port-only");
+    expect(readPortDiagnostics).toHaveLength(3);
+    expect(readPortDiagnostics.map((d) => d.message)).toEqual([
+      expect.stringContaining("orders"),
+      expect.stringContaining("email"),
+      expect.stringContaining("orders"),
+    ]);
+  });
+
+  it("rejects saving more than one aggregate in a command", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/order.ts": `
+        import { aggregate, t } from "@fuchsiajs/core";
+        export const Order = aggregate("Order", {
+          state: t.object({ id: t.id() }),
+          errors: {},
+          actions: {},
+        });
+        export const Payment = aggregate("Payment", {
+          state: t.object({ id: t.id() }),
+          errors: {},
+          actions: {},
+        });
+      `,
+      "contexts/ordering/ports/order-ports.ts": `
+        import { repository } from "@fuchsiajs/core";
+        import { Order, Payment } from "../domain/order";
+        export const orderRepo = repository(Order);
+        export const paymentRepo = repository(Payment);
+      `,
+      "contexts/ordering/operations/two-saves.op.ts": `
+        import { command, t } from "@fuchsiajs/core";
+        import { Order, Payment } from "../domain/order";
+        import { orderRepo, paymentRepo } from "../ports/order-ports";
+        export default command({
+          access: "public",
+          input: t.object({ id: t.string() }),
+          output: t.object({ id: t.string() }),
+          errors: {},
+          uses: { orders: orderRepo, payments: paymentRepo },
+          examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
+          async run({ input, uses, ok }) {
+            const order = Order.create({ id: input.id });
+            const payment = Payment.create({ id: input.id });
+            await uses.orders.save(order);
+            await uses.payments.save(payment);
+            return ok({ id: input.id });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    const saveDiagnostics = diagnostics.filter((d) => d.rule === "single-save");
+    expect(saveDiagnostics).toHaveLength(1);
+    expect(saveDiagnostics[0]!.message).toContain("at most one aggregate");
+  });
+
+  it("allows saving a single aggregate alongside non-repository write port calls", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/order.ts": `
+        import { aggregate, t } from "@fuchsiajs/core";
+        export const Order = aggregate("Order", {
+          state: t.object({ id: t.id() }),
+          errors: {},
+          actions: {},
+        });
+      `,
+      "contexts/ordering/ports/order-ports.ts": `
+        import { port, repository } from "@fuchsiajs/core";
+        import { Order } from "../domain/order";
+        export const orderRepo = repository(Order);
+        export const auditPort = port<{ save(msg: string): Promise<void> }>("AuditPort");
+      `,
+      "contexts/ordering/operations/one-save.op.ts": `
+        import { command, t } from "@fuchsiajs/core";
+        import { Order } from "../domain/order";
+        import { auditPort, orderRepo } from "../ports/order-ports";
+        export default command({
+          access: "public",
+          input: t.object({ id: t.string() }),
+          output: t.object({ id: t.string() }),
+          errors: {},
+          uses: { orders: orderRepo, audit: auditPort },
+          examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
+          async run({ input, uses, ok }) {
+            const order = Order.create({ id: input.id });
+            await uses.orders.save(order);
+            await uses.audit.save("saved");
+            return ok({ id: input.id });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics.filter((d) => d.rule === "single-save")).toEqual([]);
+  });
+
+  it("rejects actor.role in page load", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/admin.page.ts": `
+        import { t } from "@fuchsiajs/core";
+        function page<T>(cfg: T): T { return cfg; }
+        export default page({
+          access: "public",
+          input: t.object({}),
+          uses: {},
+          async load({ actor, ok }: { actor: { role: string }; ok: (d: unknown) => unknown }) {
+            return ok({ role: actor.role });
+          },
+          template: "<p>{{ role }}</p>",
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const roleDiagnostics = diagnostics.filter(
+      (d) => d.rule === "operation-rules" && d.message.includes("actor.role"),
+    );
+    expect(roleDiagnostics).toHaveLength(1);
+    expect(roleDiagnostics[0]!.message).toContain("load()");
+  });
+
+  it("rejects ctx.actor.role in page load", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/admin.page.ts": `
+        import { t } from "@fuchsiajs/core";
+        function page<T>(cfg: T): T { return cfg; }
+        export default page({
+          access: "public",
+          input: t.object({}),
+          uses: {},
+          async load(ctx: { actor: { role: string }; ok: (d: unknown) => unknown }) {
+            return ctx.ok({ role: ctx.actor.role });
+          },
+          template: "<p>{{ role }}</p>",
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const roleDiagnostics = diagnostics.filter(
+      (d) => d.rule === "operation-rules" && d.message.includes("actor.role"),
+    );
+    expect(roleDiagnostics).toHaveLength(1);
+  });
+
+  it("rejects require(), dynamic import(), fetch, new Date(), crypto.randomUUID(), and process.* in domain/", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/impure-calls.ts": `
+        export async function impure() {
+          const fs = require("node:fs");
+          const path = await import("path");
+          const res = fetch("https://example.com");
+          const now = new Date();
+          const id = crypto.randomUUID();
+          const env = process.env;
+          return { fs, path, res, now, id, env };
+        }
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const domainIoDiagnostics = diagnostics.filter((d) => d.rule === "no-domain-io");
+    expect(domainIoDiagnostics).toHaveLength(6);
+    expect(domainIoDiagnostics.map((d) => d.message)).toEqual([
+      expect.stringContaining("node:fs"),
+      expect.stringContaining("path"),
+      expect.stringContaining("fetch"),
+      expect.stringContaining("new Date()"),
+      expect.stringContaining("crypto.randomUUID"),
+      expect.stringContaining("process.env"),
+    ]);
+  });
+
+  it("rejects repository or write port in guard()", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/order.ts": `
+        import { aggregate, t } from "@fuchsiajs/core";
+        export const Order = aggregate("Order", {
+          state: t.object({ id: t.id() }),
+          errors: {},
+          actions: {},
+        });
+      `,
+      "contexts/ordering/ports/order-ports.ts": `
+        import { port, readPort, repository } from "@fuchsiajs/core";
+        import { Order } from "../domain/order";
+        export const orderRepo = repository(Order);
+        export const emailPort = port<{ send(): Promise<void> }>("EmailPort");
+        export const orderViews = readPort<{ byId(id: string): Promise<string | null> }>("OrderViews");
+      `,
+      "contexts/ordering/operations/guarded.op.ts": `
+        import { guard, query, t } from "@fuchsiajs/core";
+        import { emailPort, orderRepo, orderViews } from "../ports/order-ports";
+        const orderGuard = guard({
+          roles: "public",
+          input: t.object({ id: t.string() }),
+          uses: { orders: orderRepo, email: emailPort, views: orderViews } as never,
+          check: () => ({ id: "1" }),
+        });
+        export default query({
+          access: orderGuard,
+          input: t.object({ id: t.string() }),
+          output: t.object({ id: t.string() }),
+          errors: {},
+          uses: {},
+          examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
+          run: ({ input, ok }) => ok({ id: input.id }),
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const readPortDiagnostics = diagnostics.filter((d) => d.rule === "read-port-only");
+    expect(readPortDiagnostics).toHaveLength(2);
+    expect(readPortDiagnostics.map((d) => d.message)).toEqual([
+      expect.stringContaining("guard() uses.orders"),
+      expect.stringContaining("guard() uses.email"),
+    ]);
+  });
+
+  it("rejects saving more than one aggregate when uses is destructured", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/order.ts": `
+        import { aggregate, t } from "@fuchsiajs/core";
+        export const Order = aggregate("Order", {
+          state: t.object({ id: t.id() }),
+          errors: {},
+          actions: {},
+        });
+        export const Payment = aggregate("Payment", {
+          state: t.object({ id: t.id() }),
+          errors: {},
+          actions: {},
+        });
+      `,
+      "contexts/ordering/ports/order-ports.ts": `
+        import { repository } from "@fuchsiajs/core";
+        import { Order, Payment } from "../domain/order";
+        export const orderRepo = repository(Order);
+        export const paymentRepo = repository(Payment);
+      `,
+      "contexts/ordering/operations/destructured-saves.op.ts": `
+        import { command, t } from "@fuchsiajs/core";
+        import { Order, Payment } from "../domain/order";
+        import { orderRepo, paymentRepo } from "../ports/order-ports";
+        export default command({
+          access: "public",
+          input: t.object({ id: t.string() }),
+          output: t.object({ id: t.string() }),
+          errors: {},
+          uses: { orders: orderRepo, payments: paymentRepo },
+          examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
+          async run({ input, uses, ok }) {
+            const { orders, payments } = uses;
+            const order = Order.create({ id: input.id });
+            const payment = Payment.create({ id: input.id });
+            await orders.save(order);
+            await payments.save(payment);
+            return ok({ id: input.id });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    const saveDiagnostics = diagnostics.filter((d) => d.rule === "single-save");
+    expect(saveDiagnostics).toHaveLength(1);
+    expect(saveDiagnostics[0]!.message).toContain("at most one aggregate");
+  });
+});
+
+function createTempProject(
+  tempDirs: string[],
+  files: Record<string, string>,
+): string {
+  const dir = mkdtempSync(join(tmpdir(), "fuchsia-compiler-domain-ports-"));
+  tempDirs.push(dir);
+
+  const tsconfig = {
+    compilerOptions: {
+      target: "ES2022",
+      module: "ESNext",
+      moduleResolution: "Bundler",
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      paths: {
+        "@fuchsiajs/core": [CORE_ENTRY],
+      },
+    },
+    include: ["contexts/**/*.ts"],
+  };
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig, null, 2), "utf8");
+
+  for (const [relativePath, content] of Object.entries(files)) {
+    const fullPath = join(dir, relativePath);
+    mkdirSync(join(fullPath, ".."), { recursive: true });
+    writeFileSync(fullPath, content, "utf8");
+  }
+
+  return dir;
+}

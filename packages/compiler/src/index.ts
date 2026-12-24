@@ -10,6 +10,7 @@ export {
   checkProject,
   contextBoundaryRule,
   DEFAULT_CHECK_RULES,
+  domainAndPortsRule,
   operationRulesRule,
   thinRunRule,
   type CheckProjectOptions,

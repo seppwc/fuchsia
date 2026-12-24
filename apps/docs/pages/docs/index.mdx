@@ -1,8 +1,39 @@
 ---
 title: FuchsiaJS
-description: FuchsiaJS — A Node.js backend framework.
+description: FuchsiaJS is a TypeScript Node.js backend framework built for AI to write and for humans to trust.
 ---
 
 import { Logo } from "../../components/logo";
+import { HeroEditor } from "../../components/hero-editor";
 
-<Logo />
+<div style={{ display: "flex", justifyContent: "center", padding: "3.5rem 0 2.5rem" }}>
+  <Logo style={{ width: "100%", maxWidth: "520px", height: "auto" }} />
+</div>
+
+<div style={{ textAlign: "center" }}>
+  FuchsiaJS is a TypeScript Node.js backend framework built for AI to write and for humans to trust.
+</div>
+
+> **Status:** All APIs, compiler rules, and CLI commands documented here are currently **unreleased** on `main` (current package version: `0.0.1`). Requires Node.js `>=22.6`.
+
+<HeroEditor />
+
+## Why FuchsiaJS Exists
+
+**Verbosity is cheap and ambiguity is expensive.** AI coding agents write explicit code reliably, but implicit magic, hidden middleware, and multiple ways to do one task cause bugs. FuchsiaJS structures every bounded context around explicit, uniform primitives so models and engineers always know where domain rules, access control, I/O, and tests live.
+
+## What Makes FuchsiaJS Different
+
+- **One way to do each thing:** FuchsiaJS replaces ad-hoc controllers, services, and ambient context with `value()`, `event()`, `aggregate()`, `guard()`, `command()`, `query()`, `repository()`, and `policy()`.
+- **Compile-time guardrails:** `@fuchsiajs/compiler` enforces bounded-context isolation, pure domain modules (`no-domain-io`), `readPort`-only queries, single-aggregate saves, and thin `run()` blocks before runtime.
+- **Self-healing diagnostics:** Every compiler diagnostic returns the file, line, column, `rule`, `message`, and a concrete `fix` string so coding agents recover in one pass.
+- **Co-located verification:** Every `command()` and `query()` declares `examples` that `runExamples` and `fuchsia check` execute in-memory without HTTP or a database.
+
+## Explore the Documentation
+
+- [Why FuchsiaJS (`/docs/why-fuchsia`)](/docs/why-fuchsia) — How FuchsiaJS prevents common AI and human backend bugs.
+- [Getting Started (`/docs/getting-started`)](/docs/getting-started) — Install FuchsiaJS, scaffold a context, and run `fuchsia check` and `fuchsia dev`.
+- [Core (`/docs/core`)](/docs/core) — Schemas (`t`), domain primitives, operations, guards, ports, repositories, and policies.
+- [Testing (`/docs/testing`)](/docs/testing) — Co-located `examples` and in-memory execution with `runExamples`.
+- [Compiler (`/docs/compiler`)](/docs/compiler) — Static `checkProject` rules and structured diagnostics.
+- [CLI (`/docs/cli`)](/docs/cli) — Terminal and CI workflows with `fuchsia new`, `fuchsia dev`, and `fuchsia check`.

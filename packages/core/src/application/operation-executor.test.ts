@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { err } from "../domain/result";
 import { t } from "../schema/t";
-import { command, query, type GuardLike } from "./operation";
+import { command, query, type OperationAccess } from "./operation";
 import { OperationExecutor } from "./operation-executor";
 import { adapter, readPort } from "./ports";
 import { defineRoles } from "./roles";
@@ -373,44 +373,31 @@ describe("OperationExecutor", () => {
     expect(recorded).toEqual([{ error: boom, operationName: "test.throwing" }]);
   });
 
-  it("fails explicitly on GuardLike access rather than bypassing it", async () => {
-    const guardAccess: GuardLike = {
+  it("rejects malformed guard access without check function at operation construction", () => {
+    const malformedGuard = {
       kind: "guard",
+      roles: roles.any("customer"),
       input: t.object({ id: t.string() }),
-    };
-    const guardedOp = query({
-      access: guardAccess,
-      input: t.object({ id: t.string() }),
-      output: t.object({ ok: t.boolean() }),
-      errors: {},
       uses: {},
-      run: ({ ok }) => ok({ ok: true }),
-      examples: [
-        {
-          name: "guarded",
-          input: { id: "1" },
-          actor: { id: "u1", role: "customer" },
-          expect: { output: { ok: true } },
-        },
-      ],
-    });
+    };
 
-    const recorded: unknown[] = [];
-    const executor = new OperationExecutor({
-      operations: { "test.guarded": guardedOp },
-      onError(error) {
-        recorded.push(error);
-      },
-    });
-
-    const outcome = await executor.execute({
-      operationName: "test.guarded",
-      input: { id: "1" },
-      actor: { id: "u1", role: "customer" },
-    });
-
-    expect(outcome).toEqual({ status: 500, body: { ok: false, error: "internal" } });
-    expect(recorded).toHaveLength(1);
-    expect((recorded[0] as Error).message).toMatch(/guard/i);
+    expect(() =>
+      query({
+        access: malformedGuard as unknown as OperationAccess,
+        input: t.object({ id: t.string() }),
+        output: t.object({ ok: t.boolean() }),
+        errors: {},
+        uses: {},
+        run: ({ ok }) => ok({ ok: true }),
+        examples: [
+          {
+            name: "guarded",
+            input: { id: "1" },
+            actor: { id: "u1", role: "customer" },
+            expect: { output: { ok: true } },
+          },
+        ],
+      }),
+    ).toThrow(/guard/i);
   });
 });

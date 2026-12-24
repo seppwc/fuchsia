@@ -1,0 +1,69 @@
+# Operations & HTTP Server
+
+Operations are the entry points of a bounded context. Every operation declares its access control, input/output schemas, typed errors, required ports, `run` handler, and co-located `examples`.
+
+## Commands and Queries
+
+- `command(config)` — State-changing operation wrapped in a `TransactionPort` and `UnitOfWork`. Can use `repository()` and write `port()`s.
+- `query(config)` — Read-only operation. Restricted to `readPort()`s (enforced at type level and by `@fuchsiajs/compiler`).
+
+```ts
+import { command, t } from "@fuchsiajs/core";
+
+export const createDraftOrder = command({
+  access: "public",
+  input: t.object({ customerId: t.id("customer") }),
+  output: t.object({ orderId: t.id("order") }),
+  errors: ["limit_reached"] as const,
+  uses: {},
+  run: async ({ input }) => ({
+    orderId: `ord_${input.customerId}`,
+  }),
+  examples: [
+    {
+      name: "creates a draft order",
+      actor: null,
+      input: { customerId: "cus_1" },
+      expect: { ok: true, output: { orderId: "ord_cus_1" } },
+    },
+  ],
+});
+```
+
+Inside `run()`, call `fail(errorCode)` to return a typed domain failure (`422`), or throw/return a repository conflict (`409`).
+
+## Executing Operations (`serve` and `OperationExecutor`)
+
+`serve(options)` starts a `node:http` RPC server exposing `POST /rpc/<context>/<operation>`.
+
+```ts
+import { loadContexts, serve } from "@fuchsiajs/core";
+
+const contexts = await loadContexts("./src/contexts");
+
+const server = await serve({
+  contexts,
+  port: 3000,
+  auth: {
+    resolveActor: async (request) => {
+      // Return Actor or null
+      return null;
+    },
+  },
+  transaction: myTransactionPort,
+  adapters: [ordersAdapter],
+});
+```
+
+`OperationExecutor` maps outcomes to HTTP status codes:
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Success (`{ ok: true, output }`) |
+| `400` | Input validation error |
+| `401` | Unauthenticated (`actor === null` on protected operation or `deny.unauthenticated()`) |
+| `403` | Forbidden (role mismatch or `deny.forbidden()`) |
+| `404` | Unknown operation or `deny.notFound()` |
+| `409` | Optimistic concurrency conflict from `repository.save()` |
+| `422` | Typed business error returned via `fail(...)` |
+| `500` | Unexpected internal error |

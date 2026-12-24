@@ -3,10 +3,11 @@ import { useRouter } from "next/router";
 import { DocsThemeConfig, useConfig } from "nextra-theme-docs";
 import { Logo } from "./components/logo";
 
-const DEFAULT_DESCRIPTION = "FuchsiaJS — A Node.js backend framework.";
+const DEFAULT_DESCRIPTION =
+  "FuchsiaJS is a TypeScript Node.js backend framework built for AI to write.";
 
 const config: DocsThemeConfig = {
-  logo: <Logo />,
+  logo: <Logo className="fuchsia-nav-logo" />,
   logoLink: "/docs",
   project: {
     link: "https://github.com/seppwc/fuchsia",

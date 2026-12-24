@@ -1,0 +1,13 @@
+# Core (`@fuchsiajs/core`)
+
+`@fuchsiajs/core` provides the schema DSL, pure domain primitives, capability-typed ports, operation pipeline, `node:http` RPC server, and in-memory example runner.
+
+> **Note:** All APIs below are currently **unreleased** on `main` (current package version: `0.0.1`).
+
+## Modules
+
+- [Schema (`t`)](/docs/core/schema) — Runtime-validated schemas, `.refine()`, `Infer<S>`, and `TypeIr` serialization.
+- [Domain](/docs/core/domain) — Immutable `value()`, `event()`, `aggregate()`, and `Result`.
+- [Operations](/docs/core/operations) — `command()`, `query()`, `OperationExecutor`, and `serve()`.
+- [Guards & Ports](/docs/core/guards-and-ports) — `defineRoles()`, `guard()`, `port()`, `readPort()`, `repository()`, `UnitOfWork`, and `adapter()`.
+- [Policies](/docs/core/policies) — `policy()` and best-effort post-commit `PolicyDispatcher`.

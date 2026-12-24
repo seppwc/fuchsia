@@ -1,0 +1,32 @@
+# Policies (`policy`, `PolicyDispatcher`)
+
+Policies react to committed domain events asynchronously after a command transaction commits.
+
+## Defining a Policy
+
+Use `policy({ on, uses, run })` in `src/contexts/<ctx>/policies/*.policy.ts`. A policy can subscribe to an event from its own context or another context's `events.ts`.
+
+```ts
+import { policy, port } from "@fuchsiajs/core";
+import { OrderPlaced } from "../../ordering/events";
+
+const EmailPort = port("EmailPort").methods<{
+  sendReceipt(orderId: string): Promise<void>;
+}>();
+
+export const sendReceiptOnOrderPlaced = policy({
+  on: OrderPlaced,
+  uses: { email: EmailPort },
+  run: async ({ event, uses }) => {
+    await uses.email.sendReceipt(event.payload.orderId);
+  },
+});
+```
+
+## Post-Commit Dispatch and Error Isolation
+
+- `loadContexts()` discovers `*.policy.ts` files automatically, and `serve()` registers them with `PolicyDispatcher`.
+- Events dispatch **only after** `TransactionPort` commits and the command succeeds (`ok: true`).
+- If a transaction rolls back or returns `fail()`, no events are dispatched.
+- Each policy runs in isolation: an error inside one policy is passed to `onError` and does not fail the HTTP response or block other policies.
+- If a policy uses a `repository()`, `PolicyDispatcher` wraps its execution in a `UnitOfWork` (and `TransactionPort` when configured).

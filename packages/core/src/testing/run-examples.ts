@@ -1,8 +1,9 @@
-import type {
-  Actor,
-  ExampleExpect,
-  OperationDefinition,
-  OperationExample,
+import { isGuard } from "../application/guard";
+import {
+  type Actor,
+  type ExampleExpect,
+  type OperationDefinition,
+  type OperationExample,
 } from "../application/operation";
 import { OperationExecutor, type RpcOutcome } from "../application/operation-executor";
 import type { Port, PortAdapter, PortKind } from "../application/ports";
@@ -136,27 +137,37 @@ function buildExampleAdapters(
   operation: OperationDefinition,
   example: AnyExample,
 ): PortAdapter<unknown, PortKind>[] {
-  const adapters: PortAdapter<unknown, PortKind>[] = [];
+  const adaptersByToken = new Map<symbol, PortAdapter<unknown, PortKind>>();
   const given = example.given as
     | Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>
     | undefined;
 
-  for (const [useName, portDef] of Object.entries(operation.uses)) {
-    const stub = given?.[useName];
-    adapters.push({
-      kind: "adapter",
-      port: portDef,
-      implementation: buildFakeImplementation(
-        operationName,
-        example.name,
-        useName,
-        portDef,
-        stub,
-      ),
-    });
+  const registerUses = (uses: Readonly<Record<string, Port<unknown, PortKind>>>) => {
+    for (const [useName, portDef] of Object.entries(uses)) {
+      if (adaptersByToken.has(portDef.token)) {
+        continue;
+      }
+      const stub = given?.[useName];
+      adaptersByToken.set(portDef.token, {
+        kind: "adapter",
+        port: portDef,
+        implementation: buildFakeImplementation(
+          operationName,
+          example.name,
+          useName,
+          portDef,
+          stub,
+        ),
+      });
+    }
+  };
+
+  registerUses(operation.uses);
+  if (isGuard(operation.access)) {
+    registerUses(operation.access.uses);
   }
 
-  return adapters;
+  return Array.from(adaptersByToken.values());
 }
 
 function assertOutcomeMatchesExpectation(

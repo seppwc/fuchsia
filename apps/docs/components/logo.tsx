@@ -1,8 +1,16 @@
-export function Logo() {
+import React from "react";
+
+interface LogoProps {
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export function Logo({ className, style }: LogoProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      style={{ minWidth: "160px", height: "40px" }}
+      className={className}
+      style={{ minWidth: "160px", height: "40px", ...style }}
       viewBox="6 -4 664 182"
       role="img"
       aria-labelledby="fuchsia-logo-title fuchsia-logo-desc"

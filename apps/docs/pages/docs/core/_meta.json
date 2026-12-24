@@ -1,0 +1,8 @@
+{
+  "index": "Overview",
+  "schema": "Schema (t)",
+  "domain": "Domain",
+  "operations": "Operations",
+  "guards-and-ports": "Guards & Ports",
+  "policies": "Policies"
+}

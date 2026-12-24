@@ -1,0 +1,47 @@
+# CLI (`@fuchsiajs/cli`)
+
+`@fuchsiajs/cli` provides the `fuchsia` command-line tool for scaffolding contexts and operations, running the hot-reloading dev server, and executing compiler checks plus co-located examples.
+
+> **Note:** The commands below are currently **unreleased** on `main` (current package version: `0.0.1`). Requires **Node.js `>=22.6`**.
+
+## Install
+
+```bash
+pnpm add -D @fuchsiajs/cli
+# or
+npm install -g @fuchsiajs/cli
+```
+
+## Commands
+
+### `fuchsia new`
+
+Scaffold bounded contexts and operations with the standard folder conventions:
+
+```bash
+fuchsia new context <name>
+fuchsia new command <context>/<name>
+fuchsia new query <context>/<name>
+```
+
+- `fuchsia new context <name>` creates `src/contexts/<name>/` with `domain/`, `ports/`, `guards/`, `operations/`, `policies/`, `adapters/`, and `events.ts`.
+- `fuchsia new command <context>/<name>` creates `src/contexts/<context>/operations/<name>.command.ts`.
+- `fuchsia new query <context>/<name>` creates `src/contexts/<context>/operations/<name>.query.ts`.
+
+### `fuchsia dev`
+
+Start the development server using Node's native TypeScript type-stripping and reload automatically on source changes:
+
+```bash
+fuchsia dev --port 3000
+```
+
+### `fuchsia check`
+
+Run `@fuchsiajs/compiler` diagnostics (`checkProject`) and execute all co-located operation `examples` (`runExamples`):
+
+```bash
+fuchsia check
+```
+
+If any compiler rule fails or any example fails, `fuchsia check` prints the diagnostics or failures and exits with a non-zero status code.

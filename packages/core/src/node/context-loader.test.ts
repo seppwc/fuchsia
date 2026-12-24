@@ -99,6 +99,37 @@ export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
     await expect(loadContexts(root)).rejects.toThrow(/must export a command\(\) or query\(\)/);
   });
 
+  it("loads default-exported and named policies from context policies directories", async () => {
+    const root = await createTempDir();
+    const policiesDir = join(root, "inventory", "policies");
+    await mkdir(policiesDir, { recursive: true });
+    await writeFile(
+      join(policiesDir, "reserve-stock.policy.mjs"),
+      `export default {
+  kind: "policy",
+  on: { name: "OrderPlaced", create: (p) => ({ type: "OrderPlaced", payload: p }), parse: (v) => ({ ok: true, value: v }) },
+  uses: {},
+  run: () => {},
+};`,
+      "utf8",
+    );
+    await writeFile(
+      join(policiesDir, "notify-warehouse.policy.mjs"),
+      `export const notifyWarehouse = {
+  kind: "policy",
+  on: { name: "OrderPlaced", create: (p) => ({ type: "OrderPlaced", payload: p }), parse: (v) => ({ ok: true, value: v }) },
+  uses: {},
+  run: () => {},
+};`,
+      "utf8",
+    );
+
+    const loaded = await loadContexts(root);
+
+    expect(loaded.policies).toHaveLength(2);
+    expect(loaded.policies.map((p) => p.on.name)).toEqual(["OrderPlaced", "OrderPlaced"]);
+  });
+
   async function createTempDir(): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), "fuchsia-ctx-"));
     tempDirs.push(dir);

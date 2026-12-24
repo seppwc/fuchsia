@@ -1,0 +1,52 @@
+# Co-located Examples (`runExamples`)
+
+Every `command()` and `query()` requires a non-empty `examples` array (enforced by `@fuchsiajs/compiler`). `runExamples(operations)` executes every example in-memory through `OperationExecutor` without HTTP or a database.
+
+## Example Shape
+
+Each example specifies:
+
+- `name` — Clear specification title.
+- `actor` — `Actor` (`{ id, role }`) or `null` for unauthenticated calls.
+- `input` — Input payload matching the operation's `input` schema.
+- `given` — Optional port stubs (static values or functions) for `uses` and `guard.uses`.
+- `expect` — Expected outcome:
+  - `{ ok: true, output }`
+  - `{ ok: false, error }` for typed `fail()` errors (`422`) or built-in errors (`"unauthenticated"`, `"forbidden"`, `"notFound"`, `"conflict"`, `"validation"`).
+
+```ts
+import { command, runExamples, t } from "@fuchsiajs/core";
+
+export const cancelOrder = command({
+  access: "public",
+  input: t.object({ orderId: t.id("order") }),
+  output: t.object({ cancelled: t.boolean() }),
+  errors: ["not_cancellable"] as const,
+  uses: {},
+  run: async ({ input, fail }) => {
+    if (input.orderId === "ord_shipped") {
+      return fail("not_cancellable");
+    }
+    return { cancelled: true };
+  },
+  examples: [
+    {
+      name: "cancels a draft order",
+      actor: null,
+      input: { orderId: "ord_1" },
+      expect: { ok: true, output: { cancelled: true } },
+    },
+    {
+      name: "rejects a shipped order",
+      actor: null,
+      input: { orderId: "ord_shipped" },
+      expect: { ok: false, error: "not_cancellable" },
+    },
+  ],
+});
+
+const summary = await runExamples([cancelOrder]);
+// { ok: true, total: 2, passed: 2, failed: 0, failures: [] }
+```
+
+When you run `fuchsia check`, the CLI automatically loads all contexts and runs `runExamples()` on every discovered operation.

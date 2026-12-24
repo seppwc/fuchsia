@@ -1,0 +1,95 @@
+# Getting Started
+
+This guide sets up a FuchsiaJS backend project with `@fuchsiajs/core`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli`.
+
+> **Note:** The packages below are currently **unreleased** on `main` (version `0.0.1`). FuchsiaJS requires **Node.js `>=22.6`**.
+
+## Install Packages
+
+Install the core runtime, compiler, and CLI in your project.
+
+```bash
+pnpm add @fuchsiajs/core
+pnpm add -D @fuchsiajs/cli @fuchsiajs/compiler typescript
+```
+
+## Scaffold a Context and Command
+
+Use `fuchsia new` to create a bounded context and your first command operation.
+
+```bash
+pnpm exec fuchsia new context ordering
+pnpm exec fuchsia new command ordering/placeOrder
+```
+
+This creates the standard context layout under `src/contexts/ordering/`:
+
+```text
+src/contexts/ordering/
+  domain/
+  ports/
+  guards/
+  operations/
+    placeOrder.command.ts
+  policies/
+  adapters/
+  events.ts
+```
+
+## Define a Value, Aggregate, and Command
+
+Define pure domain logic in `domain/`, ports in `ports/`, and operations in `operations/`.
+
+```ts
+import { aggregate, command, defineRoles, event, t } from "@fuchsiajs/core";
+
+const roles = defineRoles("customer");
+
+const OrderPlaced = event("OrderPlaced", {
+  orderId: t.id("order"),
+});
+
+const Order = aggregate("Order", {
+  schema: t.object({
+    id: t.id("order"),
+    status: t.enum(["draft", "placed"]),
+  }),
+  actions: {
+    place(order) {
+      if (order.state.status === "placed") {
+        return Order.fail("already_placed");
+      }
+      return Order.emit(
+        { ...order, state: { ...order.state, status: "placed" } },
+        OrderPlaced({ orderId: order.state.id }),
+      );
+    },
+  },
+});
+
+export const placeOrder = command({
+  access: roles.any("customer"),
+  input: t.object({ orderId: t.id("order") }),
+  output: t.object({ status: t.string() }),
+  errors: ["already_placed"] as const,
+  uses: {},
+  run: async ({ input }) => ({ status: `placed:${input.orderId}` }),
+  examples: [
+    {
+      name: "returns placed status",
+      actor: { id: "cus_1", role: "customer" },
+      input: { orderId: "ord_1" },
+      expect: { ok: true, output: { status: "placed:ord_1" } },
+    },
+  ],
+});
+```
+
+## Run Checks and Start the Dev Server
+
+Validate compiler rules and execute co-located `examples` with `fuchsia check`, or start the hot-reloading Node server with `fuchsia dev`.
+
+```bash
+pnpm exec fuchsia check
+pnpm exec fuchsia dev --port 3000
+```

@@ -15,6 +15,11 @@ export interface ActorLike {
   readonly role: string;
 }
 
+export interface Actor extends ActorLike {
+  readonly id: string;
+  readonly role: string;
+}
+
 export function defineRoles<const R extends readonly string[]>(
   ...roleNames: R
 ): RolesDefinition<R[number]> {

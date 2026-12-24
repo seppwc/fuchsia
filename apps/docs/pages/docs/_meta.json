@@ -1,8 +1,14 @@
 {
   "index": {
-    "title": "FuchsiaJS",
+    "title": "Introduction",
     "theme": {
       "breadcrumb": false
     }
-  }
+  },
+  "why-fuchsia": "Why FuchsiaJS",
+  "getting-started": "Getting Started",
+  "core": "Core",
+  "testing": "Testing",
+  "compiler": "Compiler",
+  "cli": "CLI"
 }

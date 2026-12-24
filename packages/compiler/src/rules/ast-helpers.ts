@@ -47,7 +47,7 @@ export function resolveImportTarget(
   return target;
 }
 
-function unwrapExpression(expr: ts.Expression): ts.Expression {
+export function unwrapExpression(expr: ts.Expression): ts.Expression {
   let current = expr;
   while (
     ts.isAsExpression(current) ||
@@ -59,26 +59,33 @@ function unwrapExpression(expr: ts.Expression): ts.Expression {
   return current;
 }
 
-export function findOperationConfigObjects(sourceFile: ts.SourceFile): ts.ObjectLiteralExpression[] {
-  const configs: ts.ObjectLiteralExpression[] = [];
+export function findCallConfigObjects(
+  sourceFile: ts.SourceFile,
+  calleeNames: ReadonlySet<string>,
+): Array<{ kind: string; config: ts.ObjectLiteralExpression }> {
+  const results: Array<{ kind: string; config: ts.ObjectLiteralExpression }> = [];
 
   function visit(node: ts.Node): void {
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      (node.expression.text === "command" || node.expression.text === "query") &&
+      calleeNames.has(node.expression.text) &&
       node.arguments.length >= 1
     ) {
       const unwrapped = unwrapExpression(node.arguments[0]!);
       if (ts.isObjectLiteralExpression(unwrapped)) {
-        configs.push(unwrapped);
+        results.push({ kind: node.expression.text, config: unwrapped });
       }
     }
     ts.forEachChild(node, visit);
   }
 
   visit(sourceFile);
-  return configs;
+  return results;
+}
+
+export function findOperationConfigObjects(sourceFile: ts.SourceFile): ts.ObjectLiteralExpression[] {
+  return findCallConfigObjects(sourceFile, new Set(["command", "query"])).map((r) => r.config);
 }
 
 export function getPropertyByName(
@@ -93,8 +100,11 @@ export function getPropertyByName(
   );
 }
 
-export function getRunFunction(obj: ts.ObjectLiteralExpression): RunFunctionNode | null {
-  const prop = getPropertyByName(obj, "run");
+export function getFunctionProperty(
+  obj: ts.ObjectLiteralExpression,
+  name: string,
+): RunFunctionNode | null {
+  const prop = getPropertyByName(obj, name);
   if (!prop) {
     return null;
   }
@@ -108,4 +118,8 @@ export function getRunFunction(obj: ts.ObjectLiteralExpression): RunFunctionNode
     return prop.initializer;
   }
   return null;
+}
+
+export function getRunFunction(obj: ts.ObjectLiteralExpression): RunFunctionNode | null {
+  return getFunctionProperty(obj, "run");
 }

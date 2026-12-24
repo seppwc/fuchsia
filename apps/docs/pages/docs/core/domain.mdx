@@ -1,0 +1,79 @@
+# Domain Primitives
+
+Domain modules in `src/contexts/<ctx>/domain/` contain pure business rules with zero I/O, network calls, clocks, or randomness.
+
+## Value Objects (`value`)
+
+`value(name, schema, methods?)` creates an immutable, JSON-serializable value object constructor with optional static helpers.
+
+```ts
+import { t, value } from "@fuchsiajs/core";
+
+export const Money = value(
+  "Money",
+  t
+    .object({
+      amountCents: t.int(),
+      currency: t.enum(["USD", "EUR"]),
+    })
+    .refine((v) => v.amountCents >= 0, "Money cannot be negative."),
+  {
+    add(a, b) {
+      if (a.currency !== b.currency) {
+        throw new Error("Currency mismatch.");
+      }
+      return Money({
+        amountCents: a.amountCents + b.amountCents,
+        currency: a.currency,
+      });
+    },
+  },
+);
+```
+
+## Domain Events (`event`)
+
+`event(type, schema)` defines a typed, immutable domain event factory.
+
+```ts
+import { event, t } from "@fuchsiajs/core";
+
+export const OrderPlaced = event("OrderPlaced", {
+  orderId: t.id("order"),
+  totalCents: t.int(),
+});
+```
+
+## Aggregates (`aggregate`)
+
+`aggregate(name, config)` manages immutable aggregate state, optimistic concurrency `version`, and pending domain events. Actions return `Result` via `Aggregate.ok(...)`, `Aggregate.emit(...)`, or `Aggregate.fail(...)`.
+
+```ts
+import { aggregate, event, t } from "@fuchsiajs/core";
+
+const OrderConfirmed = event("OrderConfirmed", {
+  orderId: t.id("order"),
+});
+
+export const Order = aggregate("Order", {
+  schema: t.object({
+    id: t.id("order"),
+    status: t.enum(["draft", "confirmed"]),
+  }),
+  actions: {
+    confirm(order) {
+      if (order.state.status === "confirmed") {
+        return Order.fail("already_confirmed");
+      }
+      return Order.emit(
+        { ...order, state: { ...order.state, status: "confirmed" } },
+        OrderConfirmed({ orderId: order.state.id }),
+      );
+    },
+  },
+});
+```
+
+- `Order.create(state)` initializes a new aggregate at `version: 0`.
+- `Order.rehydrate(state, version)` restores a persisted aggregate.
+- Pending events are drained automatically when `repository.save()` runs inside `UnitOfWork`.

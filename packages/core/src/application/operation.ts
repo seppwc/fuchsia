@@ -1,32 +1,49 @@
 import type { FailFn } from "../domain/aggregate";
 import type { Err, Ok } from "../domain/result";
 import { isSchema, type Infer, type Schema } from "../schema/t";
+import { isGuard, type GuardDefinition, type GuardRoles } from "./guard";
 import { isPort, type InferPortMethods, type Port, type PortKind, type ReadPort } from "./ports";
-import { isRoleSet, matchesAccess, type ActorLike, type PublicAccess, type RoleSet } from "./roles";
+import type { InferBoundPortMethods } from "./repository";
+import { isRoleSet, matchesAccess, type Actor, type PublicAccess, type RoleSet } from "./roles";
 
-export interface Actor extends ActorLike {
-  readonly id: string;
-  readonly role: string;
-}
+export type { Actor };
 
-export interface GuardLike<TInput = Record<string, unknown>, TSubject = unknown> {
-  readonly kind: "guard";
-  readonly input: Schema<TInput>;
-  readonly __subject?: TSubject;
-}
-
-export type OperationAccess<TGuardInput = Record<string, unknown>, TSubject = unknown> =
+export type OperationAccess<
+  TGuardInput = unknown,
+  TSubject = unknown,
+  TGuardUses = Record<string, Port<unknown, PortKind>>,
+  TRoles extends GuardRoles = GuardRoles,
+> =
   | PublicAccess
   | RoleSet<string>
-  | GuardLike<TGuardInput, TSubject>;
+  | GuardDefinition<TRoles, TGuardInput, TSubject, TGuardUses>;
+
+export type GuardInputOf<TAccess> =
+  TAccess extends GuardDefinition<GuardRoles, infer TGuardInput, unknown, Record<string, Port<unknown, PortKind>>>
+    ? TGuardInput
+    : unknown;
+
+export type GuardUsesOf<TAccess> =
+  TAccess extends GuardDefinition<GuardRoles, unknown, unknown, infer TGuardUses>
+    ? TGuardUses
+    : Record<never, never>;
 
 export type SubjectOf<TAccess> =
-  TAccess extends GuardLike<unknown, infer TSubject> ? TSubject : undefined;
+  TAccess extends GuardDefinition<GuardRoles, unknown, infer TSubject, Record<string, Port<unknown, PortKind>>>
+    ? TSubject
+    : undefined;
 
-export type ActorOf<TAccess> = TAccess extends PublicAccess ? Actor | null : Actor;
+export type ActorOf<TAccess> =
+  TAccess extends PublicAccess
+    ? Actor | null
+    : TAccess extends GuardDefinition<infer TRoles, unknown, unknown, Record<string, Port<unknown, PortKind>>>
+      ? TRoles extends PublicAccess
+        ? Actor | null
+        : Actor
+      : Actor;
 
 export type BoundUses<TUses> = {
-  readonly [K in keyof TUses]: InferPortMethods<TUses[K]>;
+  readonly [K in keyof TUses]: InferBoundPortMethods<TUses[K]>;
 };
 
 export type CommandUsesConstraint<TUses> = {
@@ -47,8 +64,10 @@ export type PortStub<TMethods> = {
           : never);
 };
 
-export type ExampleGiven<TUses> = {
-  readonly [K in keyof TUses]?: PortStub<InferPortMethods<TUses[K]>>;
+export type ExampleGiven<TUses, TAccess = OperationAccess> = {
+  readonly [K in keyof TUses | keyof GuardUsesOf<TAccess>]?: PortStub<
+    InferPortMethods<(TUses & GuardUsesOf<TAccess>)[K]>
+  >;
 };
 
 export type BuiltinExampleError =
@@ -73,11 +92,12 @@ export interface OperationExample<
   TOutput,
   TErrors extends Record<string, Schema<unknown>>,
   TUses,
+  TAccess = OperationAccess,
 > {
   readonly name: string;
   readonly input: TInput;
   readonly actor?: Actor | null;
-  readonly given?: ExampleGiven<TUses>;
+  readonly given?: ExampleGiven<TUses, TAccess>;
   readonly expect: ExampleExpect<TOutput, TErrors>;
 }
 
@@ -108,7 +128,7 @@ export interface OperationRunContext<
 
 export interface OperationConfig<
   TAccess extends OperationAccess,
-  TInputSchema extends Schema<unknown>,
+  TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TOutputSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
   TUses,
@@ -134,13 +154,14 @@ export interface OperationConfig<
     Infer<TInputSchema>,
     Infer<TOutputSchema>,
     TErrors,
-    TUses
+    TUses,
+    TAccess
   >[];
 }
 
 export type CommandConfig<
   TAccess extends OperationAccess,
-  TInputSchema extends Schema<unknown>,
+  TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TOutputSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
   TUses extends CommandUsesConstraint<TUses>,
@@ -148,7 +169,7 @@ export type CommandConfig<
 
 export type QueryConfig<
   TAccess extends OperationAccess,
-  TInputSchema extends Schema<unknown>,
+  TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TOutputSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
   TUses extends QueryUsesConstraint<TUses>,
@@ -178,7 +199,7 @@ export interface OperationDef<
       TOutput
     >,
   ): Promise<OperationResult<TOutput, TErrors>> | OperationResult<TOutput, TErrors>;
-  readonly examples: readonly OperationExample<TInput, TOutput, TErrors, TUses>[];
+  readonly examples: readonly OperationExample<TInput, TOutput, TErrors, TUses, TAccess>[];
 }
 
 export type CommandDefinition<
@@ -225,29 +246,21 @@ export function evaluateOperationAccess(
   if (access === "public") {
     return { allowed: true };
   }
-  if (isGuardLike(access)) {
-    throw new Error("Guard access is not supported yet.");
+  const requiredRoles = isGuard(access) ? access.roles : access;
+  if (requiredRoles === "public") {
+    return { allowed: true };
   }
   if (!actor) {
     return { allowed: false, reason: "unauthenticated" };
   }
-  if (!matchesAccess(access, actor)) {
+  if (!matchesAccess(requiredRoles, actor)) {
     return { allowed: false, reason: "forbidden" };
   }
   return { allowed: true };
 }
 
-function isGuardLike(value: unknown): value is GuardLike {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "kind" in value &&
-    (value as { kind: unknown }).kind === "guard"
-  );
-}
-
 function validateAccess(kind: "command" | "query", access: unknown): void {
-  if (access === "public" || isRoleSet(access) || isGuardLike(access)) {
+  if (access === "public" || isRoleSet(access) || isGuard(access)) {
     return;
   }
   throw new Error(`${kind}() requires access to be "public", a RoleSet, or a guard.`);
@@ -315,7 +328,7 @@ function validateOperationMetadata(
 
 export function command<
   TAccess extends OperationAccess,
-  TInputSchema extends Schema<unknown>,
+  TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TOutputSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
   TUses extends CommandUsesConstraint<TUses>,
@@ -338,7 +351,7 @@ export function command<
 
 export function query<
   TAccess extends OperationAccess,
-  TInputSchema extends Schema<unknown>,
+  TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TOutputSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
   TUses extends QueryUsesConstraint<TUses>,
