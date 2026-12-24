@@ -1,0 +1,107 @@
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { loadContexts } from "./context-loader";
+
+const STUB_OPERATION_SOURCE = (kind: "command" | "query") => `{
+  kind: "${kind}",
+  access: "public",
+  input: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },
+  output: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },
+  errors: {},
+  uses: {},
+  run: () => ({ ok: true, value: { id: "ord_1" } }),
+  examples: [],
+}`;
+
+describe("loadContexts", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    while (tempDirs.length > 0) {
+      const dir = tempDirs.pop();
+      if (dir) {
+        await rm(dir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("loads default-exported operations from context directories using ContextLayout naming", async () => {
+    const root = await createTempDir();
+    const opsDir = join(root, "order-management", "operations");
+    await mkdir(opsDir, { recursive: true });
+    await writeFile(
+      join(opsDir, "place-order.op.mjs"),
+      `export default ${STUB_OPERATION_SOURCE("command")};`,
+      "utf8",
+    );
+    await writeFile(join(opsDir, "notes.txt"), "ignore me", "utf8");
+
+    const loaded = await loadContexts(root);
+
+    expect(Array.from(loaded.operations.keys())).toEqual(["orderManagement.placeOrder"]);
+    expect(loaded.operations.get("orderManagement.placeOrder")?.kind).toBe("command");
+  });
+
+  it("loads a single named-exported operation when no default export exists", async () => {
+    const root = await createTempDir();
+    const opsDir = join(root, "billing", "operations");
+    await mkdir(opsDir, { recursive: true });
+    await writeFile(
+      join(opsDir, "get-invoice.op.mjs"),
+      `export const getInvoice = ${STUB_OPERATION_SOURCE("query")};`,
+      "utf8",
+    );
+
+    const loaded = await loadContexts(root);
+
+    expect(Array.from(loaded.operations.keys())).toEqual(["billing.getInvoice"]);
+    expect(loaded.operations.get("billing.getInvoice")?.kind).toBe("query");
+  });
+
+  it("throws when an operation file exports multiple operations without a default export", async () => {
+    const root = await createTempDir();
+    const opsDir = join(root, "billing", "operations");
+    await mkdir(opsDir, { recursive: true });
+    await writeFile(
+      join(opsDir, "ambiguous.op.mjs"),
+      `export const firstOp = ${STUB_OPERATION_SOURCE("command")};
+export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
+      "utf8",
+    );
+
+    await expect(loadContexts(root)).rejects.toThrow(/multiple operations/i);
+  });
+
+  it("skips non-directory entries and context folders without an operations directory", async () => {
+    const root = await createTempDir();
+    await writeFile(join(root, "README.md"), "# contexts", "utf8");
+    await mkdir(join(root, "empty-context", "domain"), { recursive: true });
+
+    const loaded = await loadContexts(root);
+
+    expect(loaded.operations.size).toBe(0);
+  });
+
+  it("throws when contexts directory does not exist", async () => {
+    await expect(loadContexts("/nonexistent-fuchsia-contexts-dir")).rejects.toThrow(
+      /does not exist/,
+    );
+  });
+
+  it("throws when an operation file does not export an operation definition", async () => {
+    const root = await createTempDir();
+    const opsDir = join(root, "billing", "operations");
+    await mkdir(opsDir, { recursive: true });
+    await writeFile(join(opsDir, "charge-card.op.mjs"), `export const notAnOp = 42;`, "utf8");
+
+    await expect(loadContexts(root)).rejects.toThrow(/must export a command\(\) or query\(\)/);
+  });
+
+  async function createTempDir(): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), "fuchsia-ctx-"));
+    tempDirs.push(dir);
+    return dir;
+  }
+});

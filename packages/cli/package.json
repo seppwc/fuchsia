@@ -5,7 +5,10 @@
   "version": "0.0.1",
   "private": false,
   "engines": {
-    "node": ">=20"
+    "node": ">=22.6"
+  },
+  "bin": {
+    "fuchsia": "./dist/bin.mjs"
   },
   "license": "MIT",
   "homepage": "https://github.com/seppwc/fuchsia#readme",
@@ -44,6 +47,10 @@
     "lint": "eslint \"src/**/*.ts*\"",
     "build": "unbuild",
     "dev": "unbuild --stub"
+  },
+  "dependencies": {
+    "@fuchsiajs/compiler": "workspace:*",
+    "@fuchsiajs/core": "workspace:*"
   },
   "devDependencies": {
     "@fuchsiajs/eslint-config": "workspace:*",

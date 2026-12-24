@@ -78,6 +78,17 @@ function createIntSchema(minValue?: number): IntSchema {
   };
 }
 
+export function isSchema(value: unknown): value is Schema<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "parse" in value &&
+    typeof (value as { parse: unknown }).parse === "function" &&
+    "toIr" in value &&
+    typeof (value as { toIr: unknown }).toIr === "function"
+  );
+}
+
 export const t = {
   string(): Schema<string> {
     return {

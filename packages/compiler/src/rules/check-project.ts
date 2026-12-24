@@ -1,0 +1,72 @@
+import ts from "typescript";
+import {
+  createProjectProgram,
+  type CheckRule,
+  type Diagnostic,
+  type RuleContext,
+} from "../program";
+import { contextBoundaryRule } from "./context-boundary";
+import { operationRulesRule } from "./operation-rules";
+import { thinRunRule } from "./thin-run";
+
+export { contextBoundaryRule } from "./context-boundary";
+export { operationRulesRule } from "./operation-rules";
+export { thinRunRule } from "./thin-run";
+
+export interface CheckProjectOptions {
+  readonly rules?: readonly CheckRule[];
+  readonly extraRules?: readonly CheckRule[];
+  readonly typeCheck?: boolean;
+}
+
+export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
+  contextBoundaryRule,
+  thinRunRule,
+  operationRulesRule,
+]);
+
+function collectTypeScriptDiagnostics(ctx: RuleContext): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const projectFileSet = new Set(ctx.sourceFiles.map((sf) => sf.fileName));
+  const tsDiagnostics = ts.getPreEmitDiagnostics(ctx.program);
+
+  for (const diag of tsDiagnostics) {
+    if (!diag.file || !projectFileSet.has(diag.file.fileName)) {
+      continue;
+    }
+    const message = ts.flattenDiagnosticMessageText(diag.messageText, "\n");
+    const pos =
+      diag.start !== undefined
+        ? diag.file.getLineAndCharacterOfPosition(diag.start)
+        : undefined;
+    diagnostics.push({
+      file: diag.file.fileName,
+      line: pos ? pos.line + 1 : undefined,
+      column: pos ? pos.character + 1 : undefined,
+      rule: "typescript",
+      message,
+      fix: "Fix the TypeScript type or syntax error reported by the compiler.",
+    });
+  }
+
+  return diagnostics;
+}
+
+export function checkProject(
+  projectRoot: string,
+  options: CheckProjectOptions = {},
+): Diagnostic[] {
+  const ctx = createProjectProgram(projectRoot);
+  const rules = [...(options.rules ?? DEFAULT_CHECK_RULES), ...(options.extraRules ?? [])];
+  const diagnostics: Diagnostic[] = [];
+
+  if (options.typeCheck !== false) {
+    diagnostics.push(...collectTypeScriptDiagnostics(ctx));
+  }
+
+  for (const rule of rules) {
+    diagnostics.push(...rule(ctx));
+  }
+
+  return diagnostics;
+}

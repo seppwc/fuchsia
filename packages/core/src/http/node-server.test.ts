@@ -1,0 +1,333 @@
+import { EventEmitter } from "node:events";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  adapter,
+  command,
+  defineRoles,
+  port,
+  query,
+  readPort,
+  serve,
+  t,
+  type FuchsiaServer,
+  type RpcCall,
+} from "../index";
+
+const roles = defineRoles("customer", "staff");
+
+const OrderRepo = port("OrderRepo", {
+  save: (_order: { id: string }): Promise<void> => Promise.resolve(),
+});
+
+const StockPort = readPort("StockPort", {
+  available: (_sku: string): Promise<number> => Promise.resolve(0),
+});
+
+function createCheckStockQuery() {
+  return query({
+    access: roles.any("customer"),
+    input: t.object({ sku: t.string(), qty: t.int().min(1) }),
+    output: t.object({ available: t.int() }),
+    errors: {
+      outOfStock: t.object({ sku: t.string() }),
+    },
+    uses: { stock: StockPort },
+    async run({ input, uses, ok, fail }) {
+      if (input.sku === "BOOM") {
+        throw new Error("unexpected failure");
+      }
+      const available = await uses.stock.available(input.sku);
+      if (available < input.qty) {
+        return fail.outOfStock({ sku: input.sku });
+      }
+      return ok({ available });
+    },
+    examples: [
+      {
+        name: "in stock",
+        input: { sku: "SKU-1", qty: 1 },
+        actor: { id: "c1", role: "customer" },
+        given: { stock: { available: 5 } },
+        expect: { output: { available: 5 } },
+      },
+    ],
+  });
+}
+
+describe("serve (node:http)", () => {
+  const activeServers: FuchsiaServer[] = [];
+
+  afterEach(async () => {
+    while (activeServers.length > 0) {
+      const server = activeServers.pop();
+      if (server) {
+        await server.close();
+      }
+    }
+  });
+
+  async function startCheckStockServer(
+    options: { maxBodyBytes?: number; onError?: (error: unknown, call: RpcCall) => void } = {},
+  ): Promise<FuchsiaServer> {
+    const server = await serve({
+      contexts: { "inventory.checkStock": createCheckStockQuery() },
+      adapters: [adapter(StockPort, { available: async () => 5 })],
+      authenticate: (call) => {
+        const token = call.headers?.["x-actor"];
+        if (token === "customer") return { id: "c1", role: "customer" };
+        if (token === "staff") return { id: "s1", role: "staff" };
+        return null;
+      },
+      port: 0,
+      maxBodyBytes: options.maxBodyBytes,
+      onError: options.onError,
+    });
+    activeServers.push(server);
+    return server;
+  }
+
+  it("fails startup when any port referenced by contexts lacks an adapter", async () => {
+    const placeOrder = command({
+      access: roles.any("customer"),
+      input: t.object({ id: t.string() }),
+      output: t.object({ ok: t.boolean() }),
+      errors: {},
+      uses: { orders: OrderRepo },
+      run: ({ ok }) => ok({ ok: true }),
+      examples: [
+        {
+          name: "valid",
+          input: { id: "ord_1" },
+          actor: { id: "cust_1", role: "customer" },
+          given: { orders: { save: undefined } },
+          expect: { output: { ok: true } },
+        },
+      ],
+    });
+
+    await expect(
+      serve({
+        contexts: { "ordering.placeOrder": placeOrder },
+        adapters: [],
+        port: 0,
+      }),
+    ).rejects.toThrow(/OrderRepo/);
+  });
+
+  it.each([
+    {
+      name: "200 ok",
+      op: "inventory.checkStock",
+      body: { sku: "SKU-1", qty: 2 },
+      actor: "customer",
+      expectedStatus: 200,
+      expectedBody: { ok: true, data: { available: 5 } },
+    },
+    {
+      name: "401 unauthenticated",
+      op: "inventory.checkStock",
+      body: { sku: "SKU-1", qty: 1 },
+      actor: undefined,
+      expectedStatus: 401,
+      expectedBody: { ok: false, error: "unauthenticated" },
+    },
+    {
+      name: "403 forbidden",
+      op: "inventory.checkStock",
+      body: { sku: "SKU-1", qty: 1 },
+      actor: "staff",
+      expectedStatus: 403,
+      expectedBody: { ok: false, error: "forbidden" },
+    },
+    {
+      name: "404 unknown operation",
+      op: "inventory.missing",
+      body: {},
+      actor: "customer",
+      expectedStatus: 404,
+      expectedBody: { ok: false, error: "notFound" },
+    },
+    {
+      name: "422 domain failure",
+      op: "inventory.checkStock",
+      body: { sku: "SKU-1", qty: 10 },
+      actor: "customer",
+      expectedStatus: 422,
+      expectedBody: { ok: false, error: "outOfStock", data: { sku: "SKU-1" } },
+    },
+    {
+      name: "500 unexpected throw",
+      op: "inventory.checkStock",
+      body: { sku: "BOOM", qty: 1 },
+      actor: "customer",
+      expectedStatus: 500,
+      expectedBody: { ok: false, error: "internal" },
+    },
+  ])(
+    "serves POST /rpc/<ctx>.<op> with $name",
+    async ({ op, body, actor, expectedStatus, expectedBody }) => {
+      const server = await startCheckStockServer();
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (actor) headers["x-actor"] = actor;
+
+      const res = await fetch(`${server.url}/rpc/${op}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+
+      expect(res.status).toBe(expectedStatus);
+      expect(json).toEqual(expectedBody);
+    },
+  );
+
+  it("returns 400 invalidInput when input fails schema validation", async () => {
+    const server = await startCheckStockServer();
+
+    const res = await fetch(`${server.url}/rpc/inventory.checkStock`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-actor": "customer" },
+      body: JSON.stringify({ sku: "SKU-1", qty: 0 }),
+    });
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json).toMatchObject({ ok: false, error: "invalidInput" });
+  });
+
+  it("returns 400 invalidInput for malformed JSON request body", async () => {
+    const server = await startCheckStockServer();
+
+    const res = await fetch(`${server.url}/rpc/inventory.checkStock`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-actor": "customer" },
+      body: "{bad-json",
+    });
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json).toEqual({
+      ok: false,
+      error: "invalidInput",
+      data: { issues: [{ path: [], message: "Invalid JSON request body" }] },
+    });
+  });
+
+  it("returns 404 notFound for unknown HTTP routes", async () => {
+    const server = await startCheckStockServer();
+
+    const res = await fetch(`${server.url}/unknown/route`);
+    const json = await res.json();
+
+    expect(res.status).toBe(404);
+    expect(json).toEqual({ ok: false, error: "notFound" });
+  });
+
+  it("returns 413 payloadTooLarge when request body exceeds maxBodyBytes", async () => {
+    const server = await startCheckStockServer({ maxBodyBytes: 16 });
+
+    const res = await fetch(`${server.url}/rpc/inventory.checkStock`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-actor": "customer" },
+      body: JSON.stringify({ sku: "SKU-LONGER-THAN-16", qty: 1 }),
+    });
+    const json = await res.json();
+
+    expect(res.status).toBe(413);
+    expect(json).toEqual({ ok: false, error: "payloadTooLarge" });
+  });
+
+  it("forwards unexpected HTTP-layer errors to onError and returns 500", async () => {
+    const reported: Array<{ error: unknown; call: RpcCall }> = [];
+    const server = await startCheckStockServer({
+      onError: (error, call) => {
+        reported.push({ error, call });
+      },
+    });
+
+    const fakeReq = new EventEmitter() as unknown as import("node:http").IncomingMessage;
+    Object.assign(fakeReq, {
+      method: "POST",
+      url: "/rpc/inventory.checkStock",
+      headers: { "x-actor": "customer" },
+    });
+    let statusCode = 0;
+    let rawResponse = "";
+    const fakeRes = {
+      headersSent: false,
+      writeHead(status: number) {
+        statusCode = status;
+        return this;
+      },
+      end(chunk?: string) {
+        if (chunk) rawResponse = chunk;
+      },
+    } as unknown as import("node:http").ServerResponse;
+
+    const emitPromise = new Promise<void>((resolveDone) => {
+      const originalEnd = fakeRes.end.bind(fakeRes);
+      fakeRes.end = ((chunk?: string) => {
+        originalEnd(chunk);
+        resolveDone();
+      }) as typeof fakeRes.end;
+    });
+
+    server.server.emit("request", fakeReq, fakeRes);
+    fakeReq.emit("error", new Error("stream reset"));
+    await emitPromise;
+
+    expect(statusCode).toBe(500);
+    expect(JSON.parse(rawResponse)).toEqual({ ok: false, error: "internal" });
+    expect(reported).toHaveLength(1);
+    expect((reported[0]!.error as Error).message).toBe("stream reset");
+    expect(reported[0]!.call.operationName).toBe("inventory.checkStock");
+  });
+
+  it("serves SchemaDocument JSON at GET /schema", async () => {
+    const ping = query({
+      access: "public",
+      input: t.object({ echo: t.string() }),
+      output: t.object({ reply: t.string() }),
+      errors: {
+        emptyEcho: t.object({ reason: t.string() }),
+      },
+      uses: {},
+      run: ({ input, ok }) => ok({ reply: input.echo }),
+      examples: [
+        {
+          name: "ok",
+          input: { echo: "hi" },
+          actor: null,
+          expect: { output: { reply: "hi" } },
+        },
+      ],
+    });
+
+    const server = await serve({
+      contexts: { "system.ping": ping },
+      port: 0,
+    });
+    activeServers.push(server);
+
+    const res = await fetch(`${server.url}/schema`);
+    const doc = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(doc).toEqual({
+      version: 1,
+      operations: [
+        {
+          context: "system",
+          name: "ping",
+          kind: "query",
+          input: { kind: "object", fields: { echo: { kind: "string" } } },
+          output: { kind: "object", fields: { reply: { kind: "string" } } },
+          errors: {
+            emptyEcho: { kind: "object", fields: { reason: { kind: "string" } } },
+          },
+        },
+      ],
+    });
+  });
+});

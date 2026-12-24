@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { ContextLayout, type ContextLayer } from "./layout";
+
+describe("ContextLayout", () => {
+  it.each([
+    {
+      filePath: "ordering/operations/place-order.op.ts",
+      expected: "ordering.placeOrder",
+    },
+    {
+      filePath: "src/contexts/ordering/operations/get-order-by-id.op.ts",
+      expected: "ordering.getOrderById",
+    },
+    {
+      filePath: "/workspace/app/src/contexts/billing/operations/ping.op.ts",
+      expected: "billing.ping",
+    },
+    {
+      filePath: "src\\contexts\\inventory\\operations\\reserve-stock.op.ts",
+      expected: "inventory.reserveStock",
+    },
+    {
+      filePath: "dist/contexts/ordering/operations/place-order.op.mjs",
+      expected: "ordering.placeOrder",
+    },
+  ])("derives RPC name $expected from $filePath", ({ filePath, expected }) => {
+    expect(ContextLayout.operationRpcName(filePath)).toBe(expected);
+  });
+
+  it.each([
+    "ordering/place-order.op.ts",
+    "ordering/operations/place-order.ts",
+    "ordering/operations/nested/place-order.op.ts",
+    "ordering/operations/PlaceOrder.op.ts",
+    "",
+  ])("throws on invalid operation path %s", (invalidPath) => {
+    expect(() => ContextLayout.operationRpcName(invalidPath)).toThrow();
+  });
+
+  it.each<{
+    from: ContextLayer;
+    to: ContextLayer;
+    sameContext: boolean;
+    expected: boolean;
+  }>([
+    { from: "domain", to: "domain", sameContext: true, expected: true },
+    { from: "domain", to: "ports", sameContext: true, expected: false },
+    { from: "domain", to: "adapters", sameContext: true, expected: false },
+    { from: "operations", to: "ports", sameContext: true, expected: true },
+    { from: "operations", to: "adapters", sameContext: true, expected: false },
+    { from: "operations", to: "operations", sameContext: true, expected: false },
+    { from: "pages", to: "ports", sameContext: true, expected: true },
+    { from: "pages", to: "operations", sameContext: true, expected: false },
+    { from: "policies", to: "events", sameContext: true, expected: true },
+    { from: "policies", to: "events", sameContext: false, expected: true },
+    { from: "policies", to: "domain", sameContext: false, expected: false },
+    { from: "operations", to: "events", sameContext: false, expected: false },
+    { from: "domain", to: "events", sameContext: false, expected: false },
+  ])(
+    "isImportAllowed($from, $to, sameContext=$sameContext) === $expected",
+    ({ from, to, sameContext, expected }) => {
+      expect(ContextLayout.isImportAllowed(from, to, sameContext)).toBe(expected);
+    },
+  );
+
+  it.each<{
+    filePath: string;
+    projectRoot?: string;
+    expected: { context: string; layer: ContextLayer } | null;
+  }>([
+    {
+      filePath: "src/contexts/ordering/domain/order.ts",
+      expected: { context: "ordering", layer: "domain" },
+    },
+    {
+      filePath: "contexts/ordering/events.ts",
+      expected: { context: "ordering", layer: "events" },
+    },
+    {
+      filePath: "src\\contexts\\inventory\\policies\\on-order.policy.ts",
+      expected: { context: "inventory", layer: "policies" },
+    },
+    {
+      filePath: "/workspace/app/src/contexts/billing/ports/gateway.ts",
+      projectRoot: "/workspace/app",
+      expected: { context: "billing", layer: "ports" },
+    },
+    {
+      filePath: "/workspace/app/contexts/billing/events.mjs",
+      projectRoot: "/workspace/app",
+      expected: { context: "billing", layer: "events" },
+    },
+    {
+      filePath: "/other/src/contexts/billing/domain/invoice.ts",
+      projectRoot: "/workspace/app",
+      expected: null,
+    },
+    {
+      filePath: "src/contexts/ordering/unknown/foo.ts",
+      expected: null,
+    },
+    {
+      filePath: "src/shared/utils.ts",
+      expected: null,
+    },
+  ])(
+    "parseLocation($filePath, $projectRoot) === $expected",
+    ({ filePath, projectRoot, expected }) => {
+      expect(ContextLayout.parseLocation(filePath, projectRoot)).toEqual(expected);
+    },
+  );
+});
