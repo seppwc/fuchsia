@@ -61,7 +61,7 @@ function isOptionalSchema(schema: Schema<unknown>): schema is OptionalSchema<unk
 function createIntSchema(minValue?: number): IntSchema {
   return {
     min(nextMin: number): IntSchema {
-      return createIntSchema(nextMin);
+      return createIntSchema(minValue !== undefined ? Math.max(minValue, nextMin) : nextMin);
     },
     parse(input: unknown): ValidationResult<number> {
       if (typeof input !== "number" || !Number.isInteger(input)) {

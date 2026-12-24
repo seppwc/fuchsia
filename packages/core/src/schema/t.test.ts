@@ -155,4 +155,15 @@ describe("t schema DSL", () => {
     expectTypeOf<Id<"User">>().not.toEqualTypeOf<Id<"Order">>();
     expectTypeOf<string>().not.toMatchTypeOf<Id<"User">>();
   });
+
+  it("preserves the stricter minimum when chaining .min() on t.int()", () => {
+    const schema = t.int().min(10).min(5);
+
+    expect(schema.parse(7)).toEqual({
+      ok: false,
+      issues: [{ path: [], code: "too_small", message: "Expected integer >= 10" }],
+    });
+    expect(schema.parse(10)).toEqual({ ok: true, value: 10 });
+    expect(schema.toIr()).toEqual({ kind: "int", min: 10 });
+  });
 });

@@ -39,7 +39,7 @@ export interface BaseValueDefinition<
 > extends Schema<Readonly<T>> {
   readonly name: Name;
   readonly schema: Schema<T>;
-  create(input: unknown): Readonly<T>;
+  create(input: T): Readonly<T>;
   refine(
     predicate: (value: Readonly<T>) => boolean,
     message: string,
@@ -85,7 +85,7 @@ function buildValueDefinition<
     return { ok: true, value: frozen };
   }
 
-  function create(input: unknown): Readonly<T> {
+  function create(input: T): Readonly<T> {
     const result = parse(input);
     if (!result.ok) {
       throw new ValueValidationError(name, result.issues);

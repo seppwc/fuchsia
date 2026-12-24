@@ -1,7 +1,7 @@
 import type { Infer, Schema, ValidationIssue } from "../schema/t";
 import type { DomainEvent } from "./event";
 import { deepFreeze } from "./freeze";
-import { err, ok, type Err, type Ok } from "./result";
+import { err, isErr, ok, type Err, type Ok } from "./result";
 
 export class AggregateValidationError extends Error {
   readonly aggregateName: string;
@@ -16,7 +16,8 @@ export class AggregateValidationError extends Error {
   }
 }
 
-export interface AggregateInstance<State> {
+export interface AggregateInstance<State, Name extends string = string> {
+  readonly __aggregate?: Name;
   readonly state: Readonly<State>;
   readonly version: number;
 }
@@ -67,19 +68,21 @@ export type BoundAction<
   State,
   Errors extends Record<string, Schema<unknown>>,
   Fn,
+  Name extends string = string,
 > = Fn extends (ctx: ActionContext<State, Errors>, ...args: infer Args) => infer R
   ? (
-      instance: AggregateInstance<State>,
+      instance: AggregateInstance<State, Name>,
       ...args: Args
-    ) => Ok<AggregateInstance<State>> | Extract<R, Err<string, unknown>>
+    ) => Ok<AggregateInstance<State, Name>> | Extract<R, Err<string, unknown>>
   : never;
 
 export type BoundActions<
   State,
   Errors extends Record<string, Schema<unknown>>,
   Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
+  Name extends string = string,
 > = {
-  readonly [K in keyof Actions]: BoundAction<State, Errors, Actions[K]>;
+  readonly [K in keyof Actions]: BoundAction<State, Errors, Actions[K], Name>;
 };
 
 export interface AggregateConfig<
@@ -102,11 +105,11 @@ export type AggregateDefinition<
   readonly name: Name;
   readonly state: Schema<State>;
   readonly errors: AggregateErrors<Errors>;
-  readonly actions: BoundActions<State, Errors, Actions>;
-  create(input: unknown): AggregateInstance<State>;
-  rehydrate(input: unknown, version: number): AggregateInstance<State>;
-  drainEvents(instance: AggregateInstance<State>): readonly DomainEvent[];
-} & BoundActions<State, Errors, Actions>;
+  readonly actions: BoundActions<State, Errors, Actions, Name>;
+  create(input: State): AggregateInstance<State, Name>;
+  rehydrate(input: unknown, version: number): AggregateInstance<State, Name>;
+  drainEvents(instance: AggregateInstance<State, Name>): readonly DomainEvent[];
+} & BoundActions<State, Errors, Actions, Name>;
 
 const RESERVED_AGGREGATE_KEYS = new Set([
   "name",
@@ -119,8 +122,19 @@ const RESERVED_AGGREGATE_KEYS = new Set([
   "drainEvents",
 ]);
 
+const RESERVED_ERROR_KEYS = new Set([
+  "pick",
+  "name",
+  "length",
+  "prototype",
+  "arguments",
+  "caller",
+  "call",
+  "apply",
+  "bind",
+]);
+
 const pendingEventsMap = new WeakMap<object, readonly DomainEvent[]>();
-const failureMarker = new WeakSet<object>();
 
 export function drainEvents(instance: AggregateInstance<unknown>): readonly DomainEvent[] {
   const events = pendingEventsMap.get(instance);
@@ -148,9 +162,15 @@ export function aggregate<
     }
   }
 
+  for (const key of Object.keys(config.errors)) {
+    if (RESERVED_ERROR_KEYS.has(key)) {
+      throw new Error(`Aggregate "${name}" cannot define reserved error "${key}"`);
+    }
+  }
+
   const invariants = config.invariants ?? [];
 
-  function buildInstance(input: unknown, version: number): AggregateInstance<State> {
+  function buildInstance(input: unknown, version: number): AggregateInstance<State, Name> {
     const parsed = config.state.parse(input);
     if (!parsed.ok) {
       throw new AggregateValidationError(name, parsed.issues);
@@ -212,9 +232,7 @@ export function aggregate<
       if (!parsed.ok) {
         throw new AggregateValidationError(name, parsed.issues);
       }
-      const failure = err(error, parsed.value as Infer<Errors[K]>);
-      failureMarker.add(failure);
-      return failure;
+      return err(error, parsed.value as Infer<Errors[K]>);
     }
 
     for (const errorName of Object.keys(config.errors)) {
@@ -232,11 +250,14 @@ export function aggregate<
   }
 
   const failFn = createFailFn();
-  const boundActions: Record<string, BoundAction<State, Errors, AggregateActionFn<State, Errors>>> = {};
+  const boundActions: Record<
+    string,
+    BoundAction<State, Errors, AggregateActionFn<State, Errors>, Name>
+  > = {};
 
   for (const [actionName, actionFn] of Object.entries(config.actions)) {
     boundActions[actionName] = (
-      instance: AggregateInstance<State>,
+      instance: AggregateInstance<State, Name>,
       ...args: unknown[]
     ) => {
       const emitted: DomainEvent[] = [];
@@ -249,7 +270,7 @@ export function aggregate<
       };
 
       const outcome = (actionFn as AggregateActionFn<State, Errors>)(ctx, ...args);
-      if (typeof outcome === "object" && outcome !== null && failureMarker.has(outcome)) {
+      if (isErr(outcome)) {
         return outcome as Err<Extract<keyof Errors, string>, unknown>;
       }
 
@@ -264,15 +285,15 @@ export function aggregate<
   }
 
   return {
-    ...(boundActions as BoundActions<State, Errors, Actions>),
+    ...(boundActions as BoundActions<State, Errors, Actions, Name>),
     name,
     state: config.state as Schema<State>,
     errors: buildErrors(),
-    actions: boundActions as BoundActions<State, Errors, Actions>,
-    create(input: unknown): AggregateInstance<State> {
+    actions: boundActions as BoundActions<State, Errors, Actions, Name>,
+    create(input: State): AggregateInstance<State, Name> {
       return buildInstance(input, 0);
     },
-    rehydrate(input: unknown, version: number): AggregateInstance<State> {
+    rehydrate(input: unknown, version: number): AggregateInstance<State, Name> {
       if (!Number.isInteger(version) || version < 0) {
         throw new AggregateValidationError(name, [
           { path: ["version"], code: "invalid_version", message: "Expected non-negative integer version" },
@@ -280,7 +301,7 @@ export function aggregate<
       }
       return buildInstance(input, version);
     },
-    drainEvents(instance: AggregateInstance<State>): readonly DomainEvent[] {
+    drainEvents(instance: AggregateInstance<State, Name>): readonly DomainEvent[] {
       return drainEvents(instance);
     },
   };
