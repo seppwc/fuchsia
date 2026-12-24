@@ -1,93 +1,93 @@
 # Getting Started
 
-This guide sets up a FuchsiaJS backend project with `@fuchsiajs/core`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli`.
+Set up a FuchsiaJS service with `@fuchsiajs/core`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli`.
 
 > **Note:** The packages below are currently **unreleased** on `main` (version `0.0.1`). FuchsiaJS requires **Node.js `>=22.6`**.
 
-## Install Packages
+## 1. Install Dependencies
 
-Install the core runtime, compiler, and CLI in your project.
+Add the core runtime and development tools to a TypeScript project:
 
 ```bash
 pnpm add @fuchsiajs/core
 pnpm add -D @fuchsiajs/cli @fuchsiajs/compiler typescript
 ```
 
-## Scaffold a Context and Command
+## 2. Create a Context and Operation
 
-Use `fuchsia new` to create a bounded context and your first command operation.
+Generate a bounded context and a command file with `fuchsia new`:
 
 ```bash
-pnpm exec fuchsia new context ordering
-pnpm exec fuchsia new command ordering/placeOrder
+pnpm exec fuchsia new context billing
+pnpm exec fuchsia new command billing/issueInvoice
 ```
 
-This creates the standard context layout under `src/contexts/ordering/`:
+This creates `src/contexts/billing/` with the standard layer folders:
 
 ```text
-src/contexts/ordering/
+src/contexts/billing/
   domain/
   ports/
   guards/
   operations/
-    placeOrder.command.ts
+    issueInvoice.command.ts
   policies/
   adapters/
   events.ts
 ```
 
-## Define a Value, Aggregate, and Command
+## 3. Implement Your First Domain Aggregate and Command
 
-Define pure domain logic in `domain/`, ports in `ports/`, and operations in `operations/`.
+Keep state transitions in `domain/` and wire input, access, and examples in `operations/`:
 
 ```ts
 import { aggregate, command, defineRoles, event, t } from "@fuchsiajs/core";
 
-const roles = defineRoles("customer");
+const roles = defineRoles("billing_admin");
 
-const OrderPlaced = event("OrderPlaced", {
-  orderId: t.id("order"),
+const InvoiceIssued = event("InvoiceIssued", {
+  invoiceId: t.id("invoice"),
 });
 
-const Order = aggregate("Order", {
+const Invoice = aggregate("Invoice", {
   schema: t.object({
-    id: t.id("order"),
-    status: t.enum(["draft", "placed"]),
+    id: t.id("invoice"),
+    status: t.enum(["draft", "issued"]),
   }),
   actions: {
-    place(order) {
-      if (order.state.status === "placed") {
-        return Order.fail("already_placed");
+    issue(invoice) {
+      if (invoice.state.status === "issued") {
+        return Invoice.fail("already_issued");
       }
-      return Order.emit(
-        { ...order, state: { ...order.state, status: "placed" } },
-        OrderPlaced({ orderId: order.state.id }),
+      return Invoice.emit(
+        { ...invoice, state: { ...invoice.state, status: "issued" } },
+        InvoiceIssued({ invoiceId: invoice.state.id }),
       );
     },
   },
 });
 
-export const placeOrder = command({
-  access: roles.any("customer"),
-  input: t.object({ orderId: t.id("order") }),
+export const issueInvoice = command({
+  access: roles.any("billing_admin"),
+  input: t.object({ invoiceId: t.id("invoice") }),
   output: t.object({ status: t.string() }),
-  errors: ["already_placed"] as const,
+  errors: ["already_issued"] as const,
   uses: {},
-  run: async ({ input }) => ({ status: `placed:${input.orderId}` }),
+  run: async ({ input }) => ({ status: `issued:${input.invoiceId}` }),
   examples: [
     {
-      name: "returns placed status",
-      actor: { id: "cus_1", role: "customer" },
-      input: { orderId: "ord_1" },
-      expect: { ok: true, output: { status: "placed:ord_1" } },
+      name: "issues a draft invoice",
+      actor: { id: "usr_1", role: "billing_admin" },
+      input: { invoiceId: "inv_1" },
+      expect: { ok: true, output: { status: "issued:inv_1" } },
     },
   ],
 });
 ```
 
-## Run Checks and Start the Dev Server
+## 4. Verify and Run Locally
 
-Validate compiler rules and execute co-located `examples` with `fuchsia check`, or start the hot-reloading Node server with `fuchsia dev`.
+Run `fuchsia check` to verify architecture rules and execute all `examples`, then start the hot-reloading server with `fuchsia dev`:
 
 ```bash
 pnpm exec fuchsia check

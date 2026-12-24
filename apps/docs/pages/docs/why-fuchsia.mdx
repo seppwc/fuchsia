@@ -1,31 +1,31 @@
 # Why FuchsiaJS
 
-Most backend frameworks optimize for short-term convenience: flexible decorators, implicit dependency injection, and shared mutable models. Those same choices create predictable failure modes when AI agents write and edit application code.
+Traditional Node.js frameworks leave architecture up to team discipline. Controllers import database clients directly, services reach across module boundaries, and authorization checks sit in ad-hoc middleware. Over time, business logic tangles with I/O and becomes hard to test or refactor safely.
 
-FuchsiaJS flips the priority. It keeps a clean TypeScript API while removing the ambiguity that causes AI coding agents and large teams to ship subtle bugs.
+FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so both human engineers and coding agents stay inside safe rails.
 
-## Failure Modes FuchsiaJS Prevents at Compile Time
+## What `@fuchsiajs/compiler` Catches Early
 
-| Common Bug | How It Happens Elsewhere | How FuchsiaJS Stops It |
+| Risk | Typical Backend Failure | FuchsiaJS Guardrail |
 | --- | --- | --- |
-| Cross-context coupling | Services import another module's models or tables | `context-boundary` restricts cross-context imports to `events.ts` inside `policies/`. |
-| Impure domain logic | Entities call `fetch`, `Date.now()`, `Math.random()`, or `node:fs` | `no-domain-io` rejects I/O, network, clock, and randomness inside `domain/`. |
-| Accidental writes in reads | A `GET` handler mutates state through a shared service | `read-port-only` restricts `query()` and `page()` `uses` to `readPort()`. |
-| Multi-aggregate transactions | One endpoint saves two aggregates and leaves partial state | `single-save` limits each `command()` `run()` to at most one repository `.save()`. |
-| Fat, untestable handlers | Business rules creep into controllers with loops and branches | `thin-run` enforces flat coordination in `run()` (at most 15 statements, no loops). |
-| Missing authorization | Endpoints ship without role checks or ownership guards | `operation-rules` requires explicit `access` (`"public"`, `roles`, or `guard()`). |
-| Untested operations | Handlers ship with zero specs or stale mocks | `operation-rules` requires non-empty `examples`, and `fuchsia check` runs them. |
+| Leaked module internals | Services query another module's tables directly | `context-boundary` allows cross-context imports only from `events.ts` inside `policies/`. |
+| Hidden side effects in domain | Entities call `fetch`, `Date.now()`, `Math.random()`, or `node:fs` | `no-domain-io` blocks I/O, clocks, network APIs, and randomness in `domain/`. |
+| Mutations inside read paths | A read endpoint writes to storage through a shared service | `read-port-only` limits `query()`, `guard()`, and `page()` `uses` to `readPort()`. |
+| Split-brain writes | One handler saves two aggregates without atomicity | `single-save` limits each `command()` `run()` block to one repository `.save()`. |
+| Business logic in handlers | Loops, retries, and calculations accumulate in route handlers | `thin-run` caps `run()` at 15 statements with guard `if` checks only. |
+| Unprotected routes | New endpoints ship without auth or ownership checks | `operation-rules` requires `access` (`"public"`, `roles`, or `guard()`). |
+| Missing test coverage | Endpoints ship without automated checks | `operation-rules` requires non-empty `examples`, executed by `fuchsia check`. |
 
-## Built for Both Agents and Reviewers
+## Predictable Structure Across Every Context
 
-### 1. Explicit Bounded Contexts
+### 1. Fixed Context Layout
 
-Every context lives under `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `guards/`, `operations/`, `policies/`, and `adapters/`. Both humans and agents know where every file belongs.
+Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `guards/`, `operations/`, `policies/`, and `adapters/`. Cross-context communication flows through `events.ts` and post-commit policies rather than direct imports.
 
-### 2. Capability-Typed Ports
+### 2. Least-Privilege Ports
 
-Operations declare their dependencies in `uses`. You can narrow any `port()`, `readPort()`, or `repository()` with `.pick(...)` so each operation sees only the methods it needs.
+Operations never receive a full database handle. Instead, they declare `uses` with `port()`, `readPort()`, or `repository()`, and can narrow any port with `.pick(...)` to expose only the required methods.
 
-### 3. Explicit Transactions and Optimistic Concurrency
+### 3. Explicit `UnitOfWork` Transactions
 
-`OperationExecutor` wraps each `command()` in a `UnitOfWork` and `TransactionPort`. Repository `save()` calls receive `(aggregate, tx, events)` automatically without `AsyncLocalStorage`, and `{ ok: false, error: "conflict" }` maps directly to HTTP `409`.
+`OperationExecutor` runs each `command()` inside a `TransactionPort` and `UnitOfWork`. Repository `.save(aggregate)` calls receive `(aggregate, tx, events)` automatically without ambient `AsyncLocalStorage`, discard buffered events on rollback, and return HTTP `409` on version conflicts.
