@@ -1,0 +1,34 @@
+export const SCHEMA_DOCUMENT_VERSION = 1 as const;
+
+export type TypeIr =
+  | { readonly kind: "string" }
+  | { readonly kind: "int"; readonly min?: number }
+  | { readonly kind: "boolean" }
+  | { readonly kind: "date" }
+  | { readonly kind: "id"; readonly entity: string }
+  | { readonly kind: "enum"; readonly values: readonly string[] }
+  | { readonly kind: "object"; readonly fields: Readonly<Record<string, TypeIr>> }
+  | { readonly kind: "array"; readonly element: TypeIr }
+  | { readonly kind: "optional"; readonly inner: TypeIr };
+
+export interface OperationSchemaEntry {
+  readonly context: string;
+  readonly name: string;
+  readonly kind: "command" | "query";
+  readonly input: TypeIr;
+  readonly output: TypeIr;
+  readonly errors?: Readonly<Record<string, TypeIr>>;
+}
+
+export interface SchemaDocument {
+  readonly version: typeof SCHEMA_DOCUMENT_VERSION;
+  readonly operations: readonly OperationSchemaEntry[];
+}
+
+export interface IrSerializable {
+  toIr(): TypeIr;
+}
+
+export function toTypeIr(schema: IrSerializable): TypeIr {
+  return schema.toIr();
+}
