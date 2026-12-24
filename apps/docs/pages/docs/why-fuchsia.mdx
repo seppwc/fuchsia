@@ -29,3 +29,11 @@ Operations never receive a full database handle. Instead, they declare `uses` wi
 ### 3. Explicit `UnitOfWork` Transactions
 
 `OperationExecutor` runs each `command()` inside a `TransactionPort` and `UnitOfWork`. Repository `.save(aggregate)` calls receive `(aggregate, tx, events)` automatically without ambient `AsyncLocalStorage`, discard buffered events on rollback, and return HTTP `409` on version conflicts.
+
+## Why AI Agents Write FuchsiaJS Reliably
+
+AI coding agents struggle when a framework offers five ways to structure a feature, hides dependencies in ambient context, or requires heavy test-harness setup to verify a change. FuchsiaJS removes those failure points:
+
+- **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `guards/`, `operations/`, `policies/`, `adapters/`) and deterministic `POST /rpc/<context>/<operation>` routing eliminate structural guesswork.
+- **Actionable compiler diagnostics:** Every `@fuchsiajs/compiler` diagnostic includes `rule`, `file`, `line`, `column`, `message`, and a concrete `fix` instruction so an agent can repair boundary or purity violations in one pass.
+- **Single-command verification (`fuchsia check`):** Co-located `examples` run in-memory against `given` stubs without spinning up HTTP servers or databases, closing the write-check-fix loop.

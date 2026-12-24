@@ -32,6 +32,19 @@ export const createDraftOrder = command({
 
 Inside `run()`, call `fail(errorCode)` to return a typed domain failure (`422`), or throw/return a repository conflict (`409`).
 
+## RPC Routing & Why RPC
+
+`serve()` exposes every discovered operation at a deterministic RPC endpoint derived from its context and file name:
+
+```text
+src/contexts/ticketing/operations/reserveSeat.command.ts
+  -> POST /rpc/ticketing/reserveSeat
+```
+
+- **No route-table drift:** Operations are wired automatically from `operations/*.command.ts` and `operations/*.query.ts`, so there is no separate router file to maintain.
+- **No REST verb or path ambiguity:** Every call uses `POST /rpc/<context>/<operation>` with a JSON body validated against `input`. Side-effect intent comes from `command()` vs `query()`, not HTTP method conventions.
+- **Uniform response envelope:** Success returns `200` with `{ ok: true, output }`; failures return `{ ok: false, error }` with a predictable status code (`400`, `401`, `403`, `404`, `409`, `422`, or `500`).
+
 ## Executing Operations (`serve` and `OperationExecutor`)
 
 `serve(options)` starts a `node:http` RPC server exposing `POST /rpc/<context>/<operation>`.

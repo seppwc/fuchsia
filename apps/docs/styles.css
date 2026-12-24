@@ -50,7 +50,7 @@ main pre {
   z-index: 2;
 }
 
-.fuchsia-bg-watermark svg {
+.fuchsia-bg-watermark svg.fuchsia-bg-watermark-primary {
   width: min(88vw, 1050px);
   height: auto;
   opacity: 0.07;
@@ -58,9 +58,68 @@ main pre {
   transform: rotate(-14deg) translate(22%, 10%);
 }
 
-html.dark .fuchsia-bg-watermark svg {
-  opacity: 0.025;
-  filter: saturate(0.75);
+html.dark .fuchsia-bg-watermark svg.fuchsia-bg-watermark-primary {
+  opacity: 0.06;
+  filter: saturate(0.9);
+}
+
+.fuchsia-bg-watermark-roam-x {
+  position: fixed;
+  top: 0;
+  left: 0;
+  animation: fuchsia-roam-x 31s linear alternate infinite;
+}
+
+.fuchsia-bg-watermark-roam-y {
+  animation: fuchsia-roam-y 23s linear alternate infinite;
+}
+
+.fuchsia-bg-watermark svg.fuchsia-bg-watermark-roam {
+  width: min(32vw, 340px);
+  height: auto;
+  opacity: 0.045;
+  filter: saturate(0.8);
+  animation: fuchsia-roam-spin 42s linear infinite;
+}
+
+html.dark .fuchsia-bg-watermark svg.fuchsia-bg-watermark-roam {
+  opacity: 0.04;
+  filter: saturate(0.85);
+}
+
+@keyframes fuchsia-roam-x {
+  from {
+    transform: translateX(0vw);
+  }
+  to {
+    transform: translateX(calc(100vw - min(32vw, 340px)));
+  }
+}
+
+@keyframes fuchsia-roam-y {
+  from {
+    transform: translateY(0vh);
+  }
+  to {
+    transform: translateY(calc(100vh - min(32vw, 340px)));
+  }
+}
+
+@keyframes fuchsia-roam-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fuchsia-bg-watermark-roam-x,
+  .fuchsia-bg-watermark-roam-y,
+  .fuchsia-bg-watermark svg.fuchsia-bg-watermark-roam {
+    animation: none;
+  }
 }
 
 .fuchsia-hero-editor-scene {
