@@ -4,7 +4,7 @@ import {
   adapter,
   command,
   defineRoles,
-  port,
+  writePort,
   query,
   readPort,
   serve,
@@ -15,7 +15,7 @@ import {
 
 const roles = defineRoles("customer", "staff");
 
-const OrderRepo = port<{
+const OrderRepo = writePort<{
   save(order: { id: string }): Promise<void>;
 }>("OrderRepo");
 

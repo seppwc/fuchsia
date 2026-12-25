@@ -71,10 +71,10 @@ describe("domain-purity and port-usage rules", () => {
         });
       `,
       "src/contexts/ordering/ports/order-ports.ts": `
-        import { port, readPort, repository } from "fuchsiajs";
+        import { writePort, readPort, repository } from "fuchsiajs";
         import { Order } from "../domain/order";
         export const orderRepo = repository(Order);
-        export const emailPort = port<{ send(): Promise<void> }>("EmailPort");
+        export const emailPort = writePort<{ send(): Promise<void> }>("EmailPort");
         export const orderViews = readPort<{ byId(id: string): Promise<string | null> }>("OrderViews");
       `,
       "src/contexts/ordering/operations/get-order.op.ts": `
@@ -180,10 +180,10 @@ describe("domain-purity and port-usage rules", () => {
         });
       `,
       "src/contexts/ordering/ports/order-ports.ts": `
-        import { port, repository } from "fuchsiajs";
+        import { writePort, repository } from "fuchsiajs";
         import { Order } from "../domain/order";
         export const orderRepo = repository(Order);
-        export const auditPort = port<{ save(msg: string): Promise<void> }>("AuditPort");
+        export const auditPort = writePort<{ save(msg: string): Promise<void> }>("AuditPort");
       `,
       "src/contexts/ordering/operations/one-save.op.ts": `
         import { command, t } from "fuchsiajs";
@@ -302,10 +302,10 @@ describe("domain-purity and port-usage rules", () => {
         });
       `,
       "src/contexts/ordering/ports/order-ports.ts": `
-        import { port, readPort, repository } from "fuchsiajs";
+        import { writePort, readPort, repository } from "fuchsiajs";
         import { Order } from "../domain/order";
         export const orderRepo = repository(Order);
-        export const emailPort = port<{ send(): Promise<void> }>("EmailPort");
+        export const emailPort = writePort<{ send(): Promise<void> }>("EmailPort");
         export const orderViews = readPort<{ byId(id: string): Promise<string | null> }>("OrderViews");
       `,
       "src/contexts/ordering/operations/guarded.op.ts": `
@@ -421,6 +421,68 @@ describe("domain-purity and port-usage rules", () => {
     const diagnostics = checkProject(projectDir);
 
     expect(diagnostics).toEqual([]);
+  });
+
+  it("allows port declarations and types in ports/", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/order.ts": `
+        import { aggregate, t } from "fuchsiajs";
+        export const Order = aggregate("Order", {
+          state: t.object({ id: t.id("order") }),
+          errors: {},
+          actions: {},
+        });
+      `,
+      "src/contexts/ordering/ports/ports.ts": `
+        import { readPort, repository, writePort, type Id } from "fuchsiajs";
+        import { Order } from "../domain/order";
+        export interface Receipt { orderId: Id<"order"> }
+        export type Currency = "USD" | "EUR";
+        export const OrderRepository = repository(Order);
+        export const ExchangeRates = readPort<{ rateOf(currency: Currency): Promise<number> }>("ExchangeRates");
+        export const Mailer = writePort<{ send(receipt: Receipt): Promise<void> }>("Mailer");
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it.each([
+    "export function calculateTax(cents: number) { return cents * 0.2; }",
+    "export const calculateTax = (cents: number) => cents * 0.2;",
+    "export class Mailer { send() {} }",
+    'const rates = { USD: 1 };',
+    'console.log("loaded");',
+    'export const Rates = readPort<{ get(): number }>(["Ra", "tes"].join(""));',
+    'export const RatesReader = adapter(Rates, { get: () => 1 });',
+  ])("rejects logic in ports/: %s", (statement) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/ports/rates.ts": `export type Rate = number;\n${statement}\n`,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics).toEqual([
+      expect.objectContaining({ rule: "port-declaration", line: 2 }),
+    ]);
+  });
+
+  it.each([
+    'import { readFileSync } from "node:fs";',
+    'import type { Pool } from "pg";',
+    'export type Pool = import("pg").Pool;',
+  ])("rejects a port that depends on a package: %s", (statement) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/ports/database.ts": `${statement}\nexport {};\n`,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics.map((d) => d.message)).toEqual([
+      expect.stringContaining("Ports must not import"),
+    ]);
   });
 });
 

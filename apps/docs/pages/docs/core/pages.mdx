@@ -14,7 +14,7 @@ export const orderDetail = page({
   data: t.object({ orderId: t.id("order"), status: t.string() }),
   errors: {},
   uses: {},
-  load: ({ subject: order, ok }) =>
+  load: ({ resource: order, ok }) =>
     ok({ orderId: order.id, status: order.status }),
   template: "./order-detail.html",
   examples: [

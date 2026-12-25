@@ -7,7 +7,7 @@ import { command } from "./operation";
 import { OperationExecutor, type TransactionPort } from "./operation-executor";
 import { policy } from "./policy";
 import { PolicyDispatcher } from "./policy-dispatcher";
-import { adapter, port } from "./ports";
+import { adapter, writePort } from "./ports";
 import { repository } from "./repository";
 
 const OrderPlaced = event(
@@ -40,8 +40,8 @@ const Order = aggregate("Order", {
   },
 });
 
-const Orders = repository(Order);
-const Mailer = port<{ sendConfirmation(to: string, orderId: string): Promise<void> }>("Mailer");
+const OrderRepository = repository(Order);
+const Mailer = writePort<{ sendConfirmation(to: string, orderId: string): Promise<void> }>("Mailer");
 
 describe("policy and PolicyDispatcher", () => {
   it("types event payload from policy({ on }) in run()", () => {
@@ -95,7 +95,7 @@ describe("policy and PolicyDispatcher", () => {
     };
 
     const adapters = [
-      adapter(Orders, {
+      adapter(OrderRepository, {
         async get() {
           return null;
         },
@@ -146,7 +146,7 @@ describe("policy and PolicyDispatcher", () => {
     const placeOrderWithConflict = createPlaceOrderCommand();
 
     const adapters = [
-      adapter(Orders, {
+      adapter(OrderRepository, {
         async get() {
           return null;
         },
@@ -186,7 +186,7 @@ describe("policy and PolicyDispatcher", () => {
     const dispatchError = new Error("queue unavailable");
     const executor = new OperationExecutor({
       operations: { "orders.placeOrder": createPlaceOrderCommand() },
-      adapters: [adapter(Orders, { get: async () => null, save: async () => undefined })],
+      adapters: [adapter(OrderRepository, { get: async () => null, save: async () => undefined })],
       eventDispatcher: {
         dispatch: () => {
           throw dispatchError;
@@ -233,7 +233,7 @@ describe("policy and PolicyDispatcher", () => {
         policies: [failingPolicy, succeedingPolicy],
       },
       adapters: [
-        adapter(Orders, {
+        adapter(OrderRepository, {
           async get() {
             return null;
           },
@@ -349,7 +349,7 @@ describe("policy and PolicyDispatcher", () => {
       input: t.object({ id: t.string(), email: t.string() }),
       output: t.object({ id: t.string() }),
       errors: { rejected: t.object({ id: t.string() }) },
-      uses: { orders: Orders },
+      uses: { orders: OrderRepository },
       async run({ input, uses, fail }) {
         const order = Order.create({ id: input.id, email: input.email, status: "pending" });
         const placed = Order.place(order);
@@ -370,7 +370,7 @@ describe("policy and PolicyDispatcher", () => {
     });
 
     const adapters = [
-      adapter(Orders, {
+      adapter(OrderRepository, {
         async get() {
           return null;
         },
@@ -438,7 +438,7 @@ describe("policy and PolicyDispatcher", () => {
       input: t.object({ id: t.string(), email: t.string() }),
       output: t.object({ id: t.string() }),
       errors: {},
-      uses: { orders: Orders },
+      uses: { orders: OrderRepository },
       async run({ input, uses, ok }) {
         const order = Order.create({ id: input.id, email: input.email, status: "pending" });
         const placed = Order.place(order);

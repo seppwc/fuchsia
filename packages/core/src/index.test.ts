@@ -14,7 +14,7 @@ import {
   command,
   defineRoles,
   event,
-  port,
+  writePort,
   query,
   readPort,
   runExamples,
@@ -86,7 +86,7 @@ describe("fuchsiajs", () => {
   it("exports Phase 2 operation, port, layout, executor, and runExamples APIs", async () => {
     const roles = defineRoles("customer", "staff");
     const Views = readPort<{ ping(): Promise<string> }>("views");
-    const Store = port<{ save(id: string): Promise<void> }>("store");
+    const Store = writePort<{ save(id: string): Promise<void> }>("store");
     const viewsAdapter = adapter(Views, { async ping() { return "pong"; } });
     const ping = query({
       access: roles.any("customer"),

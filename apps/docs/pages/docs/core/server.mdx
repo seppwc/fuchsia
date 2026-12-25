@@ -8,13 +8,13 @@ import { serve } from "fuchsiajs";
 import { consoleMailer } from "./contexts/notifications/adapters/console-mailer.ts";
 import {
   inMemoryOrderLookup,
-  inMemoryOrders,
+  inMemoryOrderRepository,
 } from "./contexts/ordering/adapters/in-memory-orders.ts";
-import { randomOrderIds } from "./contexts/ordering/adapters/random-order-ids.ts";
+import { randomOrderIdGenerator } from "./contexts/ordering/adapters/random-order-id-generator.ts";
 
 const server = await serve({
   contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
-  adapters: [inMemoryOrders, inMemoryOrderLookup, randomOrderIds, consoleMailer],
+  adapters: [inMemoryOrderRepository, inMemoryOrderLookup, randomOrderIdGenerator, consoleMailer],
   // Demo only: replace with real credential checks.
   authenticate: (call) =>
     call.headers?.authorization === "Bearer demo"

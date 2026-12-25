@@ -18,11 +18,11 @@ An actor is `{ id: string, role: string }`. You supply it through [`authenticate
 
 ## Guards
 
-Use `guard()` when access depends on data, such as ownership. Whatever `check` returns becomes the operation's typed `subject`.
+Use `guard()` when access depends on data, such as ownership. Whatever `check` returns becomes the operation's typed `resource`.
 
 ```ts filename="src/contexts/ordering/access/can-view-order.ts"
 import { guard, t } from "fuchsiajs";
-import { OrderLookup } from "../ports/orders.ts";
+import { OrderLookup } from "../ports/order-lookup.ts";
 import { roles } from "./roles.ts";
 
 export const canViewOrder = guard({
@@ -45,7 +45,7 @@ export const canViewOrder = guard({
 | `access` | `roles.any(...)`, or `"public"` to run `check` for everyone. With `"public"`, `actor` can be `null` |
 | `input` | The part of the operation's input the guard needs. The operation's `input` must include it |
 | `uses` | `readPort()`s only; use `{}` for none |
-| `check` | Returns the subject, or one of the denials below |
+| `check` | Returns the resource, or one of the denials below |
 
 | Denial | Status |
 | --- | --- |
@@ -57,40 +57,44 @@ A guard cannot use a `repository()`, even narrowed with `.pick("get")`, because 
 
 ## Ports
 
-A port names a capability and its methods. Pass the methods as a type argument:
+A port is an interface to something outside your application, such as a database, an email service, or the source of random IDs. Operations depend on the port; an [adapter](#adapters) makes the connection. A port has no logic: a business rule, such as a tax calculation, belongs in `domain/`.
 
-```ts filename="src/contexts/ordering/ports/order-ids.ts"
+There are three ways to declare one, depending on what you need:
+
+| Function | Use it to | Example | Allowed in `uses` of |
+| --- | --- | --- | --- |
+| `repository(Aggregate)` | Load and save an aggregate | `OrderRepository` | Commands, policies |
+| `readPort<Methods>(name)` | Get something without changing anything | `OrderLookup`, a clock, an ID generator | Commands, queries, guards, pages, policies |
+| `writePort<Methods>(name)` | Cause an effect outside | `Mailer`, a payment service | Commands, policies |
+
+Pass the methods of a `readPort()` or `writePort()` as a type argument:
+
+```ts filename="src/contexts/ordering/ports/order-id-generator.ts"
 import { readPort, type Id } from "fuchsiajs";
 
-export const OrderIds = readPort<{
+export const OrderIdGenerator = readPort<{
   next(): Id<"order">;
-}>("OrderIds");
+}>("OrderIdGenerator");
 ```
 
-| Function | Kind | Allowed in `uses` of |
-| --- | --- | --- |
-| `readPort<Methods>(name)` | `"read"` | Commands, queries, guards, pages, policies |
-| `port<Methods>(name)` | `"write"` | Commands, policies |
-| `repository(Aggregate)` | `"write"` | Commands, policies |
-
-The kind is a declaration of intent. FuchsiaJS checks where a port is used, not what its adapter does.
+`fuchsia check` allows only these declarations and types in `ports/`; see [`port-declaration`](/docs/compiler#port-declaration). It checks where a port is used, but not that the adapter of a `readPort()` really changes nothing.
 
 Each call creates a separate port, even with the same name. Export the port once and import it everywhere.
 
 ### Narrowing with `.pick()`
 
-`Orders.pick("get")` returns the same port restricted to those methods, in types and at runtime. An adapter for the original port also serves the narrowed one.
+`OrderRepository.pick("get")` returns the same port restricted to those methods, in types and at runtime. An adapter for the original port also serves the narrowed one.
 
 ## Adapters
 
 `adapter(port, implementation)` binds an implementation. Pass adapters to `serve()`:
 
-```ts filename="src/contexts/ordering/adapters/random-order-ids.ts"
+```ts filename="src/contexts/ordering/adapters/random-order-id-generator.ts"
 import { randomUUID } from "node:crypto";
 import { adapter, type Id } from "fuchsiajs";
-import { OrderIds } from "../ports/order-ids.ts";
+import { OrderIdGenerator } from "../ports/order-id-generator.ts";
 
-export const randomOrderIds = adapter(OrderIds, {
+export const randomOrderIdGenerator = adapter(OrderIdGenerator, {
   next: () => `ord_${randomUUID()}` as Id<"order">,
 });
 ```
@@ -99,17 +103,13 @@ A missing adapter makes `serve()` reject at startup, with an error naming the po
 
 ## Repositories
 
-`repository(Aggregate)` creates a write port with `get` and `save`:
+A repository is a port with `get` and `save` built in. The framework passes it the transaction, collects the aggregate's events, and turns save conflicts into a `409`:
 
-```ts filename="src/contexts/ordering/ports/orders.ts"
-import { readPort, repository, type Id } from "fuchsiajs";
-import { Order, type OrderState } from "../domain/order.ts";
+```ts filename="src/contexts/ordering/ports/order-repository.ts"
+import { repository } from "fuchsiajs";
+import { Order } from "../domain/order.ts";
 
-export const Orders = repository(Order);
-
-export const OrderLookup = readPort<{
-  findById(orderId: Id<"order">): Promise<OrderState | null>;
-}>("OrderLookup");
+export const OrderRepository = repository(Order);
 ```
 
 The adapter and the operation see different `save` signatures:
@@ -124,11 +124,12 @@ The adapter and the operation see different `save` signatures:
 ```ts filename="src/contexts/ordering/adapters/in-memory-orders.ts"
 import { adapter } from "fuchsiajs";
 import { Order, type OrderState } from "../domain/order.ts";
-import { OrderLookup, Orders } from "../ports/orders.ts";
+import { OrderLookup } from "../ports/order-lookup.ts";
+import { OrderRepository } from "../ports/order-repository.ts";
 
 const rows = new Map<string, { state: OrderState; version: number }>();
 
-export const inMemoryOrders = adapter(Orders, {
+export const inMemoryOrderRepository = adapter(OrderRepository, {
   async get(id) {
     const row = rows.get(id);
     return row ? Order.rehydrate(row.state, row.version) : null;
@@ -154,7 +155,16 @@ The adapter owns optimistic concurrency: compare `version`, increment it when st
 
 ### Other lookups
 
-A repository only has `get` and `save`. Declare every other lookup as a `readPort()`, as `OrderLookup` does above; it can also be used in queries, guards, and pages.
+A repository only has `get` and `save`. Declare every other lookup as a `readPort()`, which queries, guards, and pages can use too:
+
+```ts filename="src/contexts/ordering/ports/order-lookup.ts"
+import { readPort, type Id } from "fuchsiajs";
+import type { OrderState } from "../domain/order.ts";
+
+export const OrderLookup = readPort<{
+  findById(orderId: Id<"order">): Promise<OrderState | null>;
+}>("OrderLookup");
+```
 
 `get` takes the type of the aggregate's `id`, so passing another entity's ID is a type error.
 

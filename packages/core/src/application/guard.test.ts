@@ -4,7 +4,7 @@ import { runExamples } from "../testing/run-examples";
 import { guard } from "./guard";
 import { command, query } from "./operation";
 import { OperationExecutor } from "./operation-executor";
-import { adapter, port, readPort } from "./ports";
+import { adapter, writePort, readPort } from "./ports";
 import { defineRoles } from "./roles";
 
 interface OrderRecord {
@@ -27,8 +27,8 @@ describe("guard", () => {
       output: t.object({ cancelled: t.boolean() }),
       errors: {},
       uses: {},
-      run({ subject, ok }) {
-        expectTypeOf(subject).toEqualTypeOf<OrderRecord>();
+      run({ resource, ok }) {
+        expectTypeOf(resource).toEqualTypeOf<OrderRecord>();
         return ok({ cancelled: true });
       },
       examples: [
@@ -71,8 +71,8 @@ describe("guard", () => {
       output: t.object({ id: t.string() }),
       errors: {},
       uses: {},
-      run({ subject, ok }) {
-        return ok({ id: subject.id });
+      run({ resource, ok }) {
+        return ok({ id: resource.id });
       },
       examples: [
         {
@@ -85,7 +85,7 @@ describe("guard", () => {
     });
   });
 
-  it("passes guard return value as typed subject to run without double loading", async () => {
+  it("passes guard return value as typed resource to run without double loading", async () => {
     let loadCount = 0;
     const getOrderSummary = createGuardedOrderQuery(createOrderOwnerGuard());
 
@@ -173,8 +173,8 @@ describe("guard", () => {
       output: t.object({ id: t.string() }),
       errors: {},
       uses: {},
-      run({ subject, ok }) {
-        return ok({ id: subject.id });
+      run({ resource, ok }) {
+        return ok({ id: resource.id });
       },
       examples: [
         {
@@ -214,8 +214,8 @@ describe("guard", () => {
       output: t.object({ viewerId: t.string() }),
       errors: {},
       uses: {},
-      run({ subject, ok }) {
-        return ok({ viewerId: subject.viewerId });
+      run({ resource, ok }) {
+        return ok({ viewerId: resource.viewerId });
       },
       examples: [
         {
@@ -284,7 +284,7 @@ describe("guard", () => {
   });
 
   it("rejects write ports in guard() at compile time and runtime", () => {
-    const OrderStore = port<{ save(id: string): Promise<void> }>("orderStore");
+    const OrderStore = writePort<{ save(id: string): Promise<void> }>("orderStore");
 
     expect(() =>
       guard({
@@ -369,8 +369,8 @@ describe("guard", () => {
       output: t.object({ id: t.string() }),
       errors: {},
       uses: {},
-      run({ subject, ok }) {
-        return ok({ id: subject.id });
+      run({ resource, ok }) {
+        return ok({ id: resource.id });
       },
       examples: [
         {

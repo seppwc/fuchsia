@@ -86,15 +86,15 @@ function assertValidPortName(name: string): string {
   return name;
 }
 
-/** Declares a capability with side effects, for commands and policies. */
-export function port<TMethods extends PortMethodsConstraint<TMethods>>(
+/** Declares an interface to something outside that has an effect there, such as a mailer. For commands and policies. */
+export function writePort<TMethods extends PortMethodsConstraint<TMethods>>(
   name: string,
 ): WritePort<TMethods> {
   const validName = assertValidPortName(name);
-  return createPortInstance<TMethods, "write">(validName, "write", Symbol(`port:${validName}`));
+  return createPortInstance<TMethods, "write">(validName, "write", Symbol(`writePort:${validName}`));
 }
 
-/** Declares a side-effect-free capability, for any operation, page, guard, or policy. */
+/** Declares an interface to something outside that changes nothing, such as a lookup, clock, or ID generator. For any definition. */
 export function readPort<TMethods extends PortMethodsConstraint<TMethods>>(
   name: string,
 ): ReadPort<TMethods> {
@@ -102,7 +102,7 @@ export function readPort<TMethods extends PortMethodsConstraint<TMethods>>(
   return createPortInstance<TMethods, "read">(validName, "read", Symbol(`readPort:${validName}`));
 }
 
-/** Implements a port. Pass exactly one adapter per port to `serve()`. */
+/** Implements a port by connecting to the outside. Pass exactly one adapter per port to `serve()`. */
 export function adapter<TMethods, TKind extends PortKind>(
   targetPort: Port<TMethods, TKind>,
   implementation: TMethods,

@@ -40,13 +40,13 @@ type OrderState = {
 
 describe("repository and UnitOfWork", () => {
   it("narrows a repository via .pick()", () => {
-    const Orders = repository(Order);
-    const NarrowedOrders = Orders.pick("get");
+    const OrderRepository = repository(Order);
+    const NarrowedOrderRepository = OrderRepository.pick("get");
 
-    expect(isRepository(NarrowedOrders)).toBe(true);
-    expect(NarrowedOrders.token).toBe(Orders.token);
-    expect(NarrowedOrders.allowedMethods).toEqual(["get"]);
-    expectTypeOf(Orders).toMatchTypeOf<WritePort<unknown>>();
+    expect(isRepository(NarrowedOrderRepository)).toBe(true);
+    expect(NarrowedOrderRepository.token).toBe(OrderRepository.token);
+    expect(NarrowedOrderRepository.allowedMethods).toEqual(["get"]);
+    expectTypeOf(OrderRepository).toMatchTypeOf<WritePort<unknown>>();
   });
 
   it("types get() with the ID of the aggregate", () => {
@@ -64,8 +64,8 @@ describe("repository and UnitOfWork", () => {
   });
 
   it("rejects repository and narrowed repository on query() at compile time and runtime", () => {
-    const Orders = repository(Order);
-    const NarrowedOrders = Orders.pick("get");
+    const OrderRepository = repository(Order);
+    const NarrowedOrderRepository = OrderRepository.pick("get");
 
     expect(() =>
       query({
@@ -74,7 +74,7 @@ describe("repository and UnitOfWork", () => {
         output: t.object({}),
         errors: {},
         // @ts-expect-error repository is a write port and must be rejected on query
-        uses: { orders: Orders },
+        uses: { orders: OrderRepository },
         async run({ ok }) {
           return ok({});
         },
@@ -89,7 +89,7 @@ describe("repository and UnitOfWork", () => {
         output: t.object({}),
         errors: {},
         // @ts-expect-error narrowed repository is still a write port and must be rejected on query
-        uses: { orders: NarrowedOrders },
+        uses: { orders: NarrowedOrderRepository },
         async run({ ok }) {
           return ok({});
         },
@@ -99,20 +99,20 @@ describe("repository and UnitOfWork", () => {
   });
 
   it("validates repository.pick() arguments against empty or unexposed methods", () => {
-    const Orders = repository(Order);
-    const NarrowedOrders = Orders.pick("get");
+    const OrderRepository = repository(Order);
+    const NarrowedOrderRepository = OrderRepository.pick("get");
 
-    expect(() => Orders.pick()).toThrow(/at least one method/i);
-    expect(() => NarrowedOrders.pick("save" as never)).toThrow(/not available/i);
+    expect(() => OrderRepository.pick()).toThrow(/at least one method/i);
+    expect(() => NarrowedOrderRepository.pick("save" as never)).toThrow(/not available/i);
   });
 
   it("binds tx to repository.save via UnitOfWork without AsyncLocalStorage", async () => {
-    const Orders = repository(Order);
+    const OrderRepository = repository(Order);
     const txToken = { txId: "tx_123" };
     let receivedTx: unknown;
     let savedOrderId: string | undefined;
 
-    const placeOrder = createPlaceOrderCommand(Orders);
+    const placeOrder = createPlaceOrderCommand(OrderRepository);
     const transaction: TransactionPort = {
       async run(fn) {
         return fn(txToken);
@@ -122,7 +122,7 @@ describe("repository and UnitOfWork", () => {
     const executor = new OperationExecutor({
       operations: { "ordering.placeOrder": placeOrder },
       adapters: [
-        adapter(Orders, {
+        adapter(OrderRepository, {
           async get() {
             return null;
           },
@@ -146,11 +146,11 @@ describe("repository and UnitOfWork", () => {
   });
 
   it("maps repository conflict result to HTTP 409 conflict and leaves neither state nor events committed", async () => {
-    const Orders = repository(Order);
+    const OrderRepository = repository(Order);
     const committedState = new Map<string, OrderState>();
     const committedEvents: DomainEvent[] = [];
     let rolledBack = false;
-    const placeOrder = createPlaceOrderCommand(Orders);
+    const placeOrder = createPlaceOrderCommand(OrderRepository);
 
     interface FakeTx {
       stagedState: Map<string, OrderState>;
@@ -180,7 +180,7 @@ describe("repository and UnitOfWork", () => {
     const server = await serve({
       contexts: { operations: { "ordering.placeOrder": placeOrder } },
       adapters: [
-        adapter(Orders, {
+        adapter(OrderRepository, {
           async get() {
             return null;
           },
@@ -215,8 +215,8 @@ describe("repository and UnitOfWork", () => {
   });
 
   it("runs examples expecting conflict on repository.save", async () => {
-    const Orders = repository(Order);
-    const placeOrder = createPlaceOrderCommand(Orders);
+    const OrderRepository = repository(Order);
+    const placeOrder = createPlaceOrderCommand(OrderRepository);
 
     const exampleResult = await runExamples({ "ordering.placeOrder": placeOrder });
 
@@ -225,7 +225,7 @@ describe("repository and UnitOfWork", () => {
   });
 
   it("drains pending aggregate events on save and discards them if tx rolls back", async () => {
-    const Orders = repository(Order);
+    const OrderRepository = repository(Order);
     let savedEvents: readonly DomainEvent[] = [];
 
     const draft = Order.create({
@@ -239,7 +239,7 @@ describe("repository and UnitOfWork", () => {
     }
 
     const uow = new UnitOfWork({ txId: "tx_uow" });
-    const boundRepo = uow.bindRepository(Orders, {
+    const boundRepo = uow.bindRepository(OrderRepository, {
       async get() {
         return null;
       },
@@ -264,7 +264,7 @@ describe("repository and UnitOfWork", () => {
   });
 
   it("throws RepositoryConflictError when save() is called on a rolled-back UnitOfWork", async () => {
-    const Orders = repository(Order);
+    const OrderRepository = repository(Order);
     let rawSaveCalled = false;
 
     const draft = Order.create({
@@ -278,7 +278,7 @@ describe("repository and UnitOfWork", () => {
     }
 
     const uow = new UnitOfWork({ txId: "tx_uow" });
-    const boundRepo = uow.bindRepository(Orders, {
+    const boundRepo = uow.bindRepository(OrderRepository, {
       async get() {
         return null;
       },
@@ -295,11 +295,11 @@ describe("repository and UnitOfWork", () => {
   });
 
   it("throws when repository implementation is missing save() in UnitOfWork", () => {
-    const Orders = repository(Order);
+    const OrderRepository = repository(Order);
     const uow = new UnitOfWork({ txId: "tx_uow" });
 
     expect(() =>
-      uow.bindRepository(Orders, {
+      uow.bindRepository(OrderRepository, {
         async get() {
           return null;
         },
@@ -340,13 +340,13 @@ describe("repository and UnitOfWork", () => {
     expect(savedIds).toEqual(["ord_5"]);
   });
 
-  function createPlaceOrderCommand(Orders: ReturnType<typeof repository<"Order", OrderState>>) {
+  function createPlaceOrderCommand(OrderRepository: ReturnType<typeof repository<"Order", OrderState>>) {
     return command({
       access: "public",
       input: t.object({ id: t.string(), customerEmail: t.string() }),
       output: t.object({ id: t.string() }),
       errors: Order.errors.pick("alreadyPlaced"),
-      uses: { orders: Orders },
+      uses: { orders: OrderRepository },
       async run({ input, uses, ok, fail }) {
         const draft = Order.create({
           id: input.id,

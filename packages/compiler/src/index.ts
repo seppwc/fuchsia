@@ -18,6 +18,7 @@ export {
   DEFAULT_CHECK_RULES,
   domainPurityRule,
   operationRulesRule,
+  portDeclarationRule,
   portUsageRule,
   templateAndPublicRule,
   thinRunRule,

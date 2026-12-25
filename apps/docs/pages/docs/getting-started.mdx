@@ -96,25 +96,25 @@ export const Invoice = aggregate("Invoice", {
 
 ## 5. Declare a port and an adapter
 
-The operation depends on the port. The adapter supplies the implementation.
+A port is an interface to something outside your application, such as a database. The operation depends on the port, and an adapter supplies the implementation. `repository()` declares the port that loads and saves an aggregate.
 
-```ts filename="src/contexts/billing/ports/invoices.ts"
+```ts filename="src/contexts/billing/ports/invoice-repository.ts"
 import { repository } from "fuchsiajs";
 import { Invoice } from "../domain/invoice.ts";
 
-export const Invoices = repository(Invoice);
+export const InvoiceRepository = repository(Invoice);
 ```
 
-```ts filename="src/contexts/billing/adapters/in-memory-invoices.ts"
+```ts filename="src/contexts/billing/adapters/in-memory-invoice-repository.ts"
 import { adapter } from "fuchsiajs";
 import { Invoice } from "../domain/invoice.ts";
-import { Invoices } from "../ports/invoices.ts";
+import { InvoiceRepository } from "../ports/invoice-repository.ts";
 
 const rows = new Map([
   ["inv_1", { state: { id: "inv_1", status: "draft" }, version: 1 }],
 ]);
 
-export const inMemoryInvoices = adapter(Invoices, {
+export const inMemoryInvoiceRepository = adapter(InvoiceRepository, {
   async get(id) {
     const row = rows.get(id);
     return row ? Invoice.rehydrate(row.state, row.version) : null;
@@ -138,7 +138,7 @@ Replace the scaffolded file:
 ```ts filename="src/contexts/billing/operations/issue-invoice.op.ts"
 import { command, t, type Id } from "fuchsiajs";
 import { Invoice } from "../domain/invoice.ts";
-import { Invoices } from "../ports/invoices.ts";
+import { InvoiceRepository } from "../ports/invoice-repository.ts";
 
 const invoiceId = "inv_1" as Id<"invoice">;
 
@@ -150,15 +150,15 @@ export const issueInvoice = command({
     ...Invoice.errors.pick("alreadyIssued"),
     invoiceNotFound: t.object({}),
   },
-  uses: { invoices: Invoices },
+  uses: { invoiceRepository: InvoiceRepository },
   async run({ input, uses, ok, fail }) {
-    const invoice = await uses.invoices.get(input.invoiceId);
+    const invoice = await uses.invoiceRepository.get(input.invoiceId);
     if (!invoice) return fail.invoiceNotFound({});
 
     const issued = Invoice.issue(invoice);
     if (!issued.ok) return issued;
 
-    await uses.invoices.save(issued.value);
+    await uses.invoiceRepository.save(issued.value);
     return ok({ status: issued.value.state.status });
   },
   examples: [
@@ -166,7 +166,7 @@ export const issueInvoice = command({
       name: "issues a draft invoice",
       input: { invoiceId },
       given: {
-        invoices: { get: Invoice.create({ id: invoiceId, status: "draft" }) },
+        invoiceRepository: { get: Invoice.create({ id: invoiceId, status: "draft" }) },
       },
       expect: {
         output: { status: "issued" },
@@ -177,14 +177,14 @@ export const issueInvoice = command({
       name: "rejects an invoice that was already issued",
       input: { invoiceId },
       given: {
-        invoices: { get: Invoice.create({ id: invoiceId, status: "issued" }) },
+        invoiceRepository: { get: Invoice.create({ id: invoiceId, status: "issued" }) },
       },
       expect: { error: "alreadyIssued", data: { invoiceId } },
     },
     {
       name: "reports an unknown invoice",
       input: { invoiceId },
-      given: { invoices: { get: null } },
+      given: { invoiceRepository: { get: null } },
       expect: { error: "invoiceNotFound" },
     },
   ],
@@ -200,11 +200,11 @@ export const issueInvoice = command({
 ```ts filename="src/app.ts"
 import { fileURLToPath } from "node:url";
 import { serve } from "fuchsiajs";
-import { inMemoryInvoices } from "./contexts/billing/adapters/in-memory-invoices.ts";
+import { inMemoryInvoiceRepository } from "./contexts/billing/adapters/in-memory-invoice-repository.ts";
 
 const server = await serve({
   contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
-  adapters: [inMemoryInvoices],
+  adapters: [inMemoryInvoiceRepository],
   port: Number(process.env.PORT ?? 3000),
 });
 

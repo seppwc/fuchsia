@@ -7,7 +7,7 @@ import { command, t, type Id } from "fuchsiajs";
 import { roles } from "../access/roles.ts";
 import { OrderCancelled } from "../domain/order-events.ts";
 import { Order } from "../domain/order.ts";
-import { Orders } from "../ports/orders.ts";
+import { OrderRepository } from "../ports/order-repository.ts";
 
 const orderId = "ord_1" as Id<"order">;
 const staff = { id: "usr_1", role: "staff" };
@@ -29,15 +29,15 @@ export const cancelOrder = command({
     ...Order.errors.pick("alreadyCancelled"),
     orderNotFound: t.object({ orderId: t.id("order") }),
   },
-  uses: { orders: Orders },
+  uses: { orderRepository: OrderRepository },
   async run({ input, uses, ok, fail }) {
-    const order = await uses.orders.get(input.orderId);
+    const order = await uses.orderRepository.get(input.orderId);
     if (!order) return fail.orderNotFound({ orderId: input.orderId });
 
     const cancelled = Order.cancel(order, input.reason);
     if (!cancelled.ok) return cancelled;
 
-    await uses.orders.save(cancelled.value);
+    await uses.orderRepository.save(cancelled.value);
     return ok({ status: cancelled.value.state.status });
   },
   examples: [
@@ -45,7 +45,7 @@ export const cancelOrder = command({
       name: "cancels a placed order",
       actor: staff,
       input: { orderId, reason: "out of stock" },
-      given: { orders: { get: placedOrder } },
+      given: { orderRepository: { get: placedOrder } },
       expect: {
         output: { status: "cancelled" },
         saved: { ...placedOrder.state, status: "cancelled" },
@@ -56,7 +56,7 @@ export const cancelOrder = command({
       name: "reports a missing order",
       actor: staff,
       input: { orderId, reason: "out of stock" },
-      given: { orders: { get: null } },
+      given: { orderRepository: { get: null } },
       expect: { error: "orderNotFound", data: { orderId } },
     },
     {
@@ -64,7 +64,7 @@ export const cancelOrder = command({
       actor: staff,
       input: { orderId, reason: "out of stock" },
       given: {
-        orders: {
+        orderRepository: {
           get: Order.rehydrate({ ...placedOrder.state, status: "cancelled" }, 2),
         },
       },
@@ -75,7 +75,7 @@ export const cancelOrder = command({
       actor: staff,
       input: { orderId, reason: "out of stock" },
       given: {
-        orders: { get: placedOrder, save: { ok: false, error: "conflict" } },
+        orderRepository: { get: placedOrder, save: { ok: false, error: "conflict" } },
       },
       expect: { error: "conflict" },
     },

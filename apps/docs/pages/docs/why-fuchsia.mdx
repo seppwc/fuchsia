@@ -24,7 +24,7 @@ Each bounded context lives in `src/contexts/<name>/` with dedicated folders for 
 
 ### 2. Least-Privilege Ports
 
-Operations never receive a full database handle. Instead, they declare `uses` with `port()`, `readPort()`, or `repository()`, and can narrow any port with `.pick(...)` to expose only the required methods.
+Operations never receive a full database handle. Instead, they declare `uses` with `writePort()`, `readPort()`, or `repository()`, and can narrow any port with `.pick(...)` to expose only the required methods.
 
 ### 3. Explicit `UnitOfWork` Transactions
 

@@ -34,6 +34,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `context-layout` | Files follow the [layout](/docs/core/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
 | `context-boundary` | The [import rules](/docs/core/layout#import-rules) between layers and contexts | `contextBoundaryRule` |
 | `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` | `domainPurityRule` |
+| `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
 | `single-save` | At most one repository `.save()` call in the `run()` of a command or policy | `portUsageRule` |
 | `thin-run` | `run()` and `load()` only coordinate | `thinRunRule` |
@@ -57,6 +58,16 @@ Rejected in `domain/`:
 - `setTimeout`, `setInterval`, and `setImmediate`.
 - `Date.now`, `new Date()` without arguments, and `performance`.
 - `Math.random`, `crypto`, and `process`.
+
+### `port-declaration`
+
+A port is an interface to something outside the application, so files in `ports/` may contain only:
+
+- `export const <Name> = readPort<...>("<Name>")`, `writePort<...>("<Name>")`, or `repository(<Aggregate>)`.
+- Interfaces, type aliases, and type exports.
+- Imports from `fuchsiajs`, `domain/`, and other ports. Importing a client library, even only its types, would tie the port to one implementation.
+
+Put business rules in `domain/`, and code that talks to the outside in `adapters/`.
 
 ### `thin-run`
 

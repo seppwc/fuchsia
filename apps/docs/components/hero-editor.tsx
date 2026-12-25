@@ -88,12 +88,17 @@ export const Venue = aggregate("Venue", {
 });`,
   },
   {
-    path: "src/contexts/ticketing/ports/venues.ts",
+    path: "src/contexts/ticketing/ports/venue-repository.ts",
     layer: "Ports",
-    source: `import { readPort, repository } from "fuchsiajs";
+    source: `import { repository } from "fuchsiajs";
 import { Venue } from "../domain/venue.ts";
 
-export const Venues = repository(Venue);
+export const VenueRepository = repository(Venue);`,
+  },
+  {
+    path: "src/contexts/ticketing/ports/venue-lookup.ts",
+    layer: "Ports",
+    source: `import { readPort } from "fuchsiajs";
 
 export const VenueLookup = readPort<{
   findSummary(
@@ -105,7 +110,7 @@ export const VenueLookup = readPort<{
     path: "src/contexts/ticketing/access/can-reserve.ts",
     layer: "Access Guard",
     source: `import { defineRoles, guard, t } from "fuchsiajs";
-import { VenueLookup } from "../ports/venues.ts";
+import { VenueLookup } from "../ports/venue-lookup.ts";
 
 export const roles = defineRoles("guest", "member");
 
@@ -129,7 +134,7 @@ export const canReserve = guard({
     source: `import { command, t, type Id } from "fuchsiajs";
 import { canReserve } from "../access/can-reserve.ts";
 import { SeatReserved, Venue } from "../domain/venue.ts";
-import { Venues } from "../ports/venues.ts";
+import { VenueRepository } from "../ports/venue-repository.ts";
 
 const venueId = "ven_1" as Id<"venue">;
 
@@ -141,13 +146,13 @@ export const reserveSeat = command({
     ...Venue.errors.pick("soldOut"),
     venueNotFound: t.object({}),
   },
-  uses: { venues: Venues },
+  uses: { venueRepository: VenueRepository },
   async run({ input, actor, uses, ok, fail }) {
-    const venue = await uses.venues.get(input.venueId);
+    const venue = await uses.venueRepository.get(input.venueId);
     if (!venue) return fail.venueNotFound({});
     const reserved = Venue.reserve(venue, input.seat, actor.id);
     if (!reserved.ok) return reserved;
-    await uses.venues.save(reserved.value);
+    await uses.venueRepository.save(reserved.value);
     return ok({ remaining: reserved.value.state.seatsLeft });
   },
   examples: [
@@ -157,7 +162,7 @@ export const reserveSeat = command({
       input: { venueId, seat: "A12" },
       given: {
         venueLookup: { findSummary: { seatsLeft: 42, membersOnly: true } },
-        venues: { get: Venue.create({ id: venueId, seatsLeft: 42 }) },
+        venueRepository: { get: Venue.create({ id: venueId, seatsLeft: 42 }) },
       },
       expect: {
         output: { remaining: 41 },
@@ -175,7 +180,7 @@ export const reserveSeat = command({
     layer: "Read Query",
     source: `import { query, t, type Id } from "fuchsiajs";
 import { roles } from "../access/can-reserve.ts";
-import { VenueLookup } from "../ports/venues.ts";
+import { VenueLookup } from "../ports/venue-lookup.ts";
 
 export const getVenue = query({
   access: roles.any("guest", "member"),
@@ -207,9 +212,10 @@ export const getVenue = query({
     source: `import { adapter } from "fuchsiajs";
 import { db } from "../../../infra/postgres.ts";
 import { Venue } from "../domain/venue.ts";
-import { VenueLookup, Venues } from "../ports/venues.ts";
+import { VenueLookup } from "../ports/venue-lookup.ts";
+import { VenueRepository } from "../ports/venue-repository.ts";
 
-export const pgVenues = adapter(Venues, {
+export const pgVenueRepository = adapter(VenueRepository, {
   async get(id) {
     const row = await db.findVenue(id);
     return row ? Venue.rehydrate(row.state, row.version) : null;
@@ -233,9 +239,9 @@ export const pgVenueLookup = adapter(VenueLookup, {
   {
     path: "src/contexts/notifications/ports/mailer.ts",
     layer: "Ports",
-    source: `import { port } from "fuchsiajs";
+    source: `import { writePort } from "fuchsiajs";
 
-export const Mailer = port<{
+export const Mailer = writePort<{
   sendPass(memberId: string, seat: string): Promise<void>;
 }>("Mailer");`,
   },
@@ -273,7 +279,7 @@ export const smtpMailer = adapter(Mailer, {
     source: `import { fileURLToPath } from "node:url";
 import { serve } from "fuchsiajs";
 import { smtpMailer } from "./contexts/notifications/adapters/smtp-mailer.ts";
-import { pgVenueLookup, pgVenues } from "./contexts/ticketing/adapters/pg-venues.ts";
+import { pgVenueLookup, pgVenueRepository } from "./contexts/ticketing/adapters/pg-venues.ts";
 import { verifySession } from "./infra/auth.ts";
 import { pgTransaction } from "./infra/postgres.ts";
 
@@ -282,7 +288,7 @@ await serve({
   port: 3000,
   authenticate: verifySession,
   transaction: pgTransaction,
-  adapters: [pgVenues, pgVenueLookup, smtpMailer],
+  adapters: [pgVenueRepository, pgVenueLookup, smtpMailer],
 });`,
   },
 ];

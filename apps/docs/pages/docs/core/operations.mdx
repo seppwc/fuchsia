@@ -8,8 +8,8 @@ import { roles } from "../access/roles.ts";
 import { Money } from "../domain/money.ts";
 import { OrderPlaced } from "../domain/order-events.ts";
 import { Order } from "../domain/order.ts";
-import { OrderIds } from "../ports/order-ids.ts";
-import { Orders } from "../ports/orders.ts";
+import { OrderIdGenerator } from "../ports/order-id-generator.ts";
+import { OrderRepository } from "../ports/order-repository.ts";
 
 const orderId = "ord_1" as Id<"order">;
 
@@ -18,10 +18,13 @@ export const placeOrder = command({
   input: t.object({ total: Money }),
   output: t.object({ orderId: t.id("order") }),
   errors: Order.errors.pick("notDraft"),
-  uses: { orderIds: OrderIds, orders: Orders.pick("save") },
+  uses: {
+    orderIdGenerator: OrderIdGenerator,
+    orderRepository: OrderRepository.pick("save"),
+  },
   async run({ input, actor, uses, ok }) {
     const draft = Order.create({
-      id: uses.orderIds.next(),
+      id: uses.orderIdGenerator.next(),
       customerId: actor.id,
       status: "draft",
       total: input.total,
@@ -30,7 +33,7 @@ export const placeOrder = command({
     const placed = Order.place(draft);
     if (!placed.ok) return placed;
 
-    await uses.orders.save(placed.value);
+    await uses.orderRepository.save(placed.value);
     return ok({ orderId: placed.value.state.id });
   },
   examples: [
@@ -38,7 +41,7 @@ export const placeOrder = command({
       name: "places an order",
       actor: { id: "cus_1", role: "customer" },
       input: { total: { amountCents: 500, currency: "USD" } },
-      given: { orderIds: { next: orderId } },
+      given: { orderIdGenerator: { next: orderId } },
       expect: {
         output: { orderId },
         saved: {
@@ -71,7 +74,7 @@ export const getOrder = query({
   output: t.object({ status: t.string(), totalCents: t.int() }),
   errors: {},
   uses: {},
-  run: ({ subject: order, ok }) =>
+  run: ({ resource: order, ok }) =>
     ok({ status: order.status, totalCents: order.total.amountCents }),
   examples: [
     {
@@ -121,7 +124,7 @@ Every field is required. Use `{}` when there are no `errors` or `uses`.
 | --- | --- |
 | `input` | Parsed, typed input |
 | `actor` | The actor, or `null` when access is `"public"` and nobody is signed in |
-| `subject` | The guard's return value; `undefined` without a guard |
+| `resource` | The guard's return value; `undefined` without a guard |
 | `uses` | The bound ports |
 | `ok(value)` | Builds the success result |
 | `fail` | Builds a declared error, as `fail.<name>(payload)` |
@@ -167,9 +170,9 @@ Consequences to know about:
 import { OperationExecutor } from "fuchsiajs";
 import {
   inMemoryOrderLookup,
-  inMemoryOrders,
+  inMemoryOrderRepository,
 } from "../contexts/ordering/adapters/in-memory-orders.ts";
-import { randomOrderIds } from "../contexts/ordering/adapters/random-order-ids.ts";
+import { randomOrderIdGenerator } from "../contexts/ordering/adapters/random-order-id-generator.ts";
 import { getOrder } from "../contexts/ordering/operations/get-order.op.ts";
 import { placeOrder } from "../contexts/ordering/operations/place-order.op.ts";
 
@@ -178,7 +181,7 @@ const executor = new OperationExecutor({
     "ordering.placeOrder": placeOrder,
     "ordering.getOrder": getOrder,
   },
-  adapters: [inMemoryOrders, inMemoryOrderLookup, randomOrderIds],
+  adapters: [inMemoryOrderRepository, inMemoryOrderLookup, randomOrderIdGenerator],
   onError: (error, call) => console.error(call.name, error),
 });
 

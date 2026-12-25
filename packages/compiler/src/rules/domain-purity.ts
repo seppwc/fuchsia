@@ -5,13 +5,12 @@ import {
   createDiagnostic,
   findModuleReferences,
   forEachDescendant,
-  isProjectFile,
-  resolveImportTarget,
+  FRAMEWORK_MODULE,
+  isOwnProjectReference,
   type ModuleReference,
 } from "./ast-helpers";
 
 const RULE_NAME = "no-domain-io";
-const FRAMEWORK_MODULE = "fuchsiajs";
 const DOMAIN_PRIMITIVES = new Set(["t", "value", "event", "aggregate"]);
 
 const TIME_FIX =
@@ -141,11 +140,7 @@ function checkImport(
       );
   }
 
-  const target = resolveImportTarget(specifier, sourceFile.fileName, ctx);
-  const isOwnedByBoundaryRule =
-    specifier.startsWith(".") ||
-    (target !== null && isProjectFile(target, ctx));
-  return isOwnedByBoundaryRule
+  return isOwnProjectReference(specifier, sourceFile, ctx)
     ? []
     : [
         createDiagnostic(
