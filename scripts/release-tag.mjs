@@ -8,6 +8,14 @@ const PACKAGE_JSON_PATHS = [
   "packages/cli/package.json",
 ];
 
+const VERSION_SOURCE_PATHS = [
+  "packages/core/src/index.ts",
+  "packages/compiler/src/index.ts",
+  "packages/cli/src/index.ts",
+];
+
+const VERSION_CONSTANT = /(?<=^export const (?:[A-Z]+_)?VERSION = ")[^"]+(?=";$)/m;
+
 const GROUP_ORDER = [
   ["feat", "Features"],
   ["fix", "Bug Fixes"],
@@ -135,6 +143,17 @@ function updateChangelog(version, prevTag, dryRun) {
   return section;
 }
 
+function buildVersionSources(version) {
+  return VERSION_SOURCE_PATHS.map((relPath) => {
+    const absPath = path.resolve(relPath);
+    const source = fs.readFileSync(absPath, "utf8");
+    if (!VERSION_CONSTANT.test(source)) {
+      throw new Error(`Could not find a version constant in "${relPath}".`);
+    }
+    return { absPath, content: source.replace(VERSION_CONSTANT, version) };
+  });
+}
+
 function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
@@ -171,6 +190,7 @@ function main() {
     throw new Error(`Tag "${nextTag}" already exists.`);
   }
 
+  const versionSources = buildVersionSources(nextVersion);
   const section = updateChangelog(nextVersion, prevTag, dryRun);
 
   if (dryRun) {
@@ -187,7 +207,16 @@ function main() {
     fs.writeFileSync(absPath, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
   }
 
-  run("git", ["add", ...PACKAGE_JSON_PATHS, "CHANGELOG.md"]);
+  for (const { absPath, content } of versionSources) {
+    fs.writeFileSync(absPath, content, "utf8");
+  }
+
+  run("git", [
+    "add",
+    ...PACKAGE_JSON_PATHS,
+    ...VERSION_SOURCE_PATHS,
+    "CHANGELOG.md",
+  ]);
   run("git", ["commit", "-m", `chore(release): ${nextTag}`]);
   run("git", ["tag", nextTag]);
   run("git", ["push", "origin", "main", nextTag]);

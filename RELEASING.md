@@ -30,7 +30,7 @@ pnpm release:tag 0.1.0
 
 The script performs these actions in order:
 
-- Bumps `"version"` in `packages/core`, `packages/compiler`, and `packages/cli`.
+- Bumps `"version"` in `packages/core`, `packages/compiler`, and `packages/cli`, and the matching version constant in each `src/index.ts`.
 - Prepends a grouped release section to `CHANGELOG.md` from commits since the previous `v*` tag.
 - Creates commit `chore(release): v<version>`.
 - Creates tag `v<version>`.
