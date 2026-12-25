@@ -1,16 +1,14 @@
-# DISABLED: Uncomment push/pull_request triggers and remove job `if: false` once CI is configured.
+# The publish job is disabled. To enable releases, remove its `if: false` and add a `v*` tag trigger.
 name: CI
 
 on:
   workflow_dispatch:
-  # push:
-  #   branches:
-  #     - main
-  #   tags:
-  #     - "v*"
-  # pull_request:
-  #   branches:
-  #     - main
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -18,7 +16,6 @@ concurrency:
 
 jobs:
   ci:
-    if: false
     name: Build, Test, and Lint
     runs-on: ubuntu-latest
     permissions:
