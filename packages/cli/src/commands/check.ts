@@ -17,6 +17,16 @@ const EMPTY_EXAMPLES_RESULT: RunExamplesResult = {
   failures: [],
 };
 
+function combineResults(first: RunExamplesResult, second: RunExamplesResult): RunExamplesResult {
+  return {
+    ok: first.ok && second.ok,
+    total: first.total + second.total,
+    passed: first.passed + second.passed,
+    failed: first.failed + second.failed,
+    failures: [...first.failures, ...second.failures],
+  };
+}
+
 function findContextsDir(projectRoot: string): string | null {
   const candidates = [join(projectRoot, "src/contexts"), join(projectRoot, "contexts")];
   for (const candidate of candidates) {
@@ -49,7 +59,14 @@ export async function runCheckCommand(projectRoot: string): Promise<CheckCommand
   }
 
   const loaded = await loadContexts(contextsDir);
-  const examples = await runExamples(loaded.operations);
+  // View pages are left out because their renderer is only known to the app's serve() call.
+  const templatePages = new Map(
+    [...loaded.pages].filter(([, page]) => page.template !== undefined),
+  );
+  const examples = combineResults(
+    await runExamples(loaded.operations),
+    await runExamples(templatePages),
+  );
 
   return {
     ok: examples.ok,
