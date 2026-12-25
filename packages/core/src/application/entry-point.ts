@@ -32,7 +32,7 @@ interface EntryPointDefinition {
 interface HandlerContext {
   readonly input: unknown;
   readonly actor: Actor | null;
-  readonly subject: unknown;
+  readonly resource: unknown;
   readonly uses: Record<string, unknown>;
   readonly ok: typeof ok;
   readonly fail: Fail<ErrorSchemas>;
@@ -116,7 +116,7 @@ export class EntryPointGate<TDefinition extends EntryPointDefinition> {
     const context = {
       input: parsedInput.value,
       actor,
-      subject: undefined,
+      resource: undefined,
       uses,
       ok,
       fail: createFail(definition.errors),
@@ -131,14 +131,14 @@ export class EntryPointGate<TDefinition extends EntryPointDefinition> {
         builtinFailure("invalidInput", { issues: guardInput.issues }),
       );
     }
-    const subject = await definition.access.check({
+    const resource = await definition.access.check({
       actor: actor as Actor,
       input: guardInput.value,
       uses: guardUses,
       deny: guardDeny,
     });
-    return isGuardDeny(subject)
-      ? reject(builtinFailure(subject.reason))
-      : { admitted: true, definition, context: { ...context, subject } };
+    return isGuardDeny(resource)
+      ? reject(builtinFailure(resource.reason))
+      : { admitted: true, definition, context: { ...context, resource } };
   }
 }

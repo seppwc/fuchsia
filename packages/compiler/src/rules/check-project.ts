@@ -9,6 +9,7 @@ import { contextBoundaryRule } from "./context-boundary";
 import { contextLayoutRule } from "./context-layout";
 import { domainPurityRule } from "./domain-purity";
 import { operationRulesRule } from "./operation-rules";
+import { portDeclarationRule } from "./port-declaration";
 import { portUsageRule } from "./port-usage";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
@@ -17,6 +18,7 @@ export { contextBoundaryRule } from "./context-boundary";
 export { contextLayoutRule } from "./context-layout";
 export { domainPurityRule } from "./domain-purity";
 export { operationRulesRule } from "./operation-rules";
+export { portDeclarationRule } from "./port-declaration";
 export { portUsageRule } from "./port-usage";
 export { templateAndPublicRule } from "./template-and-public";
 export { thinRunRule } from "./thin-run";
@@ -31,6 +33,7 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   contextLayoutRule,
   contextBoundaryRule,
   domainPurityRule,
+  portDeclarationRule,
   portUsageRule,
   thinRunRule,
   operationRulesRule,

@@ -3,7 +3,7 @@ import {
   adapter,
   bindPort,
   isPort,
-  port,
+  writePort,
   readPort,
   type InferPortMethods,
   type Port,
@@ -23,7 +23,7 @@ interface OrderViewMethods {
 
 describe("ports and adapters", () => {
   it("distinguishes readPort from write port at compile time via expectTypeOf", () => {
-    const Payments = port<PaymentMethods>("payments");
+    const Payments = writePort<PaymentMethods>("payments");
     const OrderViews = readPort<OrderViewMethods>("orderViews");
 
     expect(Payments.name).toBe("payments");
@@ -43,7 +43,7 @@ describe("ports and adapters", () => {
   });
 
   it("preserves token and records allowedMethods when narrowing with .pick()", () => {
-    const Payments = port<PaymentMethods>("payments");
+    const Payments = writePort<PaymentMethods>("payments");
 
     const ChargeOnly = Payments.pick("charge");
 
@@ -53,7 +53,7 @@ describe("ports and adapters", () => {
   });
 
   it("hides unpicked methods on the runtime proxy returned by bindPort()", async () => {
-    const Payments = port<PaymentMethods>("payments");
+    const Payments = writePort<PaymentMethods>("payments");
     const ChargeOnly = Payments.pick("charge");
     const impl: PaymentMethods = {
       charge: async (orderId, cents) => ({ ok: orderId === "ord_1" && cents === 500 }),
@@ -87,13 +87,13 @@ describe("ports and adapters", () => {
   });
 
   it("throws when .pick() is called with no arguments", () => {
-    const Payments = port<PaymentMethods>("payments");
+    const Payments = writePort<PaymentMethods>("payments");
 
     expect(() => Payments.pick()).toThrow(/at least one method/i);
   });
 
   it("rejects picking a method not present in an already-picked port", () => {
-    const Payments = port<PaymentMethods>("payments");
+    const Payments = writePort<PaymentMethods>("payments");
     const ChargeOnly = Payments.pick("charge");
 
     // @ts-expect-error refund was not picked on ChargeOnly
@@ -101,7 +101,7 @@ describe("ports and adapters", () => {
   });
 
   it("creates a frozen PortAdapter via adapter() and binds to picked ports", async () => {
-    const Payments = port<PaymentMethods>("payments");
+    const Payments = writePort<PaymentMethods>("payments");
     const paymentAdapter = adapter(Payments, {
       charge: async () => ({ ok: true }),
       refund: async () => ({ ok: false }),
@@ -116,14 +116,14 @@ describe("ports and adapters", () => {
   });
 
   it.each([
-    { label: "empty write port name", create: () => port("") },
+    { label: "empty write port name", create: () => writePort("") },
     { label: "whitespace readPort name", create: () => readPort("   ") },
   ])("throws on invalid port name: $label", ({ create }) => {
     expect(create).toThrow(/non-empty string/i);
   });
 
   it("throws in bindPort() when a required picked method is missing", () => {
-    const Payments = port<PaymentMethods>("payments");
+    const Payments = writePort<PaymentMethods>("payments");
     const ChargeOnly = Payments.pick("charge");
 
     expect(() => bindPort(ChargeOnly, {} as unknown as PaymentMethods)).toThrow(/missing method/i);
@@ -132,7 +132,7 @@ describe("ports and adapters", () => {
   it.each([null, "not-an-object", 42])(
     "throws when adapter() receives non-object implementation %s",
     (invalidImpl) => {
-      const Payments = port<PaymentMethods>("payments");
+      const Payments = writePort<PaymentMethods>("payments");
 
       expect(() => adapter(Payments, invalidImpl as unknown as PaymentMethods)).toThrow(
         /implementation object/i,
@@ -143,7 +143,7 @@ describe("ports and adapters", () => {
   it.each([null, "not-an-object", 42])(
     "throws when bindPort() receives non-object implementation %s",
     (invalidImpl) => {
-      const Payments = port<PaymentMethods>("payments");
+      const Payments = writePort<PaymentMethods>("payments");
 
       expect(() => bindPort(Payments, invalidImpl as unknown as PaymentMethods)).toThrow(
         /non-object/i,

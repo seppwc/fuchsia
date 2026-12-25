@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { command, query, type ExampleExpect } from "../application/operation";
-import { port, readPort } from "../application/ports";
+import { writePort, readPort } from "../application/ports";
 import { repository } from "../application/repository";
 import { defineRoles } from "../application/roles";
 import { aggregate } from "../domain/aggregate";
@@ -10,7 +10,7 @@ import { runExamples } from "./run-examples";
 
 const roles = defineRoles("customer", "staff");
 
-const OrderStore = port<{
+const OrderStore = writePort<{
   save(orderId: string, total: number): Promise<void>;
 }>("orderStore");
 

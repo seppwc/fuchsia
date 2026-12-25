@@ -11,7 +11,7 @@ import { HtmlTemplateRenderer } from "../template/html-renderer";
 import { guard } from "./guard";
 import { page, type Renderer } from "./page";
 import { PageExecutor } from "./page-executor";
-import { port, readPort } from "./ports";
+import { writePort, readPort } from "./ports";
 import { defineRoles } from "./roles";
 
 const roles = defineRoles("customer", "staff");
@@ -20,7 +20,7 @@ const OrderViews = readPort<{
   list(): Promise<readonly { id: string }[]>;
 }>("orderViews");
 
-const OrderStore = port<{
+const OrderStore = writePort<{
   save(id: string): Promise<void>;
 }>("orderStore");
 
@@ -388,11 +388,11 @@ describe("page", () => {
       },
       uses: {},
       template: writeTemplate("<p>{{ summary }}</p>"),
-      load({ subject, ok, fail }) {
-        if (subject.orderId === "ord_archived") {
-          return fail.archived({ orderId: subject.orderId });
+      load({ resource, ok, fail }) {
+        if (resource.orderId === "ord_archived") {
+          return fail.archived({ orderId: resource.orderId });
         }
-        return ok({ summary: `${subject.orderId}:${subject.ownerId}` });
+        return ok({ summary: `${resource.orderId}:${resource.ownerId}` });
       },
       examples: [
         {

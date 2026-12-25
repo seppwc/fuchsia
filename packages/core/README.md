@@ -21,8 +21,8 @@ Core runtime and framework primitives for FuchsiaJS.
 ### Application & Ports
 
 - `defineRoles(...names)` — role definitions and `roles.any(...)` access sets
-- `guard({ access, input, uses, check })` — data-dependent access that passes a typed `subject` to the operation
-- `port<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — capability-typed ports
+- `guard({ access, input, uses, check })` — data-dependent access that passes a typed `resource` to the operation
+- `writePort<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — interfaces to things outside the application, and their implementations
 - `command(config)` / `query(config)` — typed operations with `access`, `input`, `output`, `errors`, `uses`, `run`, and `examples`
 - `policy({ on, uses, run })` — reactions to domain events after a command commits
 - `page(config)` — server-rendered pages using a `template` file path or a `view`

@@ -20,13 +20,13 @@ export type { Actor };
 
 export type OperationAccess<
   TGuardInput = unknown,
-  TSubject = unknown,
+  TResource = unknown,
   TGuardUses = Record<string, Port<unknown, PortKind>>,
   TRoles extends GuardAccess = GuardAccess,
 > =
   | PublicAccess
   | RoleSet<string>
-  | GuardDefinition<TRoles, TGuardInput, TSubject, TGuardUses>;
+  | GuardDefinition<TRoles, TGuardInput, TResource, TGuardUses>;
 
 export type GuardInputOf<TAccess> =
   TAccess extends GuardDefinition<GuardAccess, infer TGuardInput, unknown, Record<string, Port<unknown, PortKind>>>
@@ -38,9 +38,9 @@ export type GuardUsesOf<TAccess> =
     ? TGuardUses
     : Record<never, never>;
 
-export type SubjectOf<TAccess> =
-  TAccess extends GuardDefinition<GuardAccess, unknown, infer TSubject, Record<string, Port<unknown, PortKind>>>
-    ? TSubject
+export type ResourceOf<TAccess> =
+  TAccess extends GuardDefinition<GuardAccess, unknown, infer TResource, Record<string, Port<unknown, PortKind>>>
+    ? TResource
     : undefined;
 
 export type ActorOf<TAccess> =
@@ -139,14 +139,14 @@ export type OperationResult<
 export interface OperationRunContext<
   TInput,
   TActor extends Actor | null,
-  TSubject,
+  TResource,
   TUses extends Record<string, unknown>,
   TErrors extends Record<string, Schema<unknown>>,
   TOutput = unknown,
 > {
   readonly input: TInput;
   readonly actor: TActor;
-  readonly subject: TSubject;
+  readonly resource: TResource;
   readonly uses: TUses;
   readonly ok: (value: TOutput) => Ok<TOutput>;
   readonly fail: Fail<TErrors>;
@@ -168,7 +168,7 @@ export interface OperationConfig<
     ctx: OperationRunContext<
       Infer<TInputSchema>,
       ActorOf<TAccess>,
-      SubjectOf<TAccess>,
+      ResourceOf<TAccess>,
       BoundUses<TUses>,
       TErrors,
       Infer<TOutputSchema>
@@ -219,7 +219,7 @@ export interface OperationDef<
     ctx: OperationRunContext<
       TInput,
       ActorOf<TAccess>,
-      SubjectOf<TAccess>,
+      ResourceOf<TAccess>,
       BoundUses<TUses>,
       TErrors,
       TOutput

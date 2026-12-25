@@ -3,9 +3,9 @@
 A policy reacts to a domain event after the command that caused it has committed. Policies are how contexts communicate.
 
 ```ts filename="src/contexts/notifications/ports/mailer.ts"
-import { port } from "fuchsiajs";
+import { writePort } from "fuchsiajs";
 
-export const Mailer = port<{
+export const Mailer = writePort<{
   sendReceipt(customerId: string, orderId: string): Promise<void>;
 }>("Mailer");
 ```

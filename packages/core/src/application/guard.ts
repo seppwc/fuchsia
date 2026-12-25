@@ -88,17 +88,17 @@ export interface GuardConfig<
 export interface GuardDefinition<
   TAccess extends GuardAccess = GuardAccess,
   TInput = unknown,
-  TSubject = unknown,
+  TResource = unknown,
   TUses = Record<string, Port<unknown, PortKind>>,
 > {
   readonly kind: "guard";
   readonly access: TAccess;
   readonly input: Schema<TInput>;
   readonly uses: Readonly<TUses>;
-  readonly __subject?: TSubject;
+  readonly __resource?: TResource;
   check(
     ctx: GuardCheckContext<TAccess, TInput, GuardBoundUses<TUses>>,
-  ): Promise<TSubject | GuardDeny> | TSubject | GuardDeny;
+  ): Promise<TResource | GuardDeny> | TResource | GuardDeny;
 }
 
 export function isGuard(value: unknown): value is GuardDefinition {
@@ -113,8 +113,8 @@ export function isGuard(value: unknown): value is GuardDefinition {
 }
 
 /**
- * Decides access from data, such as ownership. Return the loaded subject to
- * allow the call, or `deny.<reason>()`. The operation receives the subject.
+ * Decides access from data, such as ownership. Return the loaded resource to
+ * allow the call, or `deny.<reason>()`. The operation receives the resource.
  */
 export function guard<
   TAccess extends GuardAccess,

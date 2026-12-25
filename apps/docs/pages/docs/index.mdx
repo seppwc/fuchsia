@@ -26,7 +26,7 @@ Backend codebases drift when any file can import any table, call any external AP
 
 - **Pure domain core:** Aggregates, value objects, and domain events stay free of I/O, network calls, clocks, and randomness.
 - **Convention-driven RPC routing:** Every `command()` and `query()` maps automatically to `POST /rpc/<context>.<operation>` with a uniform JSON envelope—no manual route tables or REST verb guesswork.
-- **Explicit capability ports:** Commands declare the exact `port()`, `readPort()`, or `repository()` methods they need. Queries, guards, and pages are limited to `readPort()`.
+- **Explicit capability ports:** Commands declare the exact `writePort()`, `readPort()`, or `repository()` methods they need. Queries, guards, and pages are limited to `readPort()`.
 - **Transactions and concurrency:** Each `command()` runs inside the transaction you configure, repository saves receive its `tx`, and version conflicts become HTTP `409`.
 - **Built for AI and human teams:** Fixed context folders, `fix` hints on every compiler diagnostic, and co-located `examples` give coding agents a tight, reliable feedback loop.
 

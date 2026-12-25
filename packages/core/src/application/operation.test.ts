@@ -3,7 +3,7 @@ import { ok } from "../domain/result";
 import { t } from "../schema/t";
 import { guard } from "./guard";
 import { command, evaluateOperationAccess, query } from "./operation";
-import { port, readPort } from "./ports";
+import { writePort, readPort } from "./ports";
 import { defineRoles } from "./roles";
 
 interface OrderViewMethods {
@@ -16,7 +16,7 @@ interface OrderWriteMethods {
 
 const roles = defineRoles("customer", "staff");
 const OrderViews = readPort<OrderViewMethods>("orderViews");
-const OrderStore = port<OrderWriteMethods>("orderStore");
+const OrderStore = writePort<OrderWriteMethods>("orderStore");
 
 describe("command and query operations", () => {
   it("creates a frozen command definition with typed ok() and fail() returns", async () => {
@@ -51,7 +51,7 @@ describe("command and query operations", () => {
     const result = await placeOrder.run({
       input: { orderId: "ord_1" as never },
       actor: { id: "cust_1", role: "customer" },
-      subject: undefined,
+      resource: undefined,
       uses: {
         store: { saveOrder: async () => {} },
         views: { forCustomer: async () => [] },

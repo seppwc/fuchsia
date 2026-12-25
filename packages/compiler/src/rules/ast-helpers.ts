@@ -2,6 +2,8 @@ import { isAbsolute, relative } from "node:path";
 import ts from "typescript";
 import type { Diagnostic, RuleContext } from "../program";
 
+export const FRAMEWORK_MODULE = "fuchsiajs";
+
 export type HandlerNode = ts.MethodDeclaration | ts.FunctionExpression | ts.ArrowFunction;
 
 function positionOf(
@@ -51,6 +53,19 @@ export function resolveImportTarget(
     return null;
   }
   return target;
+}
+
+/** Whether an import stays in the project. The boundary rule checks those that do. */
+export function isOwnProjectReference(
+  specifier: string,
+  sourceFile: ts.SourceFile,
+  ctx: RuleContext,
+): boolean {
+  if (specifier.startsWith(".")) {
+    return true;
+  }
+  const target = resolveImportTarget(specifier, sourceFile.fileName, ctx);
+  return target !== null && isProjectFile(target, ctx);
 }
 
 export function unwrapExpression(expr: ts.Expression): ts.Expression {

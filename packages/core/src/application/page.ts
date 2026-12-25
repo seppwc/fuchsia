@@ -19,7 +19,7 @@ import {
   type OperationAccess,
   type OperationResult,
   type QueryUsesConstraint,
-  type SubjectOf,
+  type ResourceOf,
 } from "./operation";
 import type { Port, PortKind, ReadPort } from "./ports";
 
@@ -65,14 +65,14 @@ export interface PageExample<
 export interface PageLoadContext<
   TInput,
   TActor extends Actor | null,
-  TSubject,
+  TResource,
   TUses extends Record<string, unknown>,
   TErrors extends Record<string, Schema<unknown>>,
   TData = unknown,
 > {
   readonly input: TInput;
   readonly actor: TActor;
-  readonly subject: TSubject;
+  readonly resource: TResource;
   readonly uses: TUses;
   readonly ok: (value: TData) => Ok<TData>;
   readonly fail: Fail<TErrors>;
@@ -106,7 +106,7 @@ export type PageConfig<
     ctx: PageLoadContext<
       Infer<TInputSchema>,
       ActorOf<TAccess>,
-      SubjectOf<TAccess>,
+      ResourceOf<TAccess>,
       BoundUses<TUses>,
       TErrors,
       Infer<TDataSchema>
@@ -143,7 +143,7 @@ export interface PageDef<
     ctx: PageLoadContext<
       TInput,
       ActorOf<TAccess>,
-      SubjectOf<TAccess>,
+      ResourceOf<TAccess>,
       BoundUses<TUses>,
       TErrors,
       TData

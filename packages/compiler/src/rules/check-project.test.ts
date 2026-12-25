@@ -522,10 +522,10 @@ describe("checkProject", () => {
     'import { price } from "../../../shared/pricing";\nexport const total = price;',
     'export const load = () => import("../../../shared/pricing");',
     'export type Price = import("../../../shared/pricing").Price;',
-  ])("rejects a port that reaches outside the context layout: %s", (source) => {
+  ])("rejects an access file that reaches outside the context layout: %s", (source) => {
     const projectDir = createTempProject(tempDirs, {
       "src/shared/pricing.ts": "export type Price = number;\nexport const price: Price = 1;\n",
-      "src/contexts/ordering/ports/prices.ts": source,
+      "src/contexts/ordering/access/prices.ts": source,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -548,7 +548,7 @@ describe("checkProject", () => {
 
   it("rejects an import with a computed path", () => {
     const projectDir = createTempProject(tempDirs, {
-      "src/contexts/ordering/ports/prices.ts":
+      "src/contexts/ordering/access/prices.ts":
         "export const load = (path: string) => import(path);\n",
     });
 

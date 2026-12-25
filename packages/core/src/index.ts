@@ -24,7 +24,7 @@ export {
 } from "./application/roles";
 export {
   adapter,
-  port,
+  writePort,
   readPort,
   type InferPortKind,
   type InferPortMethods,

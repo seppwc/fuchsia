@@ -96,7 +96,8 @@ function renderPort(name: string): ScaffoldFile[] {
       path: `ports/${name}.ts`,
       content: `import { readPort } from "fuchsiajs";
 
-// Use port() instead if any method has a side effect.
+// An interface only: implement it with adapter() in adapters/.
+// Use writePort() instead if a method has an effect outside the application.
 export const ${typeName} = readPort<{
   findById(id: string): Promise<{ id: string } | null>;
 }>("${typeName}");
@@ -213,7 +214,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 | Folder in \`src/contexts/<context>/\` | Contains | May import |
 | --- | --- | --- |
 | \`domain/\` | \`aggregate()\`, \`value()\`, \`event()\` | \`domain\` |
-| \`ports/\` | \`readPort()\`, \`port()\`, \`repository()\` | \`domain\`, \`ports\` |
+| \`ports/\` | \`readPort()\`, \`writePort()\`, \`repository()\` | \`domain\`, \`ports\` |
 | \`access/\` | \`defineRoles()\`, \`guard()\` | \`domain\`, \`ports\`, \`access\` |
 | \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
 | \`pages/<name>.page.ts\` | \`page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
@@ -234,6 +235,10 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 ## Rules
 
 - \`domain/\` has no I/O, clock, randomness, or packages. Pass times and IDs in as arguments.
+- A port is an interface to something outside the application, such as a database or an email
+  service. \`ports/\` has only port declarations and types. A business rule goes in \`domain/\`.
+- Use \`repository()\` to load and save an aggregate, \`readPort()\` to get something without
+  changing anything (lookups, clocks, ID generators), and \`writePort()\` to cause an effect.
 - \`run()\` and \`load()\` only coordinate: no loops, arithmetic, or branches except
   \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
