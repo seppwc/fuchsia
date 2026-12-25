@@ -21,7 +21,7 @@ describe("template-and-public rules", () => {
         '<h1>{{ orderNumber }} - {{ missingField }}</h1><ul><li for="item in items">{{ item.unknownProp }}</li></ul>',
       "src/contexts/ordering/pages/order.page.ts": `
         import { page, t } from "fuchsiajs";
-        export default page({
+        export const order = page({
           access: "public",
           input: t.object({ id: t.string() }),
           data: t.object({
@@ -54,7 +54,7 @@ describe("template-and-public rules", () => {
         '<link rel="stylesheet" href="/public/styles.css"><h1 if="showSummary">{{ orderNumber }}</h1><ul><li for="item in items">{{ item.sku }} ({{ item.qty }})</li></ul>',
       "src/contexts/ordering/pages/order.page.ts": `
         import { page, t } from "fuchsiajs";
-        export default page({
+        export const order = page({
           access: "public",
           input: t.object({ id: t.string() }),
           data: t.object({
@@ -85,7 +85,7 @@ describe("template-and-public rules", () => {
         '<link rel="stylesheet" href="/public/missing.css"><script-like src="/public/app.js?v=1"></script-like><h1>{{ title }}</h1>',
       "src/contexts/ordering/pages/home.page.ts": `
         import { page, t } from "fuchsiajs";
-        export default page({
+        export const home = page({
           access: "public",
           input: t.object({}),
           data: t.object({ title: t.string() }),
@@ -113,7 +113,7 @@ describe("template-and-public rules", () => {
         '<button onclick="alert(1)">{{ title }}</button>',
       "src/contexts/ordering/pages/unsafe.page.ts": `
         import { page, t } from "fuchsiajs";
-        export default page({
+        export const unsafe = page({
           access: "public",
           input: t.object({}),
           data: t.object({ title: t.string() }),
@@ -170,7 +170,7 @@ describe("template-and-public rules", () => {
         "<p>{{ total }}</p>",
       "src/contexts/ordering/pages/orders.page.ts": `
         import { page, t } from "fuchsiajs";
-        export default page({
+        export const orders = page({
           access: "public",
           input: t.object({ count: t.int() }),
           data: t.object({ total: t.int() }),
@@ -199,7 +199,7 @@ describe("template-and-public rules", () => {
   function createHomePage(template: string): string {
     return `
       import { page, t } from "fuchsiajs";
-      export default page({
+      export const orders = page({
         access: "public",
         input: t.object({}),
         data: t.object({ title: t.string() }),

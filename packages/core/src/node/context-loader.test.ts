@@ -29,13 +29,13 @@ describe("loadContexts", () => {
     }
   });
 
-  it("loads default-exported operations from context directories using ContextLayout naming", async () => {
+  it("loads the operation named after its file", async () => {
     const root = await createTempDir();
     const opsDir = join(root, "order-management", "operations");
     await mkdir(opsDir, { recursive: true });
     await writeFile(
       join(opsDir, "place-order.op.mjs"),
-      `export default ${STUB_OPERATION_SOURCE("command")};`,
+      `export const placeOrder = ${STUB_OPERATION_SOURCE("command")};`,
       "utf8",
     );
     await writeFile(join(opsDir, "notes.txt"), "ignore me", "utf8");
@@ -46,24 +46,29 @@ describe("loadContexts", () => {
     expect(loaded.operations["orderManagement.placeOrder"]?.kind).toBe("command");
   });
 
-  it("rejects a named export, because definitions are default exports", async () => {
+  it.each([
+    ["a default export", `export default ${STUB_OPERATION_SOURCE("query")};`],
+    ["another name", `export const findInvoice = ${STUB_OPERATION_SOURCE("query")};`],
+    [
+      "a second export",
+      `export const getInvoice = ${STUB_OPERATION_SOURCE("query")}; export const extra = 1;`,
+    ],
+  ])("rejects an operation file with %s", async (_case, source) => {
     const root = await createTempDir();
     const opsDir = join(root, "billing", "operations");
     await mkdir(opsDir, { recursive: true });
-    await writeFile(
-      join(opsDir, "get-invoice.op.mjs"),
-      `export const getInvoice = ${STUB_OPERATION_SOURCE("query")};`,
-      "utf8",
-    );
+    await writeFile(join(opsDir, "get-invoice.op.mjs"), source, "utf8");
 
     await expect(loadContexts(root)).rejects.toThrow(
-      /must default-export a command\(\) or query\(\)/,
+      'must export only "getInvoice", defined with command() or query()',
     );
   });
 
   it.each([
     ["ordering/operations/placeOrder.op.mjs", /Only "operations\/<name>\.op\.ts" files/],
     ["ordering/operations/place-order.mjs", /Only "operations\/<name>\.op\.ts" files/],
+    ["ordering/operations/delete.op.mjs", /"delete" cannot be an export name/],
+    ["ordering/operations/place--order.op.mjs", /cannot be an export name/],
     ["ordering/services/pricing.mjs", /Unknown folder "services"/],
   ])("rejects %s instead of skipping it", async (path, message) => {
     const root = await createTempDir();
@@ -95,7 +100,9 @@ describe("loadContexts", () => {
     await mkdir(opsDir, { recursive: true });
     await writeFile(join(opsDir, "charge-card.op.mjs"), `export const notAnOp = 42;`, "utf8");
 
-    await expect(loadContexts(root)).rejects.toThrow(/must default-export a command\(\) or query\(\)/);
+    await expect(loadContexts(root)).rejects.toThrow(
+      'must export only "chargeCard"',
+    );
   });
 
   it("loads policies from context policies directories", async () => {
@@ -104,7 +111,7 @@ describe("loadContexts", () => {
     await mkdir(policiesDir, { recursive: true });
     await writeFile(
       join(policiesDir, "reserve-stock.policy.mjs"),
-      `export default {
+      `export const reserveStock = {
   kind: "policy",
   on: { name: "OrderPlaced", create: (p) => ({ type: "OrderPlaced", payload: p }), parse: (v) => ({ ok: true, value: v }) },
   uses: {},
@@ -114,7 +121,7 @@ describe("loadContexts", () => {
     );
     await writeFile(
       join(policiesDir, "notify-warehouse.policy.mjs"),
-      `export default {
+      `export const notifyWarehouse = {
   kind: "policy",
   on: { name: "OrderPlaced", create: (p) => ({ type: "OrderPlaced", payload: p }), parse: (v) => ({ ok: true, value: v }) },
   uses: {},
@@ -173,7 +180,7 @@ describe("loadContexts", () => {
     await writeFile(
       join(pagesDir, fileName),
       `import { page, t } from ${JSON.stringify(CORE_ENTRY)};
-export default page({
+export const orderList = page({
   access: "public",
   input: t.object({}),
   data: t.object({}),

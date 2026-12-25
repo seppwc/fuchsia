@@ -8,7 +8,7 @@ import { canViewOrder } from "../access/can-view-order.ts";
 
 const orderId = "ord_1" as Id<"order">;
 
-export default page({
+export const orderDetail = page({
   access: canViewOrder,
   input: t.object({ orderId: t.id("order") }),
   data: t.object({ orderId: t.id("order"), status: t.string() }),

@@ -27,7 +27,8 @@ src/
 | `order-desk/pages/order-detail.page.ts` | `orderDesk.orderDetail` | `GET /order-desk/order-detail` |
 | `order-desk/policies/send-receipt.policy.ts` | `orderDesk.sendReceipt` | None: runs on events |
 
-- Each file must default-export one definition, written inline: `export default command({ ... })`.
+- Each file exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
+- The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
 - Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `policies/` are not allowed.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.

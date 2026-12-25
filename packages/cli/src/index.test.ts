@@ -89,6 +89,7 @@ describe("@fuchsiajs/cli", () => {
     [["command", "ordering", "place-order"], /Usage: fuchsia new command <context>\/<name>/],
     [["command", "ordering"], /Invalid command name/],
     [["command", "ordering/PlaceOrder"], /Invalid command name/],
+    [["command", "ordering/delete"], /"delete" cannot be an export name/],
     [["service", "ordering/pricing"], /Expected one of: context, aggregate/],
   ])("rejects fuchsia new %j", (args, message) => {
     expect(() => runNewCommand(args, createTempDir(tempDirs))).toThrow(message);
@@ -166,7 +167,7 @@ describe("@fuchsiajs/cli", () => {
       join(projectDir, "src/contexts/ordering/operations/failing.op.ts"),
       [
         'import { query, t } from "fuchsiajs";',
-        "export default query({",
+        "export const failing = query({",
         '  access: "public",',
         "  input: t.object({}),",
         "  output: t.object({ ok: t.boolean() }),",

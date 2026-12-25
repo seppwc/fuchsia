@@ -21,7 +21,7 @@ const placedOrder = Order.rehydrate(
   1,
 );
 
-export default command({
+export const cancelOrder = command({
   access: roles.any("staff"),
   input: t.object({ orderId: t.id("order"), reason: t.string() }),
   output: t.object({ status: t.string() }),

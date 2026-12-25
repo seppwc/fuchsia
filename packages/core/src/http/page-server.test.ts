@@ -127,7 +127,7 @@ describe("serve pages and /public/*", () => {
     await mkdir(pagesDir, { recursive: true });
     await writeFile(
       join(pagesDir, "welcome-page.page.mjs"),
-      `export default {
+      `export const welcomePage = {
   kind: "page",
   access: "public",
   input: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },

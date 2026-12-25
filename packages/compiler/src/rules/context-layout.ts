@@ -26,19 +26,49 @@ const KINDS_BY_ENTRY: Readonly<
   policy: ["policy"],
 };
 
-function findDefaultExport(sourceFile: ts.SourceFile): DefinitionCall | null {
-  const assignment = sourceFile.statements.find(
-    (statement): statement is ts.ExportAssignment =>
-      ts.isExportAssignment(statement) && !statement.isExportEquals,
-  );
-  return assignment
-    ? toDefinitionCall(unwrapExpression(assignment.expression))
+/** Names of exported values. Exported types do not exist at run time. */
+function listValueExports(
+  sourceFile: ts.SourceFile,
+  checker: ts.TypeChecker,
+): string[] {
+  const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
+  if (!moduleSymbol) {
+    return [];
+  }
+  return checker
+    .getExportsOfModule(moduleSymbol)
+    .filter((symbol) => {
+      const target =
+        symbol.flags & ts.SymbolFlags.Alias
+          ? checker.getAliasedSymbol(symbol)
+          : symbol;
+      return (target.flags & ts.SymbolFlags.Value) !== 0;
+    })
+    .map((symbol) => symbol.name);
+}
+
+/** Finds the definition in `export const <exportName> = <kind>({ ... })`. */
+function findExportedDefinition(
+  sourceFile: ts.SourceFile,
+  exportName: string,
+): DefinitionCall | null {
+  const declaration = sourceFile.statements
+    .filter(ts.isVariableStatement)
+    .filter((statement) =>
+      statement.modifiers?.some(
+        ({ kind }) => kind === ts.SyntaxKind.ExportKeyword,
+      ),
+    )
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .find(({ name }) => ts.isIdentifier(name) && name.text === exportName);
+  return declaration?.initializer
+    ? toDefinitionCall(unwrapExpression(declaration.initializer))
     : null;
 }
 
 function checkEntryFile(
   filePath: string,
-  { entry }: EntryFile,
+  { entry, exportName }: EntryFile,
   ctx: RuleContext,
 ): Diagnostic[] {
   const sourceFile = ctx.program.getSourceFile(filePath);
@@ -55,8 +85,10 @@ function checkEntryFile(
   }
 
   const kinds = KINDS_BY_ENTRY[entry];
-  const definition = findDefaultExport(sourceFile);
-  if (definition && kinds.includes(definition.kind)) {
+  const definition = findExportedDefinition(sourceFile, exportName);
+  const isOnlyExport =
+    listValueExports(sourceFile, ctx.program.getTypeChecker()).length === 1;
+  if (definition && kinds.includes(definition.kind) && isOnlyExport) {
     return [];
   }
   const expected = kinds.map((kind) => `${kind}({ ... })`).join(" or ");
@@ -65,8 +97,8 @@ function checkEntryFile(
       sourceFile,
       sourceFile,
       RULE_NAME,
-      `This file must default-export ${expected}.`,
-      `Write "export default ${kinds[0]}({ ... })" directly, without a variable or wrapper.`,
+      `This file must export only "${exportName}", defined with ${expected}.`,
+      `Write "export const ${exportName} = ${kinds[0]}({ ... })", matching the file name, and export nothing else.`,
     ),
   ];
 }

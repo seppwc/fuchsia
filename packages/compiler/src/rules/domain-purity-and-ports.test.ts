@@ -80,7 +80,7 @@ describe("domain-purity and port-usage rules", () => {
       "src/contexts/ordering/operations/get-order.op.ts": `
         import { query, t } from "fuchsiajs";
         import { emailPort, orderRepo, orderViews } from "../ports/order-ports";
-        export default query({
+        export const getOrder = query({
           access: "public",
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
@@ -96,7 +96,7 @@ describe("domain-purity and port-usage rules", () => {
         import { t } from "fuchsiajs";
         import { orderRepo, orderViews } from "../ports/order-ports";
         function page<T>(cfg: T): T { return cfg; }
-        export default page({
+        export const orders = page({
           access: "public",
           input: t.object({}),
           uses: { orders: orderRepo, views: orderViews },
@@ -144,7 +144,7 @@ describe("domain-purity and port-usage rules", () => {
         import { command, t } from "fuchsiajs";
         import { Order, Payment } from "../domain/order";
         import { orderRepo, paymentRepo } from "../ports/order-ports";
-        export default command({
+        export const twoSaves = command({
           access: "public",
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
@@ -189,7 +189,7 @@ describe("domain-purity and port-usage rules", () => {
         import { command, t } from "fuchsiajs";
         import { Order } from "../domain/order";
         import { auditPort, orderRepo } from "../ports/order-ports";
-        export default command({
+        export const oneSave = command({
           access: "public",
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
@@ -216,7 +216,7 @@ describe("domain-purity and port-usage rules", () => {
       "src/contexts/ordering/pages/admin.page.ts": `
         import { t } from "fuchsiajs";
         function page<T>(cfg: T): T { return cfg; }
-        export default page({
+        export const admin = page({
           access: "public",
           input: t.object({}),
           uses: {},
@@ -242,7 +242,7 @@ describe("domain-purity and port-usage rules", () => {
       "src/contexts/ordering/pages/admin.page.ts": `
         import { t } from "fuchsiajs";
         function page<T>(cfg: T): T { return cfg; }
-        export default page({
+        export const admin = page({
           access: "public",
           input: t.object({}),
           uses: {},
@@ -317,7 +317,7 @@ describe("domain-purity and port-usage rules", () => {
           uses: { orders: orderRepo, email: emailPort, views: orderViews } as never,
           check: () => ({ id: "1" }),
         });
-        export default query({
+        export const guarded = query({
           access: orderGuard,
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
@@ -364,7 +364,7 @@ describe("domain-purity and port-usage rules", () => {
         import { command, t } from "fuchsiajs";
         import { Order, Payment } from "../domain/order";
         import { orderRepo, paymentRepo } from "../ports/order-ports";
-        export default command({
+        export const destructuredSaves = command({
           access: "public",
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),

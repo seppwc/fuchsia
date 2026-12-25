@@ -169,11 +169,11 @@ describe("ContextLayout", () => {
   });
 
   it.each([
-    ["ordering/operations/place-order.op.ts", "operation", "ordering.placeOrder"],
-    ["order-desk/pages/order-list.page.ts", "page", "orderDesk.orderList"],
-    ["ordering/policies/send-receipt.policy.ts", "policy", "ordering.sendReceipt"],
-  ])("classifies %s as the %s %s", (path, entry, name) => {
-    expect(ContextLayout.classify(path)).toEqual({ kind: "entry", entry, name });
+    ["ordering/operations/place-order.op.ts", "operation", "ordering.placeOrder", "placeOrder"],
+    ["order-desk/pages/order-list.page.ts", "page", "orderDesk.orderList", "orderList"],
+    ["ordering/policies/send-receipt.policy.ts", "policy", "ordering.sendReceipt", "sendReceipt"],
+  ])("classifies %s as the %s %s, exported as %s", (path, entry, name, exportName) => {
+    expect(ContextLayout.classify(path)).toEqual({ kind: "entry", entry, name, exportName });
   });
 
   it.each([

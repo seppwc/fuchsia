@@ -40,7 +40,7 @@ function renderOperation(
       path: `operations/${name}.op.ts`,
       content: `import { ${kind}, t } from "fuchsiajs";
 
-export default ${kind}({
+export const ${toCamelCase(name)} = ${kind}({
   ${ACCESS_DECISION}
   input: t.object({}),
   output: t.object({}),
@@ -130,7 +130,7 @@ function renderPage(name: string): ScaffoldFile[] {
       path: `pages/${name}.page.ts`,
       content: `import { page, t } from "fuchsiajs";
 
-export default page({
+export const ${toCamelCase(name)} = page({
   ${ACCESS_DECISION}
   input: t.object({}),
   data: t.object({ title: t.string() }),
@@ -170,7 +170,7 @@ function renderPolicy(name: string): ScaffoldFile[] {
       path: `policies/${name}.policy.ts`,
       content: `import { policy } from "fuchsiajs";
 
-export default policy({
+export const ${toCamelCase(name)} = policy({
   // Required: add on: <Event>, imported from an events.ts file.
   uses: {},
   async run() {},
@@ -215,9 +215,9 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 | \`domain/\` | \`aggregate()\`, \`value()\`, \`event()\` | \`domain\` |
 | \`ports/\` | \`readPort()\`, \`port()\`, \`repository()\` | \`domain\`, \`ports\` |
 | \`access/\` | \`defineRoles()\`, \`guard()\` | \`domain\`, \`ports\`, \`access\` |
-| \`operations/<name>.op.ts\` | \`export default command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
-| \`pages/<name>.page.ts\` | \`export default page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
-| \`policies/<name>.policy.ts\` | \`export default policy()\` | \`domain\`, \`ports\`, \`events\`, and \`events.ts\` of other contexts |
+| \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
+| \`pages/<name>.page.ts\` | \`page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
+| \`policies/<name>.policy.ts\` | \`policy()\` | \`domain\`, \`ports\`, \`events\`, and \`events.ts\` of other contexts |
 | \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, and files outside contexts |
 | \`events.ts\` | Events that other contexts may use | \`domain\` |
 
@@ -238,6 +238,8 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
   \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
 - A command saves one aggregate. Update others from a policy.
+- Use named exports. An operation, page, or policy file exports one value, named after the file:
+  \`place-order.op.ts\` has \`export const placeOrder = command({ ... })\`.
 - Write definitions inline: no config variables, spreads, or wrapper functions.
 - Error names such as \`notFound\`, \`forbidden\`, and \`conflict\` belong to the framework. Name
   your own specifically, such as \`orderNotFound\`.

@@ -1,6 +1,6 @@
 import { query, t } from "fuchsiajs";
 
-export default query({
+export const sayHello = query({
   access: "public",
   input: t.object({
     name: t.string(),

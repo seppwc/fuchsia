@@ -15,7 +15,7 @@ import { policy } from "fuchsiajs";
 import { OrderPlaced } from "../../ordering/events.ts";
 import { Mailer } from "../ports/mailer.ts";
 
-export default policy({
+export const sendReceipt = policy({
   on: OrderPlaced,
   uses: { mailer: Mailer },
   async run({ event, uses }) {
@@ -64,7 +64,7 @@ An event is dispatched when a command saves an aggregate with pending events, th
 ```ts
 import { PolicyDispatcher } from "fuchsiajs";
 import { consoleMailer } from "../contexts/notifications/adapters/console-mailer.ts";
-import sendReceipt from "../contexts/notifications/policies/send-receipt.policy.ts";
+import { sendReceipt } from "../contexts/notifications/policies/send-receipt.policy.ts";
 
 const eventDispatcher = new PolicyDispatcher({
   policies: [sendReceipt],
