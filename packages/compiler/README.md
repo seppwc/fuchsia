@@ -2,8 +2,6 @@
 
 Ahead-of-time compiler and build transforms for FuchsiaJS.
 
-> **Note:** All APIs and check rules below are **unreleased** on `main` and will first ship in `0.1.0`.
-
 ## `checkProject(projectRoot, options?)`
 
 `checkProject` loads one TypeScript `Program` for `projectRoot`, runs pre-emit type-checking, and executes all `CheckRule` functions. Options: `rules`, `extraRules`, and `typeCheck`.

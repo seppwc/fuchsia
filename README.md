@@ -4,8 +4,6 @@
 
 A Node.js backend framework with strict boundaries, explicit capabilities, and compile-time checks.
 
-> **Status:** FuchsiaJS is **unreleased**. Everything below is on `main` and will first ship in `0.1.0`.
-
 ## Why FuchsiaJS
 
 - **Pure domain:** aggregates, value objects, and events have no I/O, clocks, or randomness.
