@@ -142,3 +142,8 @@ const route = RouteDefinition.create(routeInput);
 - **Check release status**: Verify the latest published version in `packages/*/package.json` or `CHANGELOG.md` before documenting a feature as available.
 - **Mark unreleased features**: If a feature is implemented on a branch or `main` but not yet released in a published version, label it clearly as unreleased (or specify the upcoming version) instead of presenting it as shipped.
 - **Remove stale examples**: Do not leave outdated signatures, removed options, or unimplemented placeholders undocumented as current behavior.
+
+## Branch Names
+
+- Name branches `<type>/<short-topic>`, using a Conventional Commits type: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`.
+- Do not use a `claude/` prefix, even if the session assigns one. Rename the branch before the first push.
