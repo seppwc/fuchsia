@@ -1,0 +1,164 @@
+# MongoDB
+
+Store the [support desk](/docs/tutorials/support-desk) tickets as MongoDB documents. An aggregate is loaded and saved as a whole, which is also how a document works, so the mapping is direct.
+
+You will add two files and change `app.ts`.
+
+## 1. Start MongoDB
+
+The current `mongodb` driver (version 8) needs Node.js `>=22.24`.
+
+```bash
+docker run -d --name support-desk-mongo -p 27017:27017 mongo:8 --replSet rs0
+docker exec support-desk-mongo mongosh --quiet --eval \
+  'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+pnpm add mongodb
+```
+
+**Why a replica set with one member?** MongoDB supports transactions only on replica sets. Hosted services such as Atlas already run one. If the second command cannot connect, wait a few seconds for MongoDB to start and repeat it.
+
+## 2. Add the connection and the transaction
+
+```ts filename="src/database/mongo.ts"
+import { MongoClient } from "mongodb";
+import type { TransactionPort } from "fuchsiajs";
+
+const client = new MongoClient(
+  process.env.MONGODB_URL ?? "mongodb://127.0.0.1:27017/support-desk?replicaSet=rs0",
+);
+
+export const database = client.db();
+
+export const mongoTransaction: TransactionPort = {
+  run: (fn) => client.withSession((session) => session.withTransaction(() => fn(session))),
+};
+```
+
+`withTransaction()` commits when `fn` resolves, and aborts when it rejects.
+
+It also **runs `fn` again** when MongoDB reports a temporary error, such as two transactions writing the same document. That is safe for loading and saving, because everything from the first try was undone. It is not safe for effects outside the database: a command that sent an email in `run()` could send two. Put such effects in a [policy](/docs/core/policies), which runs after the commit.
+
+## 3. Write the adapter
+
+```ts filename="src/contexts/tickets/adapters/mongo-tickets.ts"
+import { MongoServerError, type ClientSession, type WithId } from "mongodb";
+import { adapter } from "fuchsiajs";
+import { database } from "../../../database/mongo.ts";
+import { Ticket, type TicketState } from "../domain/ticket.ts";
+import { TicketLookup } from "../ports/ticket-lookup.ts";
+import { TicketRepository } from "../ports/ticket-repository.ts";
+
+interface TicketDocument extends Omit<TicketState, "id"> {
+  _id: string;
+  version: number;
+  openedAt: Date;
+}
+
+const DUPLICATE_KEY = 11000;
+const tickets = database.collection<TicketDocument>("tickets");
+
+function toTicket({ _id, version, ...fields }: WithId<TicketDocument>) {
+  return Ticket.rehydrate({ id: _id, ...fields }, version);
+}
+
+function isDuplicateKey(error: unknown): boolean {
+  return error instanceof MongoServerError && error.code === DUPLICATE_KEY;
+}
+
+export const mongoTicketRepository = adapter(TicketRepository, {
+  async get(id) {
+    const document = await tickets.findOne({ _id: id });
+    return document ? toTicket(document) : null;
+  },
+  async save({ state, version }, tx) {
+    const session = tx as ClientSession;
+    const { id, ...fields } = state;
+    if (version === 0) {
+      try {
+        await tickets.insertOne(
+          { _id: id, ...fields, version: 1, openedAt: new Date() },
+          { session },
+        );
+        return;
+      } catch (error) {
+        if (isDuplicateKey(error)) return { ok: false, error: "conflict" };
+        throw error;
+      }
+    }
+    const { matchedCount } = await tickets.updateOne(
+      { _id: id, version },
+      { $set: fields, $inc: { version: 1 } },
+      { session },
+    );
+    if (matchedCount === 0) return { ok: false, error: "conflict" };
+  },
+});
+
+export const mongoTicketLookup = adapter(TicketLookup, {
+  async findById(ticketId) {
+    const document = await tickets.findOne({ _id: ticketId });
+    return document ? toTicket(document).state : null;
+  },
+  async listOpen() {
+    const documents = await tickets.find({ status: "open" }).sort({ openedAt: 1 }).toArray();
+    return documents.map((document) => toTicket(document).state);
+  },
+});
+```
+
+- **`{ _id: id, version }` in the filter** is what detects conflicts. If someone else saved first, the version no longer matches and nothing is updated.
+- **`{ session }` on each write** ties it to the transaction. MongoDB does not warn you if you forget it: the write simply happens outside.
+- **`rehydrate()` matters more here.** MongoDB accepts documents of any shape, so this is where an old or broken one is caught.
+
+`listOpen()` reads the whole collection until you add an index. Create it once, as part of your deployment:
+
+```bash
+docker exec support-desk-mongo mongosh support-desk --quiet --eval \
+  'db.tickets.createIndex({ status: 1, openedAt: 1 })'
+```
+
+## 4. Swap the adapters
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { authenticate } from "./authenticate.ts";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import {
+  mongoTicketLookup,
+  mongoTicketRepository,
+} from "./contexts/tickets/adapters/mongo-tickets.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import { mongoTransaction } from "./database/mongo.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [
+    mongoTicketRepository,
+    mongoTicketLookup,
+    randomTicketIdGenerator,
+    consoleAgentNotifier,
+  ],
+  transaction: mongoTransaction,
+  authenticate,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
+
+console.log(`Listening on ${server.url}`);
+```
+
+You can now delete `src/database/sqlite.ts` and `sqlite-tickets.ts`.
+
+## 5. Try it
+
+Run `pnpm exec fuchsia check` and `pnpm exec fuchsia dev`, then repeat the [requests from the first tutorial](/docs/tutorials/support-desk#9-try-it). Look at what was stored:
+
+```bash
+docker exec support-desk-mongo mongosh support-desk --quiet --eval 'db.tickets.find()'
+```
+
+## Next steps
+
+- [Redis Cache](/docs/tutorials/redis): make frequent reads cheaper.
+- [Repositories](/docs/core/guards-and-ports#repositories): the `get` and `save` contract.

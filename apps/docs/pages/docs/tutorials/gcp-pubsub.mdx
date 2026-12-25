@@ -1,0 +1,175 @@
+# GCP Pub/Sub
+
+Publish events to Google Cloud Pub/Sub, so that other services can react to them. This tutorial continues from [Reliable Events](/docs/tutorials/outbox).
+
+```text
+app -> outbox -> relay -> topic -> subscription -> worker -> policies
+                                -> subscription -> another service
+```
+
+**How does it work?** You publish to a topic. Every subscription on it gets its own copy of each message, and keeps it until a consumer acknowledges it. One service does what [SNS and SQS](/docs/tutorials/aws-sns-sqs) do together on AWS.
+
+**Why keep the outbox?** Publishing directly from a command brings back the original problem: the commit and the publish are two systems, and a crash between them loses the event.
+
+## 1. Start the emulator
+
+```bash
+docker run -d --name support-desk-pubsub -p 8085:8085 \
+  gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+  gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=support-desk
+pnpm add @google-cloud/pubsub
+
+export PUBSUB_EMULATOR_HOST=127.0.0.1:8085
+export GOOGLE_CLOUD_PROJECT=support-desk
+```
+
+The client library reads both variables itself. To use the real Pub/Sub, unset `PUBSUB_EMULATOR_HOST`, set your own project, and sign in with `gcloud auth application-default login`; the code stays the same. Set them in every terminal you use below.
+
+## 2. Create the topic and subscription
+
+```ts filename="scripts/create-pubsub-resources.ts"
+import { PubSub } from "@google-cloud/pubsub";
+
+const MAX_DELIVERY_ATTEMPTS = 5;
+
+const pubsub = new PubSub();
+
+const [topic] = await pubsub.topic("support-desk-events").get({ autoCreate: true });
+const [deadLetterTopic] = await pubsub
+  .topic("notifications-dead-letters")
+  .get({ autoCreate: true });
+await deadLetterTopic.subscription("notifications-dead-letters").get({ autoCreate: true });
+
+const subscription = topic.subscription("notifications");
+const [exists] = await subscription.exists();
+if (!exists) {
+  await subscription.create({
+    deadLetterPolicy: {
+      deadLetterTopic: deadLetterTopic.name,
+      maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
+    },
+    retryPolicy: {
+      minimumBackoff: { seconds: 1 },
+      maximumBackoff: { seconds: 300 },
+    },
+  });
+}
+
+console.log("Pub/Sub is ready");
+await pubsub.close();
+```
+
+```bash
+node scripts/create-pubsub-resources.ts
+```
+
+- **Create the subscription before publishing.** A topic does not keep messages for subscriptions that do not exist yet.
+- **`deadLetterPolicy`** moves a message aside after about 5 failed attempts, so a message that can never succeed does not go around forever. The dead-letter topic has its own subscription, because otherwise those messages would be lost.
+- **`retryPolicy`** waits longer after each failure. By default, Pub/Sub retries immediately.
+
+On the real Pub/Sub, its service account also needs permission to publish to the dead-letter topic and to subscribe to `notifications`. See [Dead-letter topics](https://cloud.google.com/pubsub/docs/dead-letter-topics). For production, describe all of this in Terraform or a similar tool.
+
+## 3. Publish from the relay
+
+The relay hands each event to a function. Until now that function ran the policies. Now it publishes:
+
+```ts filename="src/messaging/pubsub-publisher.ts"
+import { PubSub } from "@google-cloud/pubsub";
+import type { DeliverEvent } from "./outbox.ts";
+
+export function createPubSubPublisher(topicName: string): DeliverEvent {
+  const topic = new PubSub().topic(topicName);
+
+  return async (event) => {
+    await topic.publishMessage({ json: event, attributes: { type: event.type } });
+  };
+}
+```
+
+Awaiting `publishMessage()` matters. It resolves once Pub/Sub has stored the message, and only then may the relay mark the event as delivered. The `type` attribute lets a subscription filter for certain events.
+
+```ts filename="src/relay.ts"
+import { setTimeout as sleep } from "node:timers/promises";
+import { relayNextEvent } from "./messaging/outbox.ts";
+import { createPubSubPublisher } from "./messaging/pubsub-publisher.ts";
+
+const POLL_INTERVAL_MS = 1000;
+
+const publish = createPubSubPublisher("support-desk-events");
+
+console.log("Relaying events to Pub/Sub");
+
+while (true) {
+  const relayed = await relayNextEvent(publish).catch((error: unknown) => {
+    console.error("Could not read the outbox", error);
+    return false;
+  });
+  if (!relayed) await sleep(POLL_INTERVAL_MS);
+}
+```
+
+## 4. Consume from the subscription
+
+The worker runs the policies, using the `createEventConsumer()` you already have. It needs every policy adapter that the relay had:
+
+```ts filename="src/worker.ts"
+import { PubSub, type Message } from "@google-cloud/pubsub";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { postgresTransaction } from "./database/postgres.ts";
+import { createEventConsumer } from "./messaging/event-consumer.ts";
+
+const MAX_CONCURRENT_MESSAGES = 10;
+
+const consume = await createEventConsumer({
+  adapters: [consoleAgentNotifier],
+  transaction: postgresTransaction,
+});
+
+async function handleMessage(message: Message): Promise<void> {
+  try {
+    await consume(JSON.parse(message.data.toString()));
+    message.ack();
+  } catch (error) {
+    console.error(`Message ${message.id} failed and will be retried`, error);
+    message.nack();
+  }
+}
+
+const subscription = new PubSub().subscription("notifications", {
+  flowControl: { maxMessages: MAX_CONCURRENT_MESSAGES },
+});
+subscription.on("message", (message: Message) => void handleMessage(message));
+subscription.on("error", (error) => {
+  console.error("Subscription failed", error);
+  process.exit(1);
+});
+
+console.log("Waiting for messages");
+```
+
+- **`ack()` comes last.** If the worker crashes before it, Pub/Sub delivers the message again.
+- **`maxMessages`** limits how many messages are handled at once. The default is 1000, which could overwhelm your database.
+- **On a subscription error, the worker exits.** The library already retries temporary problems, so what is left, such as a missing subscription, needs a restart or a person.
+
+## 5. Try it
+
+Run each in its own terminal, with the variables set:
+
+```bash
+pnpm exec fuchsia dev
+node src/relay.ts
+node src/worker.ts
+```
+
+[Open a ticket](/docs/tutorials/support-desk#9-try-it). The worker prints the alert. Stop the worker, open another ticket, and start it again: the message was waiting in the subscription.
+
+## Good to know
+
+- **Duplicates are normal.** Pub/Sub delivers at least once, and so does the relay. The advice in [Expect duplicates](/docs/tutorials/outbox#expect-duplicates) applies here too.
+- **Order is not guaranteed.** `TicketClosed` can arrive before `TicketOpened`. If that matters, publish with an `orderingKey` such as the ticket's ID, and enable message ordering on the subscription.
+- **Published events are a contract.** Other teams now depend on their shape. Add optional fields freely, but do not rename or remove any.
+
+## Next steps
+
+- [Policies](/docs/core/policies): what a policy may do.
+- [AWS SNS & SQS](/docs/tutorials/aws-sns-sqs): the same design on AWS.

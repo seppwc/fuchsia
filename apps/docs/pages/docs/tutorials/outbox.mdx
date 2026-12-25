@@ -1,0 +1,308 @@
+# Reliable Events (Outbox)
+
+Make sure that every event is handled, even if the app crashes. This tutorial continues from [PostgreSQL](/docs/tutorials/postgres).
+
+## The problem
+
+Policies normally run in memory, right after the commit:
+
+```text
+1. COMMIT the ticket
+2. run alertAgents        <- a crash here loses the alert
+3. send the response
+```
+
+A failed policy is not tried again either. Swapping the steps does not help: if the event went out first and the commit failed, agents would be alerted about a ticket that does not exist.
+
+The **outbox** solves this by writing the event to a table *in the same transaction* as the ticket. Either both are stored or neither is. A separate process, the relay, then delivers what is in the table, and retries until it succeeds.
+
+```text
+app:    BEGIN -> save ticket -> save events in outbox -> COMMIT
+relay:  read outbox -> run policies -> mark as delivered
+```
+
+## 1. Create the table
+
+```sql filename="outbox.sql"
+CREATE TABLE IF NOT EXISTS outbox (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  type TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  delivered_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS undelivered_events ON outbox (id) WHERE delivered_at IS NULL;
+```
+
+```bash
+docker exec -i support-desk-postgres psql -U postgres < outbox.sql
+```
+
+## 2. Store events with the ticket
+
+`save()` receives the aggregate's events as its third argument, for exactly this purpose:
+
+```ts filename="src/messaging/outbox.ts"
+import type { PoolClient } from "pg";
+import type { EventDispatcherPort } from "fuchsiajs";
+import { postgresTransaction } from "../database/postgres.ts";
+
+type DomainEvents = Parameters<EventDispatcherPort["dispatch"]>[0];
+
+export interface StoredEvent {
+  readonly id: string;
+  readonly type: string;
+  readonly payload: unknown;
+}
+
+export type DeliverEvent = (event: StoredEvent) => Promise<void>;
+
+const MAX_RETRY_DELAY_SECONDS = 300;
+
+export async function storeEvents(client: PoolClient, events: DomainEvents): Promise<void> {
+  for (const { type, payload } of events) {
+    await client.query("INSERT INTO outbox (type, payload) VALUES ($1, $2)", [
+      type,
+      JSON.stringify(payload),
+    ]);
+  }
+}
+
+/** Resolves to `false` when no event is waiting. */
+export function relayNextEvent(deliver: DeliverEvent): Promise<boolean> {
+  return postgresTransaction.run(async (tx) => {
+    const client = tx as PoolClient;
+    const { rows } = await client.query<StoredEvent>(
+      `SELECT id, type, payload FROM outbox
+       WHERE delivered_at IS NULL AND available_at <= now()
+       ORDER BY id LIMIT 1
+       FOR UPDATE SKIP LOCKED`,
+    );
+    const [event] = rows;
+    if (!event) return false;
+
+    try {
+      await deliver(event);
+    } catch (error) {
+      console.error(`Delivery of event ${event.id} failed`, error);
+      await client.query(
+        `UPDATE outbox
+         SET attempts = attempts + 1,
+             available_at = now() + least(2 ^ least(attempts, 30), $2) * interval '1 second'
+         WHERE id = $1`,
+        [event.id, MAX_RETRY_DELAY_SECONDS],
+      );
+      return true;
+    }
+    await client.query("UPDATE outbox SET delivered_at = now() WHERE id = $1", [event.id]);
+    return true;
+  });
+}
+```
+
+- **`FOR UPDATE SKIP LOCKED`** lets you run several relays. Each one locks the event it is working on, and the others move on to the next.
+- **`available_at`** delays each retry a little longer than the last (1, 2, 4, 8 seconds, up to 5 minutes), so a broken service is not flooded, and one bad event does not hold up the rest.
+
+Now call `storeEvents()` from the repository, after the version check:
+
+```ts filename="src/contexts/tickets/adapters/postgres-tickets.ts"
+import type { PoolClient } from "pg";
+import { adapter } from "fuchsiajs";
+import { readPool } from "../../../database/postgres.ts";
+import { storeEvents } from "../../../messaging/outbox.ts";
+import { Ticket } from "../domain/ticket.ts";
+import { TicketLookup } from "../ports/ticket-lookup.ts";
+import { TicketRepository } from "../ports/ticket-repository.ts";
+
+const TICKET_COLUMNS = 'id, requester_id AS "requesterId", subject, status, version';
+
+async function selectTickets(condition: string, parameters: readonly string[] = []) {
+  const { rows } = await readPool.query<{ version: number }>(
+    `SELECT ${TICKET_COLUMNS} FROM tickets WHERE ${condition}`,
+    [...parameters],
+  );
+  return rows.map((row) => Ticket.rehydrate(row, row.version));
+}
+
+export const postgresTicketRepository = adapter(TicketRepository, {
+  async get(id) {
+    const [ticket] = await selectTickets("id = $1", [id]);
+    return ticket ?? null;
+  },
+  async save({ state, version }, tx, events) {
+    const client = tx as PoolClient;
+    const { id, requesterId, subject, status } = state;
+    const { rowCount } =
+      version === 0
+        ? await client.query(
+            `INSERT INTO tickets (id, requester_id, subject, status, version)
+             VALUES ($1, $2, $3, $4, 1)
+             ON CONFLICT (id) DO NOTHING`,
+            [id, requesterId, subject, status],
+          )
+        : await client.query(
+            `UPDATE tickets
+             SET requester_id = $2, subject = $3, status = $4, version = version + 1
+             WHERE id = $1 AND version = $5`,
+            [id, requesterId, subject, status, version],
+          );
+    if (rowCount === 0) return { ok: false, error: "conflict" };
+    await storeEvents(client, events);
+  },
+});
+
+export const postgresTicketLookup = adapter(TicketLookup, {
+  async findById(ticketId) {
+    const [ticket] = await selectTickets("id = $1", [ticketId]);
+    return ticket?.state ?? null;
+  },
+  async listOpen() {
+    const tickets = await selectTickets("status = 'open' ORDER BY opened_at");
+    return tickets.map(({ state }) => state);
+  },
+});
+```
+
+Only the `storeEvents` import, the `events` argument, and the last line of `save()` are new.
+
+## 3. Run policies from stored events
+
+The existing policies can run anywhere, because a `PolicyDispatcher` needs only events and adapters:
+
+```ts filename="src/messaging/event-consumer.ts"
+import { fileURLToPath } from "node:url";
+import { loadContexts, PolicyDispatcher, type PolicyDispatcherOptions } from "fuchsiajs";
+import type { DeliverEvent } from "./outbox.ts";
+
+const contextsDirectory = fileURLToPath(new URL("../contexts", import.meta.url));
+
+/** Runs the policies subscribed to an event, and rejects if any of them fails. */
+export async function createEventConsumer(
+  options: Pick<PolicyDispatcherOptions, "adapters" | "transaction">,
+): Promise<DeliverEvent> {
+  const { policies } = await loadContexts(contextsDirectory);
+  const definitions = new Map(policies.map(({ on }) => [on.name, on]));
+
+  return async ({ type, payload }) => {
+    const definition = definitions.get(type);
+    if (!definition) return;
+
+    const parsed = definition.parse(payload);
+    if (!parsed.ok) {
+      throw new Error(`Invalid ${type} event: ${JSON.stringify(parsed.issues)}`);
+    }
+
+    const errors: unknown[] = [];
+    const dispatcher = new PolicyDispatcher({
+      ...options,
+      policies,
+      onError: (error) => errors.push(error),
+    });
+    await dispatcher.dispatch([parsed.value]);
+    if (errors.length > 0) throw new AggregateError(errors, `Policies for ${type} failed`);
+  };
+}
+```
+
+- **Events are parsed again**, because they have been through JSON. Among other things, this turns date strings back into `Date`.
+- **An event without a policy is skipped.** Nothing subscribes to `TicketClosed` yet, and that is not an error.
+- **Policy errors are collected and thrown**, because `PolicyDispatcher` reports them to `onError` and carries on. Here, a failure has to reach the relay so that it retries.
+
+## 4. Write the relay
+
+```ts filename="src/relay.ts"
+import { setTimeout as sleep } from "node:timers/promises";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { postgresTransaction } from "./database/postgres.ts";
+import { createEventConsumer } from "./messaging/event-consumer.ts";
+import { relayNextEvent } from "./messaging/outbox.ts";
+
+const POLL_INTERVAL_MS = 1000;
+
+const deliver = await createEventConsumer({
+  adapters: [consoleAgentNotifier],
+  transaction: postgresTransaction,
+});
+
+console.log("Relaying events");
+
+while (true) {
+  const relayed = await relayNextEvent(deliver).catch((error: unknown) => {
+    console.error("Could not read the outbox", error);
+    return false;
+  });
+  if (!relayed) await sleep(POLL_INTERVAL_MS);
+}
+```
+
+The policy adapters are listed here now. If you followed the [Redis tutorial](/docs/tutorials/redis), add `redisTicketCache` here, and keep `cachedTicketLookup(...)` in `app.ts` below.
+
+## 5. Stop running policies in the app
+
+Otherwise every policy would run twice: once in the app, and once in the relay. A dispatcher that does nothing turns off the first:
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { authenticate } from "./authenticate.ts";
+import {
+  postgresTicketLookup,
+  postgresTicketRepository,
+} from "./contexts/tickets/adapters/postgres-tickets.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import { postgresTransaction } from "./database/postgres.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [postgresTicketRepository, postgresTicketLookup, randomTicketIdGenerator],
+  transaction: postgresTransaction,
+  // Events are in the outbox. The relay runs the policies.
+  eventDispatcher: { dispatch() {} },
+  authenticate,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
+
+console.log(`Listening on ${server.url}`);
+```
+
+Responses also no longer wait for policies, so a slow email service does not slow down customers. The other side of that is a short delay: with the Redis cache, a closed ticket can show as open until the relay catches up.
+
+## 6. Try it
+
+Start only the app, open a ticket, and look at the outbox:
+
+```bash
+pnpm exec fuchsia dev
+docker exec support-desk-postgres psql -U postgres -c 'SELECT * FROM outbox'
+```
+
+The event is waiting. Now start the relay in another terminal:
+
+```bash
+node src/relay.ts
+# Relaying events
+# New ticket tkt_...: Cannot log in
+```
+
+The alert arrives even though the relay was not running when the ticket was opened.
+
+## Expect duplicates
+
+The relay can crash after a policy ran but before the event was marked as delivered. It then delivers the event again. This is called *at-least-once* delivery, and no outbox or message broker can avoid it when the effect is outside the database. If two policies subscribe to one event and one of them fails, the retry also runs both.
+
+So write policies that are safe to repeat:
+
+- **Pass a key to the outside service.** A ticket is opened only once, so its `ticketId` can be the idempotency key that many email and payment APIs accept.
+- **Let the domain refuse.** If a policy saves an aggregate, derive its ID from the event, such as `welcome-${ticketId}`. The second save is then a conflict instead of a second record.
+
+Delivered rows stay in the table. Delete old ones on a schedule, and watch for undelivered rows with many `attempts`.
+
+## Next steps
+
+This is enough when one codebase produces and handles the events. When other services need them, publish from the relay to a broker:
+
+- [AWS SNS & SQS](/docs/tutorials/aws-sns-sqs)
+- [GCP Pub/Sub](/docs/tutorials/gcp-pubsub)

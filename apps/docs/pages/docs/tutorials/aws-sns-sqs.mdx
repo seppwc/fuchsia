@@ -1,0 +1,241 @@
+# AWS SNS & SQS
+
+Publish events to AWS, so that other services can react to them. This tutorial continues from [Reliable Events](/docs/tutorials/outbox).
+
+```text
+app -> outbox -> relay -> SNS topic -> SQS queue -> worker -> policies
+                                    -> SQS queue -> another service
+```
+
+**Why two AWS services?** SNS copies each message to every subscriber, but does not keep it. SQS keeps messages until a consumer has handled them, but each message goes to one consumer. Together, every service gets its own queue with its own copy, and can be down for a while without losing anything.
+
+**Why keep the outbox?** Publishing directly from a command brings back the original problem: the commit and the publish are two systems, and a crash between them loses the event.
+
+## 1. Start a local AWS
+
+[Moto](https://docs.getmoto.org/en/latest/docs/server_mode.html) imitates AWS, so you need no account:
+
+```bash
+docker run -d --name support-desk-aws -p 5000:5000 motoserver/moto:latest
+pnpm add @aws-sdk/client-sns @aws-sdk/client-sqs
+
+export AWS_ENDPOINT_URL=http://127.0.0.1:5000
+export AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test
+```
+
+The AWS SDK reads these variables itself. To use the real AWS, unset `AWS_ENDPOINT_URL` and provide real credentials; the code stays the same. Set them in every terminal you use below.
+
+## 2. Create the topic and queues
+
+```ts filename="scripts/create-aws-resources.ts"
+import { CreateTopicCommand, SNSClient, SubscribeCommand } from "@aws-sdk/client-sns";
+import {
+  CreateQueueCommand,
+  GetQueueAttributesCommand,
+  SetQueueAttributesCommand,
+  SQSClient,
+} from "@aws-sdk/client-sqs";
+
+const MAX_RECEIVE_COUNT = 5;
+
+const sns = new SNSClient();
+const sqs = new SQSClient();
+
+async function createQueue(name: string) {
+  const { QueueUrl } = await sqs.send(new CreateQueueCommand({ QueueName: name }));
+  const { Attributes } = await sqs.send(
+    new GetQueueAttributesCommand({ QueueUrl, AttributeNames: ["QueueArn"] }),
+  );
+  return { url: QueueUrl, arn: Attributes?.QueueArn };
+}
+
+const { TopicArn } = await sns.send(new CreateTopicCommand({ Name: "support-desk-events" }));
+const deadLetterQueue = await createQueue("notifications-dead-letters");
+const queue = await createQueue("notifications");
+
+await sqs.send(
+  new SetQueueAttributesCommand({
+    QueueUrl: queue.url,
+    Attributes: {
+      RedrivePolicy: JSON.stringify({
+        deadLetterTargetArn: deadLetterQueue.arn,
+        maxReceiveCount: MAX_RECEIVE_COUNT,
+      }),
+      Policy: JSON.stringify({
+        Version: "2012-10-17",
+        Statement: [
+          {
+            Effect: "Allow",
+            Principal: { Service: "sns.amazonaws.com" },
+            Action: "sqs:SendMessage",
+            Resource: queue.arn,
+            Condition: { ArnEquals: { "aws:SourceArn": TopicArn } },
+          },
+        ],
+      }),
+    },
+  }),
+);
+
+await sns.send(
+  new SubscribeCommand({
+    TopicArn,
+    Protocol: "sqs",
+    Endpoint: queue.arn,
+    Attributes: { RawMessageDelivery: "true" },
+  }),
+);
+
+console.log(`export EVENTS_TOPIC_ARN=${TopicArn}`);
+console.log(`export NOTIFICATIONS_QUEUE_URL=${queue.url}`);
+```
+
+```bash
+node scripts/create-aws-resources.ts
+```
+
+Run the two `export` lines it prints, in every terminal. For production, describe the same resources in Terraform, CDK, or a similar tool.
+
+- **`Policy`** allows this topic to write to the queue. Without it, AWS drops the messages silently.
+- **`RedrivePolicy`** moves a message to the dead-letter queue after 5 failed attempts, so a message that can never succeed does not go around forever. Set an alarm on that queue.
+- **`RawMessageDelivery`** delivers your message as you sent it, not wrapped in SNS metadata.
+
+## 3. Publish from the relay
+
+The relay hands each event to a function. Until now that function ran the policies. Now it publishes:
+
+```ts filename="src/messaging/sns-publisher.ts"
+import { PublishCommand, SNSClient } from "@aws-sdk/client-sns";
+import type { DeliverEvent } from "./outbox.ts";
+
+export function createSnsPublisher(topicArn: string): DeliverEvent {
+  const sns = new SNSClient();
+
+  return async (event) => {
+    await sns.send(
+      new PublishCommand({
+        TopicArn: topicArn,
+        Message: JSON.stringify(event),
+        MessageAttributes: { type: { DataType: "String", StringValue: event.type } },
+      }),
+    );
+  };
+}
+```
+
+`MessageAttributes` lets a subscriber use an SNS filter policy to receive only certain event types.
+
+```ts filename="src/environment.ts"
+export function requireEnvironmentVariable(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Set the ${name} environment variable.`);
+  return value;
+}
+```
+
+```ts filename="src/relay.ts"
+import { setTimeout as sleep } from "node:timers/promises";
+import { requireEnvironmentVariable } from "./environment.ts";
+import { relayNextEvent } from "./messaging/outbox.ts";
+import { createSnsPublisher } from "./messaging/sns-publisher.ts";
+
+const POLL_INTERVAL_MS = 1000;
+
+const publish = createSnsPublisher(requireEnvironmentVariable("EVENTS_TOPIC_ARN"));
+
+console.log("Relaying events to SNS");
+
+while (true) {
+  const relayed = await relayNextEvent(publish).catch((error: unknown) => {
+    console.error("Could not read the outbox", error);
+    return false;
+  });
+  if (!relayed) await sleep(POLL_INTERVAL_MS);
+}
+```
+
+## 4. Consume from the queue
+
+The worker runs the policies, using the `createEventConsumer()` you already have. It needs every policy adapter that the relay had:
+
+```ts filename="src/worker.ts"
+import { setTimeout as sleep } from "node:timers/promises";
+import {
+  DeleteMessageCommand,
+  ReceiveMessageCommand,
+  SQSClient,
+  type Message,
+} from "@aws-sdk/client-sqs";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { postgresTransaction } from "./database/postgres.ts";
+import { requireEnvironmentVariable } from "./environment.ts";
+import { createEventConsumer } from "./messaging/event-consumer.ts";
+
+const LONG_POLL_SECONDS = 20;
+const MAX_MESSAGES = 10;
+const RETRY_DELAY_MS = 1000;
+
+const queueUrl = requireEnvironmentVariable("NOTIFICATIONS_QUEUE_URL");
+const sqs = new SQSClient();
+const consume = await createEventConsumer({
+  adapters: [consoleAgentNotifier],
+  transaction: postgresTransaction,
+});
+
+async function handleMessage({ Body, MessageId, ReceiptHandle }: Message): Promise<void> {
+  try {
+    await consume(JSON.parse(Body ?? ""));
+    await sqs.send(new DeleteMessageCommand({ QueueUrl: queueUrl, ReceiptHandle }));
+  } catch (error) {
+    console.error(`Message ${MessageId} failed and will be retried`, error);
+  }
+}
+
+async function receiveMessages(): Promise<readonly Message[]> {
+  const { Messages = [] } = await sqs.send(
+    new ReceiveMessageCommand({
+      QueueUrl: queueUrl,
+      MaxNumberOfMessages: MAX_MESSAGES,
+      WaitTimeSeconds: LONG_POLL_SECONDS,
+    }),
+  );
+  return Messages;
+}
+
+console.log("Waiting for messages");
+
+while (true) {
+  try {
+    await Promise.all((await receiveMessages()).map(handleMessage));
+  } catch (error) {
+    console.error("Could not receive messages", error);
+    await sleep(RETRY_DELAY_MS);
+  }
+}
+```
+
+- **A message is deleted only after it was handled.** Receiving one just hides it, for 30 seconds by default. If the worker crashes, the message reappears. If your policies can take longer than that, raise the queue's `VisibilityTimeout`.
+- **`WaitTimeSeconds`** keeps the request open until a message arrives, which costs less and reacts faster than asking repeatedly.
+
+## 5. Try it
+
+Run each in its own terminal, with the variables set:
+
+```bash
+pnpm exec fuchsia dev
+node src/relay.ts
+node src/worker.ts
+```
+
+[Open a ticket](/docs/tutorials/support-desk#9-try-it). The worker prints the alert. Stop the worker, open another ticket, and start it again: the message was waiting in the queue.
+
+## Good to know
+
+- **Duplicates are normal.** Standard queues can deliver a message twice, and so can the relay. The advice in [Expect duplicates](/docs/tutorials/outbox#expect-duplicates) applies here too.
+- **Order is not guaranteed.** `TicketClosed` can arrive before `TicketOpened`. If that matters, use a FIFO topic and queue, with `ticketId` as the `MessageGroupId`.
+- **Published events are a contract.** Other teams now depend on their shape. Add optional fields freely, but do not rename or remove any.
+
+## Next steps
+
+- [Policies](/docs/core/policies): what a policy may do.
+- [GCP Pub/Sub](/docs/tutorials/gcp-pubsub): the same design on Google Cloud.

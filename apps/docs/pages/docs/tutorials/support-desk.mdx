@@ -1,0 +1,608 @@
+# Build a Support Desk
+
+Customers open tickets, and support agents close them. The app is small, but it uses every main part of FuchsiaJS: an aggregate, ports, roles, a guard, commands, queries, and a policy that connects two contexts.
+
+> **Status:** `fuchsiajs`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli` are **unreleased**. Their first release will be `0.1.0`.
+
+You will build:
+
+| Request | Who | What it does |
+| --- | --- | --- |
+| `POST /rpc/tickets.openTicket` | Customers | Opens a ticket and alerts the agents |
+| `POST /rpc/tickets.getTicket` | Its owner, or any agent | Shows one ticket |
+| `POST /rpc/tickets.listOpenTickets` | Agents | Lists the work to do |
+| `POST /rpc/tickets.closeTicket` | Agents | Closes a ticket, once |
+
+## 1. Set up
+
+Follow steps 1 and 2 of [Getting Started](/docs/getting-started#1-install) to install the packages and create `tsconfig.json`, then create two contexts:
+
+```bash
+pnpm exec fuchsia new context tickets
+pnpm exec fuchsia new context notifications
+```
+
+**Why two?** Tickets have rules about who can close what. Notifications are about reaching people. They change for different reasons, so neither should depend on how the other works inside.
+
+SQLite needs no installation, because Node includes it as `node:sqlite`. Node may print an `ExperimentalWarning` about it.
+
+## 2. Write the rules first
+
+Start with what must always be true, before thinking about storage or HTTP. A ticket is opened once and closed once:
+
+```ts filename="src/contexts/tickets/domain/ticket-events.ts"
+import { event, t } from "fuchsiajs";
+
+export const TicketOpened = event(
+  "TicketOpened",
+  t.object({ ticketId: t.id("ticket"), subject: t.string() }),
+);
+
+export const TicketClosed = event(
+  "TicketClosed",
+  t.object({ ticketId: t.id("ticket") }),
+);
+```
+
+```ts filename="src/contexts/tickets/domain/ticket.ts"
+import { aggregate, t, type Infer } from "fuchsiajs";
+import { TicketClosed, TicketOpened } from "./ticket-events.ts";
+
+const TicketStateSchema = t.object({
+  id: t.id("ticket"),
+  requesterId: t.string(),
+  subject: t.string(),
+  status: t.enum(["new", "open", "closed"]),
+});
+
+export type TicketState = Infer<typeof TicketStateSchema>;
+
+export const Ticket = aggregate("Ticket", {
+  state: TicketStateSchema,
+  errors: {
+    notNew: t.object({ ticketId: t.id("ticket") }),
+    notOpen: t.object({ ticketId: t.id("ticket") }),
+  },
+  actions: {
+    open({ state, fail, emit }) {
+      if (state.status !== "new") return fail.notNew({ ticketId: state.id });
+      emit(TicketOpened.create({ ticketId: state.id, subject: state.subject }));
+      return { ...state, status: "open" };
+    },
+    close({ state, fail, emit }) {
+      if (state.status !== "open") return fail.notOpen({ ticketId: state.id });
+      emit(TicketClosed.create({ ticketId: state.id }));
+      return { ...state, status: "closed" };
+    },
+  },
+});
+```
+
+**Why here and not in the endpoint?** The only way to change a ticket is through `open` or `close`, so no endpoint, script, or future feature can skip the check. **Why a `new` status?** `Ticket.create()` emits no events; opening is an action so that it can announce itself.
+
+Events can be imported by other contexts only through `events.ts`. Replace the empty one:
+
+```ts filename="src/contexts/tickets/events.ts"
+export { TicketClosed, TicketOpened } from "./domain/ticket-events.ts";
+```
+
+## 3. Say what you need from outside
+
+The operations need to store tickets, look them up, and get new IDs. Declare each as a port:
+
+```ts filename="src/contexts/tickets/ports/ticket-repository.ts"
+import { repository } from "fuchsiajs";
+import { Ticket } from "../domain/ticket.ts";
+
+export const TicketRepository = repository(Ticket);
+```
+
+```ts filename="src/contexts/tickets/ports/ticket-lookup.ts"
+import { readPort, type Id } from "fuchsiajs";
+import type { TicketState } from "../domain/ticket.ts";
+
+export const TicketLookup = readPort<{
+  findById(ticketId: Id<"ticket">): Promise<TicketState | null>;
+  listOpen(): Promise<readonly TicketState[]>;
+}>("TicketLookup");
+```
+
+```ts filename="src/contexts/tickets/ports/ticket-id-generator.ts"
+import { readPort, type Id } from "fuchsiajs";
+
+export const TicketIdGenerator = readPort<{
+  next(): Id<"ticket">;
+}>("TicketIdGenerator");
+```
+
+**Why both a repository and a lookup?** They serve different callers. A command loads a ticket to change it, so it needs the version and a way to save. A query only shows data. Queries cannot use a repository at all, so reading can never write by accident.
+
+**Why a port for an ID?** Random values make tests unpredictable. Behind a port, an example can say exactly which ID comes next.
+
+## 4. Decide who may do what
+
+```ts filename="src/contexts/tickets/access/roles.ts"
+import { defineRoles } from "fuchsiajs";
+
+export const roles = defineRoles("customer", "agent");
+```
+
+A role is enough for most operations. Viewing a ticket also depends on whose ticket it is, and that takes a guard:
+
+```ts filename="src/contexts/tickets/access/can-view-ticket.ts"
+import { guard, t } from "fuchsiajs";
+import { TicketLookup } from "../ports/ticket-lookup.ts";
+import { roles } from "./roles.ts";
+
+export const canViewTicket = guard({
+  access: roles.any("customer", "agent"),
+  input: t.object({ ticketId: t.id("ticket") }),
+  uses: { ticketLookup: TicketLookup.pick("findById") },
+  async check({ actor, input, uses, deny }) {
+    const ticket = await uses.ticketLookup.findById(input.ticketId);
+    if (!ticket) return deny.notFound();
+    if (actor.role !== "agent" && ticket.requesterId !== actor.id) {
+      return deny.notFound();
+    }
+    return ticket;
+  },
+});
+```
+
+**Why `notFound` for someone else's ticket?** `forbidden` would confirm that the ticket exists.
+
+## 5. Write the operations
+
+Each operation follows the same steps: load, ask the domain, save, answer. The `examples` are its tests.
+
+```ts filename="src/contexts/tickets/operations/open-ticket.op.ts"
+import { command, t, type Id } from "fuchsiajs";
+import { roles } from "../access/roles.ts";
+import { TicketOpened } from "../domain/ticket-events.ts";
+import { Ticket } from "../domain/ticket.ts";
+import { TicketIdGenerator } from "../ports/ticket-id-generator.ts";
+import { TicketRepository } from "../ports/ticket-repository.ts";
+
+const ticketId = "tkt_1" as Id<"ticket">;
+
+export const openTicket = command({
+  access: roles.any("customer"),
+  input: t.object({ subject: t.string() }),
+  output: t.object({ ticketId: t.id("ticket") }),
+  errors: {
+    ...Ticket.errors.pick("notNew"),
+    emptySubject: t.object({}),
+  },
+  uses: {
+    ticketIdGenerator: TicketIdGenerator,
+    ticketRepository: TicketRepository.pick("save"),
+  },
+  async run({ input, actor, uses, ok, fail }) {
+    if (input.subject.trim() === "") return fail.emptySubject({});
+
+    const ticket = Ticket.create({
+      id: uses.ticketIdGenerator.next(),
+      requesterId: actor.id,
+      subject: input.subject,
+      status: "new",
+    });
+    const opened = Ticket.open(ticket);
+    if (!opened.ok) return opened;
+
+    await uses.ticketRepository.save(opened.value);
+    return ok({ ticketId: opened.value.state.id });
+  },
+  examples: [
+    {
+      name: "opens a ticket for the customer who asked",
+      actor: { id: "cus_1", role: "customer" },
+      input: { subject: "Cannot log in" },
+      given: { ticketIdGenerator: { next: ticketId } },
+      expect: {
+        output: { ticketId },
+        saved: {
+          id: ticketId,
+          requesterId: "cus_1",
+          subject: "Cannot log in",
+          status: "open",
+        },
+        events: [TicketOpened.create({ ticketId, subject: "Cannot log in" })],
+      },
+    },
+    {
+      name: "needs a subject",
+      actor: { id: "cus_1", role: "customer" },
+      input: { subject: " " },
+      expect: { error: "emptySubject" },
+    },
+  ],
+});
+```
+
+```ts filename="src/contexts/tickets/operations/close-ticket.op.ts"
+import { command, t, type Id } from "fuchsiajs";
+import { roles } from "../access/roles.ts";
+import { TicketClosed } from "../domain/ticket-events.ts";
+import { Ticket } from "../domain/ticket.ts";
+import { TicketRepository } from "../ports/ticket-repository.ts";
+
+const ticketId = "tkt_1" as Id<"ticket">;
+const agent = { id: "agt_1", role: "agent" };
+const openTicket = Ticket.rehydrate(
+  { id: ticketId, requesterId: "cus_1", subject: "Cannot log in", status: "open" },
+  1,
+);
+
+export const closeTicket = command({
+  access: roles.any("agent"),
+  input: t.object({ ticketId: t.id("ticket") }),
+  output: t.object({ status: t.string() }),
+  errors: {
+    ...Ticket.errors.pick("notOpen"),
+    ticketNotFound: t.object({}),
+  },
+  uses: { ticketRepository: TicketRepository },
+  async run({ input, uses, ok, fail }) {
+    const ticket = await uses.ticketRepository.get(input.ticketId);
+    if (!ticket) return fail.ticketNotFound({});
+
+    const closed = Ticket.close(ticket);
+    if (!closed.ok) return closed;
+
+    await uses.ticketRepository.save(closed.value);
+    return ok({ status: closed.value.state.status });
+  },
+  examples: [
+    {
+      name: "closes an open ticket",
+      actor: agent,
+      input: { ticketId },
+      given: { ticketRepository: { get: openTicket } },
+      expect: {
+        output: { status: "closed" },
+        saved: { ...openTicket.state, status: "closed" },
+        events: [TicketClosed.create({ ticketId })],
+      },
+    },
+    {
+      name: "rejects a ticket that is already closed",
+      actor: agent,
+      input: { ticketId },
+      given: {
+        ticketRepository: {
+          get: Ticket.rehydrate({ ...openTicket.state, status: "closed" }, 2),
+        },
+      },
+      expect: { error: "notOpen", data: { ticketId } },
+    },
+    {
+      name: "reports an unknown ticket",
+      actor: agent,
+      input: { ticketId },
+      given: { ticketRepository: { get: null } },
+      expect: { error: "ticketNotFound" },
+    },
+    {
+      name: "is limited to agents",
+      actor: { id: "cus_1", role: "customer" },
+      input: { ticketId },
+      expect: { error: "forbidden" },
+    },
+  ],
+});
+```
+
+The guard has already loaded the ticket for `getTicket`, and passes it on as `resource`:
+
+```ts filename="src/contexts/tickets/operations/get-ticket.op.ts"
+import { query, t, type Id } from "fuchsiajs";
+import { canViewTicket } from "../access/can-view-ticket.ts";
+import type { TicketState } from "../domain/ticket.ts";
+
+const ticketId = "tkt_1" as Id<"ticket">;
+const ticket: TicketState = {
+  id: ticketId,
+  requesterId: "cus_1",
+  subject: "Cannot log in",
+  status: "open",
+};
+
+export const getTicket = query({
+  access: canViewTicket,
+  input: t.object({ ticketId: t.id("ticket") }),
+  output: t.object({ subject: t.string(), status: t.string() }),
+  errors: {},
+  uses: {},
+  run: ({ resource, ok }) =>
+    ok({ subject: resource.subject, status: resource.status }),
+  examples: [
+    {
+      name: "shows customers their own ticket",
+      actor: { id: "cus_1", role: "customer" },
+      input: { ticketId },
+      given: { ticketLookup: { findById: ticket } },
+      expect: { output: { subject: "Cannot log in", status: "open" } },
+    },
+    {
+      name: "hides tickets of other customers",
+      actor: { id: "cus_2", role: "customer" },
+      input: { ticketId },
+      given: { ticketLookup: { findById: ticket } },
+      expect: { error: "notFound" },
+    },
+  ],
+});
+```
+
+```ts filename="src/contexts/tickets/operations/list-open-tickets.op.ts"
+import { query, t, type Id } from "fuchsiajs";
+import { roles } from "../access/roles.ts";
+import { TicketLookup } from "../ports/ticket-lookup.ts";
+
+const ticketId = "tkt_1" as Id<"ticket">;
+
+export const listOpenTickets = query({
+  access: roles.any("agent"),
+  input: t.object({}),
+  output: t.object({
+    tickets: t.array(t.object({ ticketId: t.id("ticket"), subject: t.string() })),
+  }),
+  errors: {},
+  uses: { ticketLookup: TicketLookup.pick("listOpen") },
+  async run({ uses, ok }) {
+    const tickets = await uses.ticketLookup.listOpen();
+    return ok({
+      tickets: tickets.map(({ id, subject }) => ({ ticketId: id, subject })),
+    });
+  },
+  examples: [
+    {
+      name: "lists open tickets for agents",
+      actor: { id: "agt_1", role: "agent" },
+      input: {},
+      given: {
+        ticketLookup: {
+          listOpen: [
+            {
+              id: ticketId,
+              requesterId: "cus_1",
+              subject: "Cannot log in",
+              status: "open",
+            },
+          ],
+        },
+      },
+      expect: { output: { tickets: [{ ticketId, subject: "Cannot log in" }] } },
+    },
+  ],
+});
+```
+
+## 6. React in another context
+
+`notifications` subscribes to the event. The `tickets` context does not know that it exists:
+
+```ts filename="src/contexts/notifications/ports/agent-notifier.ts"
+import { writePort } from "fuchsiajs";
+
+export const AgentNotifier = writePort<{
+  ticketOpened(ticketId: string, subject: string): Promise<void>;
+}>("AgentNotifier");
+```
+
+```ts filename="src/contexts/notifications/policies/alert-agents.policy.ts"
+import { policy } from "fuchsiajs";
+import { TicketOpened } from "../../tickets/events.ts";
+import { AgentNotifier } from "../ports/agent-notifier.ts";
+
+export const alertAgents = policy({
+  on: TicketOpened,
+  uses: { agentNotifier: AgentNotifier },
+  async run({ event, uses }) {
+    const { ticketId, subject } = event.payload;
+    await uses.agentNotifier.ticketOpened(ticketId, subject);
+  },
+});
+```
+
+**Why not notify from `openTicket`?** If the email service were down, customers could not open tickets. A policy runs after the ticket is saved, so its failure cannot undo the ticket.
+
+Stop here and run the check. There is no database and no server yet, but the examples already prove the behavior:
+
+```bash
+pnpm exec fuchsia check
+```
+
+It passes with one warning: no example expects `notNew`. `openTicket` always starts from a new ticket, so that error cannot happen there.
+
+## 7. Connect SQLite
+
+```ts filename="src/database/sqlite.ts"
+import { DatabaseSync } from "node:sqlite";
+
+export const database = new DatabaseSync(process.env.DATABASE_FILE ?? "support-desk.db");
+
+database.exec(`
+  CREATE TABLE IF NOT EXISTS tickets (
+    id TEXT PRIMARY KEY,
+    requester_id TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    status TEXT NOT NULL,
+    version INTEGER NOT NULL
+  )
+`);
+```
+
+One adapter file serves both ports, because both read the same table:
+
+```ts filename="src/contexts/tickets/adapters/sqlite-tickets.ts"
+import { adapter } from "fuchsiajs";
+import { database } from "../../../database/sqlite.ts";
+import { Ticket } from "../domain/ticket.ts";
+import { TicketLookup } from "../ports/ticket-lookup.ts";
+import { TicketRepository } from "../ports/ticket-repository.ts";
+
+const TICKET_COLUMNS = "id, requester_id AS requesterId, subject, status, version";
+
+const selectById = database.prepare(`SELECT ${TICKET_COLUMNS} FROM tickets WHERE id = ?`);
+const selectOpen = database.prepare(
+  `SELECT ${TICKET_COLUMNS} FROM tickets WHERE status = 'open' ORDER BY rowid`,
+);
+const insert = database.prepare(
+  `INSERT INTO tickets (id, requester_id, subject, status, version)
+   VALUES (?, ?, ?, ?, 1)
+   ON CONFLICT (id) DO NOTHING`,
+);
+const update = database.prepare(
+  `UPDATE tickets SET requester_id = ?, subject = ?, status = ?, version = version + 1
+   WHERE id = ? AND version = ?`,
+);
+
+function toTicket(row: Record<string, unknown>) {
+  return Ticket.rehydrate(row, Number(row.version));
+}
+
+export const sqliteTicketRepository = adapter(TicketRepository, {
+  async get(id) {
+    const row = selectById.get(id);
+    return row ? toTicket(row) : null;
+  },
+  async save({ state, version }) {
+    const { id, requesterId, subject, status } = state;
+    const { changes } =
+      version === 0
+        ? insert.run(id, requesterId, subject, status)
+        : update.run(requesterId, subject, status, id, version);
+    if (changes === 0) return { ok: false, error: "conflict" };
+  },
+});
+
+export const sqliteTicketLookup = adapter(TicketLookup, {
+  async findById(ticketId) {
+    const row = selectById.get(ticketId);
+    return row ? toTicket(row).state : null;
+  },
+  async listOpen() {
+    return selectOpen.all().map((row) => toTicket(row).state);
+  },
+});
+```
+
+**Why the `version` column?** Suppose two agents close the same ticket at the same moment. Both load version 1, and both are allowed to close it. The first `UPDATE` changes the row to version 2. The second still asks for version 1, changes nothing, and gets a `409`. Without the version, the second would silently overwrite the first. You are unlikely to see this with SQLite in a single process, because its calls block each other, but it is common once the database is a server.
+
+**Why `rehydrate`?** It validates every row, so bad data fails where it is read instead of somewhere later.
+
+**Why no transaction?** Each command writes with a single SQL statement, which SQLite applies completely or not at all. The cost is that a command failing *after* `save()` would not be undone, so save last, as these commands do. The [PostgreSQL tutorial](/docs/tutorials/postgres) adds real transactions.
+
+The other two adapters are short:
+
+```ts filename="src/contexts/tickets/adapters/random-ticket-id-generator.ts"
+import { randomUUID } from "node:crypto";
+import { adapter, type Id } from "fuchsiajs";
+import { TicketIdGenerator } from "../ports/ticket-id-generator.ts";
+
+export const randomTicketIdGenerator = adapter(TicketIdGenerator, {
+  next: () => `tkt_${randomUUID()}` as Id<"ticket">,
+});
+```
+
+```ts filename="src/contexts/notifications/adapters/console-agent-notifier.ts"
+import { adapter } from "fuchsiajs";
+import { AgentNotifier } from "../ports/agent-notifier.ts";
+
+export const consoleAgentNotifier = adapter(AgentNotifier, {
+  async ticketOpened(ticketId, subject) {
+    console.log(`New ticket ${ticketId}: ${subject}`);
+  },
+});
+```
+
+## 8. Put it together
+
+`app.ts` is the only place that knows both the ports and the technology behind them. Authentication gets its own file, because the later tutorials change `app.ts`:
+
+```ts filename="src/authenticate.ts"
+import type { Actor, EntryPointCall } from "fuchsiajs";
+
+// Demo only: replace with real credential checks.
+const actorsByAuthorization = new Map<unknown, Actor>([
+  ["Bearer customer", { id: "cus_1", role: "customer" }],
+  ["Bearer other-customer", { id: "cus_2", role: "customer" }],
+  ["Bearer agent", { id: "agt_1", role: "agent" }],
+]);
+
+export function authenticate({ headers }: EntryPointCall): Actor | null {
+  return actorsByAuthorization.get(headers?.authorization) ?? null;
+}
+```
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { authenticate } from "./authenticate.ts";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import {
+  sqliteTicketLookup,
+  sqliteTicketRepository,
+} from "./contexts/tickets/adapters/sqlite-tickets.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [
+    sqliteTicketRepository,
+    sqliteTicketLookup,
+    randomTicketIdGenerator,
+    consoleAgentNotifier,
+  ],
+  authenticate,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
+
+console.log(`Listening on ${server.url}`);
+```
+
+## 9. Try it
+
+```bash
+pnpm exec fuchsia check
+pnpm exec fuchsia dev
+```
+
+In another terminal, open a ticket as a customer:
+
+```bash
+curl -X POST http://127.0.0.1:3000/rpc/tickets.openTicket \
+  -H 'authorization: Bearer customer' \
+  -H 'content-type: application/json' \
+  -d '{"subject":"Cannot log in"}'
+# {"ok":true,"data":{"ticketId":"tkt_..."}}
+```
+
+The server terminal prints `New ticket tkt_...: Cannot log in`, which is the policy at work. Now act as an agent, using the ID you received:
+
+```bash
+curl -X POST http://127.0.0.1:3000/rpc/tickets.listOpenTickets \
+  -H 'authorization: Bearer agent'
+# {"ok":true,"data":{"tickets":[{"ticketId":"tkt_...","subject":"Cannot log in"}]}}
+
+curl -X POST http://127.0.0.1:3000/rpc/tickets.closeTicket \
+  -H 'authorization: Bearer agent' \
+  -H 'content-type: application/json' \
+  -d '{"ticketId":"tkt_..."}'
+# {"ok":true,"data":{"status":"closed"}}
+```
+
+Things to try:
+
+- Close it again. The rule in the aggregate answers `422` with `notOpen`.
+- Close it as `Bearer customer`. The role check answers `403`.
+- Read it as `Bearer other-customer`. The guard answers `404`.
+- Restart the server and read it as `Bearer customer`. It is still there, in `support-desk.db`.
+
+## Next steps
+
+- [PostgreSQL](/docs/tutorials/postgres) or [MongoDB](/docs/tutorials/mongodb): run more than one server.
+- [Redis Cache](/docs/tutorials/redis): make frequent reads cheaper.
+- [Examples](/docs/testing/examples): everything `given` and `expect` can do.

@@ -1,0 +1,40 @@
+# Tutorials
+
+Build one small app, then connect it to real infrastructure. Each tutorial explains why the code is shaped the way it is, not only what to type.
+
+> **Status:** FuchsiaJS is **unreleased**. These tutorials follow `main`, which will first ship in `0.1.0`.
+
+## Start here
+
+[Build a Support Desk](/docs/tutorials/support-desk) takes you from an empty folder to a working app with two contexts, access rules, and a SQLite database. Every other tutorial changes that app.
+
+## Then add what you need
+
+| Tutorial | What it adds | Start from |
+| --- | --- | --- |
+| [PostgreSQL](/docs/tutorials/postgres) | A database server, and a transaction around every command | Support desk |
+| [MongoDB](/docs/tutorials/mongodb) | The same, with documents instead of rows | Support desk |
+| [Redis Cache](/docs/tutorials/redis) | Cached reads, cleared by a policy | Support desk, with any database |
+| [Reliable Events](/docs/tutorials/outbox) | Events that survive a crash, using an outbox table | PostgreSQL |
+| [AWS SNS & SQS](/docs/tutorials/aws-sns-sqs) | Events delivered to other services through AWS | Reliable Events |
+| [GCP Pub/Sub](/docs/tutorials/gcp-pubsub) | Events delivered to other services through Google Cloud | Reliable Events |
+
+## Which one do I need?
+
+- **One server, modest traffic:** stay on SQLite. There is nothing to run or pay for.
+- **Several app servers:** use PostgreSQL or MongoDB, because a SQLite file lives on one machine. Prefer PostgreSQL unless you already run MongoDB.
+- **The same rows are read far more often than they change:** add Redis, after measuring that the database is the slow part.
+- **Losing an event would matter**, such as an unsent invoice: add the outbox.
+- **Other services need your events:** add SNS and SQS, or Pub/Sub, whichever cloud you are on.
+
+## The idea behind all of them
+
+Operations depend on [ports](/docs/core/guards-and-ports#ports), and only [adapters](/docs/core/guards-and-ports#adapters) know which technology is on the other side:
+
+```text
+operation  ->  TicketRepository (port)  <-  sqliteTicketRepository    (adapter)
+                                        <-  postgresTicketRepository  (adapter)
+                                        <-  mongoTicketRepository     (adapter)
+```
+
+As you follow the tutorials, notice what stays the same. Moving from SQLite to PostgreSQL adds files and edits `app.ts`, but no file in `domain/`, `access/`, or `operations/` changes, and their examples keep passing.

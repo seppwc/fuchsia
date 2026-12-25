@@ -1,0 +1,165 @@
+# Redis Cache
+
+Cache ticket lookups in Redis, and clear an entry when its ticket closes. This works with the [support desk](/docs/tutorials/support-desk) on any database. The code below uses the PostgreSQL adapters; with SQLite or MongoDB, only the names in `app.ts` differ.
+
+**Do you need it?** A primary-key lookup is already fast. A cache helps when the same data is read much more often than it changes, and in return, readers may see old data. Measure first.
+
+## 1. Start Redis
+
+```bash
+docker run -d --name support-desk-redis -p 6379:6379 redis:8
+pnpm add redis
+```
+
+```ts filename="src/database/redis.ts"
+import { createClient } from "redis";
+
+export const redis = createClient({
+  url: process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
+});
+
+redis.on("error", (error) => console.error("Redis connection failed", error));
+
+await redis.connect();
+```
+
+Without the `error` listener, a lost connection would stop the process.
+
+## 2. Wrap the lookup
+
+The cache is another adapter for the same `TicketLookup` port. It answers what it can, and passes the rest to the real one:
+
+```ts filename="src/contexts/tickets/adapters/redis-ticket-cache.ts"
+import { adapter, type InferPortMethods } from "fuchsiajs";
+import { redis } from "../../../database/redis.ts";
+import { Ticket, type TicketState } from "../domain/ticket.ts";
+import { TicketCache } from "../ports/ticket-cache.ts";
+import { TicketLookup } from "../ports/ticket-lookup.ts";
+
+const TIME_TO_LIVE_SECONDS = 60;
+
+const cacheKey = (ticketId: string) => `ticket:${ticketId}`;
+
+async function readCachedTicket(ticketId: string): Promise<TicketState | null> {
+  const cached = await redis.get(cacheKey(ticketId));
+  if (cached === null) return null;
+  const parsed = Ticket.state.parse(JSON.parse(cached));
+  return parsed.ok ? parsed.value : null;
+}
+
+export function cachedTicketLookup(source: InferPortMethods<typeof TicketLookup>) {
+  return adapter(TicketLookup, {
+    async findById(ticketId) {
+      const cached = await readCachedTicket(ticketId);
+      if (cached) return cached;
+
+      const ticket = await source.findById(ticketId);
+      if (ticket) {
+        await redis.set(cacheKey(ticketId), JSON.stringify(ticket), {
+          expiration: { type: "EX", value: TIME_TO_LIVE_SECONDS },
+        });
+      }
+      return ticket;
+    },
+    listOpen: () => source.listOpen(),
+  });
+}
+
+export const redisTicketCache = adapter(TicketCache, {
+  async evict(ticketId) {
+    await redis.del(cacheKey(ticketId));
+  },
+});
+```
+
+- **Why parse what we wrote ourselves?** After a deployment that changes `TicketState`, Redis still holds the old shape. An entry that no longer fits counts as a miss.
+- **Why not cache a missing ticket?** It could be created a moment later, and would stay invisible until the entry expired.
+- **Why leave `listOpen()` alone?** It changes with every ticket, so its cache would rarely be right.
+
+## 3. Clear entries with a policy
+
+A closed ticket must not keep showing as open. Declare the ability to clear an entry, and use it when a ticket closes:
+
+```ts filename="src/contexts/tickets/ports/ticket-cache.ts"
+import { writePort, type Id } from "fuchsiajs";
+
+export const TicketCache = writePort<{
+  evict(ticketId: Id<"ticket">): Promise<void>;
+}>("TicketCache");
+```
+
+```ts filename="src/contexts/tickets/policies/evict-closed-ticket.policy.ts"
+import { policy } from "fuchsiajs";
+import { TicketClosed } from "../events.ts";
+import { TicketCache } from "../ports/ticket-cache.ts";
+
+export const evictClosedTicket = policy({
+  on: TicketClosed,
+  uses: { ticketCache: TicketCache },
+  run: ({ event, uses }) => uses.ticketCache.evict(event.payload.ticketId),
+});
+```
+
+**Why a policy, and not inside `save()`?** `save()` runs before the commit. If it cleared the entry, another request could read the old row and cache it again before the change became visible. A policy runs after the commit, and before the response is sent, so an agent who closes a ticket and reloads it sees it closed.
+
+**Why have an expiry too?** Two small gaps remain. The process could stop between the commit and the policy, or a slow reader could store an old ticket just after it was cleared. The expiry limits both to 60 seconds.
+
+That is acceptable for display, but not for decisions. Commands always load through `TicketRepository`, which is not cached, so an old entry can never cause a wrong write.
+
+`canViewTicket` does read through the cache. That is fine here, because the owner of a ticket never changes. If yours can change, look up ownership without the cache.
+
+## 4. Wire it up
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { authenticate } from "./authenticate.ts";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import {
+  postgresTicketLookup,
+  postgresTicketRepository,
+} from "./contexts/tickets/adapters/postgres-tickets.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import {
+  cachedTicketLookup,
+  redisTicketCache,
+} from "./contexts/tickets/adapters/redis-ticket-cache.ts";
+import { postgresTransaction } from "./database/postgres.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [
+    postgresTicketRepository,
+    cachedTicketLookup(postgresTicketLookup.implementation),
+    redisTicketCache,
+    randomTicketIdGenerator,
+    consoleAgentNotifier,
+  ],
+  transaction: postgresTransaction,
+  authenticate,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
+
+console.log(`Listening on ${server.url}`);
+```
+
+`getTicket` and its guard are unchanged. They still ask `TicketLookup`, and do not know that a cache answers.
+
+## 5. Try it
+
+Open a ticket and read it with `tickets.getTicket`, then look in Redis:
+
+```bash
+docker exec support-desk-redis redis-cli GET ticket:tkt_...
+# {"id":"tkt_...","requesterId":"cus_1","subject":"Cannot log in","status":"open"}
+```
+
+Close the ticket and look again. The entry is gone, and the next read stores the closed one.
+
+If Redis is down, `getTicket` waits for it to come back. To fall back to the database instead, set [`disableOfflineQueue`](https://github.com/redis/node-redis/blob/master/docs/client-configuration.md) on the client, and treat errors in `findById` as misses.
+
+## Next steps
+
+- [Reliable Events](/docs/tutorials/outbox): make sure that policies run even after a crash.
+- [Policies](/docs/core/policies): delivery guarantees in detail.

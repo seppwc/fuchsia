@@ -1,0 +1,198 @@
+# PostgreSQL
+
+Move the [support desk](/docs/tutorials/support-desk) from a SQLite file to a PostgreSQL server, and run every command in a transaction.
+
+**Why move?** A SQLite file belongs to one machine. Once you run several app servers, they need a database they can all reach.
+
+You will add two files and change `app.ts`. Nothing in `domain/`, `ports/`, `access/`, or `operations/` changes.
+
+## 1. Start PostgreSQL
+
+```bash
+docker run -d --name support-desk-postgres \
+  -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
+pnpm add pg
+pnpm add -D @types/pg
+```
+
+Create the table:
+
+```sql filename="schema.sql"
+CREATE TABLE IF NOT EXISTS tickets (
+  id TEXT PRIMARY KEY,
+  requester_id TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  status TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  opened_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS open_tickets ON tickets (opened_at) WHERE status = 'open';
+```
+
+```bash
+docker exec -i support-desk-postgres psql -U postgres < schema.sql
+```
+
+The app does not create its own tables here, because several servers starting together would race to do it. In a real project, use a migration tool.
+
+## 2. Add the connection and the transaction
+
+```ts filename="src/database/postgres.ts"
+import pg from "pg";
+import type { TransactionPort } from "fuchsiajs";
+
+const connectionString =
+  process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres";
+
+export const readPool = new pg.Pool({ connectionString });
+const transactionPool = new pg.Pool({ connectionString });
+
+for (const pool of [readPool, transactionPool]) {
+  pool.on("error", (error) => console.error("Idle PostgreSQL connection failed", error));
+}
+
+export const postgresTransaction: TransactionPort = {
+  async run(fn) {
+    const client = await transactionPool.connect();
+    let connectionError: Error | undefined;
+    try {
+      await client.query("BEGIN");
+      const result = await fn(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK").catch((rollbackError: Error) => {
+        connectionError = rollbackError;
+      });
+      throw error;
+    } finally {
+      client.release(connectionError);
+    }
+  },
+};
+```
+
+`fn` runs the command. It rejects when the command throws, returns `fail`, or hits a save conflict, so one `catch` covers every reason to roll back. If even `ROLLBACK` fails, the connection is broken, and passing the error to `release()` removes it from the pool.
+
+**Why two pools?** A repository's `get()` does not receive the transaction, so it needs a second connection while the command holds its first. With a single pool of 10, ten simultaneous commands could take every connection and then wait forever for an eleventh. With separate pools, reads always finish, so commands do too.
+
+**Why have a transaction, when a command saves only one ticket?** Two reasons: a command that fails after `save()` is undone, and `save()` can write more than one row. The [outbox](/docs/tutorials/outbox) depends on the second.
+
+## 3. Write the adapter
+
+```ts filename="src/contexts/tickets/adapters/postgres-tickets.ts"
+import type { PoolClient } from "pg";
+import { adapter } from "fuchsiajs";
+import { readPool } from "../../../database/postgres.ts";
+import { Ticket } from "../domain/ticket.ts";
+import { TicketLookup } from "../ports/ticket-lookup.ts";
+import { TicketRepository } from "../ports/ticket-repository.ts";
+
+const TICKET_COLUMNS = 'id, requester_id AS "requesterId", subject, status, version';
+
+async function selectTickets(condition: string, parameters: readonly string[] = []) {
+  const { rows } = await readPool.query<{ version: number }>(
+    `SELECT ${TICKET_COLUMNS} FROM tickets WHERE ${condition}`,
+    [...parameters],
+  );
+  return rows.map((row) => Ticket.rehydrate(row, row.version));
+}
+
+export const postgresTicketRepository = adapter(TicketRepository, {
+  async get(id) {
+    const [ticket] = await selectTickets("id = $1", [id]);
+    return ticket ?? null;
+  },
+  async save({ state, version }, tx) {
+    const client = tx as PoolClient;
+    const { id, requesterId, subject, status } = state;
+    const { rowCount } =
+      version === 0
+        ? await client.query(
+            `INSERT INTO tickets (id, requester_id, subject, status, version)
+             VALUES ($1, $2, $3, $4, 1)
+             ON CONFLICT (id) DO NOTHING`,
+            [id, requesterId, subject, status],
+          )
+        : await client.query(
+            `UPDATE tickets
+             SET requester_id = $2, subject = $3, status = $4, version = version + 1
+             WHERE id = $1 AND version = $5`,
+            [id, requesterId, subject, status, version],
+          );
+    if (rowCount === 0) return { ok: false, error: "conflict" };
+  },
+});
+
+export const postgresTicketLookup = adapter(TicketLookup, {
+  async findById(ticketId) {
+    const [ticket] = await selectTickets("id = $1", [ticketId]);
+    return ticket?.state ?? null;
+  },
+  async listOpen() {
+    const tickets = await selectTickets("status = 'open' ORDER BY opened_at");
+    return tickets.map(({ state }) => state);
+  },
+});
+```
+
+- **`tx as PoolClient`:** FuchsiaJS works with any database, so it types the handle as `unknown`. The adapter and `postgresTransaction` are the two places that agree on what it is.
+- **Is it safe to read outside the transaction?** Yes, because of the version. If the ticket changes between `get()` and `save()`, the `UPDATE` matches no row and the caller gets a `409`.
+- **`condition` is part of the SQL text**, so it must only ever be a constant from this file. Values go in `parameters`.
+
+## 4. Swap the adapters
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { authenticate } from "./authenticate.ts";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import {
+  postgresTicketLookup,
+  postgresTicketRepository,
+} from "./contexts/tickets/adapters/postgres-tickets.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import { postgresTransaction } from "./database/postgres.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [
+    postgresTicketRepository,
+    postgresTicketLookup,
+    randomTicketIdGenerator,
+    consoleAgentNotifier,
+  ],
+  transaction: postgresTransaction,
+  authenticate,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
+
+console.log(`Listening on ${server.url}`);
+```
+
+You can now delete `src/database/sqlite.ts` and `sqlite-tickets.ts`.
+
+## 5. Try it
+
+Run `pnpm exec fuchsia check` and `pnpm exec fuchsia dev`, then repeat the [requests from the first tutorial](/docs/tutorials/support-desk#9-try-it). The responses are the same.
+
+To see the version at work, open a ticket and close it twice at the same moment:
+
+```bash
+TICKET_ID=tkt_...
+for attempt in 1 2; do
+  curl -s -X POST http://127.0.0.1:3000/rpc/tickets.closeTicket \
+    -H 'authorization: Bearer agent' \
+    -H 'content-type: application/json' \
+    -d "{\"ticketId\":\"$TICKET_ID\"}" &
+done; wait
+```
+
+Exactly one succeeds. The other gets `conflict` if both loaded the ticket before either saved, or `notOpen` if it arrived slightly later.
+
+## Next steps
+
+- [Reliable Events](/docs/tutorials/outbox): save events in the same transaction as the ticket.
+- [Transactions](/docs/core/server#transactions): the `TransactionPort` contract.
