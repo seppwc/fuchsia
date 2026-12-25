@@ -1,9 +1,8 @@
 import type { DomainEvent } from "../domain/event";
 import type { EventDispatcherPort, TransactionPort } from "./operation-executor";
 import type { PolicyDefinition } from "./policy";
-import { bindPort, type Port, type PortAdapter, type PortKind } from "./ports";
-import { isRepository } from "./repository";
-import { bindUnitOfWorkUses, UnitOfWork } from "./unit-of-work";
+import { AdapterRegistry, type PortAdapter, type PortKind } from "./ports";
+import { UnitOfWork } from "./unit-of-work";
 
 export interface PolicyDispatcherOptions {
   readonly policies: readonly PolicyDefinition[];
@@ -12,101 +11,50 @@ export interface PolicyDispatcherOptions {
   readonly onError?: (error: unknown, event: DomainEvent) => void;
 }
 
-interface BoundPolicyEntry {
+interface BoundPolicy {
   readonly policy: PolicyDefinition;
   readonly uses: Record<string, unknown>;
-  readonly hasRepositories: boolean;
 }
 
-function bindPolicyUses(
-  eventName: string,
-  usesRecord: Readonly<Record<string, Port<unknown, PortKind>>>,
-  adaptersByToken: ReadonlyMap<symbol, unknown>,
-): { uses: Record<string, unknown>; hasRepositories: boolean } {
-  const uses: Record<string, unknown> = {};
-  let hasRepositories = false;
-  for (const [key, portDef] of Object.entries(usesRecord)) {
-    if (!adaptersByToken.has(portDef.token)) {
-      throw new Error(
-        `Policy on "${eventName}" requires an adapter for port "${portDef.name}" (uses.${key}).`,
-      );
-    }
-    if (isRepository(portDef)) {
-      hasRepositories = true;
-    }
-    uses[key] = bindPort(portDef, adaptersByToken.get(portDef.token));
-  }
-  return { uses, hasRepositories };
-}
-
+/** Runs the policies subscribed to each event, one at a time. */
 export class PolicyDispatcher implements EventDispatcherPort {
-  private readonly policiesByEvent: ReadonlyMap<string, readonly BoundPolicyEntry[]>;
-  private readonly adaptersByToken: ReadonlyMap<symbol, unknown>;
+  private readonly policiesByEvent = new Map<string, BoundPolicy[]>();
+  private readonly adapters: AdapterRegistry;
   private readonly transaction?: TransactionPort;
   private readonly onError?: (error: unknown, event: DomainEvent) => void;
 
   constructor(options: PolicyDispatcherOptions) {
-    const adaptersByToken = new Map<symbol, unknown>();
-    for (const entry of options.adapters ?? []) {
-      adaptersByToken.set(entry.port.token, entry.implementation);
-    }
-    this.adaptersByToken = adaptersByToken;
+    this.adapters = new AdapterRegistry(options.adapters);
     this.transaction = options.transaction;
-
-    const grouped = new Map<string, BoundPolicyEntry[]>();
-    for (const policyDef of options.policies) {
-      const { uses: boundUses, hasRepositories } = bindPolicyUses(
-        policyDef.on.name,
-        policyDef.uses,
-        adaptersByToken,
-      );
-      const list = grouped.get(policyDef.on.name);
-      if (list) {
-        list.push({ policy: policyDef, uses: boundUses, hasRepositories });
-      } else {
-        grouped.set(policyDef.on.name, [
-          { policy: policyDef, uses: boundUses, hasRepositories },
-        ]);
-      }
-    }
-
-    this.policiesByEvent = grouped;
     this.onError = options.onError;
+
+    for (const policy of options.policies) {
+      const eventName = policy.on.name;
+      const uses = this.adapters.bindUses(`Policy on "${eventName}"`, policy.uses);
+      const subscribed = this.policiesByEvent.get(eventName) ?? [];
+      this.policiesByEvent.set(eventName, [...subscribed, { policy, uses }]);
+    }
   }
 
   async dispatch(events: readonly DomainEvent[]): Promise<void> {
     for (const domainEvent of events) {
-      const entries = this.policiesByEvent.get(domainEvent.type);
-      if (!entries || entries.length === 0) {
-        continue;
-      }
-
-      for (const entry of entries) {
+      for (const boundPolicy of this.policiesByEvent.get(domainEvent.type) ?? []) {
         try {
-          const runWithTx = async (tx: unknown): Promise<void> => {
-            const uses = entry.hasRepositories
-              ? bindUnitOfWorkUses(
-                  entry.policy.uses,
-                  entry.uses,
-                  this.adaptersByToken,
-                  new UnitOfWork(tx),
-                )
-              : entry.uses;
-            await entry.policy.run({
-              event: domainEvent as DomainEvent<string, Readonly<unknown>>,
-              uses,
-            });
-          };
-
-          if (this.transaction) {
-            await this.transaction.run(runWithTx);
-          } else {
-            await runWithTx(undefined);
-          }
+          await this.runPolicy(boundPolicy, domainEvent);
         } catch (error) {
           this.onError?.(error, domainEvent);
         }
       }
     }
+  }
+
+  private async runPolicy({ policy, uses }: BoundPolicy, event: DomainEvent): Promise<void> {
+    const runInTransaction = async (tx: unknown): Promise<void> => {
+      const transactionalUses = new UnitOfWork(tx).bindUses(policy.uses, uses, this.adapters);
+      await policy.run({ event: event as DomainEvent<string, never>, uses: transactionalUses });
+    };
+    await (this.transaction
+      ? this.transaction.run(runInTransaction)
+      : runInTransaction(undefined));
   }
 }

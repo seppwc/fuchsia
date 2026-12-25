@@ -192,6 +192,20 @@ describe("command and query operations", () => {
     ).toThrow(/example/i);
   });
 
+  it("throws when an operation declares an error the framework reports itself", () => {
+    expect(() =>
+      query({
+        access: "public",
+        input: t.object({}),
+        output: t.object({}),
+        errors: { notFound: t.object({}) },
+        uses: {},
+        run: ({ ok: succeed }) => succeed({}),
+        examples: [{ name: "finds it", input: {}, expect: { output: {} } }],
+      }),
+    ).toThrow('error "notFound" is reserved');
+  });
+
   it("throws when an example has a blank name", () => {
     expect(() =>
       query({
@@ -244,7 +258,7 @@ describe("command and query operations", () => {
     });
 
     const customerGuard = guard({
-      roles: roles.any("customer"),
+      access: roles.any("customer"),
       input: t.object({ id: t.string() }),
       uses: {},
       check: ({ input }) => input,

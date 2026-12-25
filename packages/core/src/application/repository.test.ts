@@ -2,11 +2,11 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { aggregate } from "../domain/aggregate";
 import { event, type DomainEvent } from "../domain/event";
 import { serve } from "../http/node-server";
-import { t } from "../schema/t";
+import { t, type Id } from "../schema/t";
 import { runExamples } from "../testing/run-examples";
 import { command, query } from "./operation";
 import { OperationExecutor, type TransactionPort } from "./operation-executor";
-import { adapter, type WritePort } from "./ports";
+import { adapter, type InferPortMethods, type WritePort } from "./ports";
 import { isRepository, repository } from "./repository";
 import { UnitOfWork } from "./unit-of-work";
 
@@ -38,50 +38,34 @@ type OrderState = {
   status: "pending" | "placed";
 };
 
-interface OrderLookups {
-  byEmail(email: string): Promise<{ state: OrderState; version: number } | null>;
-  listForCustomer(email: string): Promise<{ state: OrderState; version: number }[]>;
-}
-
 describe("repository and UnitOfWork", () => {
-  it("supports custom lookup methods on repository<TExtra>(Aggregate) and narrows them via .pick()", () => {
-    const Orders = repository<OrderLookups, "Order", OrderState>(Order);
-    const NarrowedOrders = Orders.pick("get", "byEmail");
+  it("narrows a repository via .pick()", () => {
+    const Orders = repository(Order);
+    const NarrowedOrders = Orders.pick("get");
 
-    expect(Orders.name).toBe("Order");
-    expect(Orders.kind).toBe("write");
-    expect(isRepository(Orders)).toBe(true);
     expect(isRepository(NarrowedOrders)).toBe(true);
     expect(NarrowedOrders.token).toBe(Orders.token);
-    expect(NarrowedOrders.allowedMethods).toEqual(["get", "byEmail"]);
+    expect(NarrowedOrders.allowedMethods).toEqual(["get"]);
     expectTypeOf(Orders).toMatchTypeOf<WritePort<unknown>>();
+  });
 
-    const validCommand = command({
-      access: "public",
-      input: t.object({ email: t.string() }),
-      output: t.object({ found: t.boolean() }),
+  it("types get() with the ID of the aggregate", () => {
+    const Invoice = aggregate("Invoice", {
+      state: t.object({ id: t.id("invoice") }),
       errors: {},
-      uses: { orders: NarrowedOrders },
-      async run({ input, uses, ok }) {
-        const found = await uses.orders.byEmail(input.email);
-        return ok({ found: found !== null });
-      },
-      examples: [
-        {
-          name: "returns false when missing",
-          input: { email: "a@example.com" },
-          given: { orders: { byEmail: null } },
-          expect: { output: { found: false } },
-        },
-      ],
+      actions: {},
     });
 
-    expect(validCommand.kind).toBe("command");
+    const Invoices = repository(Invoice);
+
+    expectTypeOf<InferPortMethods<typeof Invoices>["get"]>()
+      .parameter(0)
+      .toEqualTypeOf<Id<"invoice">>();
   });
 
   it("rejects repository and narrowed repository on query() at compile time and runtime", () => {
-    const Orders = repository<OrderLookups, "Order", OrderState>(Order);
-    const NarrowedOrders = Orders.pick("get", "byEmail");
+    const Orders = repository(Order);
+    const NarrowedOrders = Orders.pick("get");
 
     expect(() =>
       query({
@@ -115,11 +99,11 @@ describe("repository and UnitOfWork", () => {
   });
 
   it("validates repository.pick() arguments against empty or unexposed methods", () => {
-    const Orders = repository<OrderLookups, "Order", OrderState>(Order);
-    const NarrowedOrders = Orders.pick("get", "byEmail");
+    const Orders = repository(Order);
+    const NarrowedOrders = Orders.pick("get");
 
     expect(() => Orders.pick()).toThrow(/at least one method/i);
-    expect(() => NarrowedOrders.pick("listForCustomer" as never)).toThrow(/not available/i);
+    expect(() => NarrowedOrders.pick("save" as never)).toThrow(/not available/i);
   });
 
   it("binds tx to repository.save via UnitOfWork without AsyncLocalStorage", async () => {
@@ -152,11 +136,11 @@ describe("repository and UnitOfWork", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "ordering.placeOrder",
+      name: "ordering.placeOrder",
       input: { id: "ord_1", customerEmail: "a@example.com" },
     });
 
-    expect(outcome).toEqual({ status: 200, body: { ok: true, data: { id: "ord_1" } } });
+    expect(outcome).toEqual({ ok: true, data: { id: "ord_1" } });
     expect(receivedTx).toBe(txToken);
     expect(savedOrderId).toBe("ord_1");
   });
@@ -194,7 +178,7 @@ describe("repository and UnitOfWork", () => {
     };
 
     const server = await serve({
-      contexts: { "ordering.placeOrder": placeOrder },
+      contexts: { operations: { "ordering.placeOrder": placeOrder } },
       adapters: [
         adapter(Orders, {
           async get() {
@@ -323,7 +307,40 @@ describe("repository and UnitOfWork", () => {
     ).toThrow(/missing method "save"/i);
   });
 
-  function createPlaceOrderCommand(Orders: ReturnType<typeof repository<Record<never, never>, "Order", OrderState>>) {
+  it("rejects saving an instance that the aggregate did not produce", async () => {
+    let savedState: unknown;
+    const order = Order.create({ id: "ord_4", customerEmail: "d@example.com", status: "pending" });
+    const orders = new UnitOfWork(undefined).bindRepository(repository(Order), {
+      get: async () => null,
+      save: async (instance) => {
+        savedState = instance.state;
+      },
+    });
+
+    const forged = { ...order, state: { ...order.state, status: "placed" as const } };
+
+    await expect(orders.save(forged)).rejects.toThrow(/requires an instance from Order\.create\(\)/);
+    expect(savedState).toBeUndefined();
+  });
+
+  it("rejects a second save in the same transaction", async () => {
+    const savedIds: string[] = [];
+    const orders = new UnitOfWork(undefined).bindRepository(repository(Order), {
+      get: async () => null,
+      save: async ({ state }) => {
+        savedIds.push(state.id);
+      },
+    });
+    const createOrder = (id: string) =>
+      Order.create({ id, customerEmail: "e@example.com", status: "pending" });
+
+    await orders.save(createOrder("ord_5"));
+
+    await expect(orders.save(createOrder("ord_6"))).rejects.toThrow(/at most one aggregate/);
+    expect(savedIds).toEqual(["ord_5"]);
+  });
+
+  function createPlaceOrderCommand(Orders: ReturnType<typeof repository<"Order", OrderState>>) {
     return command({
       access: "public",
       input: t.object({ id: t.string(), customerEmail: t.string() }),

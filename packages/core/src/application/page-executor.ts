@@ -1,226 +1,83 @@
-import { readFile } from "node:fs/promises";
-import { ok } from "../domain/result";
-import { resolveTemplatePath } from "../node/template-file";
-import type { ValidationIssue } from "../schema/t";
-import { guardDeny, isGuard, isGuardDeny, type GuardDenyReason } from "./guard";
-import { evaluateOperationAccess, type Actor } from "./operation";
-import { createOperationFailFn, mapOperationOutcome } from "./operation-result";
-import type { PageDefinition, Renderer, TemplateRenderer } from "./page";
-import { bindUsesRecord, type PortAdapter, type PortKind } from "./ports";
+import { EntryPointGate, type Authenticate, type EntryPointCall } from "./entry-point";
+import { builtinFailure, toOutcome, type Failure } from "./outcome";
+import type { PageDefinition, Renderer, TemplateLoader, TemplateRenderer } from "./page";
+import { AdapterRegistry, type PortAdapter, type PortKind } from "./ports";
 
-export interface PageCall {
-  readonly pageName: string;
-  readonly input: unknown;
-  readonly actor?: Actor | null;
-  readonly headers?: Readonly<Record<string, string | string[] | undefined>>;
-}
-
-export interface PageAuthPort {
-  resolveActor(call: PageCall): Promise<Actor | null> | Actor | null;
-}
-
-export type PageSuccessOutcome = {
-  readonly status: 200;
-  readonly html: string;
-  readonly data: unknown;
-};
-
-export type PageErrorOutcome =
-  | {
-      readonly status: 400;
-      readonly error: "invalidInput";
-      readonly data: { readonly issues: readonly ValidationIssue[] };
-    }
-  | { readonly status: 401; readonly error: "unauthenticated" }
-  | { readonly status: 403; readonly error: "forbidden" }
-  | { readonly status: 404; readonly error: "notFound" }
-  | {
-      readonly status: 422;
-      readonly error: string;
-      readonly data: unknown;
-    }
-  | { readonly status: 500; readonly error: "internal" };
-
-export type PageOutcome = PageSuccessOutcome | PageErrorOutcome;
+export type PageOutcome =
+  | { readonly ok: true; readonly html: string; readonly data: unknown }
+  | Failure;
 
 export interface PageExecutorOptions<TView = unknown> {
-  readonly pages:
-    | ReadonlyMap<string, PageDefinition>
-    | Readonly<Record<string, PageDefinition>>;
+  readonly pages: Readonly<Record<string, PageDefinition>>;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
-  readonly auth?: PageAuthPort;
+  readonly authenticate?: Authenticate;
+  /** Required, with `templateRenderer`, for pages that use `template`. */
+  readonly templateLoader?: TemplateLoader;
   readonly templateRenderer?: TemplateRenderer;
+  /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
-  readonly onError?: (error: unknown, call: PageCall) => void;
+  readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
+/** Runs pages without HTTP. */
 export class PageExecutor<TView = unknown> {
-  private readonly pages: ReadonlyMap<string, PageDefinition>;
-  private readonly boundUsesByPage: ReadonlyMap<string, Record<string, unknown>>;
-  private readonly boundGuardUsesByPage: ReadonlyMap<string, Record<string, unknown>>;
-  private readonly templatePathByPage: ReadonlyMap<string, string>;
-  private readonly auth?: PageAuthPort;
-  private readonly templateRenderer?: TemplateRenderer;
-  private readonly renderer?: Renderer<TView>;
-  private readonly onError?: (error: unknown, call: PageCall) => void;
+  private readonly gate: EntryPointGate<PageDefinition>;
+  private readonly options: PageExecutorOptions<TView>;
 
   constructor(options: PageExecutorOptions<TView>) {
-    this.pages =
-      options.pages instanceof Map
-        ? options.pages
-        : new Map(Object.entries(options.pages));
-
-    const adaptersByToken = new Map<symbol, unknown>();
-    for (const entry of options.adapters ?? []) {
-      adaptersByToken.set(entry.port.token, entry.implementation);
-    }
-
-    const boundUsesMap = new Map<string, Record<string, unknown>>();
-    const boundGuardUsesMap = new Map<string, Record<string, unknown>>();
-    const templatePathMap = new Map<string, string>();
-    for (const [pageName, pageDef] of this.pages) {
-      if (pageDef.template !== undefined) {
-        templatePathMap.set(pageName, resolveTemplatePath(pageDef.template));
-      }
-      boundUsesMap.set(
-        pageName,
-        bindUsesRecord(`Page "${pageName}"`, pageDef.uses, adaptersByToken),
-      );
-      if (isGuard(pageDef.access)) {
-        boundGuardUsesMap.set(
-          pageName,
-          bindUsesRecord(
-            `Guard on page "${pageName}"`,
-            pageDef.access.uses,
-            adaptersByToken,
-          ),
-        );
-      }
-    }
-
-    this.boundUsesByPage = boundUsesMap;
-    this.boundGuardUsesByPage = boundGuardUsesMap;
-    this.templatePathByPage = templatePathMap;
-    this.auth = options.auth;
-    this.templateRenderer = options.templateRenderer;
-    this.renderer = options.renderer;
-    this.onError = options.onError;
+    this.gate = new EntryPointGate({
+      label: "Page",
+      definitions: options.pages,
+      adapters: new AdapterRegistry(options.adapters),
+      authenticate: options.authenticate,
+    });
+    this.options = options;
   }
 
-  async execute(call: PageCall): Promise<PageOutcome> {
+  async execute(call: EntryPointCall): Promise<PageOutcome> {
     try {
-      const pageDef = this.pages.get(call.pageName);
-      if (!pageDef) {
-        return { status: 404, error: "notFound" };
+      const admission = await this.gate.admit(call);
+      if (!admission.admitted) {
+        return admission.failure;
       }
-
-      const actor = this.auth ? await this.auth.resolveActor(call) : (call.actor ?? null);
-      const accessResult = evaluateOperationAccess(pageDef.access, actor);
-      if (!accessResult.allowed) {
-        return accessResult.reason === "unauthenticated"
-          ? { status: 401, error: "unauthenticated" }
-          : { status: 403, error: "forbidden" };
-      }
-
-      const parsedInput = pageDef.input.parse(call.input);
-      if (!parsedInput.ok) {
-        return {
-          status: 400,
-          error: "invalidInput",
-          data: { issues: parsedInput.issues },
-        };
-      }
-
-      let subject: unknown = undefined;
-      if (isGuard(pageDef.access)) {
-        const parsedGuardInput = pageDef.access.input.parse(parsedInput.value);
-        if (!parsedGuardInput.ok) {
-          return {
-            status: 400,
-            error: "invalidInput",
-            data: { issues: parsedGuardInput.issues },
-          };
-        }
-        const guardUses = this.boundGuardUsesByPage.get(call.pageName) ?? {};
-        const guardResult = await pageDef.access.check({
-          actor: actor as Actor,
-          input: parsedGuardInput.value,
-          uses: guardUses,
-          deny: guardDeny,
-        });
-        if (isGuardDeny(guardResult)) {
-          return mapGuardDenyPageOutcome(guardResult.reason);
-        }
-        subject = guardResult;
-      }
-
-      const fail = createOperationFailFn(pageDef.errors);
-      const uses = this.boundUsesByPage.get(call.pageName) ?? {};
-      const result = await pageDef.load({
-        input: parsedInput.value,
-        actor,
-        subject,
-        uses,
-        ok,
-        fail,
-      });
-
-      const mapped = mapOperationOutcome(
-        { output: pageDef.data, errors: pageDef.errors },
-        result,
+      const { definition, context } = admission;
+      const outcome = toOutcome(
+        { output: definition.data, errors: definition.errors },
+        await definition.load(context),
       );
-      if (!mapped.body.ok) {
-        if (mapped.status === 422) {
-          return { status: 422, error: mapped.body.error, data: mapped.body.data };
-        }
-        return { status: 500, error: "internal" };
+      if (!outcome.ok) {
+        return outcome;
       }
-
-      const data = mapped.body.data;
-      const html = await this.renderPage(call.pageName, pageDef, data);
-      return { status: 200, html, data };
+      const html = await this.renderPage(call.name, definition, outcome.data);
+      return { ok: true, html, data: outcome.data };
     } catch (error) {
-      this.onError?.(error, call);
-      return { status: 500, error: "internal" };
+      this.options.onError?.(error, call);
+      return builtinFailure("internal");
     }
   }
 
   private async renderPage(
     pageName: string,
-    pageDef: PageDefinition,
+    { template, view }: PageDefinition,
     data: unknown,
   ): Promise<string> {
-    const templatePath = this.templatePathByPage.get(pageName);
-    if (templatePath !== undefined) {
-      if (!this.templateRenderer) {
+    const { templateLoader, templateRenderer, renderer } = this.options;
+
+    if (template !== undefined) {
+      if (!templateLoader || !templateRenderer) {
         throw new Error(
-          `PageExecutor requires a templateRenderer to render template page "${pageName}".`,
+          `PageExecutor requires a templateLoader and a templateRenderer for page "${pageName}".`,
         );
       }
-      const templateSource = await readFile(templatePath, "utf8");
-      return await this.templateRenderer.render(templateSource, data);
+      return templateRenderer.render(await templateLoader.load(template), data);
     }
 
-    if (typeof pageDef.view === "function") {
-      if (!this.renderer) {
-        throw new Error(
-          `PageExecutor requires a renderer to render view page "${pageName}".`,
-        );
-      }
-      const viewValue = pageDef.view(data) as TView;
-      return await this.renderer.render(viewValue);
+    if (!view) {
+      throw new Error(`Page "${pageName}" has neither template nor view.`);
     }
-
-    throw new Error(`Page "${pageName}" has neither template nor view.`);
+    if (!renderer) {
+      throw new Error(`PageExecutor requires a renderer for view page "${pageName}".`);
+    }
+    return renderer.render(view(data) as TView);
   }
-}
-
-function mapGuardDenyPageOutcome(reason: GuardDenyReason): PageErrorOutcome {
-  if (reason === "notFound") {
-    return { status: 404, error: "notFound" };
-  }
-  if (reason === "unauthenticated") {
-    return { status: 401, error: "unauthenticated" };
-  }
-  return { status: 403, error: "forbidden" };
 }

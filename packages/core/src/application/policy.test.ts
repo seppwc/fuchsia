@@ -74,6 +74,7 @@ describe("policy and PolicyDispatcher", () => {
 
     const handleCancel = policy({
       on: OrderCancelled,
+      uses: {},
       async run() {
         timeline.push("cancelled-policy");
       },
@@ -122,11 +123,11 @@ describe("policy and PolicyDispatcher", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "orders.placeOrder",
+      name: "orders.placeOrder",
       input: { id: "ord_1", email: "ada@example.com" },
     });
 
-    expect(outcome).toEqual({ status: 200, body: { ok: true, data: { id: "ord_1" } } });
+    expect(outcome).toEqual({ ok: true, data: { id: "ord_1" } });
     expect(timeline).toEqual(["command-saved", "tx-committed", "policy:after-commit"]);
     expect(sentEmails).toEqual([{ to: "ada@example.com", orderId: "ord_1" }]);
   });
@@ -136,6 +137,7 @@ describe("policy and PolicyDispatcher", () => {
 
     const onOrderPlaced = policy({
       on: OrderPlaced,
+      uses: {},
       async run({ event: domainEvent }) {
         dispatched.push(domainEvent);
       },
@@ -171,12 +173,35 @@ describe("policy and PolicyDispatcher", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "orders.placeOrder",
+      name: "orders.placeOrder",
       input: { id: "ord_2", email: "ada@example.com" },
     });
 
-    expect(outcome).toEqual({ status: 409, body: { ok: false, error: "conflict" } });
+    expect(outcome).toEqual({ ok: false, error: "conflict" });
     expect(dispatched).toEqual([]);
+  });
+
+  it("keeps the committed result when the event dispatcher throws", async () => {
+    const reportedErrors: unknown[] = [];
+    const dispatchError = new Error("queue unavailable");
+    const executor = new OperationExecutor({
+      operations: { "orders.placeOrder": createPlaceOrderCommand() },
+      adapters: [adapter(Orders, { get: async () => null, save: async () => undefined })],
+      eventDispatcher: {
+        dispatch: () => {
+          throw dispatchError;
+        },
+      },
+      onError: (error) => reportedErrors.push(error),
+    });
+
+    const outcome = await executor.execute({
+      name: "orders.placeOrder",
+      input: { id: "ord_1", email: "ada@example.com" },
+    });
+
+    expect(outcome).toEqual({ ok: true, data: { id: "ord_1" } });
+    expect(reportedErrors).toEqual([dispatchError]);
   });
 
   it("isolates policy errors from HTTP response", async () => {
@@ -185,6 +210,7 @@ describe("policy and PolicyDispatcher", () => {
 
     const failingPolicy = policy({
       on: OrderPlaced,
+      uses: {},
       async run() {
         throw new Error("downstream webhook timed out");
       },
@@ -192,6 +218,7 @@ describe("policy and PolicyDispatcher", () => {
 
     const succeedingPolicy = policy({
       on: OrderPlaced,
+      uses: {},
       async run({ event: domainEvent }) {
         secondPolicyEvents.push(domainEvent.payload.orderId);
       },
@@ -201,8 +228,10 @@ describe("policy and PolicyDispatcher", () => {
 
     const server = await serve({
       port: 0,
-      contexts: { "orders.placeOrder": placeOrder },
-      policies: [failingPolicy, succeedingPolicy],
+      contexts: {
+        operations: { "orders.placeOrder": placeOrder },
+        policies: [failingPolicy, succeedingPolicy],
+      },
       adapters: [
         adapter(Orders, {
           async get() {
@@ -256,7 +285,7 @@ describe("policy and PolicyDispatcher", () => {
       uses: { analytics: AnalyticsRepo },
       async run({ event: domainEvent, uses }) {
         const current = Analytics.create({ id: domainEvent.payload.orderId, count: 0 });
-        const updated = Analytics.actions.record(current);
+        const updated = Analytics.record(current);
         if (!updated.ok) {
           throw new Error("Unexpected failure");
         }
@@ -309,6 +338,7 @@ describe("policy and PolicyDispatcher", () => {
     const dispatched: DomainEvent[] = [];
     const onOrderPlaced = policy({
       on: OrderPlaced,
+      uses: {},
       async run({ event: domainEvent }) {
         dispatched.push(domainEvent);
       },
@@ -322,7 +352,7 @@ describe("policy and PolicyDispatcher", () => {
       uses: { orders: Orders },
       async run({ input, uses, fail }) {
         const order = Order.create({ id: input.id, email: input.email, status: "pending" });
-        const placed = Order.actions.place(order);
+        const placed = Order.place(order);
         if (!placed.ok) {
           throw new Error("Unexpected failure");
         }
@@ -362,14 +392,11 @@ describe("policy and PolicyDispatcher", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "orders.saveThenFail",
+      name: "orders.saveThenFail",
       input: { id: "ord_1", email: "ada@example.com" },
     });
 
-    expect(outcome).toEqual({
-      status: 422,
-      body: { ok: false, error: "rejected", data: { id: "ord_1" } },
-    });
+    expect(outcome).toEqual({ ok: false, error: "rejected", data: { id: "ord_1" } });
     expect(dispatched).toEqual([]);
   });
 
@@ -414,7 +441,7 @@ describe("policy and PolicyDispatcher", () => {
       uses: { orders: Orders },
       async run({ input, uses, ok }) {
         const order = Order.create({ id: input.id, email: input.email, status: "pending" });
-        const placed = Order.actions.place(order);
+        const placed = Order.place(order);
         if (!placed.ok) {
           throw new Error("Unexpected failure");
         }

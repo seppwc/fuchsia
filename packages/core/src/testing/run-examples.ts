@@ -1,37 +1,31 @@
+import type { AggregateInstance } from "../domain/aggregate";
+import type { DomainEvent } from "../domain/event";
 import { isGuard } from "../application/guard";
-import {
-  type Actor,
-  type ExampleExpect,
-  type OperationDefinition,
-  type OperationExample,
-} from "../application/operation";
-import { OperationExecutor, type RpcOutcome } from "../application/operation-executor";
+import type { ExampleExpect, OperationDefinition } from "../application/operation";
+import { OperationExecutor } from "../application/operation-executor";
+import type { Failure, OperationOutcome } from "../application/outcome";
 import {
   isPage,
   type PageDefinition,
-  type PageExample,
   type PageExampleExpect,
   type Renderer,
   type TemplateRenderer,
 } from "../application/page";
 import { PageExecutor, type PageOutcome } from "../application/page-executor";
-import type { Port, PortAdapter, PortKind } from "../application/ports";
+import type { Port, PortAdapter, PortKind, PortUses } from "../application/ports";
+import { isRepository } from "../application/repository";
 import type { Schema } from "../schema/t";
+import { fileTemplateLoader } from "../node/template-file";
 import { HtmlTemplateRenderer } from "../template/html-renderer";
 
-type AnyExample = OperationExample<
-  unknown,
-  unknown,
-  Record<string, Schema<unknown>>,
-  Record<string, Port<unknown, PortKind>>
->;
+type AnyErrors = Record<string, Schema<unknown>>;
+type PortStubs = Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>;
+type FakePort = Record<string, (...args: never[]) => unknown>;
 
-type AnyPageExample = PageExample<
-  unknown,
-  unknown,
-  Record<string, Schema<unknown>>,
-  Record<string, Port<unknown, PortKind>>
->;
+interface RecordedSave {
+  readonly state: unknown;
+  readonly events: readonly DomainEvent[];
+}
 
 export type ExampleRunnable = OperationDefinition | PageDefinition;
 
@@ -46,12 +40,19 @@ export interface ExampleFailure {
   readonly message: string;
 }
 
+export interface UncoveredError {
+  readonly operationName: string;
+  readonly error: string;
+}
+
 export interface RunExamplesResult {
   readonly ok: boolean;
   readonly total: number;
   readonly passed: number;
   readonly failed: number;
   readonly failures: readonly ExampleFailure[];
+  /** Declared errors that no example expects. They do not affect `ok`. */
+  readonly uncoveredErrors: readonly UncoveredError[];
 }
 
 function isDeepEqual(left: unknown, right: unknown): boolean {
@@ -111,280 +112,224 @@ function formatValue(value: unknown): string {
   }
 }
 
-function buildFakeImplementation(
-  operationName: string,
-  exampleName: string,
-  useName: string,
-  portDef: Port<unknown, PortKind>,
-  stub: Readonly<Record<string, unknown>> | undefined,
-): Record<string, (...args: never[]) => unknown> {
-  const impl: Record<string, (...args: never[]) => unknown> = {};
+function stubMethods(stubs: Readonly<Record<string, unknown>> = {}): FakePort {
+  return Object.fromEntries(
+    Object.entries(stubs).map(([methodName, stub]) => [
+      methodName,
+      typeof stub === "function" ? (stub as FakePort[string]) : () => stub,
+    ]),
+  );
+}
 
-  if (stub) {
-    for (const [methodName, stubValue] of Object.entries(stub)) {
-      impl[methodName] =
-        typeof stubValue === "function"
-          ? (stubValue as (...args: never[]) => unknown)
-          : () => stubValue;
-    }
-  }
-
-  if (portDef.allowedMethods) {
-    for (const methodName of portDef.allowedMethods) {
-      if (typeof impl[methodName] !== "function") {
-        impl[methodName] = () => {
-          throw new Error(
-            `Example "${exampleName}" on "${operationName}" called unstubbed method "${useName}.${methodName}".`,
-          );
-        };
-      }
-    }
-    return impl;
-  }
-
-  return new Proxy(impl, {
-    get(target, prop) {
-      if (typeof prop === "string" && !(prop in target)) {
-        return () => {
-          throw new Error(
-            `Example "${exampleName}" on "${operationName}" called unstubbed method "${useName}.${prop}".`,
-          );
-        };
-      }
-      return Reflect.get(target, prop, target);
-    },
+/** Calls a method that has no stub: throws an error that names it. */
+function failOnUnstubbedCalls(fake: FakePort, useName: string): FakePort {
+  return new Proxy(fake, {
+    get: (target, prop) =>
+      typeof prop !== "string" || prop in target
+        ? Reflect.get(target, prop, target)
+        : () => {
+            throw new Error(`called unstubbed method "${useName}.${prop}"`);
+          },
   });
 }
 
-function buildExampleAdapters(
-  entryName: string,
-  entry: ExampleRunnable,
-  example: AnyExample | AnyPageExample,
-): PortAdapter<unknown, PortKind>[] {
-  const adaptersByToken = new Map<symbol, PortAdapter<unknown, PortKind>>();
-  const given = example.given as
-    | Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>
-    | undefined;
+/** Stands in for the adapters of one example and records what is saved. */
+class ExampleAdapters {
+  recordedSave: RecordedSave | null = null;
+  private readonly adaptersByToken = new Map<symbol, PortAdapter<unknown, PortKind>>();
 
-  const registerUses = (uses: Readonly<Record<string, Port<unknown, PortKind>>>) => {
-    for (const [useName, portDef] of Object.entries(uses)) {
-      if (adaptersByToken.has(portDef.token)) {
-        continue;
-      }
-      const stub = given?.[useName];
-      adaptersByToken.set(portDef.token, {
-        kind: "adapter",
-        port: portDef,
-        implementation: buildFakeImplementation(
-          entryName,
-          example.name,
-          useName,
-          portDef,
-          stub,
-        ),
-      });
+  constructor(entry: ExampleRunnable, stubs: PortStubs = {}) {
+    this.addFakes(entry.uses, stubs);
+    if (isGuard(entry.access)) {
+      this.addFakes(entry.access.uses, stubs);
     }
-  };
-
-  registerUses(entry.uses);
-  if (isGuard(entry.access)) {
-    registerUses(entry.access.uses);
   }
 
-  return Array.from(adaptersByToken.values());
+  get adapters(): readonly PortAdapter<unknown, PortKind>[] {
+    return [...this.adaptersByToken.values()];
+  }
+
+  private addFakes(uses: PortUses, stubs: PortStubs): void {
+    for (const [useName, targetPort] of Object.entries(uses)) {
+      if (!this.adaptersByToken.has(targetPort.token)) {
+        const fake = this.createFake(targetPort, stubs[useName]);
+        this.adaptersByToken.set(targetPort.token, {
+          kind: "adapter",
+          port: targetPort,
+          implementation: failOnUnstubbedCalls(fake, useName),
+        });
+      }
+    }
+  }
+
+  private createFake(
+    targetPort: Port<unknown, PortKind>,
+    stubs: Readonly<Record<string, unknown>> | undefined,
+  ): FakePort {
+    const fake = stubMethods(stubs);
+    if (!isRepository(targetPort)) {
+      return fake;
+    }
+
+    const stubbedSave = fake.save as ((...args: unknown[]) => unknown) | undefined;
+    const save = async (
+      instance: AggregateInstance<unknown>,
+      tx: unknown,
+      events: readonly DomainEvent[],
+    ): Promise<unknown> => {
+      const result = await stubbedSave?.(instance, tx, events);
+      this.recordedSave = { state: instance.state, events };
+      return result;
+    };
+    return { ...fake, save };
+  }
 }
 
-function assertErrorExpectation(
-  targetName: string,
-  exampleName: string,
+function canSave(entry: OperationDefinition): boolean {
+  return Object.values(entry.uses).some(
+    (candidate) =>
+      isRepository(candidate) &&
+      (candidate.allowedMethods === undefined || candidate.allowedMethods.includes("save")),
+  );
+}
+
+function describeMismatch(label: string, expected: unknown, actual: unknown): string | null {
+  return isDeepEqual(actual, expected)
+    ? null
+    : `expected ${label} ${formatValue(expected)}, but got ${formatValue(actual)}`;
+}
+
+function checkExpectedError(
   expected: { readonly error: string; readonly data?: unknown },
-  actual:
-    | { readonly ok: true; readonly data: unknown }
-    | { readonly ok: false; readonly error: string; readonly data?: unknown },
+  outcome: { readonly ok: true; readonly data: unknown } | Failure,
 ): string | null {
-  if (actual.ok) {
-    return `Example "${exampleName}" on "${targetName}" expected error "${expected.error}", but succeeded with ${formatValue(actual.data)}.`;
+  if (outcome.ok) {
+    return `expected error "${expected.error}", but succeeded with ${formatValue(outcome.data)}`;
   }
-
-  if (actual.error !== expected.error) {
-    return `Example "${exampleName}" on "${targetName}" expected error "${expected.error}", but got "${actual.error}".`;
+  if (outcome.error !== expected.error) {
+    return `expected error "${expected.error}", but got "${outcome.error}"`;
   }
-
-  if (expected.data !== undefined && !isDeepEqual(actual.data, expected.data)) {
-    return `Example "${exampleName}" on "${targetName}" expected error "${expected.error}" with data ${formatValue(expected.data)}, but got ${formatValue(actual.data)}.`;
-  }
-
-  return null;
+  return expected.data === undefined
+    ? null
+    : describeMismatch(`error "${expected.error}" with data`, expected.data, outcome.data);
 }
 
-function assertOutcomeMatchesExpectation(
-  operationName: string,
-  example: {
-    readonly name: string;
-    readonly actor?: Actor | null;
-    readonly expect: ExampleExpect<unknown, Record<string, Schema<unknown>>>;
-  },
-  outcome: RpcOutcome,
-  caughtError: unknown,
+function checkOperationOutcome(
+  operation: OperationDefinition,
+  expected: ExampleExpect<unknown, AnyErrors>,
+  outcome: OperationOutcome,
+  recordedSave: RecordedSave | null,
 ): string | null {
-  if (outcome.status === 500 && caughtError instanceof Error) {
-    return `Example "${example.name}" on "${operationName}" threw: ${caughtError.message}`;
+  if ("error" in expected) {
+    const mismatch = checkExpectedError(expected, outcome);
+    const savedBeforeFailing = recordedSave !== null && expected.error !== "conflict";
+    return (
+      mismatch ??
+      (savedBeforeFailing ? "saved an aggregate before failing; check failures first" : null)
+    );
   }
-
-  if ("output" in example.expect) {
-    if (outcome.status !== 200 || !outcome.body.ok) {
-      return `Example "${example.name}" on "${operationName}" expected output ${formatValue(example.expect.output)}, but got status ${outcome.status}: ${formatValue(outcome.body)}.`;
-    }
-    if (!isDeepEqual(outcome.body.data, example.expect.output)) {
-      return `Example "${example.name}" on "${operationName}" expected output ${formatValue(example.expect.output)}, but got ${formatValue(outcome.body.data)}.`;
-    }
-    return null;
+  if (!outcome.ok) {
+    return `expected output ${formatValue(expected.output)}, but got ${formatValue(outcome)}`;
   }
-
-  const actual = outcome.body.ok
-    ? { ok: true as const, data: outcome.body.data }
-    : {
-        ok: false as const,
-        error: outcome.body.error,
-        data: "data" in outcome.body ? outcome.body.data : undefined,
-      };
-  return assertErrorExpectation(operationName, example.name, example.expect, actual);
+  if (canSave(operation) && expected.saved === undefined) {
+    return `must declare expect.saved: the saved state, or null; it saved ${formatValue(recordedSave?.state ?? null)}`;
+  }
+  return (
+    describeMismatch("output", expected.output, outcome.data) ??
+    describeMismatch("saved state", expected.saved ?? null, recordedSave?.state ?? null) ??
+    describeMismatch("events", expected.events ?? [], recordedSave?.events ?? [])
+  );
 }
 
-function assertPageOutcomeMatchesExpectation(
-  pageName: string,
-  example: {
-    readonly name: string;
-    readonly actor?: Actor | null;
-    readonly expect: PageExampleExpect<unknown, Record<string, Schema<unknown>>>;
-  },
+function checkPageOutcome(
+  expected: PageExampleExpect<unknown, AnyErrors>,
   outcome: PageOutcome,
-  caughtError: unknown,
 ): string | null {
-  if (outcome.status === 500 && caughtError instanceof Error) {
-    return `Example "${example.name}" on "${pageName}" threw: ${caughtError.message}`;
+  if ("error" in expected) {
+    return checkExpectedError(expected, outcome);
   }
-
-  if ("contains" in example.expect) {
-    if (outcome.status !== 200) {
-      return `Example "${example.name}" on "${pageName}" expected HTML containing ${formatValue(example.expect.contains)}, but got status ${outcome.status}: ${formatValue(outcome)}.`;
-    }
-    if (!outcome.html.includes(example.expect.contains)) {
-      return `Example "${example.name}" on "${pageName}" expected HTML to contain ${formatValue(example.expect.contains)}, but got ${formatValue(outcome.html)}.`;
-    }
-    return null;
+  if (!outcome.ok) {
+    return `expected ${formatValue(expected)}, but got ${formatValue(outcome)}`;
   }
-
-  if ("data" in example.expect && !("error" in example.expect)) {
-    if (outcome.status !== 200) {
-      return `Example "${example.name}" on "${pageName}" expected data ${formatValue(example.expect.data)}, but got status ${outcome.status}: ${formatValue(outcome)}.`;
-    }
-    if (!isDeepEqual(outcome.data, example.expect.data)) {
-      return `Example "${example.name}" on "${pageName}" expected data ${formatValue(example.expect.data)}, but got ${formatValue(outcome.data)}.`;
-    }
-    return null;
+  if ("data" in expected) {
+    return describeMismatch("data", expected.data, outcome.data);
   }
-
-  const actual =
-    outcome.status === 200
-      ? { ok: true as const, data: outcome.data }
-      : {
-          ok: false as const,
-          error: outcome.error,
-          data: "data" in outcome ? outcome.data : undefined,
-        };
-  return assertErrorExpectation(pageName, example.name, example.expect, actual);
+  return outcome.html.includes(expected.contains)
+    ? null
+    : `expected HTML to contain ${formatValue(expected.contains)}, but got ${formatValue(outcome.html)}`;
 }
 
-export async function runExamples(
-  entriesInput:
-    | ReadonlyMap<string, ExampleRunnable>
-    | Readonly<Record<string, ExampleRunnable>>,
-  options?: RunExamplesOptions,
+/** Runs one example and returns why it failed, or `null`. */
+async function runExample<TView>(
+  name: string,
+  entry: ExampleRunnable,
+  example: ExampleRunnable["examples"][number],
+  options: RunExamplesOptions<TView>,
+): Promise<string | null> {
+  const fakes = new ExampleAdapters(entry, example.given as PortStubs | undefined);
+  const thrownErrors: unknown[] = [];
+  const executorOptions = {
+    adapters: fakes.adapters,
+    onError: (error: unknown) => thrownErrors.push(error),
+  };
+  const call = { name, input: example.input, actor: example.actor ?? null };
+
+  let mismatch: string | null;
+  if (isPage(entry)) {
+    const executor = new PageExecutor({
+      ...executorOptions,
+      pages: { [name]: entry },
+      templateLoader: fileTemplateLoader,
+      templateRenderer: options.templateRenderer ?? new HtmlTemplateRenderer(),
+      renderer: options.renderer,
+    });
+    const expected = example.expect as PageExampleExpect<unknown, AnyErrors>;
+    mismatch = checkPageOutcome(expected, await executor.execute(call));
+  } else {
+    const executor = new OperationExecutor({ ...executorOptions, operations: { [name]: entry } });
+    const expected = example.expect as ExampleExpect<unknown, AnyErrors>;
+    const outcome = await executor.execute(call);
+    mismatch = checkOperationOutcome(entry, expected, outcome, fakes.recordedSave);
+  }
+
+  const [thrown] = thrownErrors;
+  return thrown === undefined
+    ? mismatch
+    : `threw: ${thrown instanceof Error ? thrown.message : String(thrown)}`;
+}
+
+function findUncoveredErrors(operationName: string, entry: ExampleRunnable): UncoveredError[] {
+  const covered = new Set(
+    entry.examples.map(({ expect }) => ("error" in expect ? expect.error : undefined)),
+  );
+  return Object.keys(entry.errors)
+    .filter((error) => !covered.has(error))
+    .map((error) => ({ operationName, error }));
+}
+
+/**
+ * Runs the `examples` of operations and pages in memory, against the port
+ * stubs in `given`. Repository saves succeed unless `given` stubs a conflict.
+ */
+export async function runExamples<TView = unknown>(
+  entries: Readonly<Record<string, ExampleRunnable>>,
+  options: RunExamplesOptions<TView> = {},
 ): Promise<RunExamplesResult> {
-  const entries =
-    entriesInput instanceof Map
-      ? Array.from(entriesInput.entries())
-      : Object.entries(entriesInput);
-
   let total = 0;
-  let passed = 0;
   const failures: ExampleFailure[] = [];
-  const defaultTemplateRenderer = options?.templateRenderer ?? new HtmlTemplateRenderer();
+  const uncoveredErrors: UncoveredError[] = [];
 
-  for (const [entryName, entry] of entries) {
-    if (isPage(entry)) {
-      for (const example of entry.examples) {
-        total += 1;
-        let caughtError: unknown;
-        const executor = new PageExecutor({
-          pages: { [entryName]: entry },
-          adapters: buildExampleAdapters(entryName, entry, example),
-          templateRenderer: defaultTemplateRenderer,
-          renderer: options?.renderer,
-          onError(error) {
-            caughtError = error;
-          },
-        });
-
-        const outcome = await executor.execute({
-          pageName: entryName,
-          input: example.input,
-          actor: example.actor ?? null,
-        });
-
-        const failureMessage = assertPageOutcomeMatchesExpectation(
-          entryName,
-          example,
-          outcome,
-          caughtError,
-        );
-
-        if (failureMessage) {
-          failures.push({
-            operationName: entryName,
-            exampleName: example.name,
-            message: failureMessage,
-          });
-        } else {
-          passed += 1;
-        }
-      }
-      continue;
-    }
-
+  for (const [operationName, entry] of Object.entries(entries)) {
+    uncoveredErrors.push(...findUncoveredErrors(operationName, entry));
     for (const example of entry.examples) {
       total += 1;
-      let caughtError: unknown;
-      const executor = new OperationExecutor({
-        operations: { [entryName]: entry },
-        adapters: buildExampleAdapters(entryName, entry, example),
-        onError(error) {
-          caughtError = error;
-        },
-      });
-
-      const outcome = await executor.execute({
-        operationName: entryName,
-        input: example.input,
-        actor: example.actor ?? null,
-      });
-
-      const failureMessage = assertOutcomeMatchesExpectation(
-        entryName,
-        example,
-        outcome,
-        caughtError,
-      );
-
-      if (failureMessage) {
+      const problem = await runExample(operationName, entry, example, options);
+      if (problem !== null) {
         failures.push({
-          operationName: entryName,
+          operationName,
           exampleName: example.name,
-          message: failureMessage,
+          message: `Example "${example.name}" on "${operationName}" ${problem}.`,
         });
-      } else {
-        passed += 1;
       }
     }
   }
@@ -392,8 +337,9 @@ export async function runExamples(
   return {
     ok: failures.length === 0,
     total,
-    passed,
+    passed: total - failures.length,
     failed: failures.length,
     failures,
+    uncoveredErrors,
   };
 }

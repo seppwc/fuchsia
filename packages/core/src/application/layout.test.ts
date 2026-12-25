@@ -73,7 +73,7 @@ describe("ContextLayout", () => {
       expected: { context: "ordering", layer: "domain" },
     },
     {
-      filePath: "contexts/ordering/events.ts",
+      filePath: "src/contexts/ordering/events.ts",
       expected: { context: "ordering", layer: "events" },
     },
     {
@@ -86,7 +86,7 @@ describe("ContextLayout", () => {
       expected: { context: "billing", layer: "ports" },
     },
     {
-      filePath: "/workspace/app/contexts/billing/events.mjs",
+      filePath: "/workspace/app/src/contexts/billing/events.mjs",
       projectRoot: "/workspace/app",
       expected: { context: "billing", layer: "events" },
     },
@@ -101,6 +101,10 @@ describe("ContextLayout", () => {
     },
     {
       filePath: "src/shared/utils.ts",
+      expected: null,
+    },
+    {
+      filePath: "src/contexts/ordering/domain/order.test.ts",
       expected: null,
     },
   ])(
@@ -162,5 +166,39 @@ describe("ContextLayout", () => {
     },
   ])("parsePolicyPath($filePath) === $expected", ({ filePath, expected }) => {
     expect(ContextLayout.parsePolicyPath(filePath)).toEqual(expected);
+  });
+
+  it.each([
+    ["ordering/operations/place-order.op.ts", "operation", "ordering.placeOrder"],
+    ["order-desk/pages/order-list.page.ts", "page", "orderDesk.orderList"],
+    ["ordering/policies/send-receipt.policy.ts", "policy", "ordering.sendReceipt"],
+  ])("classifies %s as the %s %s", (path, entry, name) => {
+    expect(ContextLayout.classify(path)).toEqual({ kind: "entry", entry, name });
+  });
+
+  it.each([
+    "ordering/events.ts",
+    "ordering/domain/order.ts",
+    "ordering/domain/order.test.ts",
+    "ordering/pages/order-list.html",
+    "ordering/pages/components/order-row.tsx",
+  ])("classifies %s as a support file", (path) => {
+    expect(ContextLayout.classify(path)).toEqual({ kind: "support" });
+  });
+
+  it.each([
+    ["roles.ts", "Files must be inside a context"],
+    ["Ordering/domain/order.ts", "must be kebab-case"],
+    ["ordering/helpers.ts", "Only events.ts"],
+    ["ordering/services/pricing.ts", 'Unknown folder "services"'],
+    ["ordering/operations/placeOrder.op.ts", "operations/<name>.op.ts"],
+    ["ordering/operations/nested/place-order.op.ts", "operations/<name>.op.ts"],
+    ["ordering/pages/order-list.ts", "pages/<name>.page.ts"],
+    ["ordering/policies/send-receipt.ts", "policies/<name>.policy.ts"],
+  ])("classifies %s as misplaced", (path, reason) => {
+    expect(ContextLayout.classify(path)).toEqual({
+      kind: "misplaced",
+      reason: expect.stringContaining(reason),
+    });
   });
 });

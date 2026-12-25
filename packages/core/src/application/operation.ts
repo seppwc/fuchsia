@@ -1,8 +1,18 @@
-import type { FailFn } from "../domain/aggregate";
+import type { AggregateInstance } from "../domain/aggregate";
+import type { DomainEvent } from "../domain/event";
+import type { Fail } from "../domain/failures";
 import type { Err, Ok } from "../domain/result";
-import { isSchema, type Infer, type Schema } from "../schema/t";
-import { isGuard, type GuardDefinition, type GuardRoles } from "./guard";
-import { isPort, type InferPortMethods, type Port, type PortKind, type ReadPort } from "./ports";
+import type { Infer, Schema } from "../schema/t";
+import {
+  assertErrors,
+  assertExamples,
+  assertHandler,
+  assertSchema,
+  assertUses,
+} from "./definition-checks";
+import { isGuard, type GuardDefinition, type GuardAccess } from "./guard";
+import type { BuiltinError } from "./outcome";
+import type { InferPortMethods, Port, PortKind, ReadPort } from "./ports";
 import type { InferBoundPortMethods } from "./repository";
 import { isRoleSet, matchesAccess, type Actor, type PublicAccess, type RoleSet } from "./roles";
 
@@ -12,24 +22,24 @@ export type OperationAccess<
   TGuardInput = unknown,
   TSubject = unknown,
   TGuardUses = Record<string, Port<unknown, PortKind>>,
-  TRoles extends GuardRoles = GuardRoles,
+  TRoles extends GuardAccess = GuardAccess,
 > =
   | PublicAccess
   | RoleSet<string>
   | GuardDefinition<TRoles, TGuardInput, TSubject, TGuardUses>;
 
 export type GuardInputOf<TAccess> =
-  TAccess extends GuardDefinition<GuardRoles, infer TGuardInput, unknown, Record<string, Port<unknown, PortKind>>>
+  TAccess extends GuardDefinition<GuardAccess, infer TGuardInput, unknown, Record<string, Port<unknown, PortKind>>>
     ? TGuardInput
     : unknown;
 
 export type GuardUsesOf<TAccess> =
-  TAccess extends GuardDefinition<GuardRoles, unknown, unknown, infer TGuardUses>
+  TAccess extends GuardDefinition<GuardAccess, unknown, unknown, infer TGuardUses>
     ? TGuardUses
     : Record<never, never>;
 
 export type SubjectOf<TAccess> =
-  TAccess extends GuardDefinition<GuardRoles, unknown, infer TSubject, Record<string, Port<unknown, PortKind>>>
+  TAccess extends GuardDefinition<GuardAccess, unknown, infer TSubject, Record<string, Port<unknown, PortKind>>>
     ? TSubject
     : undefined;
 
@@ -70,18 +80,34 @@ export type ExampleGiven<TUses, TAccess = OperationAccess> = {
   >;
 };
 
-export type BuiltinExampleError =
-  | "unauthenticated"
-  | "forbidden"
-  | "notFound"
-  | "invalidInput"
-  | "conflict";
+export type BuiltinExampleError = Exclude<BuiltinError, "internal">;
+
+type SavedStateOf<TMethods> = unknown extends TMethods
+  ? unknown
+  : TMethods extends { save(aggregate: AggregateInstance<infer State>): Promise<void> }
+    ? State
+    : never;
+
+/** The state types that the repositories in `uses` can save. */
+export type SavedState<TUses> = {
+  [K in keyof TUses]: SavedStateOf<InferBoundPortMethods<TUses[K]>>;
+}[keyof TUses];
 
 export type ExampleExpect<
   TOutput,
   TErrors extends Record<string, Schema<unknown>>,
+  TUses = unknown,
 > =
-  | { readonly output: TOutput }
+  | {
+      readonly output: TOutput;
+      /**
+       * The aggregate state the command saved, or `null` if it saved nothing.
+       * Required when `uses` has a repository that can save.
+       */
+      readonly saved?: SavedState<TUses> | null;
+      /** Every event of the saved aggregate, in order. Defaults to none. */
+      readonly events?: readonly DomainEvent[];
+    }
   | {
       readonly error: Extract<keyof TErrors, string> | BuiltinExampleError;
       readonly data?: unknown;
@@ -98,7 +124,7 @@ export interface OperationExample<
   readonly input: TInput;
   readonly actor?: Actor | null;
   readonly given?: ExampleGiven<TUses, TAccess>;
-  readonly expect: ExampleExpect<TOutput, TErrors>;
+  readonly expect: ExampleExpect<TOutput, TErrors, TUses>;
 }
 
 export type OperationResult<
@@ -123,7 +149,7 @@ export interface OperationRunContext<
   readonly subject: TSubject;
   readonly uses: TUses;
   readonly ok: (value: TOutput) => Ok<TOutput>;
-  readonly fail: FailFn<TErrors>;
+  readonly fail: Fail<TErrors>;
 }
 
 export interface OperationConfig<
@@ -235,6 +261,17 @@ export type OperationDefinition = {
   >[];
 };
 
+export function isOperation(value: unknown): value is OperationDefinition {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    (value.kind === "command" || value.kind === "query")
+  );
+}
+
+type OperationConfigShape = Omit<OperationDefinition, "kind">;
+
 export type AccessEvaluationResult =
   | { readonly allowed: true }
   | { readonly allowed: false; readonly reason: "unauthenticated" | "forbidden" };
@@ -246,7 +283,7 @@ export function evaluateOperationAccess(
   if (access === "public") {
     return { allowed: true };
   }
-  const requiredRoles = isGuard(access) ? access.roles : access;
+  const requiredRoles = isGuard(access) ? access.access : access;
   if (requiredRoles === "public") {
     return { allowed: true };
   }
@@ -259,73 +296,37 @@ export function evaluateOperationAccess(
   return { allowed: true };
 }
 
-function validateAccess(kind: "command" | "query", access: unknown): void {
-  if (access === "public" || isRoleSet(access) || isGuard(access)) {
-    return;
+export function assertAccess(owner: string, access: unknown): void {
+  if (access !== "public" && !isRoleSet(access) && !isGuard(access)) {
+    throw new Error(`${owner}() requires access to be "public", a RoleSet, or a guard.`);
   }
-  throw new Error(`${kind}() requires access to be "public", a RoleSet, or a guard.`);
 }
 
-function validateOperationMetadata(
+function defineOperation<TConfig extends OperationConfigShape>(
   kind: "command" | "query",
-  config: {
-    readonly access: unknown;
-    readonly input: unknown;
-    readonly output: unknown;
-    readonly errors: unknown;
-    readonly uses: unknown;
-    readonly run: unknown;
-    readonly examples: unknown;
-  },
-): void {
-  validateAccess(kind, config.access);
+  config: TConfig,
+) {
+  assertAccess(kind, config.access);
+  assertSchema(kind, "input", config.input);
+  assertSchema(kind, "output", config.output);
+  assertErrors(kind, config.errors);
+  assertUses(kind, config.uses, kind === "query" ? "read" : "write");
+  assertHandler(kind, "run", config.run);
+  assertExamples(kind, config.examples);
 
-  if (!isSchema(config.input)) {
-    throw new Error(`${kind}() requires a valid input schema.`);
-  }
-  if (!isSchema(config.output)) {
-    throw new Error(`${kind}() requires a valid output schema.`);
-  }
-  if (typeof config.errors !== "object" || config.errors === null) {
-    throw new Error(`${kind}() requires an errors object.`);
-  }
-  for (const [errorName, schema] of Object.entries(config.errors)) {
-    if (!isSchema(schema)) {
-      throw new Error(`${kind}() error "${errorName}" must be a valid schema.`);
-    }
-  }
-
-  if (typeof config.uses !== "object" || config.uses === null) {
-    throw new Error(`${kind}() requires a uses object.`);
-  }
-  for (const [useName, portValue] of Object.entries(config.uses)) {
-    if (!isPort(portValue)) {
-      throw new Error(`${kind}() uses.${useName} must be a port or readPort.`);
-    }
-    if (kind === "query" && portValue.kind !== "read") {
-      throw new Error(`query() uses.${useName} must be a readPort (write ports are forbidden).`);
-    }
-  }
-
-  if (typeof config.run !== "function") {
-    throw new Error(`${kind}() requires a run function.`);
-  }
-
-  if (!Array.isArray(config.examples) || config.examples.length === 0) {
-    throw new Error(`${kind}() requires at least one example in examples.`);
-  }
-  for (const example of config.examples) {
-    if (
-      typeof example !== "object" ||
-      example === null ||
-      typeof (example as { name?: unknown }).name !== "string" ||
-      (example as { name: string }).name.trim().length === 0
-    ) {
-      throw new Error(`${kind}() each example must have a non-empty name.`);
-    }
-  }
+  return Object.freeze({
+    kind,
+    access: config.access,
+    input: config.input,
+    output: config.output,
+    errors: Object.freeze({ ...config.errors }),
+    uses: Object.freeze({ ...config.uses }),
+    run: config.run,
+    examples: Object.freeze([...config.examples]),
+  });
 }
 
+/** Changes state. Load an aggregate, call one of its actions, and save it. */
 export function command<
   TAccess extends OperationAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
@@ -335,20 +336,16 @@ export function command<
 >(
   config: CommandConfig<TAccess, TInputSchema, TOutputSchema, TErrors, TUses>,
 ): CommandDefinition<TAccess, Infer<TInputSchema>, Infer<TOutputSchema>, TErrors, TUses> {
-  validateOperationMetadata("command", config);
-
-  return Object.freeze({
-    kind: "command",
-    access: config.access,
-    input: config.input as Schema<Infer<TInputSchema>>,
-    output: config.output as Schema<Infer<TOutputSchema>>,
-    errors: Object.freeze({ ...config.errors }),
-    uses: Object.freeze({ ...config.uses }),
-    run: config.run,
-    examples: Object.freeze([...config.examples]),
-  });
+  return defineOperation("command", config) as unknown as CommandDefinition<
+    TAccess,
+    Infer<TInputSchema>,
+    Infer<TOutputSchema>,
+    TErrors,
+    TUses
+  >;
 }
 
+/** Reads state through `readPort()`s only. */
 export function query<
   TAccess extends OperationAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
@@ -358,16 +355,11 @@ export function query<
 >(
   config: QueryConfig<TAccess, TInputSchema, TOutputSchema, TErrors, TUses>,
 ): QueryDefinition<TAccess, Infer<TInputSchema>, Infer<TOutputSchema>, TErrors, TUses> {
-  validateOperationMetadata("query", config);
-
-  return Object.freeze({
-    kind: "query",
-    access: config.access,
-    input: config.input as Schema<Infer<TInputSchema>>,
-    output: config.output as Schema<Infer<TOutputSchema>>,
-    errors: Object.freeze({ ...config.errors }),
-    uses: Object.freeze({ ...config.uses }),
-    run: config.run,
-    examples: Object.freeze([...config.examples]),
-  });
+  return defineOperation("query", config) as unknown as QueryDefinition<
+    TAccess,
+    Infer<TInputSchema>,
+    Infer<TOutputSchema>,
+    TErrors,
+    TUses
+  >;
 }

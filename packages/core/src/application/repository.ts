@@ -1,12 +1,7 @@
 import type { AggregateInstance } from "../domain/aggregate";
 import type { DomainEvent } from "../domain/event";
 import type { Schema } from "../schema/t";
-import {
-  isPort,
-  type InferPortMethods,
-  type Port,
-  type PortMethodsConstraint,
-} from "./ports";
+import { isPort, type InferPortMethods, type Port } from "./ports";
 
 declare const BOUND_REPOSITORY_METHODS: unique symbol;
 
@@ -17,8 +12,12 @@ export type SaveConflictResult = {
 
 export type SaveResult = void | SaveConflictResult;
 
-export interface RepositoryBaseMethods<State, Name extends string = string> {
-  get(id: string): Promise<AggregateInstance<State, Name> | null>;
+/** The type of the aggregate's `id`, so that another entity's ID is a type error. */
+export type AggregateId<State> = State extends { readonly id: infer StateId } ? StateId : string;
+
+/** What a repository adapter implements. */
+export interface RepositoryMethods<State, Name extends string = string> {
+  get(id: AggregateId<State>): Promise<AggregateInstance<State, Name> | null>;
   save(
     aggregate: AggregateInstance<State, Name>,
     tx: unknown,
@@ -26,22 +25,11 @@ export interface RepositoryBaseMethods<State, Name extends string = string> {
   ): Promise<SaveResult> | SaveResult;
 }
 
+/** What commands and policies call. */
 export interface CommandRepositoryMethods<State, Name extends string = string> {
-  get(id: string): Promise<AggregateInstance<State, Name> | null>;
+  get(id: AggregateId<State>): Promise<AggregateInstance<State, Name> | null>;
   save(aggregate: AggregateInstance<State, Name>): Promise<void>;
 }
-
-export type RepositoryMethods<
-  State,
-  Name extends string = string,
-  TExtra = Record<never, never>,
-> = RepositoryBaseMethods<State, Name> & TExtra;
-
-export type CommandRepositoryPortMethods<
-  State,
-  Name extends string = string,
-  TExtra = Record<never, never>,
-> = CommandRepositoryMethods<State, Name> & TExtra;
 
 export interface RepositoryAggregateLike<
   Name extends string = string,
@@ -49,6 +37,8 @@ export interface RepositoryAggregateLike<
 > {
   readonly name: Name;
   readonly state: Schema<State>;
+  owns(instance: unknown): boolean;
+  drainEvents(instance: AggregateInstance<State, Name>): readonly DomainEvent[];
 }
 
 export interface RepositoryPort<
@@ -124,16 +114,13 @@ function createRepositoryInstance<TMethods, TBoundMethods>(
   return Object.freeze(instance);
 }
 
-export function repository<
-  TExtra extends PortMethodsConstraint<TExtra> = Record<never, never>,
-  Name extends string = string,
-  State = unknown,
->(
+/**
+ * Declares the port that loads and saves one aggregate. It only has `get` and
+ * `save`; declare every other lookup as a `readPort()`.
+ */
+export function repository<Name extends string, State>(
   aggregateDef: RepositoryAggregateLike<Name, State>,
-): RepositoryPort<
-  RepositoryMethods<State, Name, TExtra>,
-  CommandRepositoryPortMethods<State, Name, TExtra>
-> {
+): RepositoryPort<RepositoryMethods<State, Name>, CommandRepositoryMethods<State, Name>> {
   if (
     typeof aggregateDef !== "object" ||
     aggregateDef === null ||
@@ -144,8 +131,8 @@ export function repository<
   }
 
   return createRepositoryInstance<
-    RepositoryMethods<State, Name, TExtra>,
-    CommandRepositoryPortMethods<State, Name, TExtra>
+    RepositoryMethods<State, Name>,
+    CommandRepositoryMethods<State, Name>
   >(
     aggregateDef.name,
     Symbol(`repository:${aggregateDef.name}`),

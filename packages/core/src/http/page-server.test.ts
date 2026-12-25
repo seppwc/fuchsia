@@ -43,7 +43,7 @@ describe("serve pages and /public/*", () => {
     }
   });
 
-  it("serves a template page using @fuchsiajs/core public exports", async () => {
+  it("serves a template page through the public exports", async () => {
     const server = await startPageServer();
 
     const res = await fetch(`${server.url}/site/hello?name=Ada`);
@@ -163,6 +163,7 @@ describe("serve pages and /public/*", () => {
       access: "public",
       input: t.object({ name: t.string() }),
       data: t.object({ greeting: t.string() }),
+      errors: {},
       uses: { greetings: GreetingPort },
       template: templatePath,
       async load({ input, uses, ok }) {
@@ -184,6 +185,7 @@ describe("serve pages and /public/*", () => {
       access: roles.any("staff"),
       input: t.object({ count: t.int().min(1) }),
       data: t.object({ title: t.string() }),
+      errors: {},
       uses: {},
       view: (data): CustomVNode => ({ tag: "section", body: data.title }),
       load: ({ input, ok }) => ok({ title: `Count: ${input.count}` }),
@@ -202,10 +204,8 @@ describe("serve pages and /public/*", () => {
     };
 
     const server = await serve({
-      contexts: {},
-      pages: {
-        "site.hello": helloPage,
-        "admin.summary": summaryPage,
+      contexts: {
+        pages: { "site.hello": helloPage, "admin.summary": summaryPage },
       },
       adapters: [adapter(GreetingPort, { prefix: async () => "Hello" })],
       renderer: customRenderer,

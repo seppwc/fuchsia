@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadContexts } from "./context-loader";
 
@@ -42,11 +42,11 @@ describe("loadContexts", () => {
 
     const loaded = await loadContexts(root);
 
-    expect(Array.from(loaded.operations.keys())).toEqual(["orderManagement.placeOrder"]);
-    expect(loaded.operations.get("orderManagement.placeOrder")?.kind).toBe("command");
+    expect(Object.keys(loaded.operations)).toEqual(["orderManagement.placeOrder"]);
+    expect(loaded.operations["orderManagement.placeOrder"]?.kind).toBe("command");
   });
 
-  it("loads a single named-exported operation when no default export exists", async () => {
+  it("rejects a named export, because definitions are default exports", async () => {
     const root = await createTempDir();
     const opsDir = join(root, "billing", "operations");
     await mkdir(opsDir, { recursive: true });
@@ -56,24 +56,21 @@ describe("loadContexts", () => {
       "utf8",
     );
 
-    const loaded = await loadContexts(root);
-
-    expect(Array.from(loaded.operations.keys())).toEqual(["billing.getInvoice"]);
-    expect(loaded.operations.get("billing.getInvoice")?.kind).toBe("query");
+    await expect(loadContexts(root)).rejects.toThrow(
+      /must default-export a command\(\) or query\(\)/,
+    );
   });
 
-  it("throws when an operation file exports multiple operations without a default export", async () => {
+  it.each([
+    ["ordering/operations/placeOrder.op.mjs", /Only "operations\/<name>\.op\.ts" files/],
+    ["ordering/operations/place-order.mjs", /Only "operations\/<name>\.op\.ts" files/],
+    ["ordering/services/pricing.mjs", /Unknown folder "services"/],
+  ])("rejects %s instead of skipping it", async (path, message) => {
     const root = await createTempDir();
-    const opsDir = join(root, "billing", "operations");
-    await mkdir(opsDir, { recursive: true });
-    await writeFile(
-      join(opsDir, "ambiguous.op.mjs"),
-      `export const firstOp = ${STUB_OPERATION_SOURCE("command")};
-export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
-      "utf8",
-    );
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), "export {};", "utf8");
 
-    await expect(loadContexts(root)).rejects.toThrow(/multiple operations/i);
+    await expect(loadContexts(root)).rejects.toThrow(message);
   });
 
   it("skips non-directory entries and context folders without an operations directory", async () => {
@@ -83,7 +80,7 @@ export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
 
     const loaded = await loadContexts(root);
 
-    expect(loaded.operations.size).toBe(0);
+    expect(loaded.operations).toEqual({});
   });
 
   it("throws when contexts directory does not exist", async () => {
@@ -98,10 +95,10 @@ export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
     await mkdir(opsDir, { recursive: true });
     await writeFile(join(opsDir, "charge-card.op.mjs"), `export const notAnOp = 42;`, "utf8");
 
-    await expect(loadContexts(root)).rejects.toThrow(/must export a command\(\) or query\(\)/);
+    await expect(loadContexts(root)).rejects.toThrow(/must default-export a command\(\) or query\(\)/);
   });
 
-  it("loads default-exported and named policies from context policies directories", async () => {
+  it("loads policies from context policies directories", async () => {
     const root = await createTempDir();
     const policiesDir = join(root, "inventory", "policies");
     await mkdir(policiesDir, { recursive: true });
@@ -117,7 +114,7 @@ export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
     );
     await writeFile(
       join(policiesDir, "notify-warehouse.policy.mjs"),
-      `export const notifyWarehouse = {
+      `export default {
   kind: "policy",
   on: { name: "OrderPlaced", create: (p) => ({ type: "OrderPlaced", payload: p }), parse: (v) => ({ ok: true, value: v }) },
   uses: {},
@@ -141,7 +138,7 @@ export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
 
     const loaded = await loadContexts(root);
 
-    expect(loaded.pages.get("orderManagement.orderList")?.template).toBe(
+    expect(loaded.pages["orderManagement.orderList"]?.template).toBe(
       join(pagesDir, "templates", "list.html"),
     );
   });
@@ -154,7 +151,7 @@ export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
 
     const loaded = await loadContexts(root);
 
-    expect(loaded.pages.get("orderManagement.orderList")?.template).toBeUndefined();
+    expect(loaded.pages["orderManagement.orderList"]?.template).toBeUndefined();
   });
 
   it("throws when a page references a template file that does not exist", async () => {
@@ -180,6 +177,7 @@ export default page({
   access: "public",
   input: t.object({}),
   data: t.object({}),
+  errors: {},
   uses: {},
   ${renderOption},
   load: ({ ok }) => ok({}),

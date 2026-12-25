@@ -1,7 +1,8 @@
 import type { Infer, Schema, ValidationIssue } from "../schema/t";
 import type { DomainEvent } from "./event";
 import { deepFreeze } from "./freeze";
-import { err, isErr, ok, type Err, type Ok } from "./result";
+import { createFail, type ErrorSchemas, type Fail } from "./failures";
+import { isErr, ok, type Err, type Ok } from "./result";
 
 export class AggregateValidationError extends Error {
   readonly aggregateName: string;
@@ -16,8 +17,18 @@ export class AggregateValidationError extends Error {
   }
 }
 
+/** Every aggregate has an identity, which its repository loads it by. */
+export interface AggregateState {
+  readonly id: string;
+}
+
+/**
+ * Only `create()`, `rehydrate()`, and actions produce instances. A copied or
+ * hand-written object is rejected by actions and by `save()`.
+ */
 export interface AggregateInstance<State, Name extends string = string> {
-  readonly __aggregate?: Name;
+  /** Exists only in types. */
+  readonly __aggregate: Name;
   readonly state: Readonly<State>;
   readonly version: number;
 }
@@ -28,36 +39,22 @@ export interface AggregateInvariant<State> {
   readonly path?: readonly (string | number)[];
 }
 
-export type AggregateErrors<Errors extends Record<string, Schema<unknown>>> = Readonly<Errors> & {
+export type AggregateErrors<Errors extends ErrorSchemas> = Readonly<Errors> & {
   pick<const K extends Extract<keyof Errors, string>>(...keys: K[]): Pick<Readonly<Errors>, K>;
 };
 
-export type FailHelpers<Errors extends Record<string, Schema<unknown>>> = {
-  readonly [K in Extract<keyof Errors, string>]: (
-    data: Infer<Errors[K]>,
-  ) => Err<K, Infer<Errors[K]>>;
-};
-
-export type FailFn<Errors extends Record<string, Schema<unknown>>> = (<
-  K extends Extract<keyof Errors, string>,
->(
-  error: K,
-  data: Infer<Errors[K]>,
-) => Err<K, Infer<Errors[K]>>) &
-  FailHelpers<Errors>;
-
 export interface ActionContext<
   State,
-  Errors extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
+  Errors extends ErrorSchemas = ErrorSchemas,
 > {
   readonly state: Readonly<State>;
-  readonly fail: FailFn<Errors>;
+  readonly fail: Fail<Errors>;
   emit(event: DomainEvent): void;
 }
 
 export type AggregateActionFn<
   State,
-  Errors extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
+  Errors extends ErrorSchemas = ErrorSchemas,
   Args extends unknown[] = unknown[],
 > = (
   ctx: ActionContext<State, Errors>,
@@ -66,7 +63,7 @@ export type AggregateActionFn<
 
 export type BoundAction<
   State,
-  Errors extends Record<string, Schema<unknown>>,
+  Errors extends ErrorSchemas,
   Fn,
   Name extends string = string,
 > = Fn extends (ctx: ActionContext<State, Errors>, ...args: infer Args) => infer R
@@ -78,7 +75,7 @@ export type BoundAction<
 
 export type BoundActions<
   State,
-  Errors extends Record<string, Schema<unknown>>,
+  Errors extends ErrorSchemas,
   Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
   Name extends string = string,
 > = {
@@ -86,28 +83,33 @@ export type BoundActions<
 };
 
 export interface AggregateConfig<
-  StateSchema extends Schema<unknown>,
-  Errors extends Record<string, Schema<unknown>>,
+  StateSchema extends Schema<AggregateState>,
+  Errors extends ErrorSchemas,
   Actions extends Record<string, AggregateActionFn<Infer<StateSchema>, Errors, never[]>>,
 > {
+  /** Must include an `id`. */
   readonly state: StateSchema;
+  /** Error name to payload schema; `{}` for none. */
   readonly errors: Errors;
+  /** Checked on every new instance. A broken invariant throws. */
   readonly invariants?: readonly AggregateInvariant<Infer<StateSchema>>[];
+  /** Each returns the next state, or `fail.<errorName>(payload)`. */
   readonly actions: Actions;
 }
 
 export type AggregateDefinition<
   Name extends string,
   State,
-  Errors extends Record<string, Schema<unknown>>,
+  Errors extends ErrorSchemas,
   Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
 > = {
   readonly name: Name;
   readonly state: Schema<State>;
   readonly errors: AggregateErrors<Errors>;
-  readonly actions: BoundActions<State, Errors, Actions, Name>;
   create(input: State): AggregateInstance<State, Name>;
   rehydrate(input: unknown, version: number): AggregateInstance<State, Name>;
+  /** Whether this aggregate produced the instance. */
+  owns(instance: unknown): boolean;
   drainEvents(instance: AggregateInstance<State, Name>): readonly DomainEvent[];
 } & BoundActions<State, Errors, Actions, Name>;
 
@@ -115,194 +117,162 @@ const RESERVED_AGGREGATE_KEYS = new Set([
   "name",
   "state",
   "errors",
-  "invariants",
-  "actions",
   "create",
   "rehydrate",
+  "owns",
   "drainEvents",
 ]);
 
-const RESERVED_ERROR_KEYS = new Set([
-  "pick",
-  "name",
-  "length",
-  "prototype",
-  "arguments",
-  "caller",
-  "call",
-  "apply",
-  "bind",
-]);
+const PICK = "pick";
 
-const pendingEventsMap = new WeakMap<object, readonly DomainEvent[]>();
+const pendingEventsByInstance = new WeakMap<object, readonly DomainEvent[]>();
 
-export function drainEvents(instance: AggregateInstance<unknown>): readonly DomainEvent[] {
-  const events = pendingEventsMap.get(instance);
-  if (!events || events.length === 0) {
-    return Object.freeze([]);
-  }
-  pendingEventsMap.delete(instance);
+function drainEvents(instance: object): readonly DomainEvent[] {
+  const events = pendingEventsByInstance.get(instance) ?? [];
+  pendingEventsByInstance.delete(instance);
   return events;
 }
 
+function assertNoReservedNames(
+  aggregateName: string,
+  config: { readonly actions: object; readonly errors: object },
+): void {
+  for (const key of Object.keys(config.actions)) {
+    if (RESERVED_AGGREGATE_KEYS.has(key)) {
+      throw new Error(`Aggregate "${aggregateName}" cannot define reserved action "${key}"`);
+    }
+  }
+  if (PICK in config.errors) {
+    throw new Error(`Aggregate "${aggregateName}" cannot define reserved error "${PICK}"`);
+  }
+}
+
+function createPickableErrors<Errors extends ErrorSchemas>(
+  aggregateName: string,
+  errors: Errors,
+): AggregateErrors<Errors> {
+  function pick(...keys: string[]): ErrorSchemas {
+    return Object.freeze(
+      Object.fromEntries(
+        keys.map((key) => {
+          const schema = errors[key];
+          if (!schema) {
+            throw new Error(`Aggregate "${aggregateName}" has no error "${key}"`);
+          }
+          return [key, schema];
+        }),
+      ),
+    );
+  }
+  const pickable = Object.defineProperty({ ...errors }, PICK, { value: pick, enumerable: false });
+  return Object.freeze(pickable) as AggregateErrors<Errors>;
+}
+
+function checkInvariants<State>(
+  state: Readonly<State>,
+  invariants: readonly AggregateInvariant<State>[],
+): ValidationIssue[] {
+  return invariants
+    .filter((invariant) => !invariant.check(state))
+    .map(({ path = [], message }) => ({ path, code: "custom_invariant", message }));
+}
+
+/**
+ * Defines a consistency boundary: state, the errors it can report, and the
+ * only actions that may change it. Call actions as `Order.place(order)`.
+ */
 export function aggregate<
   const Name extends string,
-  StateSchema extends Schema<unknown>,
-  Errors extends Record<string, Schema<unknown>>,
+  StateSchema extends Schema<AggregateState>,
+  Errors extends ErrorSchemas,
   Actions extends Record<string, AggregateActionFn<Infer<StateSchema>, Errors, never[]>>,
 >(
   name: Name,
   config: AggregateConfig<StateSchema, Errors, Actions>,
 ): AggregateDefinition<Name, Infer<StateSchema>, Errors, Actions> {
   type State = Infer<StateSchema>;
+  type Instance = AggregateInstance<State, Name>;
 
-  for (const key of Object.keys(config.actions)) {
-    if (RESERVED_AGGREGATE_KEYS.has(key)) {
-      throw new Error(`Aggregate "${name}" cannot define reserved action "${key}"`);
-    }
-  }
+  assertNoReservedNames(name, config);
 
-  for (const key of Object.keys(config.errors)) {
-    if (RESERVED_ERROR_KEYS.has(key)) {
-      throw new Error(`Aggregate "${name}" cannot define reserved error "${key}"`);
-    }
-  }
+  const ownInstances = new WeakSet<object>();
+  const fail: Fail<Errors> = createFail<Errors>(config.errors);
 
-  const invariants = config.invariants ?? [];
-
-  function buildInstance(input: unknown, version: number): AggregateInstance<State, Name> {
+  function buildInstance(input: unknown, version: number): Instance {
     const parsed = config.state.parse(input);
     if (!parsed.ok) {
       throw new AggregateValidationError(name, parsed.issues);
     }
-    const frozenState = deepFreeze(parsed.value as State);
-    const issues: ValidationIssue[] = [];
-    for (const invariant of invariants) {
-      if (!invariant.check(frozenState)) {
-        issues.push({
-          path: invariant.path ?? [],
-          code: "custom_invariant",
-          message: invariant.message,
-        });
-      }
-    }
+    const state = deepFreeze(parsed.value as State);
+    const issues = checkInvariants(state, config.invariants ?? []);
     if (issues.length > 0) {
       throw new AggregateValidationError(name, issues);
     }
-    return Object.freeze({
-      state: frozenState,
-      version,
-    });
+    const instance = Object.freeze({ state, version }) as Instance;
+    ownInstances.add(instance);
+    return instance;
   }
 
-  function buildErrors(): AggregateErrors<Errors> {
-    const errorMap = { ...config.errors };
-    Object.defineProperty(errorMap, "pick", {
-      value: <const K extends Extract<keyof Errors, string>>(
-        ...keys: K[]
-      ): Pick<Readonly<Errors>, K> => {
-        const picked: Partial<Record<K, Errors[K]>> = {};
-        for (const key of keys) {
-          if (!(key in config.errors)) {
-            throw new AggregateValidationError(name, [
-              { path: ["errors", key], code: "unknown_error", message: `Unknown error "${key}"` },
-            ]);
-          }
-          picked[key] = config.errors[key];
-        }
-        return Object.freeze(picked) as Pick<Readonly<Errors>, K>;
-      },
-      enumerable: false,
-    });
-    return Object.freeze(errorMap) as AggregateErrors<Errors>;
+  function owns(instance: unknown): boolean {
+    return typeof instance === "object" && instance !== null && ownInstances.has(instance);
   }
 
-  function createFailFn(): FailFn<Errors> {
-    function fail<K extends Extract<keyof Errors, string>>(
-      error: K,
-      data: Infer<Errors[K]>,
-    ): Err<K, Infer<Errors[K]>> {
-      const errorSchema = config.errors[error];
-      if (!errorSchema) {
-        throw new AggregateValidationError(name, [
-          { path: ["errors", error], code: "unknown_error", message: `Unknown error "${error}"` },
-        ]);
+  function bindAction(actionName: string, action: AggregateActionFn<State, Errors>) {
+    return (instance: Instance, ...args: unknown[]) => {
+      if (!owns(instance)) {
+        throw new Error(
+          `${name}.${actionName}() requires an instance from ${name}.create(), ${name}.rehydrate(), or another ${name} action.`,
+        );
       }
-      const parsed = errorSchema.parse(data);
-      if (!parsed.ok) {
-        throw new AggregateValidationError(name, parsed.issues);
-      }
-      return err(error, parsed.value as Infer<Errors[K]>);
-    }
 
-    for (const errorName of Object.keys(config.errors)) {
-      Object.defineProperty(fail, errorName, {
-        value: (data: unknown) =>
-          fail(
-            errorName as Extract<keyof Errors, string>,
-            data as Infer<Errors[Extract<keyof Errors, string>]>,
-          ),
-        enumerable: true,
-      });
-    }
-
-    return fail as FailFn<Errors>;
-  }
-
-  const failFn = createFailFn();
-  const boundActions: Record<
-    string,
-    BoundAction<State, Errors, AggregateActionFn<State, Errors>, Name>
-  > = {};
-
-  for (const [actionName, actionFn] of Object.entries(config.actions)) {
-    boundActions[actionName] = (
-      instance: AggregateInstance<State, Name>,
-      ...args: unknown[]
-    ) => {
       const emitted: DomainEvent[] = [];
-      const ctx: ActionContext<State, Errors> = {
-        state: instance.state,
-        fail: failFn,
-        emit(domainEvent: DomainEvent) {
-          emitted.push(Object.isFrozen(domainEvent) ? domainEvent : deepFreeze(domainEvent));
+      const outcome = action(
+        {
+          state: instance.state,
+          fail,
+          emit: (domainEvent) => {
+            emitted.push(deepFreeze(domainEvent));
+          },
         },
-      };
-
-      const outcome = (actionFn as AggregateActionFn<State, Errors>)(ctx, ...args);
+        ...args,
+      );
       if (isErr(outcome)) {
-        return outcome as Err<Extract<keyof Errors, string>, unknown>;
+        return outcome;
       }
 
       const nextInstance = buildInstance(outcome, instance.version);
-      const priorEvents = pendingEventsMap.get(instance) ?? [];
-      const combinedEvents = [...priorEvents, ...emitted];
-      if (combinedEvents.length > 0) {
-        pendingEventsMap.set(nextInstance, Object.freeze(combinedEvents));
-      }
+      const pendingEvents = [...(pendingEventsByInstance.get(instance) ?? []), ...emitted];
+      pendingEventsByInstance.set(nextInstance, Object.freeze(pendingEvents));
       return ok(nextInstance);
     };
   }
 
+  const boundActions = Object.fromEntries(
+    Object.entries(config.actions).map(([actionName, action]) => [
+      actionName,
+      bindAction(actionName, action as AggregateActionFn<State, Errors>),
+    ]),
+  ) as BoundActions<State, Errors, Actions, Name>;
+
   return {
-    ...(boundActions as BoundActions<State, Errors, Actions, Name>),
+    ...boundActions,
     name,
-    state: config.state as Schema<State>,
-    errors: buildErrors(),
-    actions: boundActions as BoundActions<State, Errors, Actions, Name>,
-    create(input: State): AggregateInstance<State, Name> {
-      return buildInstance(input, 0);
-    },
-    rehydrate(input: unknown, version: number): AggregateInstance<State, Name> {
+    state: config.state as unknown as Schema<State>,
+    errors: createPickableErrors(name, config.errors),
+    create: (input: State) => buildInstance(input, 0),
+    rehydrate(input: unknown, version: number) {
       if (!Number.isInteger(version) || version < 0) {
         throw new AggregateValidationError(name, [
-          { path: ["version"], code: "invalid_version", message: "Expected non-negative integer version" },
+          {
+            path: ["version"],
+            code: "invalid_version",
+            message: "Expected non-negative integer version",
+          },
         ]);
       }
       return buildInstance(input, version);
     },
-    drainEvents(instance: AggregateInstance<State, Name>): readonly DomainEvent[] {
-      return drainEvents(instance);
-    },
+    owns,
+    drainEvents,
   };
 }

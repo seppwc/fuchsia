@@ -1,6 +1,6 @@
 import { isSchema, type Infer, type Schema } from "../schema/t";
+import { assertUses } from "./definition-checks";
 import {
-  isPort,
   type InferPortMethods,
   type Port,
   type PortKind,
@@ -47,10 +47,10 @@ export function isGuardDeny(value: unknown): value is GuardDeny {
   );
 }
 
-export type GuardRoles = PublicAccess | RoleSet<string>;
+export type GuardAccess = PublicAccess | RoleSet<string>;
 
-export type GuardActorOf<TRoles extends GuardRoles> =
-  TRoles extends PublicAccess ? Actor | null : Actor;
+export type GuardActorOf<TAccess extends GuardAccess> =
+  TAccess extends PublicAccess ? Actor | null : Actor;
 
 export type GuardBoundUses<TUses> = {
   readonly [K in keyof TUses]: InferPortMethods<TUses[K]>;
@@ -61,43 +61,43 @@ export type GuardUsesConstraint<TUses> = {
 };
 
 export interface GuardCheckContext<
-  TRoles extends GuardRoles,
+  TAccess extends GuardAccess,
   TInput,
   TUses extends Record<string, unknown>,
 > {
-  readonly actor: GuardActorOf<TRoles>;
+  readonly actor: GuardActorOf<TAccess>;
   readonly input: TInput;
   readonly uses: TUses;
   readonly deny: GuardDenyFn;
 }
 
 export interface GuardConfig<
-  TRoles extends GuardRoles,
+  TAccess extends GuardAccess,
   TInputSchema extends Schema<unknown>,
   TUses,
   TCheckResult,
 > {
-  readonly roles: TRoles;
+  readonly access: TAccess;
   readonly input: TInputSchema;
   readonly uses: TUses;
   check(
-    ctx: GuardCheckContext<TRoles, Infer<TInputSchema>, GuardBoundUses<TUses>>,
+    ctx: GuardCheckContext<TAccess, Infer<TInputSchema>, GuardBoundUses<TUses>>,
   ): Promise<TCheckResult> | TCheckResult;
 }
 
 export interface GuardDefinition<
-  TRoles extends GuardRoles = GuardRoles,
+  TAccess extends GuardAccess = GuardAccess,
   TInput = unknown,
   TSubject = unknown,
   TUses = Record<string, Port<unknown, PortKind>>,
 > {
   readonly kind: "guard";
-  readonly roles: TRoles;
+  readonly access: TAccess;
   readonly input: Schema<TInput>;
   readonly uses: Readonly<TUses>;
   readonly __subject?: TSubject;
   check(
-    ctx: GuardCheckContext<TRoles, TInput, GuardBoundUses<TUses>>,
+    ctx: GuardCheckContext<TAccess, TInput, GuardBoundUses<TUses>>,
   ): Promise<TSubject | GuardDeny> | TSubject | GuardDeny;
 }
 
@@ -112,49 +112,41 @@ export function isGuard(value: unknown): value is GuardDefinition {
   );
 }
 
+/**
+ * Decides access from data, such as ownership. Return the loaded subject to
+ * allow the call, or `deny.<reason>()`. The operation receives the subject.
+ */
 export function guard<
-  TRoles extends GuardRoles,
+  TAccess extends GuardAccess,
   TInputSchema extends Schema<unknown>,
   TUses extends GuardUsesConstraint<TUses>,
   TCheckResult,
 >(
-  config: GuardConfig<TRoles, TInputSchema, TUses, TCheckResult>,
+  config: GuardConfig<TAccess, TInputSchema, TUses, TCheckResult>,
 ): GuardDefinition<
-  TRoles,
+  TAccess,
   Infer<TInputSchema>,
   Exclude<Awaited<TCheckResult>, GuardDeny>,
   TUses
 > {
-  if (config.roles !== "public" && !isRoleSet(config.roles)) {
-    throw new Error('guard() requires roles to be "public" or a RoleSet.');
+  if (config.access !== "public" && !isRoleSet(config.access)) {
+    throw new Error('guard() requires access to be "public" or a RoleSet.');
   }
   if (!isSchema(config.input)) {
     throw new Error("guard() requires a valid input schema.");
   }
-  if (typeof config.uses !== "object" || config.uses === null) {
-    throw new Error("guard() requires a uses object.");
-  }
-  for (const [useName, portValue] of Object.entries(config.uses)) {
-    if (!isPort(portValue)) {
-      throw new Error(`guard() uses.${useName} must be a readPort.`);
-    }
-    if (portValue.kind !== "read") {
-      throw new Error(
-        `guard() uses.${useName} must be a readPort (write ports are forbidden).`,
-      );
-    }
-  }
+  assertUses("guard", config.uses, "read");
   if (typeof config.check !== "function") {
     throw new Error("guard() requires a check function.");
   }
 
   return Object.freeze({
     kind: "guard",
-    roles: config.roles,
+    access: config.access,
     input: config.input as Schema<Infer<TInputSchema>>,
     uses: Object.freeze({ ...config.uses }),
     check: config.check as GuardDefinition<
-      TRoles,
+      TAccess,
       Infer<TInputSchema>,
       Exclude<Awaited<TCheckResult>, GuardDeny>,
       TUses

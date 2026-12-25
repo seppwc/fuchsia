@@ -10,7 +10,7 @@ import {
   serve,
   t,
   type FuchsiaServer,
-  type RpcCall,
+  type EntryPointCall,
 } from "../index";
 
 const roles = defineRoles("customer", "staff");
@@ -67,10 +67,10 @@ describe("serve (node:http)", () => {
   });
 
   async function startCheckStockServer(
-    options: { maxBodyBytes?: number; onError?: (error: unknown, call: RpcCall) => void } = {},
+    options: { maxBodyBytes?: number; onError?: (error: unknown, call: EntryPointCall) => void } = {},
   ): Promise<FuchsiaServer> {
     const server = await serve({
-      contexts: { "inventory.checkStock": createCheckStockQuery() },
+      contexts: { operations: { "inventory.checkStock": createCheckStockQuery() } },
       adapters: [adapter(StockPort, { available: async () => 5 })],
       authenticate: (call) => {
         const token = call.headers?.["x-actor"];
@@ -107,7 +107,7 @@ describe("serve (node:http)", () => {
 
     await expect(
       serve({
-        contexts: { "ordering.placeOrder": placeOrder },
+        contexts: { operations: { "ordering.placeOrder": placeOrder } },
         adapters: [],
         port: 0,
       }),
@@ -239,7 +239,7 @@ describe("serve (node:http)", () => {
   });
 
   it("forwards unexpected HTTP-layer errors to onError and returns 500", async () => {
-    const reported: Array<{ error: unknown; call: RpcCall }> = [];
+    const reported: Array<{ error: unknown; call: EntryPointCall }> = [];
     const server = await startCheckStockServer({
       onError: (error, call) => {
         reported.push({ error, call });
@@ -281,7 +281,7 @@ describe("serve (node:http)", () => {
     expect(JSON.parse(rawResponse)).toEqual({ ok: false, error: "internal" });
     expect(reported).toHaveLength(1);
     expect((reported[0]!.error as Error).message).toBe("stream reset");
-    expect(reported[0]!.call.operationName).toBe("inventory.checkStock");
+    expect(reported[0]!.call.name).toBe("inventory.checkStock");
   });
 
   it("serves SchemaDocument JSON at GET /schema", async () => {
@@ -305,7 +305,7 @@ describe("serve (node:http)", () => {
     });
 
     const server = await serve({
-      contexts: { "system.ping": ping },
+      contexts: { operations: { "system.ping": ping } },
       port: 0,
     });
     activeServers.push(server);

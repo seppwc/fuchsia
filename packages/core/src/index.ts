@@ -12,6 +12,7 @@ export type { SchemaDocument, TypeIr } from "./schema/type-ir";
 export { value, ValueValidationError } from "./domain/value";
 export { event, EventValidationError } from "./domain/event";
 export { aggregate, AggregateValidationError } from "./domain/aggregate";
+export type { Fail } from "./domain/failures";
 export type { Result } from "./domain/result";
 
 export {
@@ -38,10 +39,9 @@ export {
 export {
   isRepository,
   repository,
+  type AggregateId,
   type CommandRepositoryMethods,
-  type CommandRepositoryPortMethods,
   type InferBoundPortMethods,
-  type RepositoryBaseMethods,
   type RepositoryMethods,
   type RepositoryPort,
   type SaveConflictResult,
@@ -61,7 +61,7 @@ export {
   type GuardDeny,
   type GuardDenyFn,
   type GuardDenyReason,
-  type GuardRoles,
+  type GuardAccess,
   type GuardUsesConstraint,
 } from "./application/guard";
 export {
@@ -83,10 +83,12 @@ export {
   type PortStub,
   type QueryConfig,
   type QueryDefinition,
+  type SavedState,
 } from "./application/operation";
 export {
   CONTEXT_FOLDERS,
   ContextLayout,
+  type ContextFile,
   type ContextFolder,
   type ContextLayer,
   type ParsedContextLocation,
@@ -94,15 +96,12 @@ export {
   type ParsedPagePath,
   type ParsedPolicyPath,
 } from "./application/layout";
+export type { Authenticate, EntryPointCall } from "./application/entry-point";
+export type { BuiltinError, Failure, OperationOutcome, Success } from "./application/outcome";
 export {
   OperationExecutor,
-  type AuthPort,
   type EventDispatcherPort,
   type OperationExecutorOptions,
-  type RpcCall,
-  type RpcErrorOutcome,
-  type RpcOutcome,
-  type RpcSuccessOutcome,
   type TransactionPort,
 } from "./application/operation-executor";
 export {
@@ -127,16 +126,13 @@ export {
   type PageLoadContext,
   type PageRenderOption,
   type Renderer,
+  type TemplateLoader,
   type TemplateRenderer,
 } from "./application/page";
 export {
   PageExecutor,
-  type PageAuthPort,
-  type PageCall,
-  type PageErrorOutcome,
   type PageExecutorOptions,
   type PageOutcome,
-  type PageSuccessOutcome,
 } from "./application/page-executor";
 export {
   runExamples,
@@ -144,6 +140,7 @@ export {
   type ExampleRunnable,
   type RunExamplesOptions,
   type RunExamplesResult,
+  type UncoveredError,
 } from "./testing/run-examples";
 export {
   loadContexts,
@@ -151,11 +148,8 @@ export {
 } from "./node/context-loader";
 export {
   serve,
-  type ContextsInput,
   type FuchsiaServer,
-  type PagesInput,
   type ServeOptions,
-  type SessionAuthReader,
 } from "./http/node-server";
 export {
   createCookieSession,
@@ -163,6 +157,7 @@ export {
   type CookieSameSite,
   type CookieSession,
   type CookieSessionOptions,
+  type SessionAuthReader,
 } from "./http/session-csrf";
 export {
   parseTemplate,

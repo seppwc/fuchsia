@@ -36,6 +36,15 @@ export interface ParsedContextLocation {
   readonly layer: ContextLayer;
 }
 
+/**
+ * What a file under `src/contexts/` is. `entry` files are discovered and
+ * exposed; `support` files are only imported.
+ */
+export type ContextFile =
+  | { readonly kind: "entry"; readonly entry: "operation" | "page" | "policy"; readonly name: string }
+  | { readonly kind: "support" }
+  | { readonly kind: "misplaced"; readonly reason: string };
+
 const CONTEXT_FOLDER_SET = new Set<string>(CONTEXT_FOLDERS);
 const EVENTS_FILE_PATTERN = /^events\.(?:ts|mts|js|mjs)$/;
 const OPERATION_PATH_PATTERN =
@@ -45,13 +54,18 @@ const PAGE_PATH_PATTERN =
 const POLICY_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/policies\/([a-z][a-z0-9-]*)\.policy\.(?:ts|mts|js|mjs)$/;
 
+const CONTEXT_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
+const MODULE_FILE_PATTERN = /\.[cm]?[jt]sx?$/;
+const NON_SOURCE_MODULE_PATTERN = /\.(?:d|test|spec)\.[cm]?[jt]sx?$/;
+const SUPPORT_FILE: ContextFile = Object.freeze({ kind: "support" });
+
 const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[]>> = Object.freeze({
   domain: Object.freeze(["domain"] as const),
   events: Object.freeze(["domain", "events"] as const),
   ports: Object.freeze(["domain", "ports"] as const),
   access: Object.freeze(["domain", "ports", "access"] as const),
   operations: Object.freeze(["domain", "ports", "access", "events"] as const),
-  pages: Object.freeze(["domain", "ports", "access"] as const),
+  pages: Object.freeze(["domain", "ports", "access", "pages"] as const),
   policies: Object.freeze(["domain", "ports", "events"] as const),
   adapters: Object.freeze(["domain", "ports", "adapters"] as const),
 });
@@ -98,11 +112,26 @@ function stripProjectRoot(normalizedFile: string, projectRoot?: string): string 
   return isAbsolute ? null : normalizedFile;
 }
 
+function misplaced(reason: string): ContextFile {
+  return { kind: "misplaced", reason };
+}
+
+function classifyEntry(
+  entry: "operation" | "page" | "policy",
+  name: string | undefined,
+  expectedPath: string,
+): ContextFile {
+  return name === undefined
+    ? misplaced(`Only "${expectedPath}" files, with a kebab-case name, belong here.`)
+    : { kind: "entry", entry, name };
+}
+
 export const ContextLayout = Object.freeze({
   CONTEXT_FOLDERS,
   SAME_CONTEXT_IMPORTS,
   CROSS_CONTEXT_IMPORTS,
 
+  /** Returns `null` for files outside `src/contexts/` and for tests. */
   parseLocation(filePath: string, projectRoot?: string): ParsedContextLocation | null {
     const normalizedFile = normalizePath(filePath);
     const relativePath = stripProjectRoot(normalizedFile, projectRoot);
@@ -110,14 +139,13 @@ export const ContextLayout = Object.freeze({
       return null;
     }
 
-    let segments = relativePath.split("/").filter(Boolean);
-    if (segments[0] === "src" && segments[1] === "contexts") {
-      segments = segments.slice(2);
-    } else if (segments[0] === "contexts") {
-      segments = segments.slice(1);
-    }
-
-    if (segments.length < 2) {
+    const [sourceDir, contextsDir, ...segments] = relativePath.split("/").filter(Boolean);
+    if (
+      sourceDir !== "src" ||
+      contextsDir !== "contexts" ||
+      segments.length < 2 ||
+      NON_SOURCE_MODULE_PATTERN.test(relativePath)
+    ) {
       return null;
     }
 
@@ -133,6 +161,56 @@ export const ContextLayout = Object.freeze({
     }
 
     return null;
+  },
+
+  /** `path` is relative to the contexts directory, such as `ordering/domain/order.ts`. */
+  classify(path: string): ContextFile {
+    const normalized = normalizePath(path);
+    if (!MODULE_FILE_PATTERN.test(normalized) || NON_SOURCE_MODULE_PATTERN.test(normalized)) {
+      return SUPPORT_FILE;
+    }
+
+    const [contextName = "", layer = "", ...rest] = normalized.split("/");
+    if (layer === "") {
+      return misplaced("Files must be inside a context, such as <context>/domain/.");
+    }
+    if (!CONTEXT_NAME_PATTERN.test(contextName)) {
+      return misplaced(`Context name "${contextName}" must be kebab-case.`);
+    }
+    if (rest.length === 0) {
+      return EVENTS_FILE_PATTERN.test(layer)
+        ? SUPPORT_FILE
+        : misplaced("Only events.ts may be directly inside a context.");
+    }
+
+    switch (layer) {
+      case "operations":
+        return classifyEntry(
+          "operation",
+          ContextLayout.parseOperationPath(normalized)?.rpcName,
+          "operations/<name>.op.ts",
+        );
+      case "pages":
+        // Subfolders hold components for `view`.
+        if (rest.length > 1 && !normalized.includes(".page.")) {
+          return SUPPORT_FILE;
+        }
+        return classifyEntry(
+          "page",
+          ContextLayout.parsePagePath(normalized)?.pageName,
+          "pages/<name>.page.ts",
+        );
+      case "policies":
+        return classifyEntry(
+          "policy",
+          ContextLayout.parsePolicyPath(normalized)?.policyName,
+          "policies/<name>.policy.ts",
+        );
+      default:
+        return CONTEXT_FOLDER_SET.has(layer)
+          ? SUPPORT_FILE
+          : misplaced(`Unknown folder "${layer}". Expected one of: ${CONTEXT_FOLDERS.join(", ")}.`);
+    }
   },
 
   parseOperationPath(filePath: string): ParsedOperationPath | null {

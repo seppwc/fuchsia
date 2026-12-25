@@ -1,6 +1,7 @@
-import type { IncomingHttpHeaders, ServerResponse } from "node:http";
-import type { RpcOutcome } from "../application/operation-executor";
-import type { SessionAuthReader } from "./node-server";
+import type { IncomingHttpHeaders } from "node:http";
+import type { OperationOutcome } from "../application/outcome";
+import { httpStatusOf, UNPROCESSABLE_CONTENT } from "./responses";
+import type { SessionAuthReader } from "./session-csrf";
 
 export function isFormUrlEncoded(contentType: string | undefined): boolean {
   if (!contentType) {
@@ -57,22 +58,16 @@ function appendErrorQuery(location: string, errorCode: string): string {
 export function resolveFormRedirectLocation(
   url: URL,
   refererHeader: string | string[] | undefined,
-  outcome: RpcOutcome,
+  outcome: OperationOutcome,
 ): string | null {
   const redirectTarget = resolveFormRedirectTarget(url, refererHeader);
   if (!redirectTarget) {
     return null;
   }
-  if (outcome.status === 200) {
+  if (outcome.ok) {
     return redirectTarget;
   }
-  if (outcome.status === 422) {
-    return appendErrorQuery(redirectTarget, outcome.body.error);
-  }
-  return null;
-}
-
-export function sendRedirect(res: ServerResponse, status: 303, location: string): void {
-  res.writeHead(status, { location });
-  res.end();
+  return httpStatusOf(outcome) === UNPROCESSABLE_CONTENT
+    ? appendErrorQuery(redirectTarget, outcome.error)
+    : null;
 }

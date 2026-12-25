@@ -1,6 +1,7 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { extname, isAbsolute, relative, resolve } from "node:path";
+import { sendJson } from "./responses";
 
 const PUBLIC_CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".css": "text/css; charset=utf-8",
@@ -18,13 +19,12 @@ const PUBLIC_CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-function sendPublicError(res: ServerResponse, status: number, error: string): void {
-  const payload = JSON.stringify({ ok: false, error });
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": Buffer.byteLength(payload),
-  });
-  res.end(payload);
+function sendPublicError(
+  res: ServerResponse,
+  status: number,
+  error: "notFound" | "invalidInput" | "forbidden",
+): void {
+  sendJson(res, status, { ok: false, error });
 }
 
 export async function servePublicFile(

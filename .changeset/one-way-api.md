@@ -1,0 +1,18 @@
+---
+"fuchsiajs": minor
+"@fuchsiajs/compiler": minor
+"@fuchsiajs/cli": minor
+---
+
+Leave one way to write each thing, and reject code that the checks cannot read.
+
+- `fail.<name>(data)` is the only way to build a failure, and `Order.<action>()` the only way to run an action. Aggregate state needs an `id`.
+- A command that returns `fail` rolls back, and a command saves at most one aggregate.
+- Outcomes no longer contain HTTP status codes. `authenticate` replaces `auth`, and calls use `name`.
+- Guards take `access` instead of `roles`. `errors` is required on pages and `uses` on policies.
+- Repositories have only `get` and `save`. Use `readPort()` for other lookups.
+- `loadContexts()` returns records, reads default exports from `src/contexts/`, and rejects misplaced files. `serve()` takes `pages` and `policies` through `contexts`.
+- Examples of commands that can save declare `expect.saved` and `expect.events`.
+- `fuchsia check` adds the `context-layout` rule and closes gaps in the others.
+- `fuchsia new` scaffolds every kind of definition and an agent guide, and leaves `access` for you to decide.
+- The app entry is always `src/app.ts`.

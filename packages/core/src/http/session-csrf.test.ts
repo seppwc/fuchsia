@@ -90,7 +90,7 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
     const placeOrder = createPlaceOrderCommand((entry) => receivedInputs.push(entry));
 
     const server = await serve({
-      contexts: { "orders.place": placeOrder },
+      contexts: { operations: { "orders.place": placeOrder } },
       session,
       port: 0,
     });
@@ -125,7 +125,7 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
     const placeOrder = createPlaceOrderCommand();
 
     const server = await serve({
-      contexts: { "orders.place": placeOrder },
+      contexts: { operations: { "orders.place": placeOrder } },
       session,
       port: 0,
     });
@@ -187,7 +187,7 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
       });
 
       const server = await serve({
-        contexts: { "orders.place": placeOrder },
+        contexts: { operations: { "orders.place": placeOrder } },
         session,
         port: 0,
       });

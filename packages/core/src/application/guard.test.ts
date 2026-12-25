@@ -102,19 +102,16 @@ describe("guard", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "orders.getSummary",
+      name: "orders.getSummary",
       input: { orderId: "ord_1" },
       actor: { id: "cust_1", role: "customer" },
     });
 
-    expect(outcome).toEqual({
-      status: 200,
-      body: { ok: true, data: { id: "ord_1" } },
-    });
+    expect(outcome).toEqual({ ok: true, data: { id: "ord_1" } });
     expect(loadCount).toBe(1);
   });
 
-  it("maps guard deny.notFound() to 404", async () => {
+  it("maps guard deny.notFound() to a notFound failure", async () => {
     const getOrderSummary = createGuardedOrderQuery(createOrderOwnerGuard());
     const executor = new OperationExecutor({
       operations: { "orders.getSummary": getOrderSummary },
@@ -128,18 +125,15 @@ describe("guard", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "orders.getSummary",
+      name: "orders.getSummary",
       input: { orderId: "ord_missing" },
       actor: { id: "cust_1", role: "customer" },
     });
 
-    expect(outcome).toEqual({
-      status: 404,
-      body: { ok: false, error: "notFound" },
-    });
+    expect(outcome).toEqual({ ok: false, error: "notFound" });
   });
 
-  it("maps guard deny.forbidden() to 403", async () => {
+  it("maps guard deny.forbidden() to a forbidden failure", async () => {
     const getOrderSummary = createGuardedOrderQuery(createOrderOwnerGuard());
     const executor = new OperationExecutor({
       operations: { "orders.getSummary": getOrderSummary },
@@ -153,20 +147,17 @@ describe("guard", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "orders.getSummary",
+      name: "orders.getSummary",
       input: { orderId: "ord_1" },
       actor: { id: "cust_2", role: "customer" },
     });
 
-    expect(outcome).toEqual({
-      status: 403,
-      body: { ok: false, error: "forbidden" },
-    });
+    expect(outcome).toEqual({ ok: false, error: "forbidden" });
   });
 
-  it("maps guard deny.unauthenticated() to 401", async () => {
+  it("maps guard deny.unauthenticated() to an unauthenticated failure", async () => {
     const tokenGuard = guard({
-      roles: "public",
+      access: "public",
       input: t.object({}),
       uses: {},
       check({ actor, deny }) {
@@ -200,20 +191,17 @@ describe("guard", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "auth.whoAmI",
+      name: "auth.whoAmI",
       input: {},
       actor: null,
     });
 
-    expect(outcome).toEqual({
-      status: 401,
-      body: { ok: false, error: "unauthenticated" },
-    });
+    expect(outcome).toEqual({ ok: false, error: "unauthenticated" });
   });
 
-  it("allows null actor through roles: 'public' guard check", async () => {
+  it("allows null actor through access: 'public' guard check", async () => {
     const publicGuard = guard({
-      roles: "public",
+      access: "public",
       input: t.object({}),
       uses: {},
       check({ actor }) {
@@ -244,27 +232,24 @@ describe("guard", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "auth.getViewer",
+      name: "auth.getViewer",
       input: {},
       actor: null,
     });
 
-    expect(outcome).toEqual({
-      status: 200,
-      body: { ok: true, data: { viewerId: "anonymous" } },
-    });
+    expect(outcome).toEqual({ ok: true, data: { viewerId: "anonymous" } });
   });
 
   it.each([
     {
-      label: "returns 401 when actor is null for role-restricted guard",
+      label: "returns unauthenticated when actor is null for role-restricted guard",
       actor: null,
-      expected: { status: 401, body: { ok: false, error: "unauthenticated" } },
+      expected: { ok: false, error: "unauthenticated" },
     },
     {
-      label: "returns 403 when actor role does not match guard roles",
+      label: "returns forbidden when actor role does not match guard access",
       actor: { id: "staff_1", role: "staff" },
-      expected: { status: 403, body: { ok: false, error: "forbidden" } },
+      expected: { ok: false, error: "forbidden" },
     },
   ])("$label", async ({ actor, expected }) => {
     const getOrderSummary = createGuardedOrderQuery(createOrderOwnerGuard());
@@ -280,7 +265,7 @@ describe("guard", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "orders.getSummary",
+      name: "orders.getSummary",
       input: { orderId: "ord_1" },
       actor,
     });
@@ -303,7 +288,7 @@ describe("guard", () => {
 
     expect(() =>
       guard({
-        roles: roles.any("customer"),
+        access: roles.any("customer"),
         input: t.object({ orderId: t.string() }),
         // @ts-expect-error write ports are forbidden on guard()
         uses: { store: OrderStore },
@@ -314,19 +299,19 @@ describe("guard", () => {
 
   it.each([
     {
-      label: "throws when guard() roles is invalid",
+      label: "throws when guard() access is invalid",
       config: {
-        roles: "admin",
+        access: "admin",
         input: t.object({}),
         uses: {},
         check: () => ({}),
       },
-      pattern: /roles/i,
+      pattern: /access/i,
     },
     {
       label: "throws when guard() input is not a schema",
       config: {
-        roles: "public",
+        access: "public",
         input: {},
         uses: {},
         check: () => ({}),
@@ -336,17 +321,17 @@ describe("guard", () => {
     {
       label: "throws when guard() uses contains a non-port",
       config: {
-        roles: "public",
+        access: "public",
         input: t.object({}),
         uses: { bad: {} },
         check: () => ({}),
       },
-      pattern: /readPort/i,
+      pattern: /must be a port/i,
     },
     {
       label: "throws when guard() check is not a function",
       config: {
-        roles: "public",
+        access: "public",
         input: t.object({}),
         uses: {},
         check: "not-a-fn",
@@ -359,7 +344,7 @@ describe("guard", () => {
 
   function createOrderOwnerGuard() {
     return guard({
-      roles: roles.any("customer"),
+      access: roles.any("customer"),
       input: t.object({ orderId: t.id("order") }),
       uses: { orders: OrderViews },
       async check({ actor, input, uses, deny }) {
