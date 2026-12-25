@@ -297,6 +297,46 @@ describe("OperationExecutor", () => {
     expect(outcome).toEqual({ status: 500, body: { ok: false, error: "internal" } });
   });
 
+  it("rolls back the transaction and reports the error when command output is invalid", async () => {
+    const saveNote = command({
+      access: "public",
+      input: t.object({}),
+      output: t.object({ count: t.int().min(1) }),
+      errors: {},
+      uses: {},
+      run: ({ ok }) => ok({ count: 0 }),
+      examples: [{ name: "valid", input: {}, expect: { output: { count: 1 } } }],
+    });
+    const transactionLog: string[] = [];
+    const reportedErrors: unknown[] = [];
+    const executor = new OperationExecutor({
+      operations: { "notes.save": saveNote },
+      transaction: {
+        async run(fn) {
+          try {
+            const result = await fn(undefined);
+            transactionLog.push("commit");
+            return result;
+          } catch (error) {
+            transactionLog.push("rollback");
+            throw error;
+          }
+        },
+      },
+      onError: (error) => reportedErrors.push(error),
+    });
+
+    const outcome = await executor.execute({ operationName: "notes.save", input: {} });
+
+    expect(outcome.status).toBe(500);
+    expect(transactionLog).toEqual(["rollback"]);
+    expect(reportedErrors).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining("Output does not match its schema: count:"),
+      }),
+    ]);
+  });
+
   it("maps unexpected exceptions to internal (500) without leaking error details", async () => {
     const throwingOp = command({
       access: "public",

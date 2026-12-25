@@ -126,14 +126,14 @@ You must return the result of `ok()` or `fail`. A failed aggregate result can be
 2. Resolve the actor and check roles (`401` or `403`).
 3. Parse the input (`400`).
 4. Run the guard's `check`, if any (`401`, `403`, or `404`).
-5. Execute `run()`. For a command, this happens inside the transaction and a `UnitOfWork`.
-6. Validate the output or error payload.
+5. Execute `run()`.
+6. Validate the output or error payload. For a command, steps 5 and 6 happen inside the transaction and a `UnitOfWork`.
 7. For a successful command, dispatch events from saved aggregates to [policies](/docs/core/policies), and wait for them.
 
 Two consequences to know about:
 
-- **Returning a failure does not roll back.** Only a thrown error, including a save conflict, makes the transaction callback reject. If you save and then return `fail`, the save is committed and its events are not dispatched. Check for failures first and save last.
-- **Output is validated after the commit.** Output that doesn't match its schema responds `500`, but the command's changes stay. `onError` is not called for this case.
+- **Returning a failure does not roll back.** Only a thrown error, a save conflict, or an invalid result makes the transaction callback reject. If you save and then return `fail`, the save is committed and its events are not dispatched. Check for failures first and save last.
+- **Invalid results count as errors.** Output or an error payload that doesn't match its schema responds `500`, makes the transaction callback reject, and is passed to `onError`.
 
 ## Results over HTTP
 

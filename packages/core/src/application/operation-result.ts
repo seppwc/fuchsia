@@ -51,6 +51,12 @@ export function createOperationFailFn<Errors extends Record<string, Schema<unkno
   return fail as FailFn<Errors>;
 }
 
+function invalidResultError(summary: string, issues: readonly ValidationIssue[]): Error {
+  const details = issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`);
+  return new Error(`${summary}: ${details.join("; ")}`);
+}
+
+/** Throws when the result is not a valid `ok()` or declared `fail()`. */
 export function mapOperationOutcome(
   operation: Pick<OperationDefinition, "output" | "errors">,
   result: unknown,
@@ -58,7 +64,7 @@ export function mapOperationOutcome(
   if (isOk(result)) {
     const parsedOutput = operation.output.parse(result.value);
     if (!parsedOutput.ok) {
-      return { status: 500, body: { ok: false, error: "internal" } };
+      throw invalidResultError("Output does not match its schema", parsedOutput.issues);
     }
     return { status: 200, body: { ok: true, data: parsedOutput.value } };
   }
@@ -68,11 +74,14 @@ export function mapOperationOutcome(
       ? operation.errors[result.error]
       : undefined;
     if (!errorSchema) {
-      return { status: 500, body: { ok: false, error: "internal" } };
+      throw new Error(`Returned undeclared error "${result.error}".`);
     }
     const parsedErrorData = errorSchema.parse(result.data);
     if (!parsedErrorData.ok) {
-      return { status: 500, body: { ok: false, error: "internal" } };
+      throw invalidResultError(
+        `Payload for error "${result.error}" does not match its schema`,
+        parsedErrorData.issues,
+      );
     }
     return {
       status: 422,
@@ -80,5 +89,5 @@ export function mapOperationOutcome(
     };
   }
 
-  return { status: 500, body: { ok: false, error: "internal" } };
+  throw new Error("Expected a result from ok() or fail().");
 }
