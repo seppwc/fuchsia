@@ -142,7 +142,7 @@ import { Invoices } from "../ports/invoices.ts";
 
 const invoiceId = "inv_1" as Id<"invoice">;
 
-export default command({
+export const issueInvoice = command({
   access: "public",
   input: t.object({ invoiceId: t.id("invoice") }),
   output: t.object({ status: t.string() }),

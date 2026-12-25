@@ -13,7 +13,7 @@ import { Orders } from "../ports/orders.ts";
 
 const orderId = "ord_1" as Id<"order">;
 
-export default command({
+export const placeOrder = command({
   access: roles.any("customer"),
   input: t.object({ total: Money }),
   output: t.object({ orderId: t.id("order") }),
@@ -65,7 +65,7 @@ import { canViewOrder } from "../access/can-view-order.ts";
 
 const orderId = "ord_1" as Id<"order">;
 
-export default query({
+export const getOrder = query({
   access: canViewOrder,
   input: t.object({ orderId: t.id("order") }),
   output: t.object({ status: t.string(), totalCents: t.int() }),
@@ -170,8 +170,8 @@ import {
   inMemoryOrders,
 } from "../contexts/ordering/adapters/in-memory-orders.ts";
 import { randomOrderIds } from "../contexts/ordering/adapters/random-order-ids.ts";
-import getOrder from "../contexts/ordering/operations/get-order.op.ts";
-import placeOrder from "../contexts/ordering/operations/place-order.op.ts";
+import { getOrder } from "../contexts/ordering/operations/get-order.op.ts";
+import { placeOrder } from "../contexts/ordering/operations/place-order.op.ts";
 
 const executor = new OperationExecutor({
   operations: {

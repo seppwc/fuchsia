@@ -52,7 +52,7 @@ describe("fuchsia check page examples", () => {
     writeFileSync(
       join(pagesDir, "say-hello.page.ts"),
       `import { page, t } from "fuchsiajs";
-export default page({
+export const sayHello = page({
   access: "public",
   input: t.object({}),
   data: t.object({ title: t.string() }),

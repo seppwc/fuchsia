@@ -41,7 +41,14 @@ export interface ParsedContextLocation {
  * exposed; `support` files are only imported.
  */
 export type ContextFile =
-  | { readonly kind: "entry"; readonly entry: "operation" | "page" | "policy"; readonly name: string }
+  | {
+      readonly kind: "entry";
+      readonly entry: "operation" | "page" | "policy";
+      /** `<context>.<exportName>`. */
+      readonly name: string;
+      /** The one value the file must export: its file name in camelCase. */
+      readonly exportName: string;
+    }
   | { readonly kind: "support" }
   | { readonly kind: "misplaced"; readonly reason: string };
 
@@ -57,6 +64,15 @@ const POLICY_PATH_PATTERN =
 const CONTEXT_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const MODULE_FILE_PATTERN = /\.[cm]?[jt]sx?$/;
 const NON_SOURCE_MODULE_PATTERN = /\.(?:d|test|spec)\.[cm]?[jt]sx?$/;
+const IDENTIFIER_PATTERN = /^[a-z][A-Za-z0-9]*$/;
+const RESERVED_WORDS = new Set(
+  (
+    "await break case catch class const continue debugger default delete do else enum export " +
+    "extends false finally for function if implements import in instanceof interface let new " +
+    "null package private protected public return static super switch this throw true try " +
+    "typeof var void while with yield"
+  ).split(" "),
+);
 const SUPPORT_FILE: ContextFile = Object.freeze({ kind: "support" });
 
 const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[]>> = Object.freeze({
@@ -121,9 +137,14 @@ function classifyEntry(
   name: string | undefined,
   expectedPath: string,
 ): ContextFile {
-  return name === undefined
-    ? misplaced(`Only "${expectedPath}" files, with a kebab-case name, belong here.`)
-    : { kind: "entry", entry, name };
+  if (name === undefined) {
+    return misplaced(`Only "${expectedPath}" files, with a kebab-case name, belong here.`);
+  }
+  const exportName = name.slice(name.indexOf(".") + 1);
+  if (!IDENTIFIER_PATTERN.test(exportName) || RESERVED_WORDS.has(exportName)) {
+    return misplaced(`"${exportName}" cannot be an export name. Choose a more specific file name.`);
+  }
+  return { kind: "entry", entry, name, exportName };
 }
 
 export const ContextLayout = Object.freeze({

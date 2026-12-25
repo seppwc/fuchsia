@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { CONTEXT_FOLDERS } from "fuchsiajs";
+import { CONTEXT_FOLDERS, ContextLayout } from "fuchsiajs";
 import {
   AGENTS_GUIDE,
   renderScaffold,
@@ -31,7 +31,10 @@ function assertKebabCase(value: string, label: string): string {
 }
 
 /** Writes all files, or none if one of them exists. */
-function createFiles(projectRoot: string, files: readonly NewFile[]): ScaffoldResult {
+function createFiles(
+  projectRoot: string,
+  files: readonly NewFile[],
+): ScaffoldResult {
   for (const { path } of files) {
     if (existsSync(path)) {
       throw new Error(`File "${relative(projectRoot, path)}" already exists.`);
@@ -44,7 +47,10 @@ function createFiles(projectRoot: string, files: readonly NewFile[]): ScaffoldRe
   return { createdFiles: files.map(({ path }) => relative(projectRoot, path)) };
 }
 
-function scaffoldContext(projectRoot: string, rawContextName: string): ScaffoldResult {
+function scaffoldContext(
+  projectRoot: string,
+  rawContextName: string,
+): ScaffoldResult {
   const contextName = assertKebabCase(rawContextName, "context name");
   const contextDir = join(projectRoot, "src/contexts", contextName);
   for (const folder of CONTEXT_FOLDERS) {
@@ -69,9 +75,16 @@ function scaffoldInContext(
   const contextName = assertKebabCase(rawContextName, "context name");
   const name = assertKebabCase(rawName, `${kind} name`);
   const contextDir = join(projectRoot, "src/contexts", contextName);
+  const files = renderScaffold(kind, name);
+  for (const { path } of files) {
+    const file = ContextLayout.classify(`${contextName}/${path}`);
+    if (file.kind === "misplaced") {
+      throw new Error(`Cannot create "${path}". ${file.reason}`);
+    }
+  }
   return createFiles(
     projectRoot,
-    renderScaffold(kind, name).map(({ path, content }) => ({
+    files.map(({ path, content }) => ({
       path: join(contextDir, path),
       content,
     })),
@@ -83,7 +96,10 @@ function isScaffoldKind(value: string | undefined): value is ScaffoldKind {
 }
 
 /** Runs `fuchsia new <kind> <target>`. */
-export function runNewCommand(args: readonly string[], projectRoot: string): ScaffoldResult {
+export function runNewCommand(
+  args: readonly string[],
+  projectRoot: string,
+): ScaffoldResult {
   const [kind, target, ...rest] = args;
   if (kind === "agents") {
     return createFiles(projectRoot, [

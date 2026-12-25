@@ -10,7 +10,7 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ### Built-in rules (`DEFAULT_CHECK_RULES`)
 
-- `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, and definitions to be default-exported and written inline.
+- `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, and definitions to be written inline, with one named export that matches the file name.
 - `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `policies/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`.
 - `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`.
 - `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and write `port()`).

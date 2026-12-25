@@ -45,7 +45,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 The other rules read definitions from source, so a definition they cannot read is an error:
 
 - `src/contexts/` must exist, and every module in it must belong to a layer.
-- Operation, page, and policy files must be part of the TypeScript project and `export default` their definition directly.
+- Operation, page, and policy files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
 - `command()`, `query()`, `page()`, `policy()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, or `check` written inline.
 
 ### `no-domain-io`
@@ -71,7 +71,7 @@ Inside `run()` and a page's `load()`:
 ```ts
 import { command, t } from "fuchsiajs";
 
-export default command({
+export const rename = command({
   access: "public",
   input: t.object({ name: t.string() }),
   output: t.object({ name: t.string() }),

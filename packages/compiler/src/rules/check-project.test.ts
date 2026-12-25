@@ -102,7 +102,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/operations/place-order.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles("customer");
-        export default command({
+        export const placeOrder = command({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
           access: roles.any("customer"),
@@ -131,7 +131,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/operations/fifteen.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles("customer");
-        export default command({
+        export const fifteen = command({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
           access: roles.any("customer"),
@@ -241,7 +241,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/operations/test.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles("customer");
-        export default command({
+        export const test = command({
           input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
           output: t.object({ id: t.string() }),
           access: roles.any("customer"),
@@ -269,7 +269,7 @@ describe("checkProject", () => {
         function formatId(id: string): string {
           return id;
         }
-        export default command({
+        export const withHelper = command({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
           access: roles.any("customer"),
@@ -293,7 +293,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/operations/get-order.op.ts": `
         import { defineRoles, query, t } from "fuchsiajs";
         const roles = defineRoles("customer");
-        export default query({
+        export const getOrder = query({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
           access: roles.any("customer"),
@@ -305,9 +305,9 @@ describe("checkProject", () => {
       `,
       "src/contexts/ordering/operations/place-order.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
-        import getOrder from "./get-order.op";
+        import { getOrder } from "./get-order.op";
         const roles = defineRoles("customer");
-        export default command({
+        export const placeOrder = command({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
           access: roles.any("customer"),
@@ -335,7 +335,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/operations/check-role.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles("customer");
-        export default command({
+        export const checkRole = command({
           input: t.object({ id: t.string() }),
           output: t.object({ role: t.string() }),
           access: roles.any("customer"),
@@ -358,7 +358,7 @@ describe("checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/operations/missing-access.op.ts": `
         import { query, t } from "fuchsiajs";
-        export default query({
+        export const missingAccess = query({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
           examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
@@ -381,7 +381,7 @@ describe("checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/operations/missing-examples.op.ts": `
         import { query, t } from "fuchsiajs";
-        export default query({
+        export const missingExamples = query({
           access: "public",
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
@@ -403,7 +403,7 @@ describe("checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/operations/empty-examples.op.ts": `
         import { query, t } from "fuchsiajs";
-        export default query({
+        export const emptyExamples = query({
           access: "public",
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
@@ -428,7 +428,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/operations/place-order.op.ts": `
         import { command, t } from "fuchsiajs";
         import { Order } from "../domain/order";
-        export default command({
+        export const placeOrder = command({
           access: "public",
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
@@ -474,7 +474,7 @@ describe("checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/operations/test.op.ts": `
         import { command, t } from "fuchsiajs";
-        export default command({
+        export const test = command({
           access: "public",
           input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
           output: t.object({ id: t.string() }),
@@ -501,7 +501,7 @@ describe("checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/operations/read-role.op.ts": `
         import { query, t } from "fuchsiajs";
-        export default query({
+        export const readRole = query({
           access: "public",
           input: t.object({}),
           output: t.object({ role: t.string() }),
@@ -590,23 +590,33 @@ describe("checkProject", () => {
   it.each([
     {
       name: "a config held in a variable",
-      source: `const config = { run() {} };\nexport default query(config as never);`,
+      source: `const config = { run() {} };\nexport const getOrder = query(config as never);`,
       expectedMessage: "must receive an object literal",
     },
     {
       name: "a spread config",
-      source: `const base = {};\nexport default query({ ...base, access: "public", examples: [{}], run() {} } as never);`,
+      source: `const base = {};\nexport const getOrder = query({ ...base, access: "public", examples: [{}], run() {} } as never);`,
       expectedMessage: "must receive an object literal",
     },
     {
       name: "a handler held in a variable",
-      source: `const handlers = { run() {} };\nexport default query({ access: "public", examples: [{}], run: handlers.run } as never);`,
+      source: `const handlers = { run() {} };\nexport const getOrder = query({ access: "public", examples: [{}], run: handlers.run } as never);`,
       expectedMessage: "must define run() inline",
     },
     {
-      name: "a named export",
-      source: `export const getOrder = query({ access: "public", examples: [{}], run() {} } as never);`,
-      expectedMessage: "must default-export command({ ... }) or query({ ... })",
+      name: "a default export",
+      source: `export default query({ access: "public", examples: [{}], run() {} } as never);`,
+      expectedMessage: 'must export only "getOrder", defined with command({ ... }) or query({ ... })',
+    },
+    {
+      name: "a name that differs from the file",
+      source: `export const findOrder = query({ access: "public", examples: [{}], run() {} } as never);`,
+      expectedMessage: 'must export only "getOrder"',
+    },
+    {
+      name: "a second exported value",
+      source: `export const getOrder = query({ access: "public", examples: [{}], run() {} } as never);\nexport const extra = 1;`,
+      expectedMessage: 'must export only "getOrder"',
     },
   ])("rejects $name, which the other rules cannot read", ({ source, expectedMessage }) => {
     const projectDir = createTempProject(tempDirs, {

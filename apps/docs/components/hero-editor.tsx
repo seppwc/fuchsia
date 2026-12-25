@@ -133,7 +133,7 @@ import { Venues } from "../ports/venues.ts";
 
 const venueId = "ven_1" as Id<"venue">;
 
-export default command({
+export const reserveSeat = command({
   access: canReserve,
   input: t.object({ venueId: t.id("venue"), seat: t.string() }),
   output: t.object({ remaining: t.int() }),
@@ -177,7 +177,7 @@ export default command({
 import { roles } from "../access/can-reserve.ts";
 import { VenueLookup } from "../ports/venues.ts";
 
-export default query({
+export const getVenue = query({
   access: roles.any("guest", "member"),
   input: t.object({ venueId: t.id("venue") }),
   output: t.object({ seatsLeft: t.int() }),
@@ -246,7 +246,7 @@ export const Mailer = port<{
 import { SeatReserved } from "../../ticketing/events.ts";
 import { Mailer } from "../ports/mailer.ts";
 
-export default policy({
+export const sendPass = policy({
   on: SeatReserved,
   uses: { mailer: Mailer },
   async run({ event, uses }) {

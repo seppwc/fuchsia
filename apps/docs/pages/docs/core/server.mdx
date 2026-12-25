@@ -194,4 +194,4 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 | `pages` | Record of page name to page |
 | `policies` | Array of policies |
 
-Relative paths resolve from the working directory. It rejects if the directory is missing a file does not fit the layout, or an entry file has no valid default export. Pass the result to `serve({ contexts })`, or to [`runExamples()`](/docs/testing/examples).
+Relative paths resolve from the working directory. It rejects if the directory is missing, a file does not fit the layout, or an entry file does not export its definition under the expected name. Pass the result to `serve({ contexts })`, or to [`runExamples()`](/docs/testing/examples).

@@ -19,20 +19,24 @@ async function isExisting(path: string, kind: "file" | "directory"): Promise<boo
   return kind === "file" ? stats?.isFile() === true : stats?.isDirectory() === true;
 }
 
-async function importDefault<T>(
+async function importDefinition<T>(
   filePath: string,
+  exportName: string,
   isExpected: (value: unknown) => value is T,
   expected: string,
 ): Promise<T> {
-  const imported = (await import(pathToFileURL(filePath).href)) as { default?: unknown };
-  if (!isExpected(imported.default)) {
-    throw new Error(`"${filePath}" must default-export a ${expected} definition.`);
+  const exports = (await import(pathToFileURL(filePath).href)) as Record<string, unknown>;
+  const definition = exports[exportName];
+  if (!isExpected(definition) || Object.keys(exports).length > 1) {
+    throw new Error(
+      `"${filePath}" must export only "${exportName}", defined with ${expected}.`,
+    );
   }
-  return imported.default;
+  return definition;
 }
 
-async function importPage(filePath: string): Promise<PageDefinition> {
-  const page = await importDefault(filePath, isPage, "page()");
+async function importPage(filePath: string, exportName: string): Promise<PageDefinition> {
+  const page = await importDefinition(filePath, exportName, isPage, "page()");
   if (page.template === undefined) {
     return page;
   }
@@ -72,13 +76,18 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
 
     switch (file.entry) {
       case "operation":
-        operations[file.name] = await importDefault(filePath, isOperation, "command() or query()");
+        operations[file.name] = await importDefinition(
+          filePath,
+          file.exportName,
+          isOperation,
+          "command() or query()",
+        );
         break;
       case "page":
-        pages[file.name] = await importPage(filePath);
+        pages[file.name] = await importPage(filePath, file.exportName);
         break;
       case "policy":
-        policies.push(await importDefault(filePath, isPolicy, "policy()"));
+        policies.push(await importDefinition(filePath, file.exportName, isPolicy, "policy()"));
         break;
     }
   }
