@@ -1,0 +1,10 @@
+{
+  "index": "Overview",
+  "support-desk": "Build a Support Desk (SQLite)",
+  "postgres": "PostgreSQL",
+  "mongodb": "MongoDB",
+  "redis": "Redis Cache",
+  "outbox": "Reliable Events (Outbox)",
+  "aws-sns-sqs": "AWS SNS & SQS",
+  "gcp-pubsub": "GCP Pub/Sub"
+}
