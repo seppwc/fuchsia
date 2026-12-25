@@ -14,9 +14,11 @@ export {
 export {
   checkProject,
   contextBoundaryRule,
+  contextLayoutRule,
   DEFAULT_CHECK_RULES,
-  domainAndPortsRule,
+  domainPurityRule,
   operationRulesRule,
+  portUsageRule,
   templateAndPublicRule,
   thinRunRule,
   type CheckProjectOptions,

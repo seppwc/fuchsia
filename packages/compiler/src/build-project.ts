@@ -41,22 +41,22 @@ function isWithin(parentDir: string, candidate: string): boolean {
 }
 
 function findSourceDir(projectRoot: string): string {
-  for (const candidate of [join(projectRoot, "src"), projectRoot]) {
-    if (existsSync(join(candidate, ENTRY_SOURCE))) {
-      return candidate;
-    }
+  const sourceDir = join(projectRoot, "src");
+  if (!existsSync(join(sourceDir, ENTRY_SOURCE))) {
+    throw new Error(`Could not find src/${ENTRY_SOURCE} in "${projectRoot}".`);
   }
-  throw new Error(`Could not find src/${ENTRY_SOURCE} or ${ENTRY_SOURCE} in "${projectRoot}".`);
+  return sourceDir;
 }
 
 function assertSafeOutDir(
   outDir: string,
-  projectRoot: string,
   sourceDir: string,
   publicDir: string,
 ): void {
-  const overlapsSource = sourceDir !== projectRoot && isWithin(sourceDir, outDir);
-  if (isWithin(outDir, sourceDir) || overlapsSource || isWithin(publicDir, outDir) || isWithin(outDir, publicDir)) {
+  const overlapsSource = [sourceDir, publicDir].some(
+    (inputDir) => isWithin(outDir, inputDir) || isWithin(inputDir, outDir),
+  );
+  if (overlapsSource) {
     throw new Error(`Output directory "${outDir}" must not overlap the project's source files.`);
   }
   if (!existsSync(outDir)) {
@@ -72,13 +72,13 @@ function assertSafeOutDir(
   }
 }
 
-function listFiles(dir: string, skippedDirs: ReadonlySet<string>): string[] {
+function listFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = join(dir, entry.name);
     if (entry.isDirectory()) {
-      return IGNORED_DIRS.has(entry.name) || skippedDirs.has(fullPath)
+      return IGNORED_DIRS.has(entry.name)
         ? []
-        : listFiles(fullPath, skippedDirs);
+        : listFiles(fullPath);
     }
     return entry.isFile() ? [fullPath] : [];
   });
@@ -108,8 +108,7 @@ function copyTo(source: string, target: string): string {
 }
 
 /**
- * Compiles the directory containing `app.ts` to JavaScript and copies its other
- * files, such as page templates, to the same relative paths. `public/` is copied
+ * Compiles `src/` to JavaScript and copies its other files, such as page templates, to the same relative paths. `public/` is copied
  * to `<outDir>/public`. Types are not checked; use `checkProject()` for that.
  */
 export function buildProject(options: BuildProjectOptions): BuildProjectResult {
@@ -117,7 +116,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
   const outDir = resolve(projectRoot, options.outDir ?? DEFAULT_OUT_DIR);
   const publicDir = join(projectRoot, "public");
   const sourceDir = findSourceDir(projectRoot);
-  assertSafeOutDir(outDir, projectRoot, sourceDir, publicDir);
+  assertSafeOutDir(outDir, sourceDir, publicDir);
 
   const compilerOptions: ts.CompilerOptions = {
     ...loadCompilerConfig(projectRoot).options,
@@ -129,7 +128,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
     inlineSourceMap: false,
   };
 
-  const sourceFiles = listFiles(sourceDir, new Set([outDir, publicDir])).filter(
+  const sourceFiles = listFiles(sourceDir).filter(
     (file) => !DECLARATION_FILE.test(file) && !TEST_FILE.test(basename(file)),
   );
   const compiledModules = sourceFiles
@@ -152,7 +151,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
     const target = copyTo(file, join(outDir, relative(sourceDir, file)));
     (file.endsWith(".html") ? copiedTemplates : emittedFiles).push(target);
   }
-  const publicFiles = existsSync(publicDir) ? listFiles(publicDir, new Set()) : [];
+  const publicFiles = existsSync(publicDir) ? listFiles(publicDir) : [];
   const copiedAssets = publicFiles.map((file) =>
     copyTo(file, join(outDir, "public", relative(publicDir, file))),
   );

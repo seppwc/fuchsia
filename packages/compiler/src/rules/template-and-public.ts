@@ -10,13 +10,11 @@ import ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {
   createDiagnostic,
-  findCallConfigObjects,
-  getFunctionProperty,
+  findDefinitions,
   getPropertyByName,
   getPropertyType,
   unwrapExpression,
 } from "./ast-helpers";
-import { checkRunBody } from "./thin-run";
 
 const RULE_NAME = "template-and-public";
 
@@ -450,12 +448,7 @@ export const templateAndPublicRule: CheckRule = (ctx) => {
   const diagnostics: Diagnostic[] = [];
 
   for (const sourceFile of ctx.sourceFiles) {
-    for (const { config } of findCallConfigObjects(sourceFile, new Set(["page"]))) {
-      const loadNode = getFunctionProperty(config, "load");
-      if (loadNode) {
-        checkRunBody(sourceFile, loadNode, diagnostics);
-      }
-
+    for (const { config } of findDefinitions(sourceFile, ["page"])) {
       const template = readPageTemplate(config, sourceFile, diagnostics);
       if (!template) {
         continue;
