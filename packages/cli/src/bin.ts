@@ -4,7 +4,7 @@ import { relative } from "node:path";
 import { runBuildCommand } from "./commands/build";
 import { runCheckCommand } from "./commands/check";
 import { runDevCommand } from "./commands/dev";
-import { runNewCommand } from "./commands/new";
+import { runNewCommand, SCAFFOLD_KINDS } from "./commands/new";
 import { CLI_VERSION } from "./index";
 
 function printHelp(): void {
@@ -14,8 +14,8 @@ function printHelp(): void {
       "",
       "Usage:",
       "  fuchsia new context <name>",
-      "  fuchsia new command <context>/<name>",
-      "  fuchsia new query <context>/<name>",
+      `  fuchsia new <${SCAFFOLD_KINDS.join("|")}> <context>/<name>`,
+      "  fuchsia new agents",
       "  fuchsia dev [--port <port>]",
       "  fuchsia check",
       "  fuchsia build [--out <dir>]",
@@ -102,6 +102,16 @@ async function main(argv: readonly string[]): Promise<void> {
     for (const failure of result.examples.failures) {
       process.stderr.write(
         `${failure.operationName} (${failure.exampleName}): ${failure.message}\n`,
+      );
+    }
+    for (const { operationName, error } of result.examples.uncoveredErrors) {
+      process.stderr.write(
+        `warning: no example on "${operationName}" expects its declared error "${error}"\n`,
+      );
+    }
+    for (const pageName of result.skippedPages) {
+      process.stderr.write(
+        `warning: skipped the examples of "${pageName}"; run view pages with runExamples() and your renderer\n`,
       );
     }
     if (!result.ok) {

@@ -1,4 +1,3 @@
-import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkProject, type Diagnostic } from "@fuchsiajs/compiler";
 import { loadContexts, runExamples, type RunExamplesResult } from "fuchsiajs";
@@ -7,14 +6,17 @@ export interface CheckCommandResult {
   readonly ok: boolean;
   readonly diagnostics: readonly Diagnostic[];
   readonly examples: RunExamplesResult;
+  /** View pages. Their renderer is only known to the app's `serve()` call. */
+  readonly skippedPages: readonly string[];
 }
 
-const EMPTY_EXAMPLES_RESULT: RunExamplesResult = {
+const NO_EXAMPLES: RunExamplesResult = {
   ok: true,
   total: 0,
   passed: 0,
   failed: 0,
   failures: [],
+  uncoveredErrors: [],
 };
 
 function combineResults(first: RunExamplesResult, second: RunExamplesResult): RunExamplesResult {
@@ -24,53 +26,30 @@ function combineResults(first: RunExamplesResult, second: RunExamplesResult): Ru
     passed: first.passed + second.passed,
     failed: first.failed + second.failed,
     failures: [...first.failures, ...second.failures],
+    uncoveredErrors: [...first.uncoveredErrors, ...second.uncoveredErrors],
   };
-}
-
-function findContextsDir(projectRoot: string): string | null {
-  const candidates = [join(projectRoot, "src/contexts"), join(projectRoot, "contexts")];
-  for (const candidate of candidates) {
-    if (existsSync(candidate) && statSync(candidate).isDirectory()) {
-      return candidate;
-    }
-  }
-  return null;
 }
 
 export async function runCheckCommand(projectRoot: string): Promise<CheckCommandResult> {
   const root = resolve(projectRoot);
   const diagnostics = checkProject(root);
-
   if (diagnostics.length > 0) {
-    return {
-      ok: false,
-      diagnostics,
-      examples: EMPTY_EXAMPLES_RESULT,
-    };
+    return { ok: false, diagnostics, examples: NO_EXAMPLES, skippedPages: [] };
   }
 
-  const contextsDir = findContextsDir(root);
-  if (!contextsDir) {
-    return {
-      ok: true,
-      diagnostics,
-      examples: EMPTY_EXAMPLES_RESULT,
-    };
-  }
-
-  const loaded = await loadContexts(contextsDir);
-  // View pages are left out because their renderer is only known to the app's serve() call.
-  const templatePages = new Map(
-    [...loaded.pages].filter(([, page]) => page.template !== undefined),
-  );
+  const { operations, pages } = await loadContexts(join(root, "src/contexts"));
+  const pageEntries = Object.entries(pages);
+  const templatePages = pageEntries.filter(([, page]) => page.template !== undefined);
+  const viewPages = pageEntries.filter(([, page]) => page.template === undefined);
   const examples = combineResults(
-    await runExamples(loaded.operations),
-    await runExamples(templatePages),
+    await runExamples(operations),
+    await runExamples(Object.fromEntries(templatePages)),
   );
 
   return {
     ok: examples.ok,
     diagnostics,
     examples,
+    skippedPages: viewPages.map(([pageName]) => pageName),
   };
 }

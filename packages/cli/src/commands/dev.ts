@@ -15,23 +15,16 @@ export interface DevHandle {
   stop(): Promise<void>;
 }
 
+const DEFAULT_ENTRY = "src/app.ts";
 const DEFAULT_DEBOUNCE_MS = 100;
 const KILL_TIMEOUT_MS = 2_000;
 
 function resolveEntryPath(projectRoot: string, explicitEntry?: string): string {
-  const candidates = explicitEntry
-    ? [resolve(projectRoot, explicitEntry)]
-    : [join(projectRoot, "src/app.ts"), join(projectRoot, "app.ts")];
-
-  for (const candidate of candidates) {
-    if (existsSync(candidate) && statSync(candidate).isFile()) {
-      return candidate;
-    }
+  const entryPath = resolve(projectRoot, explicitEntry ?? DEFAULT_ENTRY);
+  if (!existsSync(entryPath) || !statSync(entryPath).isFile()) {
+    throw new Error(`Could not find app entry "${entryPath}".`);
   }
-
-  throw new Error(
-    `Could not find app entry (${candidates.join(", ")}) in "${projectRoot}".`,
-  );
+  return entryPath;
 }
 
 function stopChildProcess(child: ChildProcess | null): Promise<void> {

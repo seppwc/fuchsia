@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CONTEXT_FOLDERS } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
-import { CLI_VERSION } from "./index";
+import { CLI_VERSION, runCheckCommand, runNewCommand } from "./index";
 
 const CLI_PACKAGE_ROOT = resolve(__dirname, "..");
 const CORE_PACKAGE_ROOT = resolve(CLI_PACKAGE_ROOT, "../core");
@@ -60,50 +60,77 @@ describe("@fuchsiajs/cli", () => {
     }
   });
 
-  it("scaffolds a command operation file with fuchsia new command", () => {
+  it.each([
+    ["aggregate", ["domain/order.ts", "ports/order-repository.ts"]],
+    ["port", ["ports/order.ts"]],
+    ["guard", ["access/order.ts"]],
+    ["command", ["operations/order.op.ts"]],
+    ["query", ["operations/order.op.ts"]],
+    ["page", ["pages/order.page.ts", "pages/order.html"]],
+    ["policy", ["policies/order.policy.ts"]],
+  ])("scaffolds a %s in its layer", (kind, paths) => {
     const projectDir = createTempDir(tempDirs);
 
-    execFileSync(process.execPath, [BIN_PATH, "new", "command", "ordering/place-order"], {
-      cwd: projectDir,
-      encoding: "utf8",
-    });
+    const { createdFiles } = runNewCommand([kind, "ordering/order"], projectDir);
 
-    const commandSource = readFileSync(
-      join(projectDir, "src/contexts/ordering/operations/place-order.op.ts"),
-      "utf8",
-    );
-    expect(commandSource).toContain("command({");
+    expect(createdFiles).toEqual(paths.map((path) => join("src/contexts/ordering", path)));
   });
 
-  it("scaffolds a query operation file with fuchsia new query", () => {
+  it("does not overwrite an existing file", () => {
+    const projectDir = createTempDir(tempDirs);
+    runNewCommand(["port", "ordering/orders"], projectDir);
+
+    expect(() => runNewCommand(["port", "ordering/orders"], projectDir)).toThrow(
+      "already exists",
+    );
+  });
+
+  it.each([
+    [["command", "ordering", "place-order"], /Usage: fuchsia new command <context>\/<name>/],
+    [["command", "ordering"], /Invalid command name/],
+    [["command", "ordering/PlaceOrder"], /Invalid command name/],
+    [["service", "ordering/pricing"], /Expected one of: context, aggregate/],
+  ])("rejects fuchsia new %j", (args, message) => {
+    expect(() => runNewCommand(args, createTempDir(tempDirs))).toThrow(message);
+  });
+
+  it("writes a guide for coding agents that names every folder", () => {
     const projectDir = createTempDir(tempDirs);
 
-    execFileSync(process.execPath, [BIN_PATH, "new", "query", "ordering/get-order"], {
-      cwd: projectDir,
-      encoding: "utf8",
-    });
+    runNewCommand(["agents"], projectDir);
 
-    const querySource = readFileSync(
-      join(projectDir, "src/contexts/ordering/operations/get-order.op.ts"),
-      "utf8",
-    );
-    expect(querySource).toContain("query({");
+    const guide = readFileSync(join(projectDir, "AGENTS.md"), "utf8");
+    expect(CONTEXT_FOLDERS.filter((folder) => !guide.includes(`\`${folder}/`))).toEqual([]);
   });
 
-  it("runs compiler checkProject and core runExamples in check command", () => {
+  it("fails check on a scaffolded command and page until access is chosen", async () => {
     const projectDir = createProjectWithCoreLink(tempDirs);
-    execFileSync(process.execPath, [BIN_PATH, "new", "command", "ordering/place-order"], {
-      cwd: projectDir,
-      encoding: "utf8",
-    });
+    const createdFiles = [
+      ...runNewCommand(["command", "ordering/place-order"], projectDir).createdFiles,
+      ...runNewCommand(["page", "ordering/order-list"], projectDir).createdFiles,
+    ];
+    runNewCommand(["aggregate", "ordering/order"], projectDir);
+    runNewCommand(["port", "ordering/order-lookup"], projectDir);
 
-    const result = spawnSync(process.execPath, [BIN_PATH, "check"], {
-      cwd: projectDir,
-      encoding: "utf8",
-    });
+    const undecided = await runCheckCommand(projectDir);
+    for (const file of createdFiles.filter((path) => path.endsWith(".ts"))) {
+      const source = readFileSync(join(projectDir, file), "utf8");
+      writeFileSync(
+        join(projectDir, file),
+        source.replace(/\/\/ Required: add access.*/, 'access: "public",'),
+      );
+    }
+    const decided = await runCheckCommand(projectDir);
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("1/1 examples passed");
+    const ruleMessages = undecided.diagnostics
+      .filter(({ rule }) => rule === "operation-rules")
+      .map(({ message }) => message);
+    expect(ruleMessages).toEqual([
+      "command() is missing the required 'access' property.",
+      "page() is missing the required 'access' property.",
+    ]);
+    expect(decided.diagnostics).toEqual([]);
+    expect(decided.examples).toMatchObject({ ok: true, passed: 2 });
   });
 
   it("exits non-zero in check command when checkProject reports diagnostics", () => {
@@ -176,6 +203,22 @@ describe("@fuchsiajs/cli", () => {
     const dir = createTempDir(dirs);
     mkdirSync(join(dir, "node_modules"), { recursive: true });
     symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/fuchsiajs"), "dir");
+    writeFileSync(
+      join(dir, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          target: "ES2022",
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          strict: true,
+          noEmit: true,
+          skipLibCheck: true,
+          allowImportingTsExtensions: true,
+        },
+        include: ["src"],
+      }),
+      "utf8",
+    );
     return dir;
   }
 });

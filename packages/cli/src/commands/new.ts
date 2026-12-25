@@ -1,13 +1,24 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { CONTEXT_FOLDERS } from "fuchsiajs";
+import {
+  AGENTS_GUIDE,
+  renderScaffold,
+  SCAFFOLD_KINDS,
+  type ScaffoldKind,
+} from "./scaffold-templates";
+
+export { SCAFFOLD_KINDS, type ScaffoldKind } from "./scaffold-templates";
 
 const KEBAB_CASE_PATTERN = /^[a-z][a-z0-9-]*$/;
 
-export type ScaffoldOperationKind = "command" | "query";
-
 export interface ScaffoldResult {
   readonly createdFiles: readonly string[];
+}
+
+interface NewFile {
+  readonly path: string;
+  readonly content: string;
 }
 
 function assertKebabCase(value: string, label: string): string {
@@ -19,122 +30,77 @@ function assertKebabCase(value: string, label: string): string {
   return value;
 }
 
-function writeIfMissing(filePath: string, content: string, created: string[], root: string): void {
-  if (existsSync(filePath)) {
-    return;
+/** Writes all files, or none if one of them exists. */
+function createFiles(projectRoot: string, files: readonly NewFile[]): ScaffoldResult {
+  for (const { path } of files) {
+    if (existsSync(path)) {
+      throw new Error(`File "${relative(projectRoot, path)}" already exists.`);
+    }
   }
-  writeFileSync(filePath, content, "utf8");
-  created.push(relative(root, filePath));
+  for (const { path, content } of files) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content, "utf8");
+  }
+  return { createdFiles: files.map(({ path }) => relative(projectRoot, path)) };
 }
 
-function renderOperationTemplate(kind: ScaffoldOperationKind): string {
-  return [
-    `import { ${kind}, t } from "fuchsiajs";`,
-    "",
-    `export default ${kind}({`,
-    `  access: "public",`,
-    `  input: t.object({}),`,
-    `  output: t.object({ ok: t.boolean() }),`,
-    `  errors: {},`,
-    `  uses: {},`,
-    `  async run({ ok }) {`,
-    `    return ok({ ok: true });`,
-    `  },`,
-    `  examples: [`,
-    `    {`,
-    `      name: "default",`,
-    `      input: {},`,
-    `      expect: { output: { ok: true } },`,
-    `    },`,
-    `  ],`,
-    `});`,
-    "",
-  ].join("\n");
-}
-
-function parseOperationTarget(args: readonly string[]): {
-  readonly contextName: string;
-  readonly operationName: string;
-} {
-  const [first, second] = args;
-  if (!first) {
-    throw new Error("Missing operation target. Expected <context>/<name> or <context> <name>.");
-  }
-
-  if (second) {
-    return {
-      contextName: assertKebabCase(first, "context name"),
-      operationName: assertKebabCase(second, "operation name"),
-    };
-  }
-
-  const slashIndex = first.indexOf("/");
-  if (slashIndex <= 0 || slashIndex === first.length - 1) {
-    throw new Error(
-      `Invalid operation target "${first}". Expected <context>/<name> or <context> <name>.`,
-    );
-  }
-
-  const contextName = first.slice(0, slashIndex);
-  const operationName = first.slice(slashIndex + 1);
-  return {
-    contextName: assertKebabCase(contextName, "context name"),
-    operationName: assertKebabCase(operationName, "operation name"),
-  };
-}
-
-export function scaffoldContext(projectRoot: string, rawContextName: string): ScaffoldResult {
+function scaffoldContext(projectRoot: string, rawContextName: string): ScaffoldResult {
   const contextName = assertKebabCase(rawContextName, "context name");
   const contextDir = join(projectRoot, "src/contexts", contextName);
-  const createdFiles: string[] = [];
-
   for (const folder of CONTEXT_FOLDERS) {
     mkdirSync(join(contextDir, folder), { recursive: true });
   }
 
-  writeIfMissing(join(contextDir, "events.ts"), "export {};\n", createdFiles, projectRoot);
-
-  return { createdFiles };
+  const eventsPath = join(contextDir, "events.ts");
+  return existsSync(eventsPath)
+    ? { createdFiles: [] }
+    : createFiles(projectRoot, [{ path: eventsPath, content: "export {};\n" }]);
 }
 
-export function scaffoldOperation(
+function scaffoldInContext(
   projectRoot: string,
-  kind: ScaffoldOperationKind,
-  rawContextName: string,
-  rawOperationName: string,
+  kind: ScaffoldKind,
+  target: string,
 ): ScaffoldResult {
-  const contextName = assertKebabCase(rawContextName, "context name");
-  const operationName = assertKebabCase(rawOperationName, "operation name");
-  const operationsDir = join(projectRoot, "src/contexts", contextName, "operations");
-  const filePath = join(operationsDir, `${operationName}.op.ts`);
-
-  if (existsSync(filePath)) {
-    throw new Error(`Operation file "${relative(projectRoot, filePath)}" already exists.`);
+  const [rawContextName = "", rawName = "", ...rest] = target.split("/");
+  if (rest.length > 0) {
+    throw new Error(`Invalid target "${target}". Expected <context>/<name>.`);
   }
-
-  mkdirSync(operationsDir, { recursive: true });
-  writeFileSync(filePath, renderOperationTemplate(kind), "utf8");
-
-  return { createdFiles: [relative(projectRoot, filePath)] };
+  const contextName = assertKebabCase(rawContextName, "context name");
+  const name = assertKebabCase(rawName, `${kind} name`);
+  const contextDir = join(projectRoot, "src/contexts", contextName);
+  return createFiles(
+    projectRoot,
+    renderScaffold(kind, name).map(({ path, content }) => ({
+      path: join(contextDir, path),
+      content,
+    })),
+  );
 }
 
+function isScaffoldKind(value: string | undefined): value is ScaffoldKind {
+  return SCAFFOLD_KINDS.some((kind) => kind === value);
+}
+
+/** Runs `fuchsia new <kind> <target>`. */
 export function runNewCommand(args: readonly string[], projectRoot: string): ScaffoldResult {
-  const [subcommand, ...rest] = args;
-
-  if (subcommand === "context") {
-    const [contextName] = rest;
-    if (!contextName) {
-      throw new Error("Missing context name. Usage: fuchsia new context <name>");
-    }
-    return scaffoldContext(projectRoot, contextName);
+  const [kind, target, ...rest] = args;
+  if (kind === "agents") {
+    return createFiles(projectRoot, [
+      { path: join(projectRoot, "AGENTS.md"), content: AGENTS_GUIDE },
+    ]);
   }
 
-  if (subcommand === "command" || subcommand === "query") {
-    const { contextName, operationName } = parseOperationTarget(rest);
-    return scaffoldOperation(projectRoot, subcommand, contextName, operationName);
+  const expectedTarget = kind === "context" ? "<name>" : "<context>/<name>";
+  if (kind !== "context" && !isScaffoldKind(kind)) {
+    throw new Error(
+      `Unknown "new" target "${kind ?? ""}". Expected one of: context, ${SCAFFOLD_KINDS.join(", ")}, agents.`,
+    );
   }
-
-  throw new Error(
-    `Unknown "new" target "${subcommand ?? ""}". Expected "context", "command", or "query".`,
-  );
+  if (!target || rest.length > 0) {
+    throw new Error(`Usage: fuchsia new ${kind} ${expectedTarget}`);
+  }
+  return kind === "context"
+    ? scaffoldContext(projectRoot, target)
+    : scaffoldInContext(projectRoot, kind, target);
 }

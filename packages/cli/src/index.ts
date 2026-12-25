@@ -13,8 +13,7 @@ export {
 } from "./commands/dev";
 export {
   runNewCommand,
-  scaffoldContext,
-  scaffoldOperation,
-  type ScaffoldOperationKind,
+  SCAFFOLD_KINDS,
+  type ScaffoldKind,
   type ScaffoldResult,
 } from "./commands/new";
