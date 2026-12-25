@@ -7,8 +7,8 @@ The `fuchsia` command scaffolds, runs, checks, and builds a project. Run it from
 | Command | Purpose |
 | --- | --- |
 | `fuchsia new context <name>` | Create a context |
-| `fuchsia new command <context>/<name>` | Create a command |
-| `fuchsia new query <context>/<name>` | Create a query |
+| `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `port`, `guard`, `command`, `query`, `page`, or `policy` |
+| `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
@@ -21,19 +21,19 @@ A failed command exits with status `1`.
 ```bash
 fuchsia new context order-desk
 fuchsia new command order-desk/place-order
-fuchsia new query order-desk/get-order
+fuchsia new aggregate order-desk/order
+fuchsia new agents
 ```
 
 - Names must be kebab-case: lowercase letters, digits, and hyphens, starting with a letter.
 - `new context` creates the [standard folders](/docs/core/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
-- `new command` and `new query` write a working operation to `src/contexts/<context>/operations/<name>.op.ts`, and refuse to overwrite one.
-- `fuchsia new command order-desk place-order`, with a space, also works.
+- Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
 
-Generated operations use `access: "public"`. Change it before you ship.
+Generated commands, queries, pages, and guards have no `access`, and generated policies have no `on`. `fuchsia check` fails until you add them, so nothing becomes public by default.
 
 ## `fuchsia dev`
 
-Runs `src/app.ts`, or `app.ts` if that doesn't exist, using Node's built-in TypeScript support.
+Runs `src/app.ts` using Node's built-in TypeScript support.
 
 - `--port` (or `-p`) sets the `PORT` environment variable. Your entry file has to read it.
 - Changes to `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.html`, and `.css` files under `src/` restart the process, so in-memory state is lost.
@@ -42,7 +42,7 @@ Runs `src/app.ts`, or `app.ts` if that doesn't exist, using Node's built-in Type
 ## `fuchsia check`
 
 1. Runs every [compiler rule](/docs/compiler#rules), including type checking.
-2. If there are no diagnostics, loads `src/contexts/` (or `contexts/`) and runs the [examples](/docs/testing/examples) of every operation and template page.
+2. If there are no diagnostics, loads `src/contexts/` and runs the [examples](/docs/testing/examples) of every operation and template page.
 
 ```text
 Check passed: 8/8 examples passed
@@ -55,13 +55,13 @@ Problems are printed with a suggested fix:
   fix: Pass the current timestamp as a parameter from the operation or a clock port.
 ```
 
-Loading contexts executes your operation, page, and policy modules, so avoid side effects at the top level. Examples of `view` pages are not run; see [Running examples](/docs/testing/examples#running-examples).
+Loading contexts executes your operation, page, and policy modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
 
 ## `fuchsia build`
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/app.js`.
 
-- TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten. If the entry is `app.ts` in the project root, the whole project is compiled.
+- TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten.
 - Other files under `src/`, including page templates, are copied to the same relative path. Templates outside `src/` are not copied.
 - `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/core/server#static-files) at whichever copy you deploy.
 - `*.test.*`, `*.spec.*`, and `.d.ts` files are left out.
@@ -76,8 +76,6 @@ Each command is also exported:
 | Function | Returns |
 | --- | --- |
 | `runNewCommand(args, projectRoot)` | `{ createdFiles }` |
-| `scaffoldContext(projectRoot, name)` | `{ createdFiles }` |
-| `scaffoldOperation(projectRoot, kind, context, name)` | `{ createdFiles }` |
 | `runDevCommand(projectRoot, options?)` | A promise of `{ entryPath, stop() }`. Options: `entry`, `port`, `debounceMs`, `env` |
-| `runCheckCommand(projectRoot)` | A promise of `{ ok, diagnostics, examples }` |
+| `runCheckCommand(projectRoot)` | A promise of `{ ok, diagnostics, examples, skippedPages }` |
 | `runBuildCommand(projectRoot, { outDir? })` | The [`buildProject()`](/docs/compiler#buildproject) result |

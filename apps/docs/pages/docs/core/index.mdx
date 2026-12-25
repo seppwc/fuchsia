@@ -28,7 +28,7 @@ Expected business failures are returned as values. These classes signal invalid 
 | --- | --- | --- |
 | `ValueValidationError` | `Value.create()` receives invalid input | `valueName`, `issues` |
 | `EventValidationError` | `Event.create()` receives an invalid payload | `eventName`, `issues` |
-| `AggregateValidationError` | State, an invariant, an error payload, or a version is invalid | `aggregateName`, `issues` |
+| `AggregateValidationError` | State, an invariant, or a version is invalid | `aggregateName`, `issues` |
 | `RepositoryConflictError` | A bound `save()` reports a conflict | `repositoryName` |
 | `TemplateError` | A template is malformed or unsafe | None |
 

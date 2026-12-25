@@ -12,6 +12,7 @@ export default page({
   access: canViewOrder,
   input: t.object({ orderId: t.id("order") }),
   data: t.object({ orderId: t.id("order"), status: t.string() }),
+  errors: {},
   uses: {},
   load: ({ subject: order, ok }) =>
     ok({ orderId: order.id, status: order.status }),
@@ -50,7 +51,7 @@ The template lives in its own file:
 </html>
 ```
 
-This page is served at `/ordering/order-detail?orderId=ord_1`. The camelCase form, `/ordering/orderDetail`, also works.
+This page is served at `/ordering/order-detail?orderId=ord_1`. 
 
 ## Configuration
 
@@ -62,7 +63,7 @@ This page is served at `/ordering/order-detail?orderId=ord_1`. The camelCase for
 | `uses` | Yes | `readPort()`s only |
 | `load` | Yes | Receives the same context as `run()` in an operation |
 | `template` or `view` | Exactly one | Path to a [template file](#template-files), or a function for a [custom renderer](#custom-renderers) |
-| `errors` | No | Map of error name to payload schema |
+| `errors` | Yes | Map of error name to payload schema; use `{}` for none |
 | `examples` | Yes | At least one; `expect` is `{ contains }`, `{ data }`, or `{ error }` |
 
 Success responds with `text/html`. Every failure responds with the same [JSON body and status](/docs/core/operations#results-over-http) as an operation, and there is no hook for custom HTML error pages.
@@ -71,7 +72,7 @@ Success responds with `text/html`. Every failure responds with the same [JSON bo
 
 `template` is always a reference to a file, never HTML. A relative path is resolved from the page file's directory, and the file can have any name or extension. `loadContexts()`, and so `serve()` with a contexts directory, throws at startup if the file does not exist.
 
-Pages passed directly to `serve({ pages })`, `runExamples()`, or `PageExecutor` have no known location, so a relative path throws. Give them an absolute path or a `file:` URL, such as `template: new URL("./order-detail.html", import.meta.url)`. The URL form also works in a contexts directory. The file is read each time the page renders.
+Pages passed directly to `serve({ contexts: { pages } })`, `runExamples()`, or `PageExecutor` have no known location, so a relative path throws. Give them an absolute path or a `file:` URL, such as `template: new URL("./order-detail.html", import.meta.url)`. The URL form also works in a contexts directory. The file is read each time the page renders.
 
 ## Templates
 
@@ -116,6 +117,7 @@ const welcome = page({
   access: "public",
   input: t.object({ name: t.string() }),
   data: t.object({ name: t.string() }),
+  errors: {},
   uses: {},
   load: ({ input, ok }) => ok({ name: input.name }),
   view: (data): Heading => ({ text: `Welcome, ${data.name}` }),
@@ -129,8 +131,7 @@ const renderer: Renderer<Heading> = {
 };
 
 const server = await serve({
-  contexts: {},
-  pages: { "site.welcome": welcome },
+  contexts: { pages: { "site.welcome": welcome } },
   renderer,
   port: 0,
 });
@@ -141,6 +142,6 @@ A custom renderer is responsible for its own escaping. One `renderer` handles ev
 
 ## `PageExecutor`
 
-`PageExecutor` runs pages without HTTP. Its options are `pages`, `adapters`, `auth`, `renderer`, `templateRenderer`, and `onError`.
+`PageExecutor` runs pages without HTTP. Its options are `pages`, `adapters`, `authenticate`, `renderer`, `templateLoader`, `templateRenderer`, and `onError`.
 
-`execute({ pageName, input, actor })` returns `{ status: 200, html, data }` or `{ status, error, data? }`. Unlike `serve()`, it has no default template renderer, so pass `templateRenderer` for template pages.
+`execute({ name, input, actor })` returns `{ ok: true, html, data }` or `{ ok: false, error, data? }`. Unlike `serve()`, it has no defaults for templates, so pass a `templateLoader`, with `load(template)` returning the file contents, and a `templateRenderer` for template pages.

@@ -11,7 +11,7 @@ FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so bo
 | Leaked module internals | Services query another module's tables directly | `context-boundary` allows cross-context imports only from `events.ts` inside `policies/`. |
 | Hidden side effects in domain | Entities call `fetch`, `Date.now()`, `Math.random()`, or `node:fs` | `no-domain-io` blocks I/O, clocks, network APIs, and randomness in `domain/`. |
 | Mutations inside read paths | A read endpoint writes to storage through a shared service | `read-port-only` limits `query()`, `guard()`, and `page()` `uses` to `readPort()`. |
-| Split-brain writes | One handler saves two aggregates without atomicity | `single-save` limits each `command()` `run()` block to one repository `.save()`. |
+| Split-brain writes | One handler saves two aggregates without atomicity | `single-save` limits each `command()` to one repository `.save()`, in the compiler and at run time. |
 | Business logic in handlers | Loops, retries, and calculations accumulate in route handlers | `thin-run` caps `run()` at 15 statements and allows only `if` checks that return a failure. |
 | Unprotected routes | New endpoints ship without auth or ownership checks | `operation-rules` requires `access` (`"public"`, `roles.any(...)`, or a `guard()`). |
 | Missing test coverage | Endpoints ship without automated checks | `operation-rules` requires non-empty `examples`, executed by `fuchsia check`. |
@@ -28,7 +28,7 @@ Operations never receive a full database handle. Instead, they declare `uses` wi
 
 ### 3. Explicit `UnitOfWork` Transactions
 
-Each `command()` runs inside a `UnitOfWork`, and inside a database transaction when you configure one. Operations call `.save(aggregate)`; the adapter receives `(aggregate, tx, events)` without ambient `AsyncLocalStorage`. A version conflict discards the buffered events and returns HTTP `409`.
+Each `command()` runs inside a `UnitOfWork`, and inside a database transaction when you configure one. Operations call `.save(aggregate)`; the adapter receives `(aggregate, tx, events)` without ambient `AsyncLocalStorage`. A version conflict returns HTTP `409`, and any failure rolls back the transaction and discards the events.
 
 ## Why AI Agents Write FuchsiaJS Reliably
 

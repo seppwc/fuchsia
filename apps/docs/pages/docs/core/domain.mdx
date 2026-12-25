@@ -1,6 +1,6 @@
 # Domain
 
-Files in `domain/` hold business rules only. `fuchsia check` rejects I/O, clocks, timers, and randomness there (see [`no-domain-io`](/docs/compiler#rules)); pass times and generated IDs in as arguments.
+Files in `domain/` hold business rules only. `fuchsia check` rejects I/O, clocks, timers, randomness, and packages there (see [`no-domain-io`](/docs/compiler#rules)); pass times and generated IDs in as arguments.
 
 ## Value objects
 
@@ -137,7 +137,7 @@ export const Order = aggregate("Order", {
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `state` | Yes | Schema for the state |
+| `state` | Yes | Schema for the state, which must have an `id` |
 | `errors` | Yes | Map of error name to payload schema; use `{}` for none |
 | `actions` | Yes | Functions that take a context, then any arguments |
 | `invariants` | No | Rules checked on every new instance |
@@ -145,7 +145,7 @@ export const Order = aggregate("Order", {
 The action context contains:
 
 - `state`: the current frozen state.
-- `fail`: builds a typed failure, as `fail.notDraft(payload)` or `fail("notDraft", payload)`. You must `return` it.
+- `fail`: builds a typed failure, as `fail.notDraft(payload)`. You must `return` it.
 - `emit(event)`: records an event. Events are kept only if the action succeeds.
 
 ### Using an aggregate
@@ -177,13 +177,15 @@ if (placed.ok) {
 | --- | --- |
 | `create(state)` | New instance at `version: 0`. Emits no events, so use an action to emit a "created" event |
 | `rehydrate(state, version)` | Restores a stored instance; `version` must be a non-negative integer |
-| `<action>(instance, ...args)` | Runs an action; also available under `actions` |
+| `<action>(instance, ...args)` | Runs an action |
 | `errors` | The error schemas, plus `errors.pick(...names)` for reuse in an operation |
+| `owns(value)` | Whether this aggregate produced the instance |
 | `drainEvents(instance)` | Returns the pending events and clears them |
 
+- Only `create()`, `rehydrate()`, and actions produce instances. Actions and `save()` reject anything else, such as `{ ...order, state }`, so state cannot change without an action.
 - An instance is `{ state, version }`. Actions keep the same `version`; the [repository adapter](/docs/core/guards-and-ports#repositories) increments it on save.
 - Pending events carry over when you chain actions. `save()` drains them, so you rarely call `drainEvents()` outside tests.
-- Actions cannot reuse a member name such as `create`, `state`, or `errors`. Errors cannot be named `pick`, `name`, `length`, `call`, `apply`, `bind`, `arguments`, `caller`, or `prototype`.
+- Actions cannot reuse a member name such as `create`, `state`, or `errors`, and errors cannot be named `pick`.
 
 ### Invariants
 

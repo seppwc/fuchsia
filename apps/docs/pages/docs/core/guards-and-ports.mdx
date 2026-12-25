@@ -26,7 +26,7 @@ import { OrderLookup } from "../ports/orders.ts";
 import { roles } from "./roles.ts";
 
 export const canViewOrder = guard({
-  roles: roles.any("customer", "staff"),
+  access: roles.any("customer", "staff"),
   input: t.object({ orderId: t.id("order") }),
   uses: { orderLookup: OrderLookup },
   async check({ actor, input, uses, deny }) {
@@ -42,7 +42,7 @@ export const canViewOrder = guard({
 
 | Field | Description |
 | --- | --- |
-| `roles` | `roles.any(...)`, or `"public"` to run `check` for everyone. With `"public"`, `actor` can be `null` |
+| `access` | `roles.any(...)`, or `"public"` to run `check` for everyone. With `"public"`, `actor` can be `null` |
 | `input` | The part of the operation's input the guard needs. The operation's `input` must include it |
 | `uses` | `readPort()`s only; use `{}` for none |
 | `check` | Returns the subject, or one of the denials below |
@@ -95,20 +95,20 @@ export const randomOrderIds = adapter(OrderIds, {
 });
 ```
 
-A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. If two adapters target the same port, the last one wins.
+A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. Two adapters for the same port are an error too.
 
 ## Repositories
 
 `repository(Aggregate)` creates a write port with `get` and `save`:
 
 ```ts filename="src/contexts/ordering/ports/orders.ts"
-import { readPort, repository } from "fuchsiajs";
+import { readPort, repository, type Id } from "fuchsiajs";
 import { Order, type OrderState } from "../domain/order.ts";
 
 export const Orders = repository(Order);
 
 export const OrderLookup = readPort<{
-  findById(orderId: string): Promise<OrderState | null>;
+  findById(orderId: Id<"order">): Promise<OrderState | null>;
 }>("OrderLookup");
 ```
 
@@ -152,20 +152,11 @@ export const inMemoryOrderLookup = adapter(OrderLookup, {
 
 The adapter owns optimistic concurrency: compare `version`, increment it when storing, and return `{ ok: false, error: "conflict" }` on a mismatch. The operation then stops and responds `409`. Any other return value counts as success.
 
-### Extra methods
+### Other lookups
 
-To add methods, pass all three type arguments. With only the first, TypeScript stops inferring the state and `state` becomes `unknown`.
+A repository only has `get` and `save`. Declare every other lookup as a `readPort()`, as `OrderLookup` does above; it can also be used in queries, guards, and pages.
 
-```ts
-import { repository } from "fuchsiajs";
-import { Order, type OrderState } from "../contexts/ordering/domain/order.ts";
-
-const SearchableOrders = repository<
-  { findIdsByCustomer(customerId: string): Promise<string[]> },
-  "Order",
-  OrderState
->(Order);
-```
+`get` takes the type of the aggregate's `id`, so passing another entity's ID is a type error.
 
 ## `UnitOfWork`
 
@@ -174,7 +165,7 @@ Every command runs in a `UnitOfWork`, which supplies `tx` and `events` to `save(
 | Member | Description |
 | --- | --- |
 | `new UnitOfWork(tx)` | Wraps a transaction handle |
-| `bindRepository(port, implementation)` | Returns the repository as operations see it |
+| `bindRepository(port, implementation)` | Returns the repository as operations see it. `save()` works once per `UnitOfWork` |
 | `events` | Events from successful saves; empty after a rollback |
 | `transaction` | The handle passed to the constructor |
 | `rollback()` | Discards buffered events and makes later saves throw. It does not roll back your database |

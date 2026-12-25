@@ -21,7 +21,7 @@ const server = await serve({
       ? { id: "cus_1", role: "customer" }
       : null,
   port: Number(process.env.PORT ?? 3000),
-  onError: (error, call) => console.error(call.operationName, error),
+  onError: (error, call) => console.error(call.name, error),
 });
 
 console.log(`Listening on ${server.url}`);
@@ -33,13 +33,11 @@ process.once("SIGTERM", () => void server.close());
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `contexts` | Required | A directory path, the result of `loadContexts()`, or a `Map` or record of operations keyed by RPC name |
-| `adapters` | `[]` | Adapters for every port used by operations, guards, pages, and policies |
+| `contexts` | Required | A directory path, or `{ operations?, pages?, policies? }` as returned by [`loadContexts()`](#loadcontexts) |
+| `adapters` | `[]` | Exactly one adapter for every port used by operations, guards, pages, and policies |
 | `authenticate` | None | Resolves the actor for a request |
 | `session` | None | A cookie session; provides the actor and enables CSRF checks |
 | `transaction` | None | Wraps every command and policy run |
-| `pages` | Discovered | Replaces the discovered pages |
-| `policies` | Discovered | Replaces the discovered policies |
 | `eventDispatcher` | `PolicyDispatcher` | Replaces policy dispatch |
 | `renderer` | None | Renders pages that use `view` |
 | `templateRenderer` | Built in | Renders pages that use `template` |
@@ -49,7 +47,7 @@ process.once("SIGTERM", () => void server.close());
 | `maxBodyBytes` | `1048576` | Larger request bodies get a `413` |
 | `onError` | None | Called with thrown errors and the call. **Without it, errors behind a `500` are not logged** |
 
-For a policy error, `call.operationName` is `policy:<EventName>`.
+For a policy error, `call.name` is `policy:<EventName>`.
 
 `serve()` resolves to `{ port, url, server, close() }`. `server` is the underlying `node:http` server, and `close()` stops accepting connections and resolves once open ones finish.
 
@@ -90,12 +88,12 @@ A form post redirects with `303` instead of returning JSON when it has a target:
 
 ## Authentication
 
-`authenticate` receives the call and returns an actor, `null`, or a promise of either. It can also be an object with a `resolveActor(call)` method. It runs for every known operation and page, including public ones, before the input is validated.
+`authenticate` receives the call and returns an actor, `null`, or a promise of either. It runs for every known operation and page, including public ones, before the input is validated.
 
 | Call field | Description |
 | --- | --- |
 | `headers` | Request headers, with lowercase names |
-| `operationName` | The RPC name or page name |
+| `name` | The RPC name or page name |
 | `input` | The **unvalidated** input |
 
 Without `authenticate` or `session` there is never an actor, so everything that isn't public responds `401`.
@@ -180,7 +178,7 @@ export const transaction: TransactionPort = {
 };
 ```
 
-The handle reaches repository adapters as the second argument of `save()`. Return `fn`'s result and rethrow its errors, because the response depends on both. Queries and pages do not open a transaction.
+The handle reaches repository adapters as the second argument of `save()`. Return `fn`'s result and rethrow its errors, because the response depends on both. `fn` also rejects when the command returns `fail`. Queries and pages do not open a transaction.
 
 ## Static files
 
@@ -192,8 +190,8 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 
 | Field | Type |
 | --- | --- |
-| `operations` | `Map` of RPC name to operation |
-| `pages` | `Map` of page name to page |
+| `operations` | Record of RPC name to operation |
+| `pages` | Record of page name to page |
 | `policies` | Array of policies |
 
-Relative paths resolve from the working directory. It rejects if the directory is missing or a matching file has no valid export. Pass the result to `serve({ contexts })`, or to [`runExamples()`](/docs/testing/examples).
+Relative paths resolve from the working directory. It rejects if the directory is missing a file does not fit the layout, or an entry file has no valid default export. Pass the result to `serve({ contexts })`, or to [`runExamples()`](/docs/testing/examples).

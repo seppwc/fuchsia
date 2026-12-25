@@ -46,6 +46,7 @@ Node strips types but does not rewrite import paths, so relative imports need th
 Names must be kebab-case (`/^[a-z][a-z0-9-]*$/`).
 
 ```bash
+pnpm exec fuchsia new agents
 pnpm exec fuchsia new context billing
 pnpm exec fuchsia new command billing/issue-invoice
 ```
@@ -62,6 +63,8 @@ src/contexts/billing/
   policies/
   events.ts
 ```
+
+`new agents` writes an `AGENTS.md` that teaches these conventions to coding agents. The generated command has no `access` yet, so `fuchsia check` fails until you decide who may call it.
 
 See [Context Layout](/docs/core/layout) for what belongs in each folder.
 
@@ -163,12 +166,12 @@ export default command({
       name: "issues a draft invoice",
       input: { invoiceId },
       given: {
-        invoices: {
-          get: Invoice.create({ id: invoiceId, status: "draft" }),
-          save: () => {},
-        },
+        invoices: { get: Invoice.create({ id: invoiceId, status: "draft" }) },
       },
-      expect: { output: { status: "issued" } },
+      expect: {
+        output: { status: "issued" },
+        saved: { id: invoiceId, status: "issued" },
+      },
     },
     {
       name: "rejects an invoice that was already issued",
@@ -177,6 +180,12 @@ export default command({
         invoices: { get: Invoice.create({ id: invoiceId, status: "issued" }) },
       },
       expect: { error: "alreadyIssued", data: { invoiceId } },
+    },
+    {
+      name: "reports an unknown invoice",
+      input: { invoiceId },
+      given: { invoices: { get: null } },
+      expect: { error: "invoiceNotFound" },
     },
   ],
 });
@@ -206,7 +215,7 @@ console.log(`Listening on ${server.url}`);
 
 ```bash
 pnpm exec fuchsia check
-# Check passed: 2/2 examples passed
+# Check passed: 3/3 examples passed
 
 pnpm exec fuchsia dev --port 3000
 ```

@@ -110,7 +110,7 @@ import { VenueLookup } from "../ports/venues.ts";
 export const roles = defineRoles("guest", "member");
 
 export const canReserve = guard({
-  roles: roles.any("guest", "member"),
+  access: roles.any("guest", "member"),
   input: t.object({ venueId: t.id("venue") }),
   uses: { venueLookup: VenueLookup },
   async check({ input, actor, uses, deny }) {
@@ -128,7 +128,7 @@ export const canReserve = guard({
     layer: "Command",
     source: `import { command, t, type Id } from "fuchsiajs";
 import { canReserve } from "../access/can-reserve.ts";
-import { Venue } from "../domain/venue.ts";
+import { SeatReserved, Venue } from "../domain/venue.ts";
 import { Venues } from "../ports/venues.ts";
 
 const venueId = "ven_1" as Id<"venue">;
@@ -157,12 +157,15 @@ export default command({
       input: { venueId, seat: "A12" },
       given: {
         venueLookup: { findSummary: { seatsLeft: 42, membersOnly: true } },
-        venues: {
-          get: Venue.create({ id: venueId, seatsLeft: 42 }),
-          save: () => {},
-        },
+        venues: { get: Venue.create({ id: venueId, seatsLeft: 42 }) },
       },
-      expect: { output: { remaining: 41 } },
+      expect: {
+        output: { remaining: 41 },
+        saved: { id: venueId, seatsLeft: 41 },
+        events: [
+          SeatReserved.create({ venueId, seat: "A12", memberId: "usr_7" }),
+        ],
+      },
     },
   ],
 });`,

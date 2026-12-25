@@ -39,7 +39,7 @@ export const consoleMailer = adapter(Mailer, {
 | Field | Required | Description |
 | --- | --- | --- |
 | `on` | Yes | The `event()` definition to subscribe to |
-| `uses` | No | Any kind of port |
+| `uses` | Yes | Any kind of port; use `{}` for none |
 | `run({ event, uses })` | Yes | The handler; `event` is `{ type, payload }` |
 
 `serve()` registers every `policies/*.policy.ts` file it discovers. Their adapters go in the same `adapters` list as everything else.
@@ -54,6 +54,7 @@ An event is dispatched when a command saves an aggregate with pending events, th
 - **Errors are isolated.** A throwing policy is reported to `onError`. The command still succeeds and other policies still run.
 - **Delivery is at most once.** Events are held in memory, with no retries. If the process stops after the commit, they are lost. For reliable delivery, store the `events` argument in an outbox inside your repository's `save()`.
 - **Each policy gets its own transaction** when `transaction` is configured.
+- **A policy saves at most one aggregate.** Write one policy per aggregate.
 - **Policies do not chain.** Events from an aggregate saved inside a policy reach that repository's `save()`, but do not trigger other policies.
 
 ## `PolicyDispatcher`
@@ -75,7 +76,7 @@ const eventDispatcher = new PolicyDispatcher({
 | Option | Description |
 | --- | --- |
 | `policies` | The policy definitions |
-| `adapters` | Adapters for their ports; a missing one throws in the constructor |
+| `adapters` | Exactly one adapter for each of their ports; a missing or duplicate one throws in the constructor |
 | `transaction` | Optional `TransactionPort`, used once per policy run |
 | `onError` | Called with the error and the event |
 
