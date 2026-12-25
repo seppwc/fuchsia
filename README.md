@@ -4,7 +4,7 @@
 
 A Node.js backend framework with strict boundaries, explicit capabilities, and compile-time checks.
 
-> **Status:** FuchsiaJS is **unreleased**. Everything below is on `main` and will first ship in `0.1.0`. Until then, do not install `@fuchsiajs/cli` from npm: the `0.0.x` versions there are an older, unrelated codebase.
+> **Status:** FuchsiaJS is **unreleased**. Everything below is on `main` and will first ship in `0.1.0`.
 
 ## Why FuchsiaJS
 
