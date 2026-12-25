@@ -1,0 +1,199 @@
+# HTTP Server
+
+`serve(options)` loads your contexts and starts a `node:http` server.
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { consoleMailer } from "./contexts/notifications/adapters/console-mailer.ts";
+import {
+  inMemoryOrderLookup,
+  inMemoryOrders,
+} from "./contexts/ordering/adapters/in-memory-orders.ts";
+import { randomOrderIds } from "./contexts/ordering/adapters/random-order-ids.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [inMemoryOrders, inMemoryOrderLookup, randomOrderIds, consoleMailer],
+  // Demo only: replace with real credential checks.
+  authenticate: (call) =>
+    call.headers?.authorization === "Bearer demo"
+      ? { id: "cus_1", role: "customer" }
+      : null,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.operationName, error),
+});
+
+console.log(`Listening on ${server.url}`);
+
+process.once("SIGTERM", () => void server.close());
+```
+
+## Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `contexts` | Required | A directory path, the result of `loadContexts()`, or a `Map` or record of operations keyed by RPC name |
+| `adapters` | `[]` | Adapters for every port used by operations, guards, pages, and policies |
+| `authenticate` | None | Resolves the actor for a request |
+| `session` | None | A cookie session; provides the actor and enables CSRF checks |
+| `transaction` | None | Wraps every command and policy run |
+| `pages` | Discovered | Replaces the discovered pages |
+| `policies` | Discovered | Replaces the discovered policies |
+| `eventDispatcher` | `PolicyDispatcher` | Replaces policy dispatch |
+| `renderer` | None | Renders pages that use `view` |
+| `templateRenderer` | Built in | Renders pages that use `template` |
+| `publicDir` | None | Directory served at `/public/` |
+| `port` | `3000` | Use `0` for any free port |
+| `hostname` | `"127.0.0.1"` | Use `"0.0.0.0"` to accept outside connections, for example in a container |
+| `maxBodyBytes` | `1048576` | Larger request bodies get a `413` |
+| `onError` | None | Called with thrown errors and the call. **Without it, errors behind a `500` are not logged** |
+
+For a policy error, `call.operationName` is `policy:<EventName>`.
+
+`serve()` resolves to `{ port, url, server, close() }`. `server` is the underlying `node:http` server, and `close()` stops accepting connections and resolves once open ones finish.
+
+## Endpoints
+
+| Request | Handles |
+| --- | --- |
+| `POST /rpc/<context>.<operation>` | Commands and queries |
+| `GET /<context>/<page>` | [Pages](/docs/core/pages) |
+| `GET /public/<path>` | Files from `publicDir` |
+| `GET /schema` | JSON description of every operation's input, output, and errors |
+
+Anything else is a `404`. `/schema` is always enabled and requires no authentication, so block it upstream if your API shape is private.
+
+```bash
+curl -X POST http://127.0.0.1:3000/rpc/ordering.placeOrder \
+  -H 'authorization: Bearer demo' \
+  -H 'content-type: application/json' \
+  -d '{"total":{"amountCents":500,"currency":"USD"}}'
+# {"ok":true,"data":{"orderId":"ord_..."}}
+```
+
+An empty body is treated as `{}`. See [Results over HTTP](/docs/core/operations#results-over-http) for the response format. The server adds two cases: `413` with `payloadTooLarge`, and `403` for a failed CSRF check.
+
+## Query strings and forms
+
+Page query strings and `application/x-www-form-urlencoded` posts arrive as strings, so they are converted using the `input` schema before parsing:
+
+- `t.int()` fields become numbers, and `t.boolean()` fields accept `true` and `false`.
+- `t.array()` fields collect repeated keys: `?tag=a&tag=b`.
+- Only top-level fields are supported, so nested objects need a JSON body.
+
+A form post redirects with `303` instead of returning JSON when it has a target: a `redirect` query parameter on the action URL (a path starting with a single `/`), or else the `Referer`. A declared error (`422`) redirects there with `?error=<name>` added. Other failures still return JSON.
+
+```html
+<form method="post" action="/rpc/ordering.placeOrder?redirect=/ordering/list">
+```
+
+## Authentication
+
+`authenticate` receives the call and returns an actor, `null`, or a promise of either. It can also be an object with a `resolveActor(call)` method. It runs for every known operation and page, including public ones, before the input is validated.
+
+| Call field | Description |
+| --- | --- |
+| `headers` | Request headers, with lowercase names |
+| `operationName` | The RPC name or page name |
+| `input` | The **unvalidated** input |
+
+Without `authenticate` or `session` there is never an actor, so everything that isn't public responds `401`.
+
+## Cookie sessions
+
+`createCookieSession(options)` signs and reads session cookies using HMAC-SHA256.
+
+```ts
+import { createCookieSession } from "fuchsiajs";
+
+const session = createCookieSession<{ id: string; role: string }>({
+  secret: process.env.SESSION_SECRET ?? "development-only-secret",
+  maxAgeSeconds: 60 * 60 * 24,
+  secure: true,
+});
+
+const setCookie = session.createSessionCookie({ id: "cus_1", role: "customer" });
+const token = session.readRawSessionToken({ cookie: setCookie.split(";")[0] });
+const csrfToken = session.generateCsrfToken(token ?? undefined);
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `secret` | Required | Signing key; must not be empty |
+| `cookieName` | `"fuchsia_session"` | Cookie name |
+| `maxAgeSeconds` | None | Expiry, enforced on the server too. Without it, tokens never expire |
+| `path` | `"/"` | Cookie path |
+| `sameSite` | `"Lax"` | `"Lax"`, `"Strict"`, or `"None"` |
+| `secure` | `false` | Set to `true` in production |
+| `now` | `Date.now` | Clock, for tests |
+
+| Method | Description |
+| --- | --- |
+| `createSessionCookie(data)` | A `Set-Cookie` header value |
+| `clearSessionCookie()` | A `Set-Cookie` value that removes the cookie |
+| `readSession(headers)` | The verified data, or `null` |
+| `readRawSessionToken(headers)` | The raw token, unverified, or `null` |
+| `sign(data)`, `verify(token)` | Lower-level token functions |
+| `generateCsrfToken(sessionToken)` | A CSRF token bound to that session |
+| `verifyCsrfToken(token, sessionToken)` | `boolean` |
+
+Session data is signed, **not encrypted**, so clients can read it. Cookies are always `HttpOnly`. `parseCookies(header)` is exported for reading other cookies.
+
+Pass the session to `serve({ session })`. Data containing string `id` and `role` fields becomes the actor. If you also pass `authenticate`, it decides the actor and `session` is used only for CSRF.
+
+Operations cannot set response headers, so `serve()` has no built-in way to issue the cookie. Set it from your own login endpoint, for example one behind the same reverse proxy.
+
+### CSRF protection
+
+With `session` set, a **command** request carrying a valid session cookie must also send a CSRF token for that session, in the `x-csrf-token` header or a `_csrf` form field. Otherwise it gets a `403`. Queries, requests without a valid session, and requests with an `Authorization` header are exempt.
+
+## Transactions
+
+`transaction` is an object with one method, `run(fn)`. Call `fn` with your transaction handle, commit when it resolves, and roll back when it rejects:
+
+```ts
+import type { TransactionPort } from "fuchsiajs";
+
+interface Connection {
+  query(sql: string): Promise<unknown>;
+  release(): void;
+}
+
+declare function connect(): Promise<Connection>;
+
+export const transaction: TransactionPort = {
+  async run(fn) {
+    const connection = await connect();
+    try {
+      await connection.query("BEGIN");
+      const result = await fn(connection);
+      await connection.query("COMMIT");
+      return result;
+    } catch (error) {
+      await connection.query("ROLLBACK");
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+};
+```
+
+The handle reaches repository adapters as the second argument of `save()`. Return `fn`'s result and rethrow its errors, because the response depends on both. Queries and pages do not open a transaction.
+
+## Static files
+
+Set `publicDir` to serve files at `/public/`. Common web extensions get a matching `content-type`; others use `application/octet-stream`. Paths that escape the directory, including through symlinks, are refused. No caching headers are sent.
+
+## `loadContexts()`
+
+`loadContexts(directory)` imports every [discovered file](/docs/core/layout#discovery-and-naming) and resolves to:
+
+| Field | Type |
+| --- | --- |
+| `operations` | `Map` of RPC name to operation |
+| `pages` | `Map` of page name to page |
+| `policies` | Array of policies |
+
+Relative paths resolve from the working directory. It rejects if the directory is missing or a matching file has no valid export. Pass the result to `serve({ contexts })`, or to [`runExamples()`](/docs/testing/examples).

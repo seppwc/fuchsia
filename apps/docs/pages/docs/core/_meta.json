@@ -1,8 +1,11 @@
 {
   "index": "Overview",
+  "layout": "Context Layout",
   "schema": "Schema (t)",
   "domain": "Domain",
-  "operations": "Operations",
   "guards-and-ports": "Guards & Ports",
-  "policies": "Policies"
+  "operations": "Operations",
+  "policies": "Policies",
+  "pages": "Pages",
+  "server": "HTTP Server"
 }

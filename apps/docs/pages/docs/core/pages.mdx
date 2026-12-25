@@ -1,0 +1,136 @@
+# Pages
+
+`page()` serves server-rendered HTML at `GET /<context>/<page>`. A page is a query that ends in HTML: `load` produces validated data, and a template or view renders it.
+
+```ts filename="src/contexts/ordering/pages/order-detail.page.ts"
+import { page, t, type Id } from "fuchsiajs";
+import { canViewOrder } from "../access/can-view-order.ts";
+
+const orderId = "ord_1" as Id<"order">;
+
+export default page({
+  access: canViewOrder,
+  input: t.object({ orderId: t.id("order") }),
+  data: t.object({ orderId: t.id("order"), status: t.string() }),
+  uses: {},
+  load: ({ subject: order, ok }) =>
+    ok({ orderId: order.id, status: order.status }),
+  template: `<!doctype html>
+<html>
+  <body>
+    <h1>Order {{ orderId }}</h1>
+    <p if="status === 'cancelled'">This order was cancelled.</p>
+    <p if="status !== 'cancelled'">Status: {{ status }}</p>
+  </body>
+</html>`,
+  examples: [
+    {
+      name: "shows the order status",
+      actor: { id: "cus_1", role: "customer" },
+      input: { orderId },
+      given: {
+        orderLookup: {
+          findById: {
+            id: orderId,
+            customerId: "cus_1",
+            status: "placed",
+            total: { amountCents: 500, currency: "USD" },
+          },
+        },
+      },
+      expect: { contains: "Status: placed" },
+    },
+  ],
+});
+```
+
+This file is served at `/ordering/order-detail?orderId=ord_1`. The camelCase form, `/ordering/orderDetail`, also works.
+
+## Configuration
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `access` | Yes | Same as for [operations](/docs/core/operations#configuration) |
+| `input` | Yes | Schema for the [query string](/docs/core/server#query-strings-and-forms) |
+| `data` | Yes | Schema for what `load` returns |
+| `uses` | Yes | `readPort()`s only |
+| `load` | Yes | Receives the same context as `run()` in an operation |
+| `template` or `view` | Exactly one | How to render the data |
+| `errors` | No | Map of error name to payload schema |
+| `examples` | Yes | At least one; `expect` is `{ contains }`, `{ data }`, or `{ error }` |
+
+Success responds with `text/html`. Every failure responds with the same [JSON body and status](/docs/core/operations#results-over-http) as an operation, and there is no hook for custom HTML error pages.
+
+> **Known limitation:** `loadContexts()` looks for a sibling `<name>.html` file to use as the template, but `page()` currently throws unless `template` or `view` is set, and setting either alongside an `.html` file is also an error. Use an inline `template` for now.
+
+## Templates
+
+| Syntax | Result |
+| --- | --- |
+| `{{ order.total }}` | HTML-escaped value; `null` and `undefined` render as an empty string |
+| `if="expression"` | Renders the element only when the expression is truthy |
+| `for="item in items"` | Repeats the element for each array item |
+
+```html
+<ul>
+  <li for="order in orders" if="order.total > 0">{{ order.id }}</li>
+</ul>
+```
+
+- With both directives on one element, `if` is evaluated per item and can use the loop variable.
+- Expressions support property paths, string and number literals, `true`, `false`, `null`, `undefined`, parentheses, `!`, `&&`, `||`, and comparisons. There are no function calls, arithmetic, or index access; prepare those values in `load`.
+- `.length` works on strings and arrays.
+- `for` is always a loop directive, so `<label for="...">` does not work. Nest the input inside its label.
+
+Templates throw a `TemplateError` for unsafe or invalid markup:
+
+- `<script>` elements and inline handlers such as `onclick`.
+- `javascript:`, `vbscript:`, and `data:text/html` URLs.
+- Interpolation inside a `/public/` path.
+- Elements that are not closed explicitly, apart from void elements such as `<br>`.
+
+`fuchsia check` also verifies that template expressions match `data`, and that `/public/` files exist in the project's `public/` directory.
+
+## Custom renderers
+
+To use a view library, return its value from `view` and give `serve()` a matching `renderer`:
+
+```ts
+import { page, serve, t, type Renderer } from "fuchsiajs";
+
+interface Heading {
+  readonly text: string;
+}
+
+const welcome = page({
+  access: "public",
+  input: t.object({ name: t.string() }),
+  data: t.object({ name: t.string() }),
+  uses: {},
+  load: ({ input, ok }) => ok({ name: input.name }),
+  view: (data): Heading => ({ text: `Welcome, ${data.name}` }),
+  examples: [
+    { name: "greets", input: { name: "Ada" }, expect: { data: { name: "Ada" } } },
+  ],
+});
+
+const renderer: Renderer<Heading> = {
+  render: (heading) => `<h1>${heading.text.replaceAll("<", "&lt;")}</h1>`,
+};
+
+const server = await serve({
+  contexts: {},
+  pages: { "site.welcome": welcome },
+  renderer,
+  port: 0,
+});
+await server.close();
+```
+
+A custom renderer is responsible for its own escaping. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data)`.
+
+## `PageExecutor`
+
+`PageExecutor` runs pages without HTTP. Its options are `pages`, `adapters`, `auth`, `renderer`, `templateRenderer`, and `onError`.
+
+`execute({ pageName, input, actor })` returns `{ status: 200, html, data }` or `{ status, error, data? }`. Unlike `serve()`, it has no default template renderer, so pass `templateRenderer` for template pages.

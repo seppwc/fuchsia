@@ -1,40 +1,92 @@
 # Schema (`t`)
 
-The `t` schema DSL validates inputs, outputs, value objects, domain events, and aggregate state at runtime while inferring TypeScript types automatically.
+`t` builds runtime validators that also carry their TypeScript type. Inputs, outputs, errors, events, and aggregate state all use them.
 
-## Primitives and Combinators
+## Builders
 
-| Builder | Description |
-| --- | --- |
-| `t.string()` | String value |
-| `t.int()` | Integer number |
-| `t.number()` | Finite number |
-| `t.boolean()` | Boolean value |
-| `t.id(kind)` | Branded string identifier (`Id<K>`) |
-| `t.enum(values)` | Union of literal string values |
-| `t.object(shape)` | Strict object schema |
-| `t.array(item)` | Array of validated items |
-| `t.optional(inner)` | Optional property or value (`T \| undefined`) |
-| `t.nullable(inner)` | Nullable value (`T \| null`) |
+| Builder | Inferred type | Accepts |
+| --- | --- | --- |
+| `t.string()` | `string` | Any string, including empty |
+| `t.int()` | `number` | Integers only |
+| `t.int().min(n)` | `number` | Integers `>= n`; with repeated calls the highest minimum applies |
+| `t.boolean()` | `boolean` | `true` or `false` |
+| `t.date()` | `Date` | A valid `Date`, or a non-empty string `new Date()` can parse |
+| `t.id(entity)` | `Id<entity>` | Any non-empty string |
+| `t.enum(values)` | Union of the values | One of the listed strings |
+| `t.object(fields)` | Object | An object whose fields all validate |
+| `t.array(element)` | `T[]` | An array whose elements all validate |
+| `t.optional(inner)` | `T \| undefined` | `undefined` or a valid `inner`; makes an object field optional |
 
-## Validation and Refinements
-
-Use `.refine(predicate, message)` to attach custom domain invariants and `Infer<typeof schema>` to extract the static TypeScript type.
+There is no float, nullable, union, or record builder. Store fractional amounts as integers (cents, basis points), and use `t.optional()` for missing values. `null` is rejected everywhere.
 
 ```ts
 import { t, type Infer } from "fuchsiajs";
 
-const PositiveCents = t
-  .int()
-  .refine((value) => value > 0, "Amount must be positive.");
-
 const OrderInput = t.object({
-  orderId: t.id("order"),
-  amountCents: PositiveCents,
-  note: t.optional(t.string()),
+  customerId: t.id("customer"),
+  quantity: t.int().min(1),
+  priority: t.enum(["standard", "express"]),
+  deliverAt: t.optional(t.date()),
+  tags: t.array(t.string()),
 });
 
-type OrderInputType = Infer<typeof OrderInput>;
+type OrderInput = Infer<typeof OrderInput>;
 ```
 
-Every schema exposes `.parse(raw)` (throws on invalid input), `.safeParse(raw)` (returns a `ValidationResult<T>`), and `.toIr()` (produces a JSON-serializable `TypeIr` / `SchemaDocument`).
+## Parsing
+
+`schema.parse(input)` never throws on invalid input. It returns a `ValidationResult<T>`:
+
+```ts
+import { t } from "fuchsiajs";
+
+const Item = t.object({ sku: t.string(), quantity: t.int().min(1) });
+
+const result = Item.parse({ sku: "A1", quantity: 0, note: "dropped" });
+if (result.ok) {
+  console.log(result.value.sku);
+} else {
+  console.log(result.issues);
+  // [{ path: ["quantity"], code: "too_small", message: "Expected integer >= 1" }]
+}
+```
+
+- Objects and arrays report every issue, each with its `path`.
+- **Unknown object keys are removed**, not rejected.
+- Values are not coerced, except that `t.date()` turns date strings into `Date`. [Query strings and form posts](/docs/core/server#query-strings-and-forms) are coerced before parsing.
+
+| Issue code | Produced by |
+| --- | --- |
+| `invalid_type` | Every builder except `t.enum()` |
+| `too_small` | `t.int().min()` |
+| `invalid_date` | `t.date()` |
+| `invalid_id` | `t.id()` with an empty string |
+| `invalid_enum` | `t.enum()` |
+| `custom_invariant` | `value().refine()` and aggregate `invariants` |
+
+## Branded IDs
+
+`t.id("order")` infers `Id<"order">`, so an order ID cannot be passed where a customer ID is expected. The brand exists only in types. Cast literals in examples and tests:
+
+```ts
+import type { Id } from "fuchsiajs";
+
+const orderId = "ord_1" as Id<"order">;
+```
+
+## Custom rules
+
+Schemas have no `.refine()`. Add rules with [`value()`](/docs/core/domain#value-objects), which is itself a schema and can be nested, or with aggregate [`invariants`](/docs/core/domain#invariants).
+
+## Serialization (`TypeIr`)
+
+`schema.toIr()` returns a JSON-serializable description of the shape:
+
+```ts
+import { t } from "fuchsiajs";
+
+t.object({ total: t.int().min(0) }).toIr();
+// { kind: "object", fields: { total: { kind: "int", min: 0 } } }
+```
+
+`serve()` publishes every operation in this format at [`GET /schema`](/docs/core/server#endpoints). Refinements and invariants are not part of it.

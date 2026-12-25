@@ -448,6 +448,13 @@ html.dark .fuchsia-bg-watermark svg.fuchsia-bg-watermark-roam {
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
+.nextra-code-block > div:first-child:not(:last-child) {
+  background: transparent !important;
+  color: #a1a1aa !important;
+  line-height: 20px;
+  padding: 8px 80px 8px 76px !important;
+}
+
 .nextra-code-block > pre {
   background: transparent !important;
   margin: 0 !important;

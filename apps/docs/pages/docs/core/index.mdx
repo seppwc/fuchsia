@@ -1,13 +1,35 @@
 # API (`fuchsiajs`)
 
-`fuchsiajs` provides the schema DSL, pure domain primitives, capability-typed ports, operation pipeline, `node:http` RPC server, and in-memory example runner.
+Everything is exported from the `fuchsiajs` package root.
 
-> **Note:** All APIs below are currently **unreleased** on `main` (current package version: `0.0.1`).
+> **Status:** All APIs in this section are **unreleased** on `main` (package version `0.0.1`).
 
-## Modules
+The code on these pages forms one example application: an `ordering` context and a `notifications` context. Blocks with a file name are complete files.
 
-- [Schema (`t`)](/docs/core/schema) — Runtime-validated schemas, `.refine()`, `Infer<S>`, and `TypeIr` serialization.
-- [Domain](/docs/core/domain) — Immutable `value()`, `event()`, `aggregate()`, and `Result`.
-- [Operations](/docs/core/operations) — `command()`, `query()`, `OperationExecutor`, and `serve()`.
-- [Guards & Ports](/docs/core/guards-and-ports) — `defineRoles()`, `guard()`, `port()`, `readPort()`, `repository()`, `UnitOfWork`, and `adapter()`.
-- [Policies](/docs/core/policies) — `policy()` and best-effort post-commit `PolicyDispatcher`.
+## Guides
+
+| Page | Covers |
+| --- | --- |
+| [Context Layout](/docs/core/layout) | Folders, file naming, and allowed imports |
+| [Schema (`t`)](/docs/core/schema) | Validation, inference, and serialization |
+| [Domain](/docs/core/domain) | `value()`, `event()`, `aggregate()`, `Result` |
+| [Guards & Ports](/docs/core/guards-and-ports) | `defineRoles()`, `guard()`, `port()`, `readPort()`, `repository()`, `adapter()`, `UnitOfWork` |
+| [Operations](/docs/core/operations) | `command()`, `query()`, `OperationExecutor` |
+| [Policies](/docs/core/policies) | `policy()`, `PolicyDispatcher` |
+| [Pages](/docs/core/pages) | `page()`, HTML templates, custom renderers, `PageExecutor` |
+| [HTTP Server](/docs/core/server) | `serve()`, `loadContexts()`, sessions, CSRF, static files |
+| [Examples](/docs/testing/examples) | `runExamples()` |
+
+## Errors thrown by the framework
+
+Expected business failures are returned as values. These classes signal invalid data or a conflict:
+
+| Class | Thrown when | Extra fields |
+| --- | --- | --- |
+| `ValueValidationError` | `Value.create()` receives invalid input | `valueName`, `issues` |
+| `EventValidationError` | `Event.create()` receives an invalid payload | `eventName`, `issues` |
+| `AggregateValidationError` | State, an invariant, an error payload, or a version is invalid | `aggregateName`, `issues` |
+| `RepositoryConflictError` | A bound `save()` reports a conflict | `repositoryName` |
+| `TemplateError` | A template is malformed or unsafe | None |
+
+The definition functions (`command()`, `guard()`, `page()`, and so on) throw a plain `Error` when their configuration is invalid, so mistakes surface when the module loads.

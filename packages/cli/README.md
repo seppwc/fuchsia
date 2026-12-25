@@ -6,12 +6,13 @@ Command-line interface for FuchsiaJS.
 
 ## Requirements
 
-- Node.js `>=22.6`
+- Node.js `>=22.6` (`22.6`–`22.17` need `NODE_OPTIONS=--experimental-strip-types`)
 
 ## Commands
 
-- `fuchsia new context <name>` — Create a bounded context directory with standard subfolders and `events.ts`.
-- `fuchsia new command <context>/<name>` — Create a command operation file in `src/contexts/<context>/operations/`.
-- `fuchsia new query <context>/<name>` — Create a query operation file in `src/contexts/<context>/operations/`.
-- `fuchsia dev [--port <port>]` — Start the app with Node native type-stripping and reload on source changes.
-- `fuchsia check` — Run compiler diagnostics (`@fuchsiajs/compiler`) and operation examples (`fuchsiajs`).
+- `fuchsia new context <name>` — Create a bounded context directory with standard subfolders and `events.ts`. Names must be kebab-case.
+- `fuchsia new command <context>/<name>` — Create `src/contexts/<context>/operations/<name>.op.ts`.
+- `fuchsia new query <context>/<name>` — Create `src/contexts/<context>/operations/<name>.op.ts`.
+- `fuchsia dev [--port <port>]` — Run `src/app.ts` (or `app.ts`) with Node native type-stripping and restart on source changes. `--port` sets the `PORT` environment variable.
+- `fuchsia check` — Run compiler diagnostics (`@fuchsiajs/compiler`) and operation examples (`fuchsiajs`). Page examples are not run.
+- `fuchsia build [--out <dir>]` — Build the project to `dist/` or `<dir>`.

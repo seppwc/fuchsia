@@ -1,95 +1,233 @@
 # Getting Started
 
-Set up a FuchsiaJS service with `fuchsiajs`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli`.
+Build a small `billing` service: one context, one aggregate, one command, and an HTTP server.
 
-> **Note:** The packages below are currently **unreleased** on `main` (version `0.0.1`). FuchsiaJS requires **Node.js `>=22.6`**.
+> **Status:** `fuchsiajs`, `@fuchsiajs/compiler`, and `@fuchsiajs/cli` (all `0.0.1` on `main`) are **unreleased**. The `@fuchsiajs/cli@0.0.7` package currently on npm is an older, unrelated CLI, so do not install it for this guide.
 
-## 1. Install Dependencies
+## Requirements
 
-Add the core runtime and development tools to a TypeScript project:
+- **Node.js `>=22.18`** runs TypeScript files directly. On `22.6`–`22.17`, set `NODE_OPTIONS=--experimental-strip-types`.
+- **ES modules**: `"type": "module"` in `package.json`.
+
+## 1. Install
+
+Once the packages are released:
 
 ```bash
 pnpm add fuchsiajs
-pnpm add -D @fuchsiajs/cli @fuchsiajs/compiler typescript
+pnpm add -D @fuchsiajs/cli @fuchsiajs/compiler typescript @types/node
 ```
 
-## 2. Create a Context and Operation
+## 2. Configure TypeScript
 
-Generate a bounded context and a command file with `fuchsia new`:
+Node strips types but does not rewrite import paths, so relative imports need their real `.ts` extension. `allowImportingTsExtensions` lets TypeScript accept them.
+
+```json filename="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "types": ["node"]
+  },
+  "include": ["src"]
+}
+```
+
+`verbatimModuleSyntax` makes TypeScript flag type imports that are missing the `type` keyword. Without it, they fail when Node runs the file.
+
+## 3. Scaffold a context and a command
+
+Names must be kebab-case (`/^[a-z][a-z0-9-]*$/`).
 
 ```bash
 pnpm exec fuchsia new context billing
-pnpm exec fuchsia new command billing/issueInvoice
+pnpm exec fuchsia new command billing/issue-invoice
 ```
-
-This creates `src/contexts/billing/` with the standard layer folders:
 
 ```text
 src/contexts/billing/
   domain/
   ports/
-  guards/
+  access/
   operations/
-    issueInvoice.command.ts
-  policies/
+    issue-invoice.op.ts
+  pages/
   adapters/
+  policies/
   events.ts
 ```
 
-## 3. Implement Your First Domain Aggregate and Command
+See [Context Layout](/docs/core/layout) for what belongs in each folder.
 
-Keep state transitions in `domain/` and wire input, access, and examples in `operations/`:
+## 4. Model the domain
 
-```ts
-import { aggregate, command, defineRoles, event, t } from "fuchsiajs";
+An aggregate declares its `state` schema, typed `errors`, and `actions`. An action returns the next state, or a failure.
 
-const roles = defineRoles("billing_admin");
+```ts filename="src/contexts/billing/domain/invoice.ts"
+import { aggregate, t } from "fuchsiajs";
 
-const InvoiceIssued = event("InvoiceIssued", {
-  invoiceId: t.id("invoice"),
-});
-
-const Invoice = aggregate("Invoice", {
-  schema: t.object({
+export const Invoice = aggregate("Invoice", {
+  state: t.object({
     id: t.id("invoice"),
     status: t.enum(["draft", "issued"]),
   }),
+  errors: {
+    alreadyIssued: t.object({ invoiceId: t.id("invoice") }),
+  },
   actions: {
-    issue(invoice) {
-      if (invoice.state.status === "issued") {
-        return Invoice.fail("already_issued");
+    issue({ state, fail }) {
+      if (state.status === "issued") {
+        return fail.alreadyIssued({ invoiceId: state.id });
       }
-      return Invoice.emit(
-        { ...invoice, state: { ...invoice.state, status: "issued" } },
-        InvoiceIssued({ invoiceId: invoice.state.id }),
-      );
+      return { ...state, status: "issued" };
     },
   },
 });
+```
 
-export const issueInvoice = command({
-  access: roles.any("billing_admin"),
+## 5. Declare a port and an adapter
+
+The operation depends on the port. The adapter supplies the implementation.
+
+```ts filename="src/contexts/billing/ports/invoices.ts"
+import { repository } from "fuchsiajs";
+import { Invoice } from "../domain/invoice.ts";
+
+export const Invoices = repository(Invoice);
+```
+
+```ts filename="src/contexts/billing/adapters/in-memory-invoices.ts"
+import { adapter } from "fuchsiajs";
+import { Invoice } from "../domain/invoice.ts";
+import { Invoices } from "../ports/invoices.ts";
+
+const rows = new Map([
+  ["inv_1", { state: { id: "inv_1", status: "draft" }, version: 1 }],
+]);
+
+export const inMemoryInvoices = adapter(Invoices, {
+  async get(id) {
+    const row = rows.get(id);
+    return row ? Invoice.rehydrate(row.state, row.version) : null;
+  },
+  async save(invoice) {
+    if (rows.get(invoice.state.id)?.version !== invoice.version) {
+      return { ok: false, error: "conflict" };
+    }
+    rows.set(invoice.state.id, {
+      state: invoice.state,
+      version: invoice.version + 1,
+    });
+  },
+});
+```
+
+## 6. Implement the command
+
+Replace the scaffolded file:
+
+```ts filename="src/contexts/billing/operations/issue-invoice.op.ts"
+import { command, t, type Id } from "fuchsiajs";
+import { Invoice } from "../domain/invoice.ts";
+import { Invoices } from "../ports/invoices.ts";
+
+const invoiceId = "inv_1" as Id<"invoice">;
+
+export default command({
+  access: "public",
   input: t.object({ invoiceId: t.id("invoice") }),
   output: t.object({ status: t.string() }),
-  errors: ["already_issued"] as const,
-  uses: {},
-  run: async ({ input }) => ({ status: `issued:${input.invoiceId}` }),
+  errors: {
+    ...Invoice.errors.pick("alreadyIssued"),
+    invoiceNotFound: t.object({}),
+  },
+  uses: { invoices: Invoices },
+  async run({ input, uses, ok, fail }) {
+    const invoice = await uses.invoices.get(input.invoiceId);
+    if (!invoice) return fail.invoiceNotFound({});
+
+    const issued = Invoice.issue(invoice);
+    if (!issued.ok) return issued;
+
+    await uses.invoices.save(issued.value);
+    return ok({ status: issued.value.state.status });
+  },
   examples: [
     {
       name: "issues a draft invoice",
-      actor: { id: "usr_1", role: "billing_admin" },
-      input: { invoiceId: "inv_1" },
-      expect: { ok: true, output: { status: "issued:inv_1" } },
+      input: { invoiceId },
+      given: {
+        invoices: {
+          get: Invoice.create({ id: invoiceId, status: "draft" }),
+          save: () => {},
+        },
+      },
+      expect: { output: { status: "issued" } },
+    },
+    {
+      name: "rejects an invoice that was already issued",
+      input: { invoiceId },
+      given: {
+        invoices: { get: Invoice.create({ id: invoiceId, status: "issued" }) },
+      },
+      expect: { error: "alreadyIssued", data: { invoiceId } },
     },
   ],
 });
 ```
 
-## 4. Verify and Run Locally
+`t.id("invoice")` infers a branded string, so literal IDs in typed code need `as Id<"invoice">`. Values from HTTP requests are validated and branded for you.
 
-Run `fuchsia check` to verify architecture rules and execute all `examples`, then start the hot-reloading server with `fuchsia dev`:
+## 7. Create the app entry
+
+`fuchsia dev` runs `src/app.ts` and passes `--port` through the `PORT` environment variable, so the entry has to read it.
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { inMemoryInvoices } from "./contexts/billing/adapters/in-memory-invoices.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [inMemoryInvoices],
+  port: Number(process.env.PORT ?? 3000),
+});
+
+console.log(`Listening on ${server.url}`);
+```
+
+## 8. Check, run, and call it
 
 ```bash
 pnpm exec fuchsia check
+# Check passed: 2/2 examples passed
+
 pnpm exec fuchsia dev --port 3000
 ```
+
+```bash
+curl -X POST http://127.0.0.1:3000/rpc/billing.issueInvoice \
+  -H 'content-type: application/json' \
+  -d '{"invoiceId":"inv_1"}'
+# {"ok":true,"data":{"status":"issued"}}
+```
+
+Call it again and the domain rule rejects the request with status `422`:
+
+```json
+{ "ok": false, "error": "alreadyIssued", "data": { "invoiceId": "inv_1" } }
+```
+
+The file `issue-invoice.op.ts` in `billing/` became `billing.issueInvoice`: kebab-case on disk, camelCase in the RPC name.
+
+## Next steps
+
+- [Operations](/docs/core/operations): access, errors, and results.
+- [HTTP Server](/docs/core/server): authentication, transactions, and status codes.
+- [Examples](/docs/testing/examples): stubbing ports with `given`.

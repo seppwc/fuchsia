@@ -1,82 +1,191 @@
-# Operations & HTTP Server
+# Operations
 
-Operations are the entry points of a bounded context. Every operation declares its access control, input/output schemas, typed errors, required ports, `run` handler, and co-located `examples`.
+An operation is one entry point into a context. `command()` changes state; `query()` only reads.
 
-## Commands and Queries
+```ts filename="src/contexts/ordering/operations/place-order.op.ts"
+import { command, t, type Id } from "fuchsiajs";
+import { roles } from "../access/roles.ts";
+import { Money } from "../domain/money.ts";
+import { Order } from "../domain/order.ts";
+import { OrderIds } from "../ports/order-ids.ts";
+import { Orders } from "../ports/orders.ts";
 
-- `command(config)` — State-changing operation wrapped in a `TransactionPort` and `UnitOfWork`. Can use `repository()` and write `port()`s.
-- `query(config)` — Read-only operation. Restricted to `readPort()`s (enforced at type level and by `@fuchsiajs/compiler`).
+const orderId = "ord_1" as Id<"order">;
 
-```ts
-import { command, t } from "fuchsiajs";
-
-export const createDraftOrder = command({
-  access: "public",
-  input: t.object({ customerId: t.id("customer") }),
+export default command({
+  access: roles.any("customer"),
+  input: t.object({ total: Money }),
   output: t.object({ orderId: t.id("order") }),
-  errors: ["limit_reached"] as const,
-  uses: {},
-  run: async ({ input }) => ({
-    orderId: `ord_${input.customerId}`,
-  }),
+  errors: Order.errors.pick("notDraft"),
+  uses: { orderIds: OrderIds, orders: Orders.pick("save") },
+  async run({ input, actor, uses, ok }) {
+    const draft = Order.create({
+      id: uses.orderIds.next(),
+      customerId: actor.id,
+      status: "draft",
+      total: input.total,
+    });
+
+    const placed = Order.place(draft);
+    if (!placed.ok) return placed;
+
+    await uses.orders.save(placed.value);
+    return ok({ orderId: placed.value.state.id });
+  },
   examples: [
     {
-      name: "creates a draft order",
-      actor: null,
-      input: { customerId: "cus_1" },
-      expect: { ok: true, output: { orderId: "ord_cus_1" } },
+      name: "places an order",
+      actor: { id: "cus_1", role: "customer" },
+      input: { total: { amountCents: 500, currency: "USD" } },
+      given: { orderIds: { next: orderId }, orders: { save: () => {} } },
+      expect: { output: { orderId } },
+    },
+    {
+      name: "requires a signed-in customer",
+      input: { total: { amountCents: 500, currency: "USD" } },
+      expect: { error: "unauthenticated" },
     },
   ],
 });
 ```
 
-Inside `run()`, call `fail(errorCode)` to return a typed domain failure (`422`), or throw/return a repository conflict (`409`).
+```ts filename="src/contexts/ordering/operations/get-order.op.ts"
+import { query, t, type Id } from "fuchsiajs";
+import { canViewOrder } from "../access/can-view-order.ts";
 
-## RPC Routing & Why RPC
+const orderId = "ord_1" as Id<"order">;
 
-`serve()` exposes every discovered operation at a deterministic RPC endpoint derived from its context and file name:
-
-```text
-src/contexts/ticketing/operations/reserveSeat.command.ts
-  -> POST /rpc/ticketing/reserveSeat
-```
-
-- **No route-table drift:** Operations are wired automatically from `operations/*.command.ts` and `operations/*.query.ts`, so there is no separate router file to maintain.
-- **No REST verb or path ambiguity:** Every call uses `POST /rpc/<context>/<operation>` with a JSON body validated against `input`. Side-effect intent comes from `command()` vs `query()`, not HTTP method conventions.
-- **Uniform response envelope:** Success returns `200` with `{ ok: true, output }`; failures return `{ ok: false, error }` with a predictable status code (`400`, `401`, `403`, `404`, `409`, `422`, or `500`).
-
-## Executing Operations (`serve` and `OperationExecutor`)
-
-`serve(options)` starts a `node:http` RPC server exposing `POST /rpc/<context>/<operation>`.
-
-```ts
-import { loadContexts, serve } from "fuchsiajs";
-
-const contexts = await loadContexts("./src/contexts");
-
-const server = await serve({
-  contexts,
-  port: 3000,
-  auth: {
-    resolveActor: async (request) => {
-      // Return Actor or null
-      return null;
+export default query({
+  access: canViewOrder,
+  input: t.object({ orderId: t.id("order") }),
+  output: t.object({ status: t.string(), totalCents: t.int() }),
+  errors: {},
+  uses: {},
+  run: ({ subject: order, ok }) =>
+    ok({ status: order.status, totalCents: order.total.amountCents }),
+  examples: [
+    {
+      name: "shows a customer their own order",
+      actor: { id: "cus_1", role: "customer" },
+      input: { orderId },
+      given: {
+        orderLookup: {
+          findById: {
+            id: orderId,
+            customerId: "cus_1",
+            status: "placed",
+            total: { amountCents: 500, currency: "USD" },
+          },
+        },
+      },
+      expect: { output: { status: "placed", totalCents: 500 } },
     },
-  },
-  transaction: myTransactionPort,
-  adapters: [ordersAdapter],
+    {
+      name: "hides an order that does not exist",
+      actor: { id: "cus_1", role: "customer" },
+      input: { orderId },
+      given: { orderLookup: { findById: null } },
+      expect: { error: "notFound" },
+    },
+  ],
 });
 ```
 
-`OperationExecutor` maps outcomes to HTTP status codes:
+## Configuration
 
-| Status | Meaning |
+Every field is required. Use `{}` when there are no `errors` or `uses`.
+
+| Field | Description |
 | --- | --- |
-| `200` | Success (`{ ok: true, output }`) |
-| `400` | Input validation error |
-| `401` | Unauthenticated (`actor === null` on protected operation or `deny.unauthenticated()`) |
-| `403` | Forbidden (role mismatch or `deny.forbidden()`) |
-| `404` | Unknown operation or `deny.notFound()` |
-| `409` | Optimistic concurrency conflict from `repository.save()` |
-| `422` | Typed business error returned via `fail(...)` |
-| `500` | Unexpected internal error |
+| `access` | `"public"`, `roles.any(...)`, or a [`guard()`](/docs/core/guards-and-ports#guards) |
+| `input` | Schema for the request |
+| `output` | Schema for the success value; keys it does not list are removed from the response |
+| `errors` | Map of error name to payload schema |
+| `uses` | Map of ports. Queries accept only `readPort()`s |
+| `run` | The handler, sync or async |
+| `examples` | At least one [example](/docs/testing/examples) |
+
+## The `run` context
+
+| Property | Description |
+| --- | --- |
+| `input` | Parsed, typed input |
+| `actor` | The actor, or `null` when access is `"public"` and nobody is signed in |
+| `subject` | The guard's return value; `undefined` without a guard |
+| `uses` | The bound ports |
+| `ok(value)` | Builds the success result |
+| `fail` | Builds a declared error, as `fail.<name>(payload)` or `fail("<name>", payload)` |
+
+You must return the result of `ok()` or `fail`. A failed aggregate result can be returned directly if its error is declared, as `place-order` does with `errors.pick()`.
+
+`fuchsia check` also keeps `run()` [thin](/docs/compiler#thin-run). It accepts `if (...) return fail.<name>(...)` and `if (...) return result`, but not `if (...) return fail("<name>", ...)`.
+
+## Execution order
+
+1. Look up the operation (`404`).
+2. Resolve the actor and check roles (`401` or `403`).
+3. Parse the input (`400`).
+4. Run the guard's `check`, if any (`401`, `403`, or `404`).
+5. Execute `run()`. For a command, this happens inside the transaction and a `UnitOfWork`.
+6. Validate the output or error payload.
+7. For a successful command, dispatch events from saved aggregates to [policies](/docs/core/policies), and wait for them.
+
+Two consequences to know about:
+
+- **Returning a failure does not roll back.** Only a thrown error, including a save conflict, makes the transaction callback reject. If you save and then return `fail`, the save is committed and its events are not dispatched. Check for failures first and save last.
+- **Output is validated after the commit.** Output that doesn't match its schema responds `500`, but the command's changes stay. `onError` is not called for this case.
+
+## Results over HTTP
+
+| Status | Body | Cause |
+| --- | --- | --- |
+| `200` | `{ ok: true, data }` | `ok(value)` |
+| `400` | `{ ok: false, error: "invalidInput", data: { issues } }` | Input failed validation |
+| `401` | `{ ok: false, error: "unauthenticated" }` | No actor, or the guard denied |
+| `403` | `{ ok: false, error: "forbidden" }` | Wrong role, or the guard denied |
+| `404` | `{ ok: false, error: "notFound" }` | Unknown operation, or the guard denied |
+| `409` | `{ ok: false, error: "conflict" }` | Repository save conflict |
+| `422` | `{ ok: false, error, data }` | A declared error |
+| `500` | `{ ok: false, error: "internal" }` | Thrown error, undeclared error, or invalid output |
+
+## `OperationExecutor`
+
+[`serve()`](/docs/core/server) uses this class internally. Use it directly to run operations over another transport:
+
+```ts
+import { OperationExecutor } from "fuchsiajs";
+import {
+  inMemoryOrderLookup,
+  inMemoryOrders,
+} from "../contexts/ordering/adapters/in-memory-orders.ts";
+import { randomOrderIds } from "../contexts/ordering/adapters/random-order-ids.ts";
+import getOrder from "../contexts/ordering/operations/get-order.op.ts";
+import placeOrder from "../contexts/ordering/operations/place-order.op.ts";
+
+const executor = new OperationExecutor({
+  operations: {
+    "ordering.placeOrder": placeOrder,
+    "ordering.getOrder": getOrder,
+  },
+  adapters: [inMemoryOrders, inMemoryOrderLookup, randomOrderIds],
+  onError: (error, call) => console.error(call.operationName, error),
+});
+
+const outcome = await executor.execute({
+  operationName: "ordering.placeOrder",
+  input: { total: { amountCents: 500, currency: "USD" } },
+  actor: { id: "cus_1", role: "customer" },
+});
+// { status: 200, body: { ok: true, data: { orderId: "ord_..." } } }
+```
+
+| Option | Description |
+| --- | --- |
+| `operations` | `Map` or record keyed by RPC name |
+| `adapters` | Adapters for every port in use |
+| `auth` | `{ resolveActor(call) }`; when set, `call.actor` is ignored |
+| `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
+| `eventDispatcher` | `{ dispatch(events) }`, such as a `PolicyDispatcher` |
+| `onError` | Called with thrown errors and the call |
+
+`execute()` does not reject for errors thrown by your handlers; it returns a `500` outcome.
