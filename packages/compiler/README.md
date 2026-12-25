@@ -10,12 +10,13 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ### Built-in rules (`DEFAULT_CHECK_RULES`)
 
-- `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports and cross-context isolation (only `policies/` can import another context's `events.ts`).
-- `no-domain-io` (`domainAndPortsRule`): Rejects Node built-in modules, network calls (`fetch`, `WebSocket`, `XMLHttpRequest`, `EventSource`), clock reads (`Date.now()`, `new Date()`, `performance.now()`), randomness (`Math.random()`, `crypto.randomUUID()`), timers, and `process.*` in `domain/`.
-- `read-port-only` (`domainAndPortsRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and write `port()`).
-- `single-save` (`domainAndPortsRule`): Limits `command()` `run()` functions to at most one aggregate repository `.save()` call.
-- `thin-run` (`thinRunRule`, `templateAndPublicRule`): Enforces thin coordination in `run()` and `page()` `load()` (at most 15 statements, failure-guard `if` only, no loops, arithmetic, `switch`, `.filter()`, `.reduce()`, or helper functions).
-- `operation-rules` (`operationRulesRule`, `domainAndPortsRule`): Requires `access` and non-empty `examples`, forbids operation-to-operation calls, and forbids `actor.role` inside `run()` and `page()` `load()`.
+- `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, and definitions to be default-exported and written inline.
+- `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `policies/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`.
+- `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`.
+- `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and write `port()`).
+- `single-save` (`portUsageRule`): Limits the `run()` of a `command()` or `policy()` to one repository `.save()` call.
+- `thin-run` (`thinRunRule`): Enforces thin coordination in `run()` and `page()` `load()` (at most 15 statements, failure-guard `if` only, no loops, ternaries, arithmetic, `switch`, array logic, or helper functions).
+- `operation-rules` (`operationRulesRule`): Requires `access` and non-empty `examples`, and forbids operation-to-operation calls and `actor.role` inside `run()` and `load()`.
 - `template-and-public` (`templateAndPublicRule`): Requires page template files to exist, validates their markup, checks their expressions against `data`, and requires static `/public/` paths to exist.
 
 ## `buildProject({ projectRoot, outDir? })`

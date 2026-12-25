@@ -6,14 +6,18 @@ import {
   type RuleContext,
 } from "../program";
 import { contextBoundaryRule } from "./context-boundary";
-import { domainAndPortsRule } from "./domain-and-ports";
+import { contextLayoutRule } from "./context-layout";
+import { domainPurityRule } from "./domain-purity";
 import { operationRulesRule } from "./operation-rules";
+import { portUsageRule } from "./port-usage";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
 
 export { contextBoundaryRule } from "./context-boundary";
-export { domainAndPortsRule } from "./domain-and-ports";
+export { contextLayoutRule } from "./context-layout";
+export { domainPurityRule } from "./domain-purity";
 export { operationRulesRule } from "./operation-rules";
+export { portUsageRule } from "./port-usage";
 export { templateAndPublicRule } from "./template-and-public";
 export { thinRunRule } from "./thin-run";
 
@@ -24,8 +28,10 @@ export interface CheckProjectOptions {
 }
 
 export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
+  contextLayoutRule,
   contextBoundaryRule,
-  domainAndPortsRule,
+  domainPurityRule,
+  portUsageRule,
   thinRunRule,
   operationRulesRule,
   templateAndPublicRule,

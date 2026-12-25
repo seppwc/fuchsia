@@ -1,14 +1,23 @@
 import { ContextLayout } from "fuchsiajs";
 import ts from "typescript";
-import type { CheckRule, Diagnostic } from "../program";
+import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {
   createDiagnostic,
-  findOperationConfigObjects,
+  findDefinitions,
+  findModuleReferences,
+  forEachDescendant,
+  getFunctionProperty,
   getPropertyByName,
   getPropertyType,
-  getRunFunction,
+  HANDLER_BY_KIND,
   resolveImportTarget,
+  unwrapExpression,
+  type Definition,
 } from "./ast-helpers";
+
+const RULE_NAME = "operation-rules";
+const SHARED_BEHAVIOR_FIX =
+  "Extract shared behavior into domain aggregates/services or trigger follow-up work via domain events and policies.";
 
 function isOperationKindType(type: ts.Type): boolean {
   if (type.isStringLiteral()) {
@@ -43,111 +52,148 @@ function isOperationType(type: ts.Type, checker: ts.TypeChecker): boolean {
   return isOperationKindType(kindType) && runType.getCallSignatures().length > 0;
 }
 
-export const operationRulesRule: CheckRule = (ctx) => {
+function isActor(node: ts.Node | undefined): boolean {
+  if (!node) {
+    return false;
+  }
+  const target = ts.isExpression(node) ? unwrapExpression(node) : node;
+  return (
+    (ts.isIdentifier(target) && target.text === "actor") ||
+    (ts.isPropertyAccessExpression(target) && target.name.text === "actor")
+  );
+}
+
+function bindsRole(name: ts.BindingName): boolean {
+  return (
+    ts.isObjectBindingPattern(name) &&
+    name.elements.some((element) => (element.propertyName ?? element.name).getText() === "role")
+  );
+}
+
+function readsActorRole(node: ts.Node): boolean {
+  if (ts.isPropertyAccessExpression(node)) {
+    return node.name.text === "role" && isActor(node.expression);
+  }
+  if (ts.isElementAccessExpression(node)) {
+    const key = node.argumentExpression;
+    return ts.isStringLiteralLike(key) && key.text === "role" && isActor(node.expression);
+  }
+  if (ts.isVariableDeclaration(node)) {
+    return isActor(node.initializer) && bindsRole(node.name);
+  }
+  return ts.isBindingElement(node) && isActor(node.propertyName) && bindsRole(node.name);
+}
+
+function callsOperation(node: ts.Node, checker: ts.TypeChecker): boolean {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "run" &&
+    isOperationType(checker.getTypeAtLocation(node.expression.expression), checker)
+  );
+}
+
+function checkOperationImports(sourceFile: ts.SourceFile, ctx: RuleContext): Diagnostic[] {
+  return findModuleReferences(sourceFile)
+    .filter(({ specifier }) => {
+      const target = specifier && resolveImportTarget(specifier, sourceFile.fileName, ctx);
+      return target && ContextLayout.parseOperationPath(target) !== null;
+    })
+    .map(({ node }) =>
+      createDiagnostic(
+        sourceFile,
+        node,
+        RULE_NAME,
+        "Operations must not import or call other operations.",
+        SHARED_BEHAVIOR_FIX,
+      ),
+    );
+}
+
+function checkRequiredProperties(
+  sourceFile: ts.SourceFile,
+  { kind, config }: Definition,
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
-
-  for (const sourceFile of ctx.sourceFiles) {
-    const isOperationFile = ContextLayout.parseOperationPath(sourceFile.fileName) !== null;
-    if (!isOperationFile) {
-      continue;
-    }
-
-    for (const stmt of sourceFile.statements) {
-      if (
-        ts.isImportDeclaration(stmt) &&
-        ts.isStringLiteral(stmt.moduleSpecifier)
-      ) {
-        const target = resolveImportTarget(stmt.moduleSpecifier.text, sourceFile.fileName, ctx);
-        if (target && ContextLayout.parseOperationPath(target) !== null) {
-          diagnostics.push(
-            createDiagnostic(
-              sourceFile,
-              stmt,
-              "operation-rules",
-              "Operations must not import or call other operations.",
-              "Extract shared behavior into domain aggregates/services or trigger follow-up work via domain events and policies.",
-            ),
-          );
-        }
-      }
-    }
-
-    for (const configObj of findOperationConfigObjects(sourceFile)) {
-      if (!getPropertyByName(configObj, "access")) {
-        diagnostics.push(
-          createDiagnostic(
-            sourceFile,
-            configObj,
-            "operation-rules",
-            "Operation is missing required 'access' property.",
-            "Add 'access: roles.<role>', 'access: roles.public', or a guard() to the operation.",
-          ),
-        );
-      }
-
-      const examplesProp = getPropertyByName(configObj, "examples");
-      const hasEmptyExamples =
-        examplesProp &&
-        ts.isPropertyAssignment(examplesProp) &&
-        ts.isArrayLiteralExpression(examplesProp.initializer) &&
-        examplesProp.initializer.elements.length === 0;
-      if (!examplesProp || hasEmptyExamples) {
-        diagnostics.push(
-          createDiagnostic(
-            sourceFile,
-            examplesProp ?? configObj,
-            "operation-rules",
-            "Operation is missing required 'examples' entries.",
-            "Add at least one example to 'examples: [{ name, input, expect }]'.",
-          ),
-        );
-      }
-
-      const runNode = getRunFunction(configObj);
-      if (runNode && runNode.body) {
-        const checkRun = (node: ts.Node): void => {
-          if (
-            ts.isPropertyAccessExpression(node) &&
-            node.name.text === "role" &&
-            ((ts.isIdentifier(node.expression) && node.expression.text === "actor") ||
-              (ts.isPropertyAccessExpression(node.expression) &&
-                node.expression.name.text === "actor"))
-          ) {
-            diagnostics.push(
-              createDiagnostic(
-                sourceFile,
-                node,
-                "operation-rules",
-                "Do not inspect 'actor.role' inside run(); express role requirements via 'access'.",
-                "Move the role check to the operation's 'access' property or a guard().",
-              ),
-            );
-          }
-
-          if (
-            ts.isCallExpression(node) &&
-            ts.isPropertyAccessExpression(node.expression) &&
-            node.expression.name.text === "run"
-          ) {
-            const targetType = ctx.checker.getTypeAtLocation(node.expression.expression);
-            if (isOperationType(targetType, ctx.checker)) {
-              diagnostics.push(
-                createDiagnostic(
-                  sourceFile,
-                  node,
-                  "operation-rules",
-                  "Operations must not call another operation's run().",
-                  "Extract shared behavior into domain aggregates/services or trigger follow-up work via domain events and policies.",
-                ),
-              );
-            }
-          }
-          ts.forEachChild(node, checkRun);
-        };
-        ts.forEachChild(runNode.body, checkRun);
-      }
-    }
+  if (!getPropertyByName(config, "access")) {
+    diagnostics.push(
+      createDiagnostic(
+        sourceFile,
+        config,
+        RULE_NAME,
+        `${kind}() is missing the required 'access' property.`,
+        "Add 'access: roles.any(\"<role>\")', a guard(), or 'access: \"public\"' if anyone may call it.",
+      ),
+    );
   }
 
+  const examples = getPropertyByName(config, "examples");
+  const isEmpty =
+    examples &&
+    ts.isPropertyAssignment(examples) &&
+    ts.isArrayLiteralExpression(examples.initializer) &&
+    examples.initializer.elements.length === 0;
+  if (!examples || isEmpty) {
+    diagnostics.push(
+      createDiagnostic(
+        sourceFile,
+        examples ?? config,
+        RULE_NAME,
+        `${kind}() is missing the required 'examples' entries.`,
+        "Add at least one example to 'examples: [{ name, input, expect }]'.",
+      ),
+    );
+  }
   return diagnostics;
-};
+}
+
+function checkHandler(
+  sourceFile: ts.SourceFile,
+  { kind, config }: Definition,
+  ctx: RuleContext,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const handlerName = HANDLER_BY_KIND[kind];
+  const handler = getFunctionProperty(config, handlerName);
+  if (!handler) {
+    return diagnostics;
+  }
+
+  forEachDescendant(handler, (node) => {
+    if (readsActorRole(node)) {
+      diagnostics.push(
+        createDiagnostic(
+          sourceFile,
+          node,
+          RULE_NAME,
+          `Do not inspect 'actor.role' inside ${handlerName}(); express role requirements via 'access'.`,
+          "Move the role check to the 'access' property or a guard().",
+        ),
+      );
+    }
+    if (callsOperation(node, ctx.checker)) {
+      diagnostics.push(
+        createDiagnostic(
+          sourceFile,
+          node,
+          RULE_NAME,
+          "Operations must not call another operation's run().",
+          SHARED_BEHAVIOR_FIX,
+        ),
+      );
+    }
+  });
+  return diagnostics;
+}
+
+export const operationRulesRule: CheckRule = (ctx) =>
+  ctx.sourceFiles.flatMap((sourceFile) => {
+    const isOperationFile = ContextLayout.parseOperationPath(sourceFile.fileName) !== null;
+    return [
+      ...(isOperationFile ? checkOperationImports(sourceFile, ctx) : []),
+      ...findDefinitions(sourceFile, ["command", "query", "page"]).flatMap((definition) => [
+        ...checkRequiredProperties(sourceFile, definition),
+        ...checkHandler(sourceFile, definition, ctx),
+      ]),
+    ];
+  });

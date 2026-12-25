@@ -22,6 +22,12 @@ describe("buildProject", () => {
     }
   });
 
+  it("rejects a project whose entry is not src/app.ts", () => {
+    const projectRoot = createProject({ "app.ts": "export {};" });
+
+    expect(() => buildProject({ projectRoot })).toThrow("Could not find src/app.ts");
+  });
+
   it("compiles modules whose .ts imports run as JavaScript", () => {
     const projectRoot = createProject({
       "src/app.ts": 'import { greet } from "./greet.ts";\nconsole.log(greet("Ada"));',

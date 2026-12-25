@@ -6,7 +6,7 @@ import { checkProject } from "../index";
 
 const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
 
-describe("domain-and-ports rules", () => {
+describe("domain-purity and port-usage rules", () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -17,7 +17,7 @@ describe("domain-and-ports rules", () => {
 
   it("rejects fs, http, Date.now, and Math.random in domain/", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/bad-domain.ts": `
+      "src/contexts/ordering/domain/bad-domain.ts": `
         import fs from "node:fs";
         import http from "http";
         export function impure() {
@@ -42,10 +42,10 @@ describe("domain-and-ports rules", () => {
 
   it("allows pure domain code including deterministic Date(timestamp)", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/order.ts": `
+      "src/contexts/ordering/domain/order.ts": `
         import { aggregate, t } from "fuchsiajs";
         export const Order = aggregate("Order", {
-          state: t.object({ id: t.id(), createdAt: t.date() }),
+          state: t.object({ id: t.id("order"), createdAt: t.date() }),
           errors: {},
           actions: {},
         });
@@ -62,22 +62,22 @@ describe("domain-and-ports rules", () => {
 
   it("rejects repository or write port in query/page", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/order.ts": `
+      "src/contexts/ordering/domain/order.ts": `
         import { aggregate, t } from "fuchsiajs";
         export const Order = aggregate("Order", {
-          state: t.object({ id: t.id() }),
+          state: t.object({ id: t.id("order") }),
           errors: {},
           actions: {},
         });
       `,
-      "contexts/ordering/ports/order-ports.ts": `
+      "src/contexts/ordering/ports/order-ports.ts": `
         import { port, readPort, repository } from "fuchsiajs";
         import { Order } from "../domain/order";
         export const orderRepo = repository(Order);
         export const emailPort = port<{ send(): Promise<void> }>("EmailPort");
         export const orderViews = readPort<{ byId(id: string): Promise<string | null> }>("OrderViews");
       `,
-      "contexts/ordering/operations/get-order.op.ts": `
+      "src/contexts/ordering/operations/get-order.op.ts": `
         import { query, t } from "fuchsiajs";
         import { emailPort, orderRepo, orderViews } from "../ports/order-ports";
         export default query({
@@ -92,7 +92,7 @@ describe("domain-and-ports rules", () => {
           },
         });
       `,
-      "contexts/ordering/pages/orders.page.ts": `
+      "src/contexts/ordering/pages/orders.page.ts": `
         import { t } from "fuchsiajs";
         import { orderRepo, orderViews } from "../ports/order-ports";
         function page<T>(cfg: T): T { return cfg; }
@@ -121,26 +121,26 @@ describe("domain-and-ports rules", () => {
 
   it("rejects saving more than one aggregate in a command", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/order.ts": `
+      "src/contexts/ordering/domain/order.ts": `
         import { aggregate, t } from "fuchsiajs";
         export const Order = aggregate("Order", {
-          state: t.object({ id: t.id() }),
+          state: t.object({ id: t.id("order") }),
           errors: {},
           actions: {},
         });
         export const Payment = aggregate("Payment", {
-          state: t.object({ id: t.id() }),
+          state: t.object({ id: t.id("order") }),
           errors: {},
           actions: {},
         });
       `,
-      "contexts/ordering/ports/order-ports.ts": `
+      "src/contexts/ordering/ports/order-ports.ts": `
         import { repository } from "fuchsiajs";
         import { Order, Payment } from "../domain/order";
         export const orderRepo = repository(Order);
         export const paymentRepo = repository(Payment);
       `,
-      "contexts/ordering/operations/two-saves.op.ts": `
+      "src/contexts/ordering/operations/two-saves.op.ts": `
         import { command, t } from "fuchsiajs";
         import { Order, Payment } from "../domain/order";
         import { orderRepo, paymentRepo } from "../ports/order-ports";
@@ -171,21 +171,21 @@ describe("domain-and-ports rules", () => {
 
   it("allows saving a single aggregate alongside non-repository write port calls", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/order.ts": `
+      "src/contexts/ordering/domain/order.ts": `
         import { aggregate, t } from "fuchsiajs";
         export const Order = aggregate("Order", {
-          state: t.object({ id: t.id() }),
+          state: t.object({ id: t.id("order") }),
           errors: {},
           actions: {},
         });
       `,
-      "contexts/ordering/ports/order-ports.ts": `
+      "src/contexts/ordering/ports/order-ports.ts": `
         import { port, repository } from "fuchsiajs";
         import { Order } from "../domain/order";
         export const orderRepo = repository(Order);
         export const auditPort = port<{ save(msg: string): Promise<void> }>("AuditPort");
       `,
-      "contexts/ordering/operations/one-save.op.ts": `
+      "src/contexts/ordering/operations/one-save.op.ts": `
         import { command, t } from "fuchsiajs";
         import { Order } from "../domain/order";
         import { auditPort, orderRepo } from "../ports/order-ports";
@@ -213,7 +213,7 @@ describe("domain-and-ports rules", () => {
 
   it("rejects actor.role in page load", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/pages/admin.page.ts": `
+      "src/contexts/ordering/pages/admin.page.ts": `
         import { t } from "fuchsiajs";
         function page<T>(cfg: T): T { return cfg; }
         export default page({
@@ -239,7 +239,7 @@ describe("domain-and-ports rules", () => {
 
   it("rejects ctx.actor.role in page load", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/pages/admin.page.ts": `
+      "src/contexts/ordering/pages/admin.page.ts": `
         import { t } from "fuchsiajs";
         function page<T>(cfg: T): T { return cfg; }
         export default page({
@@ -264,7 +264,7 @@ describe("domain-and-ports rules", () => {
 
   it("rejects require(), dynamic import(), fetch, new Date(), crypto.randomUUID(), and process.* in domain/", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/impure-calls.ts": `
+      "src/contexts/ordering/domain/impure-calls.ts": `
         export async function impure() {
           const fs = require("node:fs");
           const path = await import("path");
@@ -293,26 +293,26 @@ describe("domain-and-ports rules", () => {
 
   it("rejects repository or write port in guard()", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/order.ts": `
+      "src/contexts/ordering/domain/order.ts": `
         import { aggregate, t } from "fuchsiajs";
         export const Order = aggregate("Order", {
-          state: t.object({ id: t.id() }),
+          state: t.object({ id: t.id("order") }),
           errors: {},
           actions: {},
         });
       `,
-      "contexts/ordering/ports/order-ports.ts": `
+      "src/contexts/ordering/ports/order-ports.ts": `
         import { port, readPort, repository } from "fuchsiajs";
         import { Order } from "../domain/order";
         export const orderRepo = repository(Order);
         export const emailPort = port<{ send(): Promise<void> }>("EmailPort");
         export const orderViews = readPort<{ byId(id: string): Promise<string | null> }>("OrderViews");
       `,
-      "contexts/ordering/operations/guarded.op.ts": `
+      "src/contexts/ordering/operations/guarded.op.ts": `
         import { guard, query, t } from "fuchsiajs";
         import { emailPort, orderRepo, orderViews } from "../ports/order-ports";
         const orderGuard = guard({
-          roles: "public",
+          access: "public",
           input: t.object({ id: t.string() }),
           uses: { orders: orderRepo, email: emailPort, views: orderViews } as never,
           check: () => ({ id: "1" }),
@@ -341,26 +341,26 @@ describe("domain-and-ports rules", () => {
 
   it("rejects saving more than one aggregate when uses is destructured", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/order.ts": `
+      "src/contexts/ordering/domain/order.ts": `
         import { aggregate, t } from "fuchsiajs";
         export const Order = aggregate("Order", {
-          state: t.object({ id: t.id() }),
+          state: t.object({ id: t.id("order") }),
           errors: {},
           actions: {},
         });
         export const Payment = aggregate("Payment", {
-          state: t.object({ id: t.id() }),
+          state: t.object({ id: t.id("order") }),
           errors: {},
           actions: {},
         });
       `,
-      "contexts/ordering/ports/order-ports.ts": `
+      "src/contexts/ordering/ports/order-ports.ts": `
         import { repository } from "fuchsiajs";
         import { Order, Payment } from "../domain/order";
         export const orderRepo = repository(Order);
         export const paymentRepo = repository(Payment);
       `,
-      "contexts/ordering/operations/destructured-saves.op.ts": `
+      "src/contexts/ordering/operations/destructured-saves.op.ts": `
         import { command, t } from "fuchsiajs";
         import { Order, Payment } from "../domain/order";
         import { orderRepo, paymentRepo } from "../ports/order-ports";
@@ -389,6 +389,39 @@ describe("domain-and-ports rules", () => {
     expect(saveDiagnostics).toHaveLength(1);
     expect(saveDiagnostics[0]!.message).toContain("at most one aggregate");
   });
+
+  it.each([
+    ['import dayjs from "dayjs";\nexport const today = dayjs;', 'must not import "dayjs"'],
+    ['import { readPort } from "fuchsiajs";\nexport const p = readPort;', 'must not import "readPort"'],
+    ['import * as fuchsia from "fuchsiajs";\nexport const f = fuchsia;', 'must not import "*"'],
+    ["const clock = Date.now;\nexport const now = () => clock();", "must not use Date.now"],
+    ["export const now = () => globalThis.Date.now();", "must not use Date.now"],
+    ["const send = fetch;\nexport const ping = () => send(\"/\");", "must not use fetch"],
+  ])("rejects impure domain code: %s", (source, expectedMessage) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/impure.ts": source,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics.map((d) => d.message)).toEqual([expect.stringContaining(expectedMessage)]);
+  });
+
+  it("allows types from the framework and names that only look like globals", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/order.ts": `
+        import { t, type Id } from "fuchsiajs";
+        import { Infer } from "fuchsiajs";
+        const Step = t.object({ process: t.string() });
+        export const describe = (process: Infer<typeof Step>, id: Id<"order">) =>
+          process.process + id;
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([]);
+  });
 });
 
 function createTempProject(
@@ -410,7 +443,7 @@ function createTempProject(
         "fuchsiajs": [CORE_ENTRY],
       },
     },
-    include: ["contexts/**/*.ts"],
+    include: ["src"],
   };
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig, null, 2), "utf8");
 

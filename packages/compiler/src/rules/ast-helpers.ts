@@ -1,7 +1,8 @@
+import { isAbsolute, relative } from "node:path";
 import ts from "typescript";
 import type { Diagnostic, RuleContext } from "../program";
 
-export type RunFunctionNode = ts.MethodDeclaration | ts.FunctionExpression | ts.ArrowFunction;
+export type HandlerNode = ts.MethodDeclaration | ts.FunctionExpression | ts.ArrowFunction;
 
 function positionOf(
   sourceFile: ts.SourceFile,
@@ -29,6 +30,11 @@ export function createDiagnostic(
   };
 }
 
+export function isProjectFile(filePath: string, ctx: RuleContext): boolean {
+  const relativePath = relative(ctx.projectRoot, filePath);
+  return !relativePath.startsWith("..") && !isAbsolute(relativePath);
+}
+
 export function resolveImportTarget(
   specifier: string,
   fromFile: string,
@@ -52,6 +58,7 @@ export function unwrapExpression(expr: ts.Expression): ts.Expression {
   while (
     ts.isAsExpression(current) ||
     ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current) ||
     ts.isParenthesizedExpression(current)
   ) {
     current = current.expression;
@@ -59,33 +66,112 @@ export function unwrapExpression(expr: ts.Expression): ts.Expression {
   return current;
 }
 
-export function findCallConfigObjects(
-  sourceFile: ts.SourceFile,
-  calleeNames: ReadonlySet<string>,
-): Array<{ kind: string; config: ts.ObjectLiteralExpression }> {
-  const results: Array<{ kind: string; config: ts.ObjectLiteralExpression }> = [];
+export type DefinitionKind = "command" | "query" | "page" | "policy" | "guard";
 
-  function visit(node: ts.Node): void {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      calleeNames.has(node.expression.text) &&
-      node.arguments.length >= 1
-    ) {
-      const unwrapped = unwrapExpression(node.arguments[0]!);
-      if (ts.isObjectLiteralExpression(unwrapped)) {
-        results.push({ kind: node.expression.text, config: unwrapped });
-      }
-    }
-    ts.forEachChild(node, visit);
-  }
-
-  visit(sourceFile);
-  return results;
+export interface DefinitionCall {
+  readonly kind: DefinitionKind;
+  readonly call: ts.CallExpression;
+  /** `null` unless the argument is an inline object literal. */
+  readonly config: ts.ObjectLiteralExpression | null;
 }
 
-export function findOperationConfigObjects(sourceFile: ts.SourceFile): ts.ObjectLiteralExpression[] {
-  return findCallConfigObjects(sourceFile, new Set(["command", "query"])).map((r) => r.config);
+export interface Definition extends DefinitionCall {
+  readonly config: ts.ObjectLiteralExpression;
+}
+
+export const HANDLER_BY_KIND: Readonly<Record<DefinitionKind, "run" | "load" | "check">> = {
+  command: "run",
+  query: "run",
+  page: "load",
+  policy: "run",
+  guard: "check",
+};
+
+export function toDefinitionCall(node: ts.Node): DefinitionCall | null {
+  if (
+    !ts.isCallExpression(node) ||
+    !ts.isIdentifier(node.expression) ||
+    !Object.hasOwn(HANDLER_BY_KIND, node.expression.text)
+  ) {
+    return null;
+  }
+  const kind = node.expression.text as DefinitionKind;
+  const argument = node.arguments[0] && unwrapExpression(node.arguments[0]);
+  const config = argument && ts.isObjectLiteralExpression(argument) ? argument : null;
+  return { kind, call: node, config };
+}
+
+export function forEachDescendant(root: ts.Node, visit: (node: ts.Node) => void): void {
+  ts.forEachChild(root, (child) => {
+    visit(child);
+    forEachDescendant(child, visit);
+  });
+}
+
+export function findDefinitionCalls(sourceFile: ts.SourceFile): DefinitionCall[] {
+  const calls: DefinitionCall[] = [];
+  forEachDescendant(sourceFile, (node) => {
+    const call = toDefinitionCall(node);
+    if (call) {
+      calls.push(call);
+    }
+  });
+  return calls;
+}
+
+export function findDefinitions(
+  sourceFile: ts.SourceFile,
+  kinds: readonly DefinitionKind[],
+): Definition[] {
+  return findDefinitionCalls(sourceFile).filter(
+    (definition): definition is Definition =>
+      definition.config !== null && kinds.includes(definition.kind),
+  );
+}
+
+export interface ModuleReference {
+  readonly node: ts.Node;
+  /** `null` when the module is computed at run time. */
+  readonly specifier: string | null;
+}
+
+function toModuleReference(node: ts.Node): ModuleReference | null {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    const { moduleSpecifier } = node;
+    return moduleSpecifier && ts.isStringLiteral(moduleSpecifier)
+      ? { node, specifier: moduleSpecifier.text }
+      : null;
+  }
+  if (ts.isImportTypeNode(node)) {
+    return ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)
+      ? { node, specifier: node.argument.literal.text }
+      : null;
+  }
+  if (!ts.isCallExpression(node)) {
+    return null;
+  }
+  const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+  const isRequire = ts.isIdentifier(node.expression) && node.expression.text === "require";
+  if (!isDynamicImport && !isRequire) {
+    return null;
+  }
+  const [argument] = node.arguments;
+  return {
+    node,
+    specifier: argument && ts.isStringLiteralLike(argument) ? argument.text : null,
+  };
+}
+
+/** Finds static and dynamic imports, re-exports, import types, and `require()`. */
+export function findModuleReferences(sourceFile: ts.SourceFile): ModuleReference[] {
+  const references: ModuleReference[] = [];
+  forEachDescendant(sourceFile, (node) => {
+    const reference = toModuleReference(node);
+    if (reference) {
+      references.push(reference);
+    }
+  });
+  return references;
 }
 
 export function getPropertyByName(
@@ -103,7 +189,7 @@ export function getPropertyByName(
 export function getFunctionProperty(
   obj: ts.ObjectLiteralExpression,
   name: string,
-): RunFunctionNode | null {
+): HandlerNode | null {
   const prop = getPropertyByName(obj, name);
   if (!prop) {
     return null;
@@ -118,10 +204,6 @@ export function getFunctionProperty(
     return prop.initializer;
   }
   return null;
-}
-
-export function getRunFunction(obj: ts.ObjectLiteralExpression): RunFunctionNode | null {
-  return getFunctionProperty(obj, "run");
 }
 
 export function getPropertyType(

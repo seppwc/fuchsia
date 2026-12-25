@@ -1,59 +1,78 @@
-import { ContextLayout } from "fuchsiajs";
-import ts from "typescript";
-import type { CheckRule, Diagnostic } from "../program";
-import { createDiagnostic, resolveImportTarget } from "./ast-helpers";
+import { ContextLayout, type ParsedContextLocation } from "fuchsiajs";
+import type { CheckRule, Diagnostic, RuleContext } from "../program";
+import {
+  createDiagnostic,
+  findModuleReferences,
+  isProjectFile,
+  resolveImportTarget,
+} from "./ast-helpers";
+
+const RULE_NAME = "context-boundary";
+
+interface Violation {
+  readonly message: string;
+  readonly fix: string;
+}
+
+function describeViolation(
+  from: ParsedContextLocation,
+  targetFile: string,
+  ctx: RuleContext,
+): Violation | null {
+  const to = ContextLayout.parseLocation(targetFile, ctx.projectRoot);
+  if (!to) {
+    return from.layer === "adapters" || !isProjectFile(targetFile, ctx)
+      ? null
+      : {
+          message: `Layer "${from.layer}" in context "${from.context}" cannot import a project file outside the context layout; only adapters may.`,
+          fix: "Move the file into a layer of this context, or put it behind a port and import it from the adapter.",
+        };
+  }
+
+  const sameContext = from.context === to.context;
+  if (ContextLayout.isImportAllowed(from.layer, to.layer, sameContext)) {
+    return null;
+  }
+  return sameContext
+    ? {
+        message: `Layer "${from.layer}" in context "${from.context}" cannot import from "${to.layer}".`,
+        fix: `Move shared types or logic to an allowed layer for "${from.layer}", or pass dependencies through ports.`,
+      }
+    : {
+        message: `Cross-context import from "${from.context}/${from.layer}" to "${to.context}/${to.layer}" is forbidden; only policies may import another context's events.ts.`,
+        fix: `Import only "${to.context}/events" from a policy file, or duplicate needed read models locally.`,
+      };
+}
 
 export const contextBoundaryRule: CheckRule = (ctx) => {
   const diagnostics: Diagnostic[] = [];
 
   for (const sourceFile of ctx.sourceFiles) {
-    const fromLocation = ContextLayout.parseLocation(sourceFile.fileName, ctx.projectRoot);
-    if (!fromLocation) {
+    const from = ContextLayout.parseLocation(sourceFile.fileName, ctx.projectRoot);
+    if (!from) {
       continue;
     }
 
-    for (const statement of sourceFile.statements) {
-      let moduleSpecifier: ts.Expression | undefined;
-      if (ts.isImportDeclaration(statement)) {
-        moduleSpecifier = statement.moduleSpecifier;
-      } else if (ts.isExportDeclaration(statement)) {
-        moduleSpecifier = statement.moduleSpecifier;
-      }
-
-      if (!moduleSpecifier || !ts.isStringLiteral(moduleSpecifier)) {
+    for (const { node, specifier } of findModuleReferences(sourceFile)) {
+      if (specifier === null) {
+        diagnostics.push(
+          createDiagnostic(
+            sourceFile,
+            node,
+            RULE_NAME,
+            "Imports with a computed path cannot be checked.",
+            "Import the module with a string literal path.",
+          ),
+        );
         continue;
       }
-
-      const targetFile = resolveImportTarget(
-        moduleSpecifier.text,
-        sourceFile.fileName,
-        ctx,
-      );
-      if (!targetFile) {
-        continue;
+      const targetFile = resolveImportTarget(specifier, sourceFile.fileName, ctx);
+      const violation = targetFile && describeViolation(from, targetFile, ctx);
+      if (violation) {
+        diagnostics.push(
+          createDiagnostic(sourceFile, node, RULE_NAME, violation.message, violation.fix),
+        );
       }
-
-      const toLocation = ContextLayout.parseLocation(targetFile, ctx.projectRoot);
-      if (!toLocation) {
-        continue;
-      }
-
-      const sameContext = fromLocation.context === toLocation.context;
-      if (ContextLayout.isImportAllowed(fromLocation.layer, toLocation.layer, sameContext)) {
-        continue;
-      }
-
-      const message = sameContext
-        ? `Layer "${fromLocation.layer}" in context "${fromLocation.context}" cannot import from "${toLocation.layer}".`
-        : `Cross-context import from "${fromLocation.context}/${fromLocation.layer}" to "${toLocation.context}/${toLocation.layer}" is forbidden; only policies may import another context's events.ts.`;
-
-      const fix = sameContext
-        ? `Move shared types or logic to an allowed layer for "${fromLocation.layer}", or pass dependencies through ports.`
-        : `Import only "${toLocation.context}/events" from a policy file, or duplicate needed read models locally.`;
-
-      diagnostics.push(
-        createDiagnostic(sourceFile, statement, "context-boundary", message, fix),
-      );
     }
   }
 

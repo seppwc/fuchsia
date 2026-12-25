@@ -17,9 +17,9 @@ describe("template-and-public rules", () => {
 
   it("flags unknown template expressions against page data schema", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/pages/page.html":
+      "src/contexts/ordering/pages/page.html":
         '<h1>{{ orderNumber }} - {{ missingField }}</h1><ul><li for="item in items">{{ item.unknownProp }}</li></ul>',
-      "contexts/ordering/pages/order.page.ts": `
+      "src/contexts/ordering/pages/order.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
           access: "public",
@@ -28,6 +28,7 @@ describe("template-and-public rules", () => {
             orderNumber: t.string(),
             items: t.array(t.object({ sku: t.string() })),
           }),
+          errors: {},
           uses: {},
           template: "./page.html",
           examples: [{ name: "ok", input: { id: "1" }, expect: { contains: "ORD" } }],
@@ -49,9 +50,9 @@ describe("template-and-public rules", () => {
   it("allows valid template expressions including for-loop items and if directives", () => {
     const projectDir = createTempProject(tempDirs, {
       "public/styles.css": "body { color: black; }\n",
-      "contexts/ordering/pages/page.html":
+      "src/contexts/ordering/pages/page.html":
         '<link rel="stylesheet" href="/public/styles.css"><h1 if="showSummary">{{ orderNumber }}</h1><ul><li for="item in items">{{ item.sku }} ({{ item.qty }})</li></ul>',
-      "contexts/ordering/pages/order.page.ts": `
+      "src/contexts/ordering/pages/order.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
           access: "public",
@@ -61,6 +62,7 @@ describe("template-and-public rules", () => {
             showSummary: t.boolean(),
             items: t.array(t.object({ sku: t.string(), qty: t.int() })),
           }),
+          errors: {},
           uses: {},
           template: "./page.html",
           examples: [{ name: "ok", input: { id: "1" }, expect: { contains: "ORD" } }],
@@ -79,14 +81,15 @@ describe("template-and-public rules", () => {
   it("flags missing /public/ files referenced in templates", () => {
     const projectDir = createTempProject(tempDirs, {
       "public/app.js": "console.log('ok');\n",
-      "contexts/ordering/pages/page.html":
+      "src/contexts/ordering/pages/page.html":
         '<link rel="stylesheet" href="/public/missing.css"><script-like src="/public/app.js?v=1"></script-like><h1>{{ title }}</h1>',
-      "contexts/ordering/pages/home.page.ts": `
+      "src/contexts/ordering/pages/home.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
           access: "public",
           input: t.object({}),
           data: t.object({ title: t.string() }),
+          errors: {},
           uses: {},
           template: "./page.html",
           examples: [{ name: "ok", input: {}, expect: { contains: "Hi" } }],
@@ -106,14 +109,15 @@ describe("template-and-public rules", () => {
 
   it("enforces shared template security rules during checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/pages/page.html":
+      "src/contexts/ordering/pages/page.html":
         '<button onclick="alert(1)">{{ title }}</button>',
-      "contexts/ordering/pages/unsafe.page.ts": `
+      "src/contexts/ordering/pages/unsafe.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
           access: "public",
           input: t.object({}),
           data: t.object({ title: t.string() }),
+          errors: {},
           uses: {},
           template: "./page.html",
           examples: [{ name: "ok", input: {}, expect: { contains: "Hi" } }],
@@ -133,7 +137,7 @@ describe("template-and-public rules", () => {
 
   it("flags a template file that does not exist", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/pages/home.page.ts": createHomePage('"./missing.html"'),
+      "src/contexts/ordering/pages/home.page.ts": createHomePage('"./missing.html"'),
     });
 
     const diagnostics = checkProject(projectDir, { typeCheck: false });
@@ -141,14 +145,14 @@ describe("template-and-public rules", () => {
     const templateDiagnostics = diagnostics.filter((d) => d.rule === "template-and-public");
     expect(templateDiagnostics).toHaveLength(1);
     expect(templateDiagnostics[0]!.message).toBe(
-      `Template file "${join(projectDir, "contexts/ordering/pages/missing.html")}" does not exist.`,
+      `Template file "${join(projectDir, "src/contexts/ordering/pages/missing.html")}" does not exist.`,
     );
   });
 
   it("checks templates referenced with new URL(path, import.meta.url)", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/pages/home.html": "<h1>{{ missingField }}</h1>",
-      "contexts/ordering/pages/home.page.ts": createHomePage(
+      "src/contexts/ordering/pages/home.html": "<h1>{{ missingField }}</h1>",
+      "src/contexts/ordering/pages/home.page.ts": createHomePage(
         'new URL("./home.html", import.meta.url)',
       ),
     });
@@ -162,14 +166,15 @@ describe("template-and-public rules", () => {
 
   it("enforces thin-run rules on page load", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/pages/page.html":
+      "src/contexts/ordering/pages/page.html":
         "<p>{{ total }}</p>",
-      "contexts/ordering/pages/orders.page.ts": `
+      "src/contexts/ordering/pages/orders.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
           access: "public",
           input: t.object({ count: t.int() }),
           data: t.object({ total: t.int() }),
+          errors: {},
           uses: {},
           template: "./page.html",
           examples: [{ name: "ok", input: { count: 2 }, expect: { contains: "2" } }],
@@ -198,6 +203,7 @@ describe("template-and-public rules", () => {
         access: "public",
         input: t.object({}),
         data: t.object({ title: t.string() }),
+        errors: {},
         uses: {},
         template: ${template},
         examples: [{ name: "ok", input: {}, expect: { contains: "Hi" } }],
@@ -225,7 +231,7 @@ describe("template-and-public rules", () => {
           fuchsiajs: [CORE_ENTRY],
         },
       },
-      include: ["contexts/**/*.ts"],
+      include: ["src/contexts/**/*.ts"],
     };
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig, null, 2), "utf8");
 

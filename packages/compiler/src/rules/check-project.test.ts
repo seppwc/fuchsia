@@ -6,6 +6,18 @@ import { checkProject } from "../index";
 
 const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
 
+const ORDER_SOURCE = `
+  import { aggregate, t } from "fuchsiajs";
+  export const Order = aggregate("Order", {
+    state: t.object({ id: t.string(), placed: t.boolean() }),
+    errors: { alreadyPlaced: t.object({}) },
+    actions: {
+      place: ({ state, fail }) =>
+        state.placed ? fail.alreadyPlaced({}) : { ...state, placed: true },
+    },
+  });
+`;
+
 describe("checkProject", () => {
   const tempDirs: string[] = [];
 
@@ -17,10 +29,10 @@ describe("checkProject", () => {
 
   it("allows ports importing domain and policies importing another context's events.ts", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
-      "contexts/ordering/events.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
-      "contexts/ordering/ports/order-repo.ts": `import type { Order } from "../domain/order";\nexport type OrderRepo = { find(id: string): Promise<Order | null> };\n`,
-      "contexts/inventory/policies/on-order-placed.policy.ts": `import { orderPlaced } from "../../ordering/events";\nexport const policy = orderPlaced;\n`,
+      "src/contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
+      "src/contexts/ordering/events.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
+      "src/contexts/ordering/ports/order-repo.ts": `import type { Order } from "../domain/order";\nexport type OrderRepo = { find(id: string): Promise<Order | null> };\n`,
+      "src/contexts/inventory/policies/on-order-placed.policy.ts": `import { orderPlaced } from "../../ordering/events";\nexport const policy = orderPlaced;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -30,8 +42,8 @@ describe("checkProject", () => {
 
   it("rejects same-context domain importing from ports", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/ports/order-repo.ts": `export type OrderRepo = { find(id: string): Promise<null> };\n`,
-      "contexts/ordering/domain/bad-domain.ts": `import type { OrderRepo } from "../ports/order-repo";\nexport type Bad = OrderRepo;\n`,
+      "src/contexts/ordering/ports/order-repo.ts": `export type OrderRepo = { find(id: string): Promise<null> };\n`,
+      "src/contexts/ordering/domain/bad-domain.ts": `import type { OrderRepo } from "../ports/order-repo";\nexport type Bad = OrderRepo;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -39,7 +51,7 @@ describe("checkProject", () => {
     const boundaryDiagnostics = diagnostics.filter((d) => d.rule === "context-boundary");
     expect(boundaryDiagnostics).toHaveLength(1);
     expect(boundaryDiagnostics[0]).toMatchObject({
-      file: join(projectDir, "contexts/ordering/domain/bad-domain.ts"),
+      file: join(projectDir, "src/contexts/ordering/domain/bad-domain.ts"),
       line: 1,
       rule: "context-boundary",
     });
@@ -49,8 +61,8 @@ describe("checkProject", () => {
 
   it("rejects cross-context operation importing another context's events.ts", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/events.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
-      "contexts/inventory/operations/bad-cross.op.ts": `import { orderPlaced } from "../../ordering/events";\nexport const bad = orderPlaced;\n`,
+      "src/contexts/ordering/events.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
+      "src/contexts/inventory/operations/bad-cross.op.ts": `import { orderPlaced } from "../../ordering/events";\nexport const bad = orderPlaced;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -58,7 +70,7 @@ describe("checkProject", () => {
     const boundaryDiagnostics = diagnostics.filter((d) => d.rule === "context-boundary");
     expect(boundaryDiagnostics).toHaveLength(1);
     expect(boundaryDiagnostics[0]).toMatchObject({
-      file: join(projectDir, "contexts/inventory/operations/bad-cross.op.ts"),
+      file: join(projectDir, "src/contexts/inventory/operations/bad-cross.op.ts"),
       line: 1,
       rule: "context-boundary",
     });
@@ -68,8 +80,8 @@ describe("checkProject", () => {
 
   it("rejects cross-context policy importing another context's domain", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
-      "contexts/inventory/policies/bad-cross-domain.policy.ts": `import type { Order } from "../../ordering/domain/order";\nexport type BadOrder = Order;\n`,
+      "src/contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
+      "src/contexts/inventory/policies/bad-cross-domain.policy.ts": `import type { Order } from "../../ordering/domain/order";\nexport type BadOrder = Order;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -77,7 +89,7 @@ describe("checkProject", () => {
     const boundaryDiagnostics = diagnostics.filter((d) => d.rule === "context-boundary");
     expect(boundaryDiagnostics).toHaveLength(1);
     expect(boundaryDiagnostics[0]).toMatchObject({
-      file: join(projectDir, "contexts/inventory/policies/bad-cross-domain.policy.ts"),
+      file: join(projectDir, "src/contexts/inventory/policies/bad-cross-domain.policy.ts"),
       line: 1,
       rule: "context-boundary",
     });
@@ -87,13 +99,13 @@ describe("checkProject", () => {
 
   it("allows valid failure-guard if in run and returns no thin-run diagnostics", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/place-order.op.ts": `
+      "src/contexts/ordering/operations/place-order.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
-        const roles = defineRoles(["customer"] as const);
+        const roles = defineRoles("customer");
         export default command({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
-          access: roles.customer,
+          access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok, fail }) {
             if (!input.id) {
@@ -116,13 +128,13 @@ describe("checkProject", () => {
       `return ok({ id: s0 });`,
     ].join("\n");
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/fifteen.op.ts": `
+      "src/contexts/ordering/operations/fifteen.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
-        const roles = defineRoles(["customer"] as const);
+        const roles = defineRoles("customer");
         export default command({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
-          access: roles.customer,
+          access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok }) {
             ${body}
@@ -226,13 +238,13 @@ describe("checkProject", () => {
     },
   ])("rejects $name in run", ({ body, expectedMessage }) => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/test.op.ts": `
+      "src/contexts/ordering/operations/test.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
-        const roles = defineRoles(["customer"] as const);
+        const roles = defineRoles("customer");
         export default command({
           input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
           output: t.object({ id: t.string() }),
-          access: roles.customer,
+          access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1", count: 1, items: [] }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok, fail }) {
             ${body}
@@ -251,16 +263,16 @@ describe("checkProject", () => {
 
   it("rejects top-level helper functions in operation files", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/with-helper.op.ts": `
+      "src/contexts/ordering/operations/with-helper.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
-        const roles = defineRoles(["customer"] as const);
+        const roles = defineRoles("customer");
         function formatId(id: string): string {
           return id;
         }
         export default command({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
-          access: roles.customer,
+          access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok }) {
             return ok({ id: formatId(input.id) });
@@ -278,27 +290,27 @@ describe("checkProject", () => {
 
   it("rejects operation calling another operation", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/get-order.op.ts": `
+      "src/contexts/ordering/operations/get-order.op.ts": `
         import { defineRoles, query, t } from "fuchsiajs";
-        const roles = defineRoles(["customer"] as const);
+        const roles = defineRoles("customer");
         export default query({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
-          access: roles.customer,
+          access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok }) {
             return ok({ id: input.id });
           },
         });
       `,
-      "contexts/ordering/operations/place-order.op.ts": `
+      "src/contexts/ordering/operations/place-order.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
         import getOrder from "./get-order.op";
-        const roles = defineRoles(["customer"] as const);
+        const roles = defineRoles("customer");
         export default command({
           input: t.object({ id: t.string() }),
           output: t.object({ id: t.string() }),
-          access: roles.customer,
+          access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, actor, ok }) {
             return getOrder.run({ input, actor, uses: {}, ok, fail: {} as never });
@@ -320,13 +332,13 @@ describe("checkProject", () => {
 
   it("rejects actor.role in run", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/check-role.op.ts": `
+      "src/contexts/ordering/operations/check-role.op.ts": `
         import { command, defineRoles, t } from "fuchsiajs";
-        const roles = defineRoles(["customer"] as const);
+        const roles = defineRoles("customer");
         export default command({
           input: t.object({ id: t.string() }),
           output: t.object({ role: t.string() }),
-          access: roles.customer,
+          access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { role: "customer" } } }],
           async run({ actor, ok }) {
             return ok({ role: actor.role });
@@ -344,7 +356,7 @@ describe("checkProject", () => {
 
   it("rejects operation missing access property", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/missing-access.op.ts": `
+      "src/contexts/ordering/operations/missing-access.op.ts": `
         import { query, t } from "fuchsiajs";
         export default query({
           input: t.object({ id: t.string() }),
@@ -362,11 +374,12 @@ describe("checkProject", () => {
     const opDiagnostics = diagnostics.filter((d) => d.rule === "operation-rules");
     expect(opDiagnostics).toHaveLength(1);
     expect(opDiagnostics[0]!.message).toContain("access");
+    expect(opDiagnostics[0]!.fix).toContain('access: roles.any("<role>")');
   });
 
   it("rejects operation missing examples property", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/missing-examples.op.ts": `
+      "src/contexts/ordering/operations/missing-examples.op.ts": `
         import { query, t } from "fuchsiajs";
         export default query({
           access: "public",
@@ -388,7 +401,7 @@ describe("checkProject", () => {
 
   it("rejects operation with empty examples array", () => {
     const projectDir = createTempProject(tempDirs, {
-      "contexts/ordering/operations/empty-examples.op.ts": `
+      "src/contexts/ordering/operations/empty-examples.op.ts": `
         import { query, t } from "fuchsiajs";
         export default query({
           access: "public",
@@ -407,6 +420,202 @@ describe("checkProject", () => {
     const opDiagnostics = diagnostics.filter((d) => d.rule === "operation-rules");
     expect(opDiagnostics).toHaveLength(1);
     expect(opDiagnostics[0]!.message).toContain("examples");
+  });
+
+  it("allows an if that returns the failed result of an aggregate action", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
+      "src/contexts/ordering/operations/place-order.op.ts": `
+        import { command, t } from "fuchsiajs";
+        import { Order } from "../domain/order";
+        export default command({
+          access: "public",
+          input: t.object({ id: t.string() }),
+          output: t.object({ id: t.string() }),
+          errors: Order.errors.pick("alreadyPlaced"),
+          uses: {},
+          examples: [{ name: "ok", input: { id: "1" }, expect: { output: { id: "1" } } }],
+          run({ input, ok }) {
+            const placed = Order.place(Order.create({ id: input.id, placed: false }));
+            if (!placed.ok) return placed;
+            return ok({ id: placed.value.state.id });
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it.each([
+    {
+      name: "ternary",
+      expectedMessage: "Conditional expressions are not allowed",
+      body: `return ok({ id: input.count > 1 ? "many" : "one" });`,
+    },
+    {
+      name: "conditional call",
+      expectedMessage: "Conditional expressions are not allowed",
+      body: `input.count > 1 && console.log(input.id); return ok({ id: input.id });`,
+    },
+    {
+      name: ".forEach call",
+      expectedMessage: "Array .forEach() is not allowed",
+      body: `input.items.forEach((x) => console.log(x)); return ok({ id: input.id });`,
+    },
+    {
+      name: "if that returns a success through a variable",
+      expectedMessage: "failure guard if",
+      body: `const done = ok({ id: "1" }); if (input.id === "1") return done; return ok({ id: input.id });`,
+    },
+  ])("rejects a $name in run", ({ body, expectedMessage }) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/operations/test.op.ts": `
+        import { command, t } from "fuchsiajs";
+        export default command({
+          access: "public",
+          input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
+          output: t.object({ id: t.string() }),
+          errors: {},
+          uses: {},
+          examples: [{ name: "ok", input: { id: "1", count: 1, items: [] }, expect: { output: { id: "1" } } }],
+          run({ input, ok }) {
+            ${body}
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics.map((d) => d.message)).toEqual([expect.stringContaining(expectedMessage)]);
+  });
+
+  it.each([
+    "const { role } = actor!; return ok({ role });",
+    'return ok({ role: actor!["role"] });',
+    "return ok({ role: (actor!).role });",
+  ])("rejects reading the role with: %s", (body) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/operations/read-role.op.ts": `
+        import { query, t } from "fuchsiajs";
+        export default query({
+          access: "public",
+          input: t.object({}),
+          output: t.object({ role: t.string() }),
+          errors: {},
+          uses: {},
+          examples: [{ name: "ok", input: {}, expect: { output: { role: "staff" } } }],
+          run({ actor, ok }) { ${body} },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics.map((d) => d.message)).toEqual([expect.stringContaining("actor.role")]);
+  });
+
+  it.each([
+    'import { price } from "../../../shared/pricing";\nexport const total = price;',
+    'export const load = () => import("../../../shared/pricing");',
+    'export type Price = import("../../../shared/pricing").Price;',
+  ])("rejects a port that reaches outside the context layout: %s", (source) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/shared/pricing.ts": "export type Price = number;\nexport const price: Price = 1;\n",
+      "src/contexts/ordering/ports/prices.ts": source,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics.map((d) => d.message)).toEqual([
+      expect.stringContaining("outside the context layout"),
+    ]);
+  });
+
+  it("allows an adapter to import infrastructure outside the context layout", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/infra/database.ts": "export const database = {};\n",
+      "src/contexts/ordering/adapters/orders.ts": `export { database } from "../../../infra/database";\n`,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("rejects an import with a computed path", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/ports/prices.ts":
+        "export const load = (path: string) => import(path);\n",
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics.map((d) => d.message)).toEqual([
+      expect.stringContaining("computed path"),
+    ]);
+  });
+
+  it.each([
+    ["src/contexts/ordering/operations/placeOrder.op.ts", "operations/<name>.op.ts"],
+    ["src/contexts/ordering/services/pricing.ts", 'Unknown folder "services"'],
+    ["src/contexts/ordering/helpers.ts", "Only events.ts"],
+  ])("rejects the misplaced file %s", (path, reason) => {
+    const projectDir = createTempProject(tempDirs, { [path]: "export {};\n" });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        rule: "context-layout",
+        file: join(projectDir, path),
+        message: expect.stringContaining(reason),
+      }),
+    ]);
+  });
+
+  it("rejects a project without src/contexts", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/domain/order.ts": "export {};\n",
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics.map((d) => d.rule)).toEqual(["context-layout"]);
+  });
+
+  it.each([
+    {
+      name: "a config held in a variable",
+      source: `const config = { run() {} };\nexport default query(config as never);`,
+      expectedMessage: "must receive an object literal",
+    },
+    {
+      name: "a spread config",
+      source: `const base = {};\nexport default query({ ...base, access: "public", examples: [{}], run() {} } as never);`,
+      expectedMessage: "must receive an object literal",
+    },
+    {
+      name: "a handler held in a variable",
+      source: `const handlers = { run() {} };\nexport default query({ access: "public", examples: [{}], run: handlers.run } as never);`,
+      expectedMessage: "must define run() inline",
+    },
+    {
+      name: "a named export",
+      source: `export const getOrder = query({ access: "public", examples: [{}], run() {} } as never);`,
+      expectedMessage: "must default-export command({ ... }) or query({ ... })",
+    },
+  ])("rejects $name, which the other rules cannot read", ({ source, expectedMessage }) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/operations/get-order.op.ts": `import { query } from "fuchsiajs";\n${source}\n`,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics.map((d) => d.message)).toEqual([expect.stringContaining(expectedMessage)]);
   });
 });
 
@@ -429,7 +638,7 @@ function createTempProject(
         "fuchsiajs": [CORE_ENTRY],
       },
     },
-    include: ["contexts/**/*.ts"],
+    include: ["src"],
   };
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig, null, 2), "utf8");
 
