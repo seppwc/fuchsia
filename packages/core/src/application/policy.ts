@@ -1,6 +1,7 @@
 import type { DomainEvent, EventDefinition } from "../domain/event";
 import type { BoundUses, CommandUsesConstraint } from "./operation";
-import { isPort, type Port, type PortKind } from "./ports";
+import { assertHandler, assertUses } from "./definition-checks";
+import type { Port, PortKind } from "./ports";
 
 export interface PolicyRunContext<
   TEventName extends string = string,
@@ -14,10 +15,10 @@ export interface PolicyRunContext<
 export interface PolicyConfig<
   TEventName extends string,
   TPayload,
-  TUses extends Record<string, Port<unknown, PortKind>> = Record<never, never>,
+  TUses extends Record<string, Port<unknown, PortKind>>,
 > {
   readonly on: EventDefinition<TEventName, TPayload>;
-  readonly uses?: TUses & CommandUsesConstraint<TUses>;
+  readonly uses: TUses & CommandUsesConstraint<TUses>;
   readonly run: (ctx: PolicyRunContext<TEventName, TPayload, TUses>) => Promise<void> | void;
 }
 
@@ -57,31 +58,27 @@ export function isPolicy(value: unknown): value is PolicyDefinition {
   );
 }
 
+/**
+ * Reacts to an event after the command that caused it has committed. Policies
+ * are the only way for one context to respond to another.
+ */
 export function policy<
   TEventName extends string,
   TPayload,
-  TUses extends Record<string, Port<unknown, PortKind>> = Record<never, never>,
+  TUses extends Record<string, Port<unknown, PortKind>>,
 >(
   config: PolicyConfig<TEventName, TPayload, TUses>,
 ): PolicyDefinition<TEventName, TPayload, TUses> {
   if (!isEventDefinition(config.on)) {
-    throw new Error("Policy requires a valid event() definition for `on`.");
+    throw new Error("policy() requires a valid event() definition for `on`.");
   }
-  if (typeof config.run !== "function") {
-    throw new Error(`Policy on "${config.on.name}" requires a run() function.`);
-  }
-
-  const uses = (config.uses ?? {}) as TUses;
-  for (const [key, portDef] of Object.entries(uses)) {
-    if (!isPort(portDef)) {
-      throw new Error(`Policy on "${config.on.name}" uses.${key} must be a port.`);
-    }
-  }
+  assertHandler("policy", "run", config.run);
+  assertUses("policy", config.uses, "write");
 
   return Object.freeze({
     kind: "policy" as const,
     on: config.on,
-    uses: Object.freeze({ ...uses }),
+    uses: Object.freeze({ ...(config.uses as TUses) }),
     run: config.run,
   });
 }

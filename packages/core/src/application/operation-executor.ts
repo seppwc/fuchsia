@@ -1,37 +1,23 @@
 import type { DomainEvent } from "../domain/event";
-import { ok } from "../domain/result";
-import type { ValidationIssue } from "../schema/t";
 import {
-  guardDeny,
-  isGuard,
-  isGuardDeny,
-  type GuardDenyReason,
-} from "./guard";
+  EntryPointGate,
+  type Admission,
+  type Authenticate,
+  type EntryPointCall,
+} from "./entry-point";
+import type { OperationDefinition } from "./operation";
 import {
-  evaluateOperationAccess,
-  type Actor,
-  type OperationDefinition,
-} from "./operation";
-import {
-  createOperationFailFn,
-  invalidInputOutcome,
-  mapOperationOutcome,
-} from "./operation-result";
-import { bindUsesRecord, type PortAdapter, type PortKind } from "./ports";
-import { bindUnitOfWorkUses, RepositoryConflictError, UnitOfWork } from "./unit-of-work";
-
-export interface RpcCall {
-  readonly operationName: string;
-  readonly input: unknown;
-  readonly actor?: Actor | null;
-  readonly headers?: Readonly<Record<string, string | string[] | undefined>>;
-}
-
-export interface AuthPort {
-  resolveActor(call: RpcCall): Promise<Actor | null> | Actor | null;
-}
+  builtinFailure,
+  toOutcome,
+  type Failure,
+  type OperationOutcome,
+  type Success,
+} from "./outcome";
+import { AdapterRegistry, type PortAdapter, type PortKind } from "./ports";
+import { RepositoryConflictError, UnitOfWork } from "./unit-of-work";
 
 export interface TransactionPort {
+  /** Commit when `fn` resolves. Roll back and rethrow when it rejects. */
   run<T>(fn: (tx: unknown) => Promise<T>): Promise<T>;
 }
 
@@ -39,220 +25,111 @@ export interface EventDispatcherPort {
   dispatch(events: readonly DomainEvent[]): Promise<void> | void;
 }
 
-export type RpcSuccessOutcome = {
-  readonly status: 200;
-  readonly body: { readonly ok: true; readonly data: unknown };
-};
-
-export type RpcErrorOutcome =
-  | {
-      readonly status: 400;
-      readonly body: {
-        readonly ok: false;
-        readonly error: "invalidInput";
-        readonly data: { readonly issues: readonly ValidationIssue[] };
-      };
-    }
-  | {
-      readonly status: 401;
-      readonly body: { readonly ok: false; readonly error: "unauthenticated" };
-    }
-  | {
-      readonly status: 403;
-      readonly body: { readonly ok: false; readonly error: "forbidden" };
-    }
-  | {
-      readonly status: 404;
-      readonly body: { readonly ok: false; readonly error: "notFound" };
-    }
-  | {
-      readonly status: 409;
-      readonly body: { readonly ok: false; readonly error: "conflict" };
-    }
-  | {
-      readonly status: 422;
-      readonly body: {
-        readonly ok: false;
-        readonly error: string;
-        readonly data: unknown;
-      };
-    }
-  | {
-      readonly status: 500;
-      readonly body: { readonly ok: false; readonly error: "internal" };
-    };
-
-export type RpcOutcome = RpcSuccessOutcome | RpcErrorOutcome;
-
 export interface OperationExecutorOptions {
-  readonly operations:
-    | ReadonlyMap<string, OperationDefinition>
-    | Readonly<Record<string, OperationDefinition>>;
+  readonly operations: Readonly<Record<string, OperationDefinition>>;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
-  readonly auth?: AuthPort;
+  readonly authenticate?: Authenticate;
   readonly transaction?: TransactionPort;
   readonly eventDispatcher?: EventDispatcherPort;
-  readonly onError?: (error: unknown, call: RpcCall) => void;
+  readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
+/** Thrown inside the transaction so that a returned failure rolls it back. */
+class CommandFailedError extends Error {
+  readonly failure: Failure;
+
+  constructor(failure: Failure) {
+    super(`Command failed with "${failure.error}".`);
+    this.name = "CommandFailedError";
+    this.failure = failure;
+  }
+}
+
+type AdmittedOperation = Extract<Admission<OperationDefinition>, { admitted: true }>;
+
+/** Runs operations without HTTP. */
 export class OperationExecutor {
-  private readonly operations: ReadonlyMap<string, OperationDefinition>;
-  private readonly adaptersByToken: ReadonlyMap<symbol, unknown>;
-  private readonly boundUsesByOperation: ReadonlyMap<string, Record<string, unknown>>;
-  private readonly boundGuardUsesByOperation: ReadonlyMap<string, Record<string, unknown>>;
-  private readonly auth?: AuthPort;
+  private readonly gate: EntryPointGate<OperationDefinition>;
+  private readonly adapters: AdapterRegistry;
   private readonly transaction?: TransactionPort;
   private readonly eventDispatcher?: EventDispatcherPort;
-  private readonly onError?: (error: unknown, call: RpcCall) => void;
+  private readonly onError?: (error: unknown, call: EntryPointCall) => void;
 
   constructor(options: OperationExecutorOptions) {
-    this.operations =
-      options.operations instanceof Map
-        ? options.operations
-        : new Map(Object.entries(options.operations));
-
-    const adaptersByToken = new Map<symbol, unknown>();
-    for (const entry of options.adapters ?? []) {
-      adaptersByToken.set(entry.port.token, entry.implementation);
-    }
-    this.adaptersByToken = adaptersByToken;
-
-    const boundUsesMap = new Map<string, Record<string, unknown>>();
-    const boundGuardUsesMap = new Map<string, Record<string, unknown>>();
-    for (const [operationName, operation] of this.operations) {
-      boundUsesMap.set(
-        operationName,
-        bindUsesRecord(`Operation "${operationName}"`, operation.uses, adaptersByToken),
-      );
-      if (isGuard(operation.access)) {
-        boundGuardUsesMap.set(
-          operationName,
-          bindUsesRecord(
-            `Guard on operation "${operationName}"`,
-            operation.access.uses,
-            adaptersByToken,
-          ),
-        );
-      }
-    }
-
-    this.boundUsesByOperation = boundUsesMap;
-    this.boundGuardUsesByOperation = boundGuardUsesMap;
-    this.auth = options.auth;
+    this.adapters = new AdapterRegistry(options.adapters);
+    this.gate = new EntryPointGate({
+      label: "Operation",
+      definitions: options.operations,
+      adapters: this.adapters,
+      authenticate: options.authenticate,
+    });
     this.transaction = options.transaction;
     this.eventDispatcher = options.eventDispatcher;
     this.onError = options.onError;
   }
 
-  async execute(call: RpcCall): Promise<RpcOutcome> {
+  async execute(call: EntryPointCall): Promise<OperationOutcome> {
     try {
-      const operation = this.operations.get(call.operationName);
-      if (!operation) {
-        return { status: 404, body: { ok: false, error: "notFound" } };
+      const admission = await this.gate.admit(call);
+      if (!admission.admitted) {
+        return admission.failure;
       }
-
-      const actor = this.auth ? await this.auth.resolveActor(call) : (call.actor ?? null);
-      const accessResult = evaluateOperationAccess(operation.access, actor);
-      if (!accessResult.allowed) {
-        return accessResult.reason === "unauthenticated"
-          ? { status: 401, body: { ok: false, error: "unauthenticated" } }
-          : { status: 403, body: { ok: false, error: "forbidden" } };
-      }
-
-      const parsedInput = operation.input.parse(call.input);
-      if (!parsedInput.ok) {
-        return invalidInputOutcome(parsedInput.issues);
-      }
-
-      let subject: unknown = undefined;
-      if (isGuard(operation.access)) {
-        const parsedGuardInput = operation.access.input.parse(parsedInput.value);
-        if (!parsedGuardInput.ok) {
-          return invalidInputOutcome(parsedGuardInput.issues);
-        }
-        const guardUses = this.boundGuardUsesByOperation.get(call.operationName) ?? {};
-        const guardResult = await operation.access.check({
-          actor: actor as Actor,
-          input: parsedGuardInput.value,
-          uses: guardUses,
-          deny: guardDeny,
-        });
-        if (isGuardDeny(guardResult)) {
-          return mapGuardDenyOutcome(guardResult.reason);
-        }
-        subject = guardResult;
-      }
-
-      const fail = createOperationFailFn(operation.errors);
-
-      if (operation.kind === "command") {
-        let uow: UnitOfWork | undefined;
-        try {
-          const runWithUow = async (tx: unknown): Promise<RpcOutcome> => {
-            uow = new UnitOfWork(tx);
-            const prebound = this.boundUsesByOperation.get(call.operationName) ?? {};
-            const uses = bindUnitOfWorkUses(
-              operation.uses,
-              prebound,
-              this.adaptersByToken,
-              uow,
-            );
-            const result = await operation.run({
-              input: parsedInput.value,
-              actor,
-              subject,
-              uses,
-              ok,
-              fail,
-            });
-            return mapOperationOutcome(operation, result);
-          };
-
-          const outcome = this.transaction
-            ? await this.transaction.run(runWithUow)
-            : await runWithUow(undefined);
-
-          if (outcome.body.ok && this.eventDispatcher && uow && uow.events.length > 0) {
-            try {
-              await this.eventDispatcher.dispatch(uow.events);
-            } catch (dispatchError) {
-              this.onError?.(dispatchError, call);
-            }
-          }
-          return outcome;
-        } catch (error) {
-          uow?.rollback();
-          if (error instanceof RepositoryConflictError) {
-            return { status: 409, body: { ok: false, error: "conflict" } };
-          }
-          throw error;
-        }
-      }
-
-      const uses = this.boundUsesByOperation.get(call.operationName) ?? {};
-      const result = await operation.run({
-        input: parsedInput.value,
-        actor,
-        subject,
-        uses,
-        ok,
-        fail,
-      });
-
-      return mapOperationOutcome(operation, result);
+      const { definition, context } = admission;
+      return definition.kind === "command"
+        ? await this.executeCommand(call, admission)
+        : toOutcome(definition, await definition.run(context));
     } catch (error) {
       this.onError?.(error, call);
-      return { status: 500, body: { ok: false, error: "internal" } };
+      return builtinFailure("internal");
     }
   }
-}
 
-function mapGuardDenyOutcome(reason: GuardDenyReason): RpcErrorOutcome {
-  if (reason === "notFound") {
-    return { status: 404, body: { ok: false, error: "notFound" } };
+  private async executeCommand(
+    call: EntryPointCall,
+    { definition, context }: AdmittedOperation,
+  ): Promise<OperationOutcome> {
+    let unitOfWork: UnitOfWork | undefined;
+
+    const runInTransaction = async (tx: unknown): Promise<Success> => {
+      unitOfWork = new UnitOfWork(tx);
+      const uses = unitOfWork.bindUses(definition.uses, context.uses, this.adapters);
+      const outcome = toOutcome(definition, await definition.run({ ...context, uses }));
+      if (!outcome.ok) {
+        throw new CommandFailedError(outcome);
+      }
+      return outcome;
+    };
+
+    try {
+      const outcome = this.transaction
+        ? await this.transaction.run(runInTransaction)
+        : await runInTransaction(undefined);
+      await this.dispatchEvents(call, unitOfWork?.events ?? []);
+      return outcome;
+    } catch (error) {
+      unitOfWork?.rollback();
+      if (error instanceof CommandFailedError) {
+        return error.failure;
+      }
+      if (error instanceof RepositoryConflictError) {
+        return builtinFailure("conflict");
+      }
+      throw error;
+    }
   }
-  if (reason === "unauthenticated") {
-    return { status: 401, body: { ok: false, error: "unauthenticated" } };
+
+  /** The command has committed, so a dispatch error is reported, not returned. */
+  private async dispatchEvents(
+    call: EntryPointCall,
+    events: readonly DomainEvent[],
+  ): Promise<void> {
+    if (!this.eventDispatcher || events.length === 0) {
+      return;
+    }
+    try {
+      await this.eventDispatcher.dispatch(events);
+    } catch (error) {
+      this.onError?.(error, call);
+    }
   }
-  return { status: 403, body: { ok: false, error: "forbidden" } };
 }

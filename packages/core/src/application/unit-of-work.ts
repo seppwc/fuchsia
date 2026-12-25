@@ -1,8 +1,9 @@
-import { drainEvents, type AggregateInstance } from "../domain/aggregate";
+import type { AggregateInstance } from "../domain/aggregate";
 import type { DomainEvent } from "../domain/event";
-import { bindPort, type Port, type PortKind } from "./ports";
+import { bindPort, type AdapterRegistry, type PortUses } from "./ports";
 import {
   isRepository,
+  type RepositoryMethods,
   type RepositoryPort,
   type SaveConflictResult,
   type SaveResult,
@@ -29,10 +30,12 @@ function isConflictResult(result: unknown): result is SaveConflictResult {
   );
 }
 
+/** One transaction, which saves at most one aggregate and buffers its events. */
 export class UnitOfWork {
   private readonly tx: unknown;
   private readonly bufferedEvents: DomainEvent[] = [];
   private rolledBack = false;
+  private saveStarted = false;
 
   constructor(tx: unknown) {
     this.tx = tx;
@@ -73,50 +76,61 @@ export class UnitOfWork {
       );
     }
 
+    const save = async (instance: AggregateInstance<unknown, string>): Promise<void> => {
+      this.beginSave(repoPort, instance);
+      const events = repoPort.aggregate.drainEvents(instance);
+      const result: SaveResult = await (rawSave as RepositoryMethods<unknown>["save"])(
+        instance,
+        this.tx,
+        events,
+      );
+      if (isConflictResult(result)) {
+        this.rollback();
+        throw new RepositoryConflictError(repoPort.name);
+      }
+      if (!this.rolledBack) {
+        this.bufferedEvents.push(...events);
+      }
+    };
+
     return new Proxy(bound, {
-      get: (target, prop) => {
-        if (prop === "save") {
-          return async (aggregateInstance: AggregateInstance<unknown, string>) => {
-            if (this.rolledBack) {
-              throw new RepositoryConflictError(repoPort.name);
-            }
-            const drained = drainEvents(aggregateInstance);
-            const result = (await (
-              rawSave as (
-                agg: AggregateInstance<unknown, string>,
-                tx: unknown,
-                events: readonly DomainEvent[],
-              ) => Promise<SaveResult> | SaveResult
-            )(aggregateInstance, this.tx, drained)) as SaveResult;
-
-            if (isConflictResult(result)) {
-              this.rollback();
-              throw new RepositoryConflictError(repoPort.name);
-            }
-
-            if (drained.length > 0 && !this.rolledBack) {
-              this.bufferedEvents.push(...drained);
-            }
-          };
-        }
-        return Reflect.get(target, prop, target);
-      },
+      get: (target, prop) => (prop === "save" ? save : Reflect.get(target, prop, target)),
     }) as unknown as TBoundMethods;
   }
-}
 
-export function bindUnitOfWorkUses(
-  usesRecord: Readonly<Record<string, Port<unknown, PortKind>>>,
-  prebound: Readonly<Record<string, unknown>>,
-  adaptersByToken: ReadonlyMap<symbol, unknown>,
-  uow: UnitOfWork,
-): Record<string, unknown> {
-  const uses: Record<string, unknown> = { ...prebound };
-  for (const [key, portDef] of Object.entries(usesRecord)) {
-    if (isRepository(portDef)) {
-      const impl = adaptersByToken.get(portDef.token);
-      uses[key] = uow.bindRepository(portDef, impl);
+  /** Returns `boundUses` with each repository bound to this transaction. */
+  bindUses(
+    uses: PortUses,
+    boundUses: Readonly<Record<string, unknown>>,
+    adapters: AdapterRegistry,
+  ): Record<string, unknown> {
+    const transactionalUses = { ...boundUses };
+    for (const [key, targetPort] of Object.entries(uses)) {
+      if (isRepository(targetPort)) {
+        transactionalUses[key] = this.bindRepository(
+          targetPort,
+          adapters.implementationOf(targetPort),
+        );
+      }
     }
+    return transactionalUses;
   }
-  return uses;
+
+  private beginSave(repoPort: RepositoryPort<unknown, unknown>, instance: unknown): void {
+    const { name } = repoPort;
+    if (this.rolledBack) {
+      throw new RepositoryConflictError(name);
+    }
+    if (!repoPort.aggregate.owns(instance)) {
+      throw new Error(
+        `save() requires an instance from ${name}.create(), ${name}.rehydrate(), or a ${name} action.`,
+      );
+    }
+    if (this.saveStarted) {
+      throw new Error(
+        `Cannot save "${name}": a transaction saves at most one aggregate. Update others from a policy.`,
+      );
+    }
+    this.saveStarted = true;
+  }
 }

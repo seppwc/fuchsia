@@ -111,6 +111,10 @@ function buildValueDefinition<
   };
 }
 
+/**
+ * Defines an immutable value object. Use `.refine()` for every rule that the
+ * schema builders cannot express.
+ */
 export function value<const Name extends string, S extends Schema<unknown>>(
   name: Name,
   schema: S,

@@ -20,6 +20,7 @@ export interface Actor extends ActorLike {
   readonly role: string;
 }
 
+/** Declares the application's roles. Grant them with `access: roles.any(...)`. */
 export function defineRoles<const R extends readonly string[]>(
   ...roleNames: R
 ): RolesDefinition<R[number]> {

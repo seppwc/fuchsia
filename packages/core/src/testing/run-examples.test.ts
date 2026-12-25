@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { command, query } from "../application/operation";
+import { command, query, type ExampleExpect } from "../application/operation";
 import { port, readPort } from "../application/ports";
+import { repository } from "../application/repository";
 import { defineRoles } from "../application/roles";
+import { aggregate } from "../domain/aggregate";
+import { event } from "../domain/event";
 import { t } from "../schema/t";
 import { runExamples } from "./run-examples";
 
@@ -15,6 +18,21 @@ const OrderViews = readPort<{
   findTotal(orderId: string): Promise<number | null>;
 }>("orderViews");
 
+const CounterRaised = event("CounterRaised", t.object({ id: t.string() }));
+
+const Counter = aggregate("Counter", {
+  state: t.object({ id: t.string(), total: t.int() }),
+  errors: {},
+  actions: {
+    raise({ state, emit }) {
+      emit(CounterRaised.create({ id: state.id }));
+      return { ...state, total: state.total + 1 };
+    },
+  },
+});
+
+const Counters = repository(Counter);
+
 describe("runExamples", () => {
   it("runs command examples against static and function-based given fakes", async () => {
     const placeOrder = command({
@@ -22,13 +40,13 @@ describe("runExamples", () => {
       input: t.object({ orderId: t.string(), discount: t.int() }),
       output: t.object({ orderId: t.string(), charged: t.int() }),
       errors: {
-        notFound: t.object({ orderId: t.string() }),
+        orderMissing: t.object({ orderId: t.string() }),
       },
       uses: { store: OrderStore, views: OrderViews },
       async run({ input, uses, ok, fail }) {
         const subtotal = await uses.views.findTotal(input.orderId);
         if (subtotal === null) {
-          return fail.notFound({ orderId: input.orderId });
+          return fail.orderMissing({ orderId: input.orderId });
         }
         const charged = subtotal - input.discount;
         await uses.store.save(input.orderId, charged);
@@ -52,7 +70,7 @@ describe("runExamples", () => {
           given: {
             views: { findTotal: async () => null },
           },
-          expect: { error: "notFound", data: { orderId: "ord_missing" } },
+          expect: { error: "orderMissing", data: { orderId: "ord_missing" } },
         },
       ],
     });
@@ -65,10 +83,11 @@ describe("runExamples", () => {
       passed: 2,
       failed: 0,
       failures: [],
+      uncoveredErrors: [],
     });
   });
 
-  it("runs query examples from a Map of operations", async () => {
+  it("passes typed function stubs the arguments of the call", async () => {
     const getOrderTotal = query({
       access: "public",
       input: t.object({ orderId: t.string() }),
@@ -96,17 +115,28 @@ describe("runExamples", () => {
           },
           expect: { output: { total: 42 } },
         },
+        {
+          name: "fails for an unknown order",
+          input: { orderId: "ord_3" },
+          given: {
+            views: {
+              findTotal: async (orderId) => (orderId === "ord_2" ? 42 : null),
+            },
+          },
+          expect: { error: "missing" },
+        },
       ],
     });
 
-    const result = await runExamples(new Map([["ordering.getOrderTotal", getOrderTotal]]));
+    const result = await runExamples({ "ordering.getOrderTotal": getOrderTotal });
 
     expect(result).toEqual({
       ok: true,
-      total: 1,
-      passed: 1,
+      total: 2,
+      passed: 2,
       failed: 0,
       failures: [],
+      uncoveredErrors: [],
     });
   });
 
@@ -261,4 +291,97 @@ describe("runExamples", () => {
     expect(result.failures[0]?.message).toContain("called unstubbed method");
     expect(result.failures[0]?.message).toContain("views.findTotal");
   });
+
+  it("passes when the saved state and events match", async () => {
+    const raise = createRaiseCommand({
+      output: {},
+      saved: { id: "c1", total: 1 },
+      events: [CounterRaised.create({ id: "c1" })],
+    });
+
+    const result = await runExamples({ "counting.raise": raise });
+
+    expect(result.failures).toEqual([]);
+  });
+
+  it.each([
+    {
+      problem: "the saved state differs",
+      expected: { output: {}, saved: { id: "c1", total: 5 } },
+      message: 'expected saved state {"id":"c1","total":5}',
+    },
+    {
+      problem: "an emitted event is not listed",
+      expected: { output: {}, saved: { id: "c1", total: 1 } },
+      message: "expected events []",
+    },
+    {
+      problem: "the save is not described",
+      expected: { output: {} },
+      message: "must declare expect.saved",
+    },
+  ])("fails when $problem", async ({ expected, message }) => {
+    const raise = createRaiseCommand(expected);
+
+    const result = await runExamples({ "counting.raise": raise });
+
+    expect(result.failures[0]?.message).toContain(message);
+  });
+
+  it("reports declared errors that no example expects", async () => {
+    const getOrder = query({
+      access: "public",
+      input: t.object({}),
+      output: t.object({}),
+      errors: { missing: t.object({}) },
+      uses: {},
+      run: ({ ok }) => ok({}),
+      examples: [{ name: "finds it", input: {}, expect: { output: {} } }],
+    });
+
+    const result = await runExamples({ "ordering.getOrder": getOrder });
+
+    expect(result.uncoveredErrors).toEqual([
+      { operationName: "ordering.getOrder", error: "missing" },
+    ]);
+  });
+
+  it("fails when a command saves before returning an error", async () => {
+    const saveThenFail = command({
+      access: "public",
+      input: t.object({}),
+      output: t.object({}),
+      errors: { rejected: t.object({}) },
+      uses: { counters: Counters },
+      async run({ uses, fail }) {
+        await uses.counters.save(Counter.create({ id: "c1", total: 0 }));
+        return fail.rejected({});
+      },
+      examples: [{ name: "is rejected", input: {}, expect: { error: "rejected" } }],
+    });
+
+    const result = await runExamples({ "counting.saveThenFail": saveThenFail });
+
+    expect(result.failures[0]?.message).toContain("saved an aggregate before failing");
+  });
+
+  function createRaiseCommand(
+    expected: ExampleExpect<Record<never, never>, Record<never, never>, { counters: typeof Counters }>,
+  ) {
+    return command({
+      access: "public",
+      input: t.object({}),
+      output: t.object({}),
+      errors: {},
+      uses: { counters: Counters },
+      async run({ uses, ok }) {
+        const raised = Counter.raise(Counter.create({ id: "c1", total: 0 }));
+        if (raised.ok) {
+          await uses.counters.save(raised.value);
+        }
+        return ok({});
+      },
+      examples: [{ name: "raises", input: {}, expect: expected }],
+    });
+  }
 });

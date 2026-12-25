@@ -24,9 +24,11 @@ import {
   type CommandDefinition,
   type ContextFolder,
   type ContextLayer,
+  type EntryPointCall,
   type Id,
   type Infer,
   type OperationAccess,
+  type OperationOutcome,
   type Port,
   type PortAdapter,
   type QueryDefinition,
@@ -34,8 +36,6 @@ import {
   type Result,
   type RoleSet,
   type RolesDefinition,
-  type RpcCall,
-  type RpcOutcome,
   type RunExamplesResult,
   type Schema,
   type SchemaDocument,
@@ -58,14 +58,14 @@ describe("fuchsiajs", () => {
     const Email = value("Email", t.object({ address: t.string() }));
     const Created = event("Created", t.object({ address: t.string() }));
     const Item = aggregate("Item", {
-      state: t.object({ email: Email }),
+      state: t.object({ id: t.string(), email: Email }),
       errors: {},
       actions: {},
     });
 
     const email = Email.create({ address: "ada@example.com" });
     const created = Created.create({ address: "ada@example.com" });
-    const item = Item.create({ email });
+    const item = Item.create({ id: "item_1", email });
 
     expect(email.address).toBe("ada@example.com");
     expect(created.type).toBe("Created");
@@ -133,7 +133,7 @@ describe("fuchsiajs", () => {
       adapters: [viewsAdapter],
     });
     const outcome = await executor.execute({
-      operationName: "health.ping",
+      name: "health.ping",
       input: {},
       actor: { id: "c1", role: "customer" },
     });
@@ -142,7 +142,7 @@ describe("fuchsiajs", () => {
       "health.noop": noop,
     });
 
-    expect(outcome).toEqual({ status: 200, body: { ok: true, data: { reply: "pong" } } });
+    expect(outcome).toEqual({ ok: true, data: { reply: "pong" } });
     expect(examplesResult.ok).toBe(true);
     expect(ContextLayout.operationRpcName("src/contexts/health/operations/ping.op.ts")).toBe(
       "health.ping",
@@ -160,8 +160,8 @@ describe("fuchsiajs", () => {
     expectTypeOf<PortAdapter>().not.toBeNever();
     expectTypeOf<RoleSet>().not.toBeNever();
     expectTypeOf<RolesDefinition>().not.toBeNever();
-    expectTypeOf<RpcCall>().not.toBeNever();
-    expectTypeOf<RpcOutcome>().not.toBeNever();
+    expectTypeOf<EntryPointCall>().not.toBeNever();
+    expectTypeOf<OperationOutcome>().not.toBeNever();
     expectTypeOf<RunExamplesResult>().not.toBeNever();
   });
 });

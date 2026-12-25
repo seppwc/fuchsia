@@ -8,13 +8,12 @@ import {
 import type { OperationDefinition } from "./operation";
 
 export function buildSchemaDocument(
-  operations: ReadonlyMap<string, OperationDefinition>,
+  operations: Readonly<Record<string, OperationDefinition>>,
 ): SchemaDocument {
   const entries: OperationSchemaEntry[] = [];
-  const sortedNames = Array.from(operations.keys()).sort((a, b) => a.localeCompare(b));
+  const sortedOperations = Object.entries(operations).sort(([a], [b]) => a.localeCompare(b));
 
-  for (const rpcName of sortedNames) {
-    const operation = operations.get(rpcName)!;
+  for (const [rpcName, operation] of sortedOperations) {
     const dotIndex = rpcName.indexOf(".");
     const context = dotIndex === -1 ? "" : rpcName.slice(0, dotIndex);
     const name = dotIndex === -1 ? rpcName : rpcName.slice(dotIndex + 1);

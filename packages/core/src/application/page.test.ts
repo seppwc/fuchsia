@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { t } from "../schema/t";
 import { runExamples } from "../testing/run-examples";
+import { serve } from "../http/node-server";
+import { fileTemplateLoader } from "../node/template-file";
 import { HtmlTemplateRenderer } from "../template/html-renderer";
 import { guard } from "./guard";
 import { page, type Renderer } from "./page";
@@ -118,17 +120,18 @@ describe("page", () => {
           implementation: { list: async () => [{ id: "ord_9" }] },
         },
       ],
+      templateLoader: fileTemplateLoader,
       templateRenderer: new HtmlTemplateRenderer(),
     });
 
     const outcome = await executor.execute({
-      pageName: "ordering.list",
+      name: "ordering.list",
       input: { filter: "all" },
       actor: null,
     });
 
     expect(outcome).toEqual({
-      status: 200,
+      ok: true,
       html: "<h1>Filter: all</h1><ul><li>ord_9</li></ul>",
       data: { heading: "Filter: all", items: [{ id: "ord_9" }] },
     });
@@ -147,13 +150,13 @@ describe("page", () => {
     });
 
     const outcome = await executor.execute({
-      pageName: "ordering.dashboard",
+      name: "ordering.dashboard",
       input: { title: "Admin" },
       actor: { id: "staff_1", role: "staff" },
     });
 
     expect(outcome).toEqual({
-      status: 200,
+      ok: true,
       html: "<h2>Admin</h2>",
       data: { title: "Admin" },
     });
@@ -178,44 +181,45 @@ describe("page", () => {
       passed: 2,
       failed: 0,
       failures: [],
+      uncoveredErrors: [],
     });
   });
 
-  it("returns 401 unauthenticated when a guarded page is called without an actor", async () => {
+  it("returns unauthenticated when a guarded page is called without an actor", async () => {
     const executor = createGuardedDetailExecutor();
 
     const outcome = await executor.execute({
-      pageName: "ordering.detail",
+      name: "ordering.detail",
       input: { orderId: "ord_1" },
       actor: null,
     });
 
-    expect(outcome).toEqual({ status: 401, error: "unauthenticated" });
+    expect(outcome).toEqual({ ok: false, error: "unauthenticated" });
   });
 
-  it("returns 404 notFound when a page guard denies with notFound", async () => {
+  it("returns notFound when a page guard denies with notFound", async () => {
     const executor = createGuardedDetailExecutor();
 
     const outcome = await executor.execute({
-      pageName: "ordering.detail",
+      name: "ordering.detail",
       input: { orderId: "ord_missing" },
       actor: { id: "cust_1", role: "customer" },
     });
 
-    expect(outcome).toEqual({ status: 404, error: "notFound" });
+    expect(outcome).toEqual({ ok: false, error: "notFound" });
   });
 
-  it("returns 422 when a page load fails with a declared error", async () => {
+  it("returns the declared error when a page load fails", async () => {
     const executor = createGuardedDetailExecutor();
 
     const outcome = await executor.execute({
-      pageName: "ordering.detail",
+      name: "ordering.detail",
       input: { orderId: "ord_archived" },
       actor: { id: "cust_1", role: "customer" },
     });
 
     expect(outcome).toEqual({
-      status: 422,
+      ok: false,
       error: "archived",
       data: { orderId: "ord_archived" },
     });
@@ -225,13 +229,13 @@ describe("page", () => {
     const executor = createGuardedDetailExecutor();
 
     const outcome = await executor.execute({
-      pageName: "ordering.detail",
+      name: "ordering.detail",
       input: { orderId: "ord_1" },
       actor: { id: "cust_1", role: "customer" },
     });
 
     expect(outcome).toEqual({
-      status: 200,
+      ok: true,
       html: "<p>ord_1:cust_1</p>",
       data: { summary: "ord_1:cust_1" },
     });
@@ -242,6 +246,7 @@ describe("page", () => {
       access: "public",
       input: t.object({}),
       data: t.object({ name: t.string() }),
+      errors: {},
       uses: {},
       template: writeTemplate("<p>Hello {{ name }}</p>"),
       load: ({ ok }) => ok({ name: "World" }),
@@ -277,10 +282,10 @@ describe("page", () => {
 
   it.each(["./hello.html", "<p>Hello {{ name }}</p>"])(
     "rejects template %s when the page file location is unknown",
-    (template) => {
-      const helloPage = createHelloPage(template);
+    async (template) => {
+      const pages = { "site.hello": createHelloPage(template) };
 
-      expect(() => new PageExecutor({ pages: { "site.hello": helloPage } })).toThrow(
+      await expect(serve({ contexts: { pages }, port: 0 })).rejects.toThrow(
         /absolute path or a file: URL/,
       );
     },
@@ -291,6 +296,7 @@ describe("page", () => {
       access: "public",
       input: t.object({}),
       data: t.object({ name: t.string() }),
+      errors: {},
       uses: {},
       template,
       load: ({ ok }) => ok({ name: "World" }),
@@ -361,7 +367,7 @@ describe("page", () => {
 
   function createGuardedDetailExecutor() {
     const canViewOrder = guard({
-      roles: roles.any("customer"),
+      access: roles.any("customer"),
       input: t.object({ orderId: t.string() }),
       uses: { views: OrderViews },
       async check({ input, actor, uses, deny }) {
@@ -408,6 +414,7 @@ describe("page", () => {
           implementation: { list: async () => [{ id: "ord_1" }, { id: "ord_archived" }] },
         },
       ],
+      templateLoader: fileTemplateLoader,
       templateRenderer: new HtmlTemplateRenderer(),
     });
   }

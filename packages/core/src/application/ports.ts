@@ -86,6 +86,7 @@ function assertValidPortName(name: string): string {
   return name;
 }
 
+/** Declares a capability with side effects, for commands and policies. */
 export function port<TMethods extends PortMethodsConstraint<TMethods>>(
   name: string,
 ): WritePort<TMethods> {
@@ -93,6 +94,7 @@ export function port<TMethods extends PortMethodsConstraint<TMethods>>(
   return createPortInstance<TMethods, "write">(validName, "write", Symbol(`port:${validName}`));
 }
 
+/** Declares a side-effect-free capability, for any operation, page, guard, or policy. */
 export function readPort<TMethods extends PortMethodsConstraint<TMethods>>(
   name: string,
 ): ReadPort<TMethods> {
@@ -100,6 +102,7 @@ export function readPort<TMethods extends PortMethodsConstraint<TMethods>>(
   return createPortInstance<TMethods, "read">(validName, "read", Symbol(`readPort:${validName}`));
 }
 
+/** Implements a port. Pass exactly one adapter per port to `serve()`. */
 export function adapter<TMethods, TKind extends PortKind>(
   targetPort: Port<TMethods, TKind>,
   implementation: TMethods,
@@ -176,20 +179,34 @@ export function bindPort<TMethods, TKind extends PortKind>(
   }) as unknown as TMethods;
 }
 
-export function bindUsesRecord(
-  ownerLabel: string,
-  usesRecord: Readonly<Record<string, Port<unknown, PortKind>>>,
-  adaptersByToken: ReadonlyMap<symbol, unknown>,
-): Record<string, unknown> {
-  const uses: Record<string, unknown> = {};
-  for (const [key, portDef] of Object.entries(usesRecord)) {
-    if (!adaptersByToken.has(portDef.token)) {
-      throw new Error(
-        `${ownerLabel} requires an adapter for port "${portDef.name}" (uses.${key}).`,
-      );
+export type PortUses = Readonly<Record<string, Port<unknown, PortKind>>>;
+
+export class AdapterRegistry {
+  private readonly implementationsByToken = new Map<symbol, unknown>();
+
+  constructor(adapters: readonly PortAdapter<unknown, PortKind>[] = []) {
+    for (const { port: targetPort, implementation } of adapters) {
+      if (this.implementationsByToken.has(targetPort.token)) {
+        throw new Error(`Port "${targetPort.name}" has more than one adapter.`);
+      }
+      this.implementationsByToken.set(targetPort.token, implementation);
     }
-    const impl = adaptersByToken.get(portDef.token);
-    uses[key] = bindPort(portDef, impl);
   }
-  return uses;
+
+  implementationOf(targetPort: Port<unknown, PortKind>): unknown {
+    return this.implementationsByToken.get(targetPort.token);
+  }
+
+  bindUses(ownerLabel: string, uses: PortUses): Record<string, unknown> {
+    const boundUses: Record<string, unknown> = {};
+    for (const [key, targetPort] of Object.entries(uses)) {
+      if (!this.implementationsByToken.has(targetPort.token)) {
+        throw new Error(
+          `${ownerLabel} requires an adapter for port "${targetPort.name}" (uses.${key}).`,
+        );
+      }
+      boundUses[key] = bindPort(targetPort, this.implementationOf(targetPort));
+    }
+    return boundUses;
+  }
 }

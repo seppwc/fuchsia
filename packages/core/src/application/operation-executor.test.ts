@@ -56,18 +56,18 @@ function makePlaceOrderCommand(CartViews: ReturnType<typeof readPort<{ countItem
 }
 
 describe("OperationExecutor", () => {
-  it("returns notFound (404) when operationName is unknown", async () => {
+  it("returns notFound when operationName is unknown", async () => {
     const executor = new OperationExecutor({ operations: {} });
 
     const outcome = await executor.execute({
-      operationName: "test.unknown",
+      name: "test.unknown",
       input: {},
     });
 
-    expect(outcome).toEqual({ status: 404, body: { ok: false, error: "notFound" } });
+    expect(outcome).toEqual({ ok: false, error: "notFound" });
   });
 
-  it("returns invalidInput (400) on schema failure", async () => {
+  it("returns invalidInput on schema failure", async () => {
     const createItem = command({
       access: "public",
       input: t.object({
@@ -93,13 +93,12 @@ describe("OperationExecutor", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "catalog.createItem",
+      name: "catalog.createItem",
       input: { name: 123, quantity: 0 },
       actor: null,
     });
 
-    expect(outcome.status).toBe(400);
-    expect(outcome.body).toEqual({
+    expect(outcome).toEqual({
       ok: false,
       error: "invalidInput",
       data: {
@@ -111,61 +110,57 @@ describe("OperationExecutor", () => {
     });
   });
 
-  it("returns unauthenticated (401) when auth resolves null for a protected operation", async () => {
+  it("returns unauthenticated when auth resolves null for a protected operation", async () => {
     const executor = new OperationExecutor({
       operations: { "admin.saveNote": makeStaffNoteCommand() },
-      auth: { resolveActor: () => null },
+      authenticate: () => null,
     });
 
     const outcome = await executor.execute({
-      operationName: "admin.saveNote",
+      name: "admin.saveNote",
       input: { note: "hi" },
     });
 
-    expect(outcome).toEqual({ status: 401, body: { ok: false, error: "unauthenticated" } });
+    expect(outcome).toEqual({ ok: false, error: "unauthenticated" });
   });
 
-  it("returns forbidden (403) when actor role does not match operation access", async () => {
+  it("returns forbidden when actor role does not match operation access", async () => {
     const executor = new OperationExecutor({
       operations: { "admin.saveNote": makeStaffNoteCommand() },
-      auth: {
-        resolveActor: (call) =>
+      authenticate: (call) =>
           call.headers?.authorization === "Bearer customer"
             ? { id: "cust_1", role: "customer" }
             : null,
-      },
     });
 
     const outcome = await executor.execute({
-      operationName: "admin.saveNote",
+      name: "admin.saveNote",
       input: { note: "hi" },
       headers: { authorization: "Bearer customer" },
     });
 
-    expect(outcome).toEqual({ status: 403, body: { ok: false, error: "forbidden" } });
+    expect(outcome).toEqual({ ok: false, error: "forbidden" });
   });
 
-  it("executes operation and returns 200 when actor role matches", async () => {
+  it("executes operation when actor role matches", async () => {
     const executor = new OperationExecutor({
       operations: { "admin.saveNote": makeStaffNoteCommand() },
-      auth: {
-        resolveActor: (call) =>
+      authenticate: (call) =>
           call.headers?.authorization === "Bearer staff"
             ? { id: "staff_1", role: "staff" }
             : null,
-      },
     });
 
     const outcome = await executor.execute({
-      operationName: "admin.saveNote",
+      name: "admin.saveNote",
       input: { note: "hi" },
       headers: { authorization: "Bearer staff" },
     });
 
-    expect(outcome).toEqual({ status: 200, body: { ok: true, data: { saved: true } } });
+    expect(outcome).toEqual({ ok: true, data: { saved: true } });
   });
 
-  it("returns declared error (422) when command calls fail.<error>()", async () => {
+  it("returns declared error when command calls fail.<error>()", async () => {
     const CartViews = readPort<{ countItems(cartId: string): Promise<number> }>("cartViews");
     const executor = new OperationExecutor({
       operations: { "ordering.placeOrder": makePlaceOrderCommand(CartViews) },
@@ -173,18 +168,15 @@ describe("OperationExecutor", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "ordering.placeOrder",
+      name: "ordering.placeOrder",
       input: { cartId: "empty" },
       actor: { id: "cust_1", role: "customer" },
     });
 
-    expect(outcome).toEqual({
-      status: 422,
-      body: { ok: false, error: "emptyCart", data: { cartId: "empty" } },
-    });
+    expect(outcome).toEqual({ ok: false, error: "emptyCart", data: { cartId: "empty" } });
   });
 
-  it("wraps command execution in TransactionPort and returns 200 on ok()", async () => {
+  it("wraps command execution in TransactionPort on ok()", async () => {
     const CartViews = readPort<{ countItems(cartId: string): Promise<number> }>("cartViews");
     const txCalls: string[] = [];
     const executor = new OperationExecutor({
@@ -201,15 +193,12 @@ describe("OperationExecutor", () => {
     });
 
     const outcome = await executor.execute({
-      operationName: "ordering.placeOrder",
+      name: "ordering.placeOrder",
       input: { cartId: "full" },
       actor: { id: "cust_1", role: "customer" },
     });
 
-    expect(outcome).toEqual({
-      status: 200,
-      body: { ok: true, data: { orderId: "ord_full", itemCount: 3 } },
-    });
+    expect(outcome).toEqual({ ok: true, data: { orderId: "ord_full", itemCount: 3 } });
     expect(txCalls).toEqual(["begin", "commit"]);
   });
 
@@ -235,13 +224,13 @@ describe("OperationExecutor", () => {
       },
     });
 
-    const outcome = await executor.execute({ operationName: "health.ping", input: {} });
+    const outcome = await executor.execute({ name: "health.ping", input: {} });
 
-    expect(outcome).toEqual({ status: 200, body: { ok: true, data: { pong: true } } });
+    expect(outcome).toEqual({ ok: true, data: { pong: true } });
     expect(txCalls).toEqual([]);
   });
 
-  it("maps invalid operation output to internal (500) without becoming 200", async () => {
+  it("maps invalid operation output to internal without becoming", async () => {
     const badOutputOp = query({
       access: "public",
       input: t.object({}),
@@ -254,12 +243,12 @@ describe("OperationExecutor", () => {
 
     const executor = new OperationExecutor({ operations: { "test.badOutput": badOutputOp } });
 
-    const outcome = await executor.execute({ operationName: "test.badOutput", input: {} });
+    const outcome = await executor.execute({ name: "test.badOutput", input: {} });
 
-    expect(outcome).toEqual({ status: 500, body: { ok: false, error: "internal" } });
+    expect(outcome).toEqual({ ok: false, error: "internal" });
   });
 
-  it("maps undeclared error results to internal (500)", async () => {
+  it("maps undeclared error results to internal", async () => {
     const undeclaredErrOp = query({
       access: "public",
       input: t.object({}),
@@ -272,12 +261,12 @@ describe("OperationExecutor", () => {
 
     const executor = new OperationExecutor({ operations: { "test.undeclared": undeclaredErrOp } });
 
-    const outcome = await executor.execute({ operationName: "test.undeclared", input: {} });
+    const outcome = await executor.execute({ name: "test.undeclared", input: {} });
 
-    expect(outcome).toEqual({ status: 500, body: { ok: false, error: "internal" } });
+    expect(outcome).toEqual({ ok: false, error: "internal" });
   });
 
-  it("maps invalid declared-error payload to internal (500)", async () => {
+  it("maps invalid declared-error payload to internal", async () => {
     const badErrPayloadOp = query({
       access: "public",
       input: t.object({}),
@@ -292,9 +281,9 @@ describe("OperationExecutor", () => {
 
     const executor = new OperationExecutor({ operations: { "test.badErr": badErrPayloadOp } });
 
-    const outcome = await executor.execute({ operationName: "test.badErr", input: {} });
+    const outcome = await executor.execute({ name: "test.badErr", input: {} });
 
-    expect(outcome).toEqual({ status: 500, body: { ok: false, error: "internal" } });
+    expect(outcome).toEqual({ ok: false, error: "internal" });
   });
 
   it("rolls back the transaction and reports the error when command output is invalid", async () => {
@@ -326,9 +315,9 @@ describe("OperationExecutor", () => {
       onError: (error) => reportedErrors.push(error),
     });
 
-    const outcome = await executor.execute({ operationName: "notes.save", input: {} });
+    const outcome = await executor.execute({ name: "notes.save", input: {} });
 
-    expect(outcome.status).toBe(500);
+    expect(outcome).toEqual({ ok: false, error: "internal" });
     expect(transactionLog).toEqual(["rollback"]);
     expect(reportedErrors).toEqual([
       expect.objectContaining({
@@ -337,7 +326,7 @@ describe("OperationExecutor", () => {
     ]);
   });
 
-  it("maps unexpected exceptions to internal (500) without leaking error details", async () => {
+  it("maps unexpected exceptions to internal without leaking error details", async () => {
     const throwingOp = command({
       access: "public",
       input: t.object({}),
@@ -352,9 +341,9 @@ describe("OperationExecutor", () => {
 
     const executor = new OperationExecutor({ operations: { "test.throwing": throwingOp } });
 
-    const outcome = await executor.execute({ operationName: "test.throwing", input: {} });
+    const outcome = await executor.execute({ name: "test.throwing", input: {} });
 
-    expect(outcome).toEqual({ status: 500, body: { ok: false, error: "internal" } });
+    expect(outcome).toEqual({ ok: false, error: "internal" });
     expect(JSON.stringify(outcome)).not.toContain("secret123");
   });
 
@@ -399,18 +388,18 @@ describe("OperationExecutor", () => {
       examples: [{ name: "valid", input: {}, actor: null, expect: { output: {} } }],
     });
 
-    const recorded: Array<{ error: unknown; operationName: string }> = [];
+    const recorded: Array<{ error: unknown; name: string }> = [];
     const executor = new OperationExecutor({
       operations: { "test.throwing": throwingOp },
       onError(error, call) {
-        recorded.push({ error, operationName: call.operationName });
+        recorded.push({ error, name: call.name });
       },
     });
 
-    const outcome = await executor.execute({ operationName: "test.throwing", input: {} });
+    const outcome = await executor.execute({ name: "test.throwing", input: {} });
 
-    expect(outcome).toEqual({ status: 500, body: { ok: false, error: "internal" } });
-    expect(recorded).toEqual([{ error: boom, operationName: "test.throwing" }]);
+    expect(outcome).toEqual({ ok: false, error: "internal" });
+    expect(recorded).toEqual([{ error: boom, name: "test.throwing" }]);
   });
 
   it("rejects malformed guard access without check function at operation construction", () => {
@@ -439,5 +428,50 @@ describe("OperationExecutor", () => {
         ],
       }),
     ).toThrow(/guard/i);
+  });
+
+  it("rolls back the transaction when a command returns a declared error", async () => {
+    const CartViews = readPort<{ countItems(cartId: string): Promise<number> }>("cartViews");
+    const transactionLog: string[] = [];
+    const executor = new OperationExecutor({
+      operations: { "ordering.placeOrder": makePlaceOrderCommand(CartViews) },
+      adapters: [adapter(CartViews, { countItems: async () => 0 })],
+      transaction: {
+        async run(fn) {
+          try {
+            const result = await fn(undefined);
+            transactionLog.push("commit");
+            return result;
+          } catch (error) {
+            transactionLog.push("rollback");
+            throw error;
+          }
+        },
+      },
+    });
+
+    const outcome = await executor.execute({
+      name: "ordering.placeOrder",
+      input: { cartId: "empty" },
+      actor: { id: "cust_1", role: "customer" },
+    });
+
+    expect(outcome).toEqual({ ok: false, error: "emptyCart", data: { cartId: "empty" } });
+    expect(transactionLog).toEqual(["rollback"]);
+  });
+
+  it("throws at construction when a port has two adapters", () => {
+    const CartViews = readPort<{ countItems(cartId: string): Promise<number> }>("cartViews");
+
+    expect(
+      () =>
+        new OperationExecutor({
+          operations: {},
+          adapters: [
+            adapter(CartViews, { countItems: async () => 1 }),
+            adapter(CartViews, { countItems: async () => 2 }),
+          ],
+        }),
+    ).toThrow('Port "cartViews" has more than one adapter.');
   });
 });
