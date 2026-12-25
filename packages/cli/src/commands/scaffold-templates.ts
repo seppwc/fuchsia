@@ -1,0 +1,244 @@
+export const SCAFFOLD_KINDS = Object.freeze([
+  "aggregate",
+  "port",
+  "guard",
+  "command",
+  "query",
+  "page",
+  "policy",
+] as const);
+
+export type ScaffoldKind = (typeof SCAFFOLD_KINDS)[number];
+
+export interface ScaffoldFile {
+  /** Relative to the context directory. */
+  readonly path: string;
+  readonly content: string;
+}
+
+/** Left unset so that `fuchsia check` fails until someone decides. */
+const ACCESS_DECISION =
+  '// Required: add access: roles.any("<role>"), a guard(), or "public" if anyone may call it.';
+
+function toCamelCase(kebabName: string): string {
+  return kebabName.replace(/-([a-z0-9])/g, (_, char: string) =>
+    char.toUpperCase(),
+  );
+}
+
+function toPascalCase(kebabName: string): string {
+  const camelName = toCamelCase(kebabName);
+  return camelName.charAt(0).toUpperCase() + camelName.slice(1);
+}
+
+function renderOperation(
+  kind: "command" | "query",
+  name: string,
+): ScaffoldFile[] {
+  return [
+    {
+      path: `operations/${name}.op.ts`,
+      content: `import { ${kind}, t } from "fuchsiajs";
+
+export default ${kind}({
+  ${ACCESS_DECISION}
+  input: t.object({}),
+  output: t.object({}),
+  errors: {},
+  uses: {},
+  async run({ ok }) {
+    return ok({});
+  },
+  examples: [
+    {
+      name: "succeeds",
+      input: {},
+      expect: { output: {} },
+    },
+  ],
+});
+`,
+    },
+  ];
+}
+
+function renderAggregate(name: string): ScaffoldFile[] {
+  const typeName = toPascalCase(name);
+  return [
+    {
+      path: `domain/${name}.ts`,
+      content: `import { aggregate, t } from "fuchsiajs";
+
+export const ${typeName} = aggregate("${typeName}", {
+  state: t.object({
+    id: t.id("${name}"),
+  }),
+  errors: {},
+  actions: {},
+});
+`,
+    },
+    {
+      path: `ports/${name}-repository.ts`,
+      content: `import { repository } from "fuchsiajs";
+import { ${typeName} } from "../domain/${name}.ts";
+
+export const ${typeName}Repository = repository(${typeName});
+`,
+    },
+  ];
+}
+
+function renderPort(name: string): ScaffoldFile[] {
+  const typeName = toPascalCase(name);
+  return [
+    {
+      path: `ports/${name}.ts`,
+      content: `import { readPort } from "fuchsiajs";
+
+// Use port() instead if any method has a side effect.
+export const ${typeName} = readPort<{
+  findById(id: string): Promise<{ id: string } | null>;
+}>("${typeName}");
+`,
+    },
+  ];
+}
+
+function renderGuard(name: string): ScaffoldFile[] {
+  return [
+    {
+      path: `access/${name}.ts`,
+      content: `import { guard, t } from "fuchsiajs";
+
+export const ${toCamelCase(name)} = guard({
+  // Required: add access: roles.any("<role>"), or "public" to run check() for everyone.
+  input: t.object({}),
+  uses: {},
+  check({ deny }) {
+    return deny.forbidden();
+  },
+});
+`,
+    },
+  ];
+}
+
+function renderPage(name: string): ScaffoldFile[] {
+  return [
+    {
+      path: `pages/${name}.page.ts`,
+      content: `import { page, t } from "fuchsiajs";
+
+export default page({
+  ${ACCESS_DECISION}
+  input: t.object({}),
+  data: t.object({ title: t.string() }),
+  errors: {},
+  uses: {},
+  load: ({ ok }) => ok({ title: "${name}" }),
+  template: "./${name}.html",
+  examples: [
+    {
+      name: "shows the title",
+      input: {},
+      expect: { contains: "<h1>${name}</h1>" },
+    },
+  ],
+});
+`,
+    },
+    {
+      path: `pages/${name}.html`,
+      content: `<!doctype html>
+<html lang="en">
+  <head>
+    <title>{{ title }}</title>
+  </head>
+  <body>
+    <h1>{{ title }}</h1>
+  </body>
+</html>
+`,
+    },
+  ];
+}
+
+function renderPolicy(name: string): ScaffoldFile[] {
+  return [
+    {
+      path: `policies/${name}.policy.ts`,
+      content: `import { policy } from "fuchsiajs";
+
+export default policy({
+  // Required: add on: <Event>, imported from an events.ts file.
+  uses: {},
+  async run() {},
+});
+`,
+    },
+  ];
+}
+
+export function renderScaffold(
+  kind: ScaffoldKind,
+  name: string,
+): readonly ScaffoldFile[] {
+  switch (kind) {
+    case "aggregate":
+      return renderAggregate(name);
+    case "port":
+      return renderPort(name);
+    case "guard":
+      return renderGuard(name);
+    case "command":
+    case "query":
+      return renderOperation(kind, name);
+    case "page":
+      return renderPage(name);
+    case "policy":
+      return renderPolicy(name);
+  }
+}
+
+export const AGENTS_GUIDE = `# FuchsiaJS project guide
+
+Run \`fuchsia check\` after every change. It type-checks, enforces the rules below, and runs
+all examples. Every diagnostic has a \`fix\`. Do not work around a diagnostic.
+
+## Where code goes
+
+Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
+
+| Folder in \`src/contexts/<context>/\` | Contains | May import |
+| --- | --- | --- |
+| \`domain/\` | \`aggregate()\`, \`value()\`, \`event()\` | \`domain\` |
+| \`ports/\` | \`readPort()\`, \`port()\`, \`repository()\` | \`domain\`, \`ports\` |
+| \`access/\` | \`defineRoles()\`, \`guard()\` | \`domain\`, \`ports\`, \`access\` |
+| \`operations/<name>.op.ts\` | \`export default command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
+| \`pages/<name>.page.ts\` | \`export default page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
+| \`policies/<name>.policy.ts\` | \`export default policy()\` | \`domain\`, \`ports\`, \`events\`, and \`events.ts\` of other contexts |
+| \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, and files outside contexts |
+| \`events.ts\` | Events that other contexts may use | \`domain\` |
+
+## Adding a feature
+
+1. Model the rule in \`domain/\`. An action returns the next state or \`fail.<error>(payload)\`.
+2. Declare what it needs in \`ports/\`. Look things up through a \`readPort()\`; load and save an
+   aggregate through its \`repository()\`.
+3. Write the operation. Load, call one action, return its failure, save last, return \`ok()\`.
+4. Add an example for each outcome. For a command that can save, set \`expect.saved\` and
+   \`expect.events\`.
+5. Implement the ports in \`adapters/\` and pass the adapters to \`serve()\` in \`src/app.ts\`.
+
+## Rules
+
+- \`domain/\` has no I/O, clock, randomness, or packages. Pass times and IDs in as arguments.
+- \`run()\` and \`load()\` only coordinate: no loops, arithmetic, or branches except
+  \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
+- Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
+- A command saves one aggregate. Update others from a policy.
+- Write definitions inline: no config variables, spreads, or wrapper functions.
+- Error names such as \`notFound\`, \`forbidden\`, and \`conflict\` belong to the framework. Name
+  your own specifically, such as \`orderNotFound\`.
+`;

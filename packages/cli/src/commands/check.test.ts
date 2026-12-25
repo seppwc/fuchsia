@@ -28,13 +28,14 @@ describe("fuchsia check page examples", () => {
     expect(result.examples.failures[0]?.operationName).toBe("greeting.sayHello");
   });
 
-  it("skips view pages, which need the app's renderer", async () => {
+  it("reports view pages as skipped, because they need the app's renderer", async () => {
     const projectDir = createProjectWithPage("view: (values) => values.title", "Goodbye");
 
     const result = await runCheckCommand(projectDir);
 
     expect(result.diagnostics).toEqual([]);
     expect(result.examples).toMatchObject({ ok: true, total: 1 });
+    expect(result.skippedPages).toEqual(["greeting.sayHello"]);
   });
 
   function createProjectWithPage(renderOption: string, expectedText: string): string {
@@ -55,6 +56,7 @@ export default page({
   access: "public",
   input: t.object({}),
   data: t.object({ title: t.string() }),
+  errors: {},
   uses: {},
   load: ({ ok }) => ok({ title: "Hello" }),
   ${renderOption},
