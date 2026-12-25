@@ -2,7 +2,7 @@
 
 Core runtime and framework primitives for FuchsiaJS.
 
-> **Note:** The APIs below are currently **unreleased** on `main` and have not yet shipped in a published version.
+> **Note:** The APIs below are currently **unreleased** on `main` and will first ship in `0.1.0`.
 
 ## Primitives
 

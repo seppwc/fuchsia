@@ -22,6 +22,12 @@ pnpm release:tag patch --dry-run
 pnpm release:tag patch
 ```
 
+The packages are already set to `0.1.0` for the first release, so pass that version explicitly. `patch` or `minor` would skip it:
+
+```bash
+pnpm release:tag 0.1.0
+```
+
 The script performs these actions in order:
 
 - Bumps `"version"` in `packages/core`, `packages/compiler`, and `packages/cli`.

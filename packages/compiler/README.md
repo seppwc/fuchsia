@@ -2,7 +2,7 @@
 
 Ahead-of-time compiler and build transforms for FuchsiaJS.
 
-> **Note:** All APIs and check rules below are **unreleased** on `main` and have not yet shipped in a published version.
+> **Note:** All APIs and check rules below are **unreleased** on `main` and will first ship in `0.1.0`.
 
 ## `checkProject(projectRoot, options?)`
 

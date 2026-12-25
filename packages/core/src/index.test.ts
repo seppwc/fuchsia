@@ -45,7 +45,7 @@ import {
 
 describe("fuchsiajs", () => {
   it("exports package version", () => {
-    expect(VERSION).toBe("0.0.1");
+    expect(VERSION).toBe("0.1.0");
   });
 
   it("exports Phase 1 schema, domain primitives, types, and validation errors", () => {

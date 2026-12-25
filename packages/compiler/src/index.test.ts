@@ -3,6 +3,6 @@ import { COMPILER_VERSION } from "./index";
 
 describe("@fuchsiajs/compiler", () => {
   it("exports compiler version", () => {
-    expect(COMPILER_VERSION).toBe("0.0.1");
+    expect(COMPILER_VERSION).toBe("0.1.0");
   });
 });

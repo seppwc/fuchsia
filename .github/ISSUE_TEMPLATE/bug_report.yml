@@ -29,6 +29,6 @@ body:
     id: versions
     attributes:
       label: Package & Environment Versions
-      description: e.g. fuchsiajs@0.0.1, Node 22
+      description: e.g. fuchsiajs@0.1.0, Node 22
     validations:
       required: true
