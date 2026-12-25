@@ -5,6 +5,7 @@ Every operation and page needs at least one example. `command()`, `query()`, and
 ```ts filename="src/contexts/ordering/operations/cancel-order.op.ts"
 import { command, t, type Id } from "fuchsiajs";
 import { roles } from "../access/roles.ts";
+import { OrderCancelled } from "../domain/order-events.ts";
 import { Order } from "../domain/order.ts";
 import { Orders } from "../ports/orders.ts";
 
@@ -44,8 +45,12 @@ export default command({
       name: "cancels a placed order",
       actor: staff,
       input: { orderId, reason: "out of stock" },
-      given: { orders: { get: placedOrder, save: () => {} } },
-      expect: { output: { status: "cancelled" } },
+      given: { orders: { get: placedOrder } },
+      expect: {
+        output: { status: "cancelled" },
+        saved: { ...placedOrder.state, status: "cancelled" },
+        events: [OrderCancelled.create({ orderId, reason: "out of stock" })],
+      },
     },
     {
       name: "reports a missing order",
@@ -53,6 +58,17 @@ export default command({
       input: { orderId, reason: "out of stock" },
       given: { orders: { get: null } },
       expect: { error: "orderNotFound", data: { orderId } },
+    },
+    {
+      name: "rejects an order that was already cancelled",
+      actor: staff,
+      input: { orderId, reason: "out of stock" },
+      given: {
+        orders: {
+          get: Order.rehydrate({ ...placedOrder.state, status: "cancelled" }, 2),
+        },
+      },
+      expect: { error: "alreadyCancelled" },
     },
     {
       name: "reports a concurrent change",
@@ -87,7 +103,7 @@ export default command({
 
 Keys match the names in `uses`, including the guard's `uses`. Each method is either a function or a fixed return value, so `get: null` and `get: async () => null` are equivalent.
 
-Calling a method you did not stub fails the example and names the method. This includes `save` on a successful path; stub it with `save: () => {}`.
+Calling a method you did not stub fails the example and names the method. The exception is a repository's `save`, which succeeds and is recorded. Stub it only to return a conflict.
 
 If a guard and its operation use the same key for different ports, one stub feeds both. Give them different names.
 
@@ -95,11 +111,13 @@ If a guard and its operation use the same key for different ports, one stub feed
 
 | Shape | Passes when |
 | --- | --- |
-| `{ output }` | An operation succeeds with exactly this output |
+| `{ output, saved, events }` | An operation succeeds with exactly this output, saved state, and events |
 | `{ error }` | It fails with this error |
 | `{ error, data }` | It fails with this error and exactly this payload |
 | `{ contains }` | Pages only: the HTML contains this text |
 | `{ data }` | Pages only: `load` returns exactly this data |
+
+A command whose `uses` has a repository that can `save` must set `saved`: the state it saved, or `null` if it saved nothing. `events` lists every event of the saved aggregate, in order, and defaults to none. An example that expects an error fails if the command saved first.
 
 Besides the declared errors, `error` can be `"unauthenticated"`, `"forbidden"`, `"notFound"`, `"invalidInput"`, or `"conflict"`.
 
@@ -109,9 +127,9 @@ Examples run the full pipeline: roles, input parsing, the guard, `run()` or `loa
 
 ## Running examples
 
-`fuchsia check` runs the examples of every discovered operation and of every page with a `template`. It skips pages with a `view`, because the `renderer` they need is only known to your `serve()` call.
+`fuchsia check` runs the examples of every discovered operation and of every page with a `template`. It prints a warning for each declared error that no example expects. That is not a failure, because an error borrowed from an aggregate may be unreachable. It also warns about pages with a `view`, which it skips because the `renderer` they need is only known to your `serve()` call.
 
-To include those, or to run examples elsewhere, call `runExamples()` from a script or a test. It takes a `Map` or a record of names to definitions, not an array:
+To include those, or to run examples elsewhere, call `runExamples()` from a script or a test. It takes a record of names to definitions:
 
 ```ts
 import { fileURLToPath } from "node:url";
@@ -135,5 +153,6 @@ It resolves to:
 | `ok` | `true` when nothing failed |
 | `total`, `passed`, `failed` | Counts |
 | `failures` | Array of `{ operationName, exampleName, message }` |
+| `uncoveredErrors` | Array of `{ operationName, error }` for declared errors that no example expects |
 
 An optional second argument accepts the `renderer` and `templateRenderer` used for pages. `renderer` is required for pages that use `view`.

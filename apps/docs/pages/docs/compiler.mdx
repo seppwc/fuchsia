@@ -31,40 +31,47 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | Rule ID | Enforces | Exported as |
 | --- | --- | --- |
 | `typescript` | TypeScript errors in project files | Controlled by `typeCheck` |
+| `context-layout` | Files follow the [layout](/docs/core/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
 | `context-boundary` | The [import rules](/docs/core/layout#import-rules) between layers and contexts | `contextBoundaryRule` |
-| `no-domain-io` | No I/O, clocks, timers, or randomness in `domain/` | `domainAndPortsRule` |
-| `read-port-only` | Queries, guards, and pages use only `readPort()`s | `domainAndPortsRule` |
-| `single-save` | At most one repository `.save()` call in a command's `run()` | `domainAndPortsRule` |
-| `thin-run` | `run()` and `load()` only coordinate | `thinRunRule`, `templateAndPublicRule` for pages |
-| `operation-rules` | Operations declare `access` and `examples`, do not call each other, and do not read `actor.role` | `operationRulesRule`, `domainAndPortsRule` for pages |
+| `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` | `domainPurityRule` |
+| `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
+| `single-save` | At most one repository `.save()` call in the `run()` of a command or policy | `portUsageRule` |
+| `thin-run` | `run()` and `load()` only coordinate | `thinRunRule` |
+| `operation-rules` | Operations and pages declare `access` and `examples`, do not call operations, and do not read `actor.role` | `operationRulesRule` |
 | `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
+
+### `context-layout`
+
+The other rules read definitions from source, so a definition they cannot read is an error:
+
+- `src/contexts/` must exist, and every module in it must belong to a layer.
+- Operation, page, and policy files must be part of the TypeScript project and `export default` their definition directly.
+- `command()`, `query()`, `page()`, `policy()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, or `check` written inline.
 
 ### `no-domain-io`
 
 Rejected in `domain/`:
 
-- Importing or requiring Node built-in modules.
+- Importing anything except the module's own `domain/` and `t`, `value`, `event`, `aggregate`, and types from `fuchsiajs`.
 - `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`.
 - `setTimeout`, `setInterval`, and `setImmediate`.
-- `Date.now()`, `new Date()` without arguments, and `performance.now()`.
-- `Math.random()`, `crypto.randomUUID()`, and `crypto.getRandomValues()`.
-- Any `process.*` access.
-
-Third-party packages are not inspected.
+- `Date.now`, `new Date()` without arguments, and `performance`.
+- `Math.random`, `crypto`, and `process`.
 
 ### `thin-run`
 
 Inside `run()` and a page's `load()`:
 
 - At most 15 statements, counting nested ones.
-- No loops, `switch`, arithmetic (including `+` on strings), `.filter()`, or `.reduce()`.
+- No loops, `switch`, ternaries, `condition && call()` statements, or arithmetic (including `+` on strings).
+- No `.filter()`, `.find()`, `.some()`, `.every()`, `.sort()`, `.forEach()`, `.flatMap()`, or `.reduce()` on arrays. `.map()` is allowed for shaping output.
 - No local helper functions. Operation files cannot declare top-level ones either.
-- An `if` may only return a failure: `return fail.<name>(...)` or `return someVariable`, with no `else`.
+- An `if` may only return a failure: `return fail.<name>(...)`, or `return result` where `result` is known to have failed, with no `else`.
 
 ```ts
 import { command, t } from "fuchsiajs";
 
-export const rename = command({
+export default command({
   access: "public",
   input: t.object({ name: t.string() }),
   output: t.object({ name: t.string() }),
@@ -76,6 +83,7 @@ export const rename = command({
   },
   examples: [
     { name: "renames", input: { name: "A" }, expect: { output: { name: "A" } } },
+    { name: "needs a name", input: { name: "" }, expect: { error: "emptyName" } },
   ],
 });
 ```
@@ -122,4 +130,4 @@ checkProject(process.cwd(), { extraRules: [noDefaultPort] });
 | `copiedTemplates` | Copied `.html` files |
 | `copiedAssets` | Files copied from `public/` |
 
-It throws if there is no `app.ts`, a file has a syntax error, or the output directory is not safe to replace.
+It throws if there is no `src/app.ts`, a file has a syntax error, or the output directory is not safe to replace.

@@ -1,6 +1,6 @@
 # Context Layout
 
-A bounded context is a directory under `src/contexts/` (or `contexts/`). File names decide what is discovered and what it is called.
+A bounded context is a directory under `src/contexts/`. File names decide what is discovered and what it is called.
 
 ```text
 src/
@@ -11,7 +11,7 @@ src/
       ports/         port(), readPort(), repository()
       access/        roles and guards
       operations/    <name>.op.ts
-      pages/         <name>.page.ts, template files
+      pages/         <name>.page.ts, template files, view components
       adapters/      adapter() implementations
       policies/      <name>.policy.ts
       events.ts      events other contexts may subscribe to
@@ -27,13 +27,14 @@ src/
 | `order-desk/pages/order-detail.page.ts` | `orderDesk.orderDetail` | `GET /order-desk/order-detail` |
 | `order-desk/policies/send-receipt.policy.ts` | `orderDesk.sendReceipt` | None: runs on events |
 
-- Only files directly inside the folder are scanned; subdirectories are not.
-- Each file must contain one definition, as the default export or as the only named export of that kind.
-- Files that don't match the pattern are ignored without a warning. `placeOrder.op.ts` is skipped because it is not kebab-case.
+- Each file must default-export one definition, written inline: `export default command({ ... })`.
+- Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
+- Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `policies/` are not allowed.
+- Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
 ## Import rules
 
-`fuchsia check` enforces these through the [`context-boundary`](/docs/compiler#rules) rule. Imports of files outside the contexts directory are not restricted by it.
+`fuchsia check` enforces these through the [`context-boundary`](/docs/compiler#rules) rule. They cover static and dynamic imports, re-exports, and import types.
 
 | From | May import from the same context |
 | --- | --- |
@@ -42,9 +43,11 @@ src/
 | `ports/` | `domain`, `ports` |
 | `access/` | `domain`, `ports`, `access` |
 | `operations/` | `domain`, `ports`, `access`, `events` |
-| `pages/` | `domain`, `ports`, `access` |
+| `pages/` | `domain`, `ports`, `access`, `pages` |
 | `policies/` | `domain`, `ports`, `events` |
 | `adapters/` | `domain`, `ports`, `adapters` |
+
+Only `adapters/` may import project files outside `src/contexts/`, such as a database client. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
 
 The only allowed cross-context import is a policy importing another context's `events.ts`.
 
@@ -70,7 +73,8 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 
 | Member | Returns |
 | --- | --- |
-| `parseLocation(filePath, projectRoot?)` | `{ context, layer }` or `null` |
+| `parseLocation(filePath, projectRoot?)` | `{ context, layer }`; `null` outside `src/contexts/` and for tests |
+| `classify(path)` | What a path relative to the contexts directory is: `entry`, `support`, or `misplaced` |
 | `parseOperationPath(filePath)` | `{ context, operation, rpcName }` or `null` |
 | `operationRpcName(filePath)` | The RPC name; throws if the path is invalid |
 | `parsePagePath(filePath)` | `{ context, page, pageName, slug }` or `null` |

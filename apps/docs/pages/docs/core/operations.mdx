@@ -6,6 +6,7 @@ An operation is one entry point into a context. `command()` changes state; `quer
 import { command, t, type Id } from "fuchsiajs";
 import { roles } from "../access/roles.ts";
 import { Money } from "../domain/money.ts";
+import { OrderPlaced } from "../domain/order-events.ts";
 import { Order } from "../domain/order.ts";
 import { OrderIds } from "../ports/order-ids.ts";
 import { Orders } from "../ports/orders.ts";
@@ -37,8 +38,17 @@ export default command({
       name: "places an order",
       actor: { id: "cus_1", role: "customer" },
       input: { total: { amountCents: 500, currency: "USD" } },
-      given: { orderIds: { next: orderId }, orders: { save: () => {} } },
-      expect: { output: { orderId } },
+      given: { orderIds: { next: orderId } },
+      expect: {
+        output: { orderId },
+        saved: {
+          id: orderId,
+          customerId: "cus_1",
+          status: "placed",
+          total: { amountCents: 500, currency: "USD" },
+        },
+        events: [OrderPlaced.create({ orderId, customerId: "cus_1" })],
+      },
     },
     {
       name: "requires a signed-in customer",
@@ -100,7 +110,7 @@ Every field is required. Use `{}` when there are no `errors` or `uses`.
 | `access` | `"public"`, `roles.any(...)`, or a [`guard()`](/docs/core/guards-and-ports#guards) |
 | `input` | Schema for the request |
 | `output` | Schema for the success value; keys it does not list are removed from the response |
-| `errors` | Map of error name to payload schema |
+| `errors` | Map of error name to payload schema. The [built-in error names](#results-over-http) are reserved |
 | `uses` | Map of ports. Queries accept only `readPort()`s |
 | `run` | The handler, sync or async |
 | `examples` | At least one [example](/docs/testing/examples) |
@@ -114,11 +124,11 @@ Every field is required. Use `{}` when there are no `errors` or `uses`.
 | `subject` | The guard's return value; `undefined` without a guard |
 | `uses` | The bound ports |
 | `ok(value)` | Builds the success result |
-| `fail` | Builds a declared error, as `fail.<name>(payload)` or `fail("<name>", payload)` |
+| `fail` | Builds a declared error, as `fail.<name>(payload)` |
 
 You must return the result of `ok()` or `fail`. A failed aggregate result can be returned directly if its error is declared, as `place-order` does with `errors.pick()`.
 
-`fuchsia check` also keeps `run()` [thin](/docs/compiler#thin-run). It accepts `if (...) return fail.<name>(...)` and `if (...) return result`, but not `if (...) return fail("<name>", ...)`.
+`fuchsia check` also keeps `run()` [thin](/docs/compiler#thin-run). The only branches it accepts are `if (...) return fail.<name>(...)` and `if (!result.ok) return result`.
 
 ## Execution order
 
@@ -130,9 +140,10 @@ You must return the result of `ok()` or `fail`. A failed aggregate result can be
 6. Validate the output or error payload. For a command, steps 5 and 6 happen inside the transaction and a `UnitOfWork`.
 7. For a successful command, dispatch events from saved aggregates to [policies](/docs/core/policies), and wait for them.
 
-Two consequences to know about:
+Consequences to know about:
 
-- **Returning a failure does not roll back.** Only a thrown error, a save conflict, or an invalid result makes the transaction callback reject. If you save and then return `fail`, the save is committed and its events are not dispatched. Check for failures first and save last.
+- **A command that does not return `ok` rolls back.** Returning `fail`, throwing, a save conflict, and an invalid result all make the transaction callback reject, and no events are dispatched. A returned `fail` still produces its `422`.
+- **A command saves at most one aggregate.** A second `save()` throws. Update other aggregates from a [policy](/docs/core/policies).
 - **Invalid results count as errors.** Output or an error payload that doesn't match its schema responds `500`, makes the transaction callback reject, and is passed to `onError`.
 
 ## Results over HTTP
@@ -168,24 +179,24 @@ const executor = new OperationExecutor({
     "ordering.getOrder": getOrder,
   },
   adapters: [inMemoryOrders, inMemoryOrderLookup, randomOrderIds],
-  onError: (error, call) => console.error(call.operationName, error),
+  onError: (error, call) => console.error(call.name, error),
 });
 
 const outcome = await executor.execute({
-  operationName: "ordering.placeOrder",
+  name: "ordering.placeOrder",
   input: { total: { amountCents: 500, currency: "USD" } },
   actor: { id: "cus_1", role: "customer" },
 });
-// { status: 200, body: { ok: true, data: { orderId: "ord_..." } } }
+// { ok: true, data: { orderId: "ord_..." } }
 ```
 
 | Option | Description |
 | --- | --- |
-| `operations` | `Map` or record keyed by RPC name |
-| `adapters` | Adapters for every port in use |
-| `auth` | `{ resolveActor(call) }`; when set, `call.actor` is ignored |
+| `operations` | Record keyed by RPC name |
+| `adapters` | Exactly one adapter for every port in use |
+| `authenticate` | `(call) => actor \| null`; when set, `call.actor` is ignored |
 | `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
 | `eventDispatcher` | `{ dispatch(events) }`, such as a `PolicyDispatcher` |
 | `onError` | Called with thrown errors and the call |
 
-`execute()` does not reject for errors thrown by your handlers; it returns a `500` outcome.
+`execute()` does not reject for errors thrown by your handlers; it returns `{ ok: false, error: "internal" }`. Outcomes are the response bodies [above](#results-over-http); only `serve()` knows about status codes.
