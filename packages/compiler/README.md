@@ -2,7 +2,7 @@
 
 Ahead-of-time compiler and build transforms for FuchsiaJS.
 
-> **Note:** All APIs and check rules below are unreleased on `main` (current published version: `0.0.1`).
+> **Note:** All APIs and check rules below are **unreleased** on `main` and have not yet shipped in a published version.
 
 ## `checkProject(projectRoot, options?)`
 
@@ -20,4 +20,4 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ## `buildProject({ projectRoot, outDir? })`
 
-Builds a project for production. Used by `fuchsia build`.
+Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.

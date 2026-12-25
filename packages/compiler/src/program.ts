@@ -21,7 +21,7 @@ export interface RuleContext {
 
 export type CheckRule = (ctx: RuleContext) => readonly Diagnostic[];
 
-const IGNORED_DIRS = new Set(["node_modules", "dist", "build", ".git"]);
+export const IGNORED_DIRS = new Set(["node_modules", "dist", "build", ".git"]);
 
 function collectTypeScriptFiles(dir: string, acc: string[]): void {
   const entries = readdirSync(dir, { withFileTypes: true });
@@ -42,7 +42,7 @@ function collectTypeScriptFiles(dir: string, acc: string[]): void {
   }
 }
 
-function loadCompilerConfig(projectRoot: string): {
+export function loadCompilerConfig(projectRoot: string): {
   fileNames: string[];
   options: ts.CompilerOptions;
 } {

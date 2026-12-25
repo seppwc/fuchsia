@@ -109,9 +109,9 @@ Examples run the full pipeline: roles, input parsing, the guard, `run()` or `loa
 
 ## Running examples
 
-`fuchsia check` runs the examples of every discovered **operation**. It does not run page examples yet.
+`fuchsia check` runs the examples of every discovered operation and of every page with a `template`. It skips pages with a `view`, because the `renderer` they need is only known to your `serve()` call.
 
-To run both, call `runExamples()` from a script or a test. It takes a `Map` or a record of names to definitions, not an array:
+To include those, or to run examples elsewhere, call `runExamples()` from a script or a test. It takes a `Map` or a record of names to definitions, not an array:
 
 ```ts
 import { fileURLToPath } from "node:url";

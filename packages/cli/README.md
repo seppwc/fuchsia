@@ -14,5 +14,5 @@ Command-line interface for FuchsiaJS.
 - `fuchsia new command <context>/<name>` — Create `src/contexts/<context>/operations/<name>.op.ts`.
 - `fuchsia new query <context>/<name>` — Create `src/contexts/<context>/operations/<name>.op.ts`.
 - `fuchsia dev [--port <port>]` — Run `src/app.ts` (or `app.ts`) with Node native type-stripping and restart on source changes. `--port` sets the `PORT` environment variable.
-- `fuchsia check` — Run compiler diagnostics (`@fuchsiajs/compiler`) and operation examples (`fuchsiajs`). Page examples are not run.
-- `fuchsia build [--out <dir>]` — Build the project to `dist/` or `<dir>`.
+- `fuchsia check` — Run compiler diagnostics (`@fuchsiajs/compiler`) and the examples of operations and template pages (`fuchsiajs`). Pages with a `view` are skipped.
+- `fuchsia build [--out <dir>]` — Compile the project to JavaScript in `dist/` or `<dir>`, and copy templates and `public/`.

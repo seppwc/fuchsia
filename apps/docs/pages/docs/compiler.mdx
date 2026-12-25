@@ -113,4 +113,13 @@ checkProject(process.cwd(), { extraRules: [noDefaultPort] });
 
 ## `buildProject()`
 
-`buildProject({ projectRoot, outDir? })` performs the build behind [`fuchsia build`](/docs/cli#fuchsia-build). It returns `outDir`, `emittedFiles`, `hashedAssets`, and `copiedTemplates`.
+`buildProject({ projectRoot, outDir? })` performs the build behind [`fuchsia build`](/docs/cli#fuchsia-build). It returns:
+
+| Field | Description |
+| --- | --- |
+| `outDir` | Absolute path of the output directory |
+| `emittedFiles` | Compiled modules and other copied source files |
+| `copiedTemplates` | Copied `.html` files |
+| `copiedAssets` | Files copied from `public/` |
+
+It throws if there is no `app.ts`, a file has a syntax error, or the output directory is not safe to replace.

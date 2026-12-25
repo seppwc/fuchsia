@@ -10,7 +10,7 @@ The `fuchsia` command scaffolds, runs, checks, and builds a project. Run it from
 | `fuchsia new command <context>/<name>` | Create a command |
 | `fuchsia new query <context>/<name>` | Create a query |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
-| `fuchsia check` | Run diagnostics and operation examples |
+| `fuchsia check` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
 | `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
 
@@ -42,7 +42,7 @@ Runs `src/app.ts`, or `app.ts` if that doesn't exist, using Node's built-in Type
 ## `fuchsia check`
 
 1. Runs every [compiler rule](/docs/compiler#rules), including type checking.
-2. If there are no diagnostics, loads `src/contexts/` (or `contexts/`) and runs the [examples](/docs/testing/examples) of every operation.
+2. If there are no diagnostics, loads `src/contexts/` (or `contexts/`) and runs the [examples](/docs/testing/examples) of every operation and template page.
 
 ```text
 Check passed: 8/8 examples passed
@@ -55,11 +55,19 @@ Problems are printed with a suggested fix:
   fix: Pass the current timestamp as a parameter from the operation or a clock port.
 ```
 
-Loading contexts executes your operation, page, and policy modules, so avoid side effects at the top level. Page examples are not run; see [Running examples](/docs/testing/examples#running-examples).
+Loading contexts executes your operation, page, and policy modules, so avoid side effects at the top level. Examples of `view` pages are not run; see [Running examples](/docs/testing/examples#running-examples).
 
 ## `fuchsia build`
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/app.js`.
+
+- TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten. If the entry is `app.ts` in the project root, the whole project is compiled.
+- Other files under `src/`, including page templates, are copied to the same relative path. Templates outside `src/` are not copied.
+- `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/core/server#static-files) at whichever copy you deploy.
+- `*.test.*`, `*.spec.*`, and `.d.ts` files are left out.
+- The output directory is replaced on each build. The command refuses a non-empty directory that has no `app.js` from an earlier build, and one that overlaps your source files.
+
+It does not check types. Run `fuchsia check` first.
 
 ## Programmatic use
 

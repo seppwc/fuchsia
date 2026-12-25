@@ -4,7 +4,7 @@ export {
   buildProject,
   type BuildProjectOptions,
   type BuildProjectResult,
-} from "./build/asset-builder";
+} from "./build-project";
 export {
   createProjectProgram,
   type CheckRule,

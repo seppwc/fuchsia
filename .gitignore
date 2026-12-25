@@ -12,7 +12,8 @@ coverage
 # next.js
 .next/
 out/
-build
+/build
+/apps/*/build
 
 # outputs
 dist

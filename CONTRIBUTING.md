@@ -4,7 +4,7 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 
 ## Prerequisites
 
-- **Node.js**: See `.nvmrc` for the target version (Node 20+ recommended).
+- **Node.js**: See `.nvmrc` for the target version (packages require Node 22.6+).
 - **pnpm**: Managed via `packageManager` in `package.json` (`pnpm@10.x`).
 
 ## Local Setup
