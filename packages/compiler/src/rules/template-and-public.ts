@@ -13,6 +13,7 @@ import {
   findCallConfigObjects,
   getFunctionProperty,
   getPropertyByName,
+  getPropertyType,
   unwrapExpression,
 } from "./ast-helpers";
 import { checkRunBody } from "./thin-run";
@@ -38,12 +39,7 @@ function extractPageDataType(
   }
 
   const schemaType = checker.getTypeAtLocation(expr);
-  const parseSymbol = schemaType.getProperty("parse");
-  if (!parseSymbol) {
-    return null;
-  }
-
-  const parseType = checker.getTypeOfPropertyOfType(schemaType, "parse");
+  const parseType = getPropertyType(schemaType, "parse", checker);
   if (!parseType) {
     return null;
   }
@@ -59,9 +55,9 @@ function extractPageDataType(
     : [validationResultType];
 
   for (const member of candidates) {
-    const valueProp = member.getProperty("value");
-    if (valueProp) {
-      return checker.getTypeOfPropertyOfType(member, "value") ?? null;
+    const valueType = getPropertyType(member, "value", checker);
+    if (valueType) {
+      return valueType;
     }
   }
 
@@ -205,7 +201,7 @@ function resolvePathType(
       );
       return null;
     }
-    current = checker.getTypeOfPropertyOfType(nonNullableRoot, firstSegment);
+    current = checker.getTypeOfSymbol(rootProp);
   }
 
   for (let i = 1; i < segments.length; i += 1) {
@@ -237,7 +233,7 @@ function resolvePathType(
       return null;
     }
 
-    current = checker.getTypeOfPropertyOfType(nonNullable, segment);
+    current = checker.getTypeOfSymbol(prop);
   }
 
   return current ?? null;

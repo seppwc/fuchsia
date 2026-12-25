@@ -5,6 +5,7 @@ import {
   createDiagnostic,
   findOperationConfigObjects,
   getPropertyByName,
+  getPropertyType,
   getRunFunction,
   resolveImportTarget,
 } from "./ast-helpers";
@@ -33,8 +34,8 @@ function isOperationType(type: ts.Type, checker: ts.TypeChecker): boolean {
     return false;
   }
 
-  const kindType = checker.getTypeOfPropertyOfType(type, "kind");
-  const runType = checker.getTypeOfPropertyOfType(type, "run");
+  const kindType = getPropertyType(type, "kind", checker);
+  const runType = getPropertyType(type, "run", checker);
   if (!kindType || !runType) {
     return false;
   }

@@ -7,6 +7,7 @@ import {
   findCallConfigObjects,
   getFunctionProperty,
   getPropertyByName,
+  getPropertyType,
   getRunFunction,
   unwrapExpression,
 } from "./ast-helpers";
@@ -210,7 +211,7 @@ function checkDomainIo(sourceFile: ts.SourceFile, ctx: RuleContext, diagnostics:
 }
 
 function isWritePortType(type: ts.Type, checker: ts.TypeChecker): boolean {
-  const kindType = checker.getTypeOfPropertyOfType(type, "kind");
+  const kindType = getPropertyType(type, "kind", checker);
   if (!kindType) {
     return false;
   }
@@ -228,7 +229,7 @@ function isRepositoryType(type: ts.Type, checker: ts.TypeChecker): boolean {
 }
 
 function isBoundRepositoryType(type: ts.Type, checker: ts.TypeChecker): boolean {
-  const saveType = checker.getTypeOfPropertyOfType(type, "save");
+  const saveType = getPropertyType(type, "save", checker);
   if (!saveType) {
     return false;
   }
