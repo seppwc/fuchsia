@@ -2,4 +2,150 @@
   <img src="./assets/fuchsia-logo.svg" alt="FuchsiaJS" width="360" />
 </p>
 
-A Node.js backend framework.
+A Node.js backend framework with strict boundaries, explicit capabilities, and compile-time checks.
+
+> **Status:** FuchsiaJS is **unreleased**. Everything below is on `main` and will first ship in `0.1.0`.
+
+## Why FuchsiaJS
+
+- **Pure domain:** aggregates, value objects, and events have no I/O, clocks, or randomness.
+- **Explicit ports:** an operation declares each thing it needs from outside the application. Queries, guards, and pages can only read.
+- **Required access and examples:** every operation states who may call it, and has examples that run as tests.
+- **No route tables:** `billing/operations/issue-invoice.op.ts` is served at `POST /rpc/billing.issueInvoice`.
+- **Checked architecture:** `fuchsia check` enforces these rules, and every diagnostic includes a suggested `fix`.
+
+## Example
+
+An aggregate holds the business rule:
+
+```ts
+// src/contexts/billing/domain/invoice.ts
+import { aggregate, t } from "fuchsiajs";
+
+export const Invoice = aggregate("Invoice", {
+  state: t.object({
+    id: t.id("invoice"),
+    status: t.enum(["draft", "issued"]),
+  }),
+  errors: {
+    alreadyIssued: t.object({ invoiceId: t.id("invoice") }),
+  },
+  actions: {
+    issue({ state, fail }) {
+      if (state.status === "issued") {
+        return fail.alreadyIssued({ invoiceId: state.id });
+      }
+      return { ...state, status: "issued" };
+    },
+  },
+});
+```
+
+A port declares how it is loaded and saved:
+
+```ts
+// src/contexts/billing/ports/invoice-repository.ts
+import { repository } from "fuchsiajs";
+import { Invoice } from "../domain/invoice.ts";
+
+export const InvoiceRepository = repository(Invoice);
+```
+
+A command coordinates the two:
+
+```ts
+// src/contexts/billing/operations/issue-invoice.op.ts
+import { command, t, type Id } from "fuchsiajs";
+import { Invoice } from "../domain/invoice.ts";
+import { InvoiceRepository } from "../ports/invoice-repository.ts";
+
+const invoiceId = "inv_1" as Id<"invoice">;
+
+export const issueInvoice = command({
+  access: "public",
+  input: t.object({ invoiceId: t.id("invoice") }),
+  output: t.object({ status: t.string() }),
+  errors: {
+    ...Invoice.errors.pick("alreadyIssued"),
+    invoiceNotFound: t.object({}),
+  },
+  uses: { invoiceRepository: InvoiceRepository },
+  async run({ input, uses, ok, fail }) {
+    const invoice = await uses.invoiceRepository.get(input.invoiceId);
+    if (!invoice) return fail.invoiceNotFound({});
+
+    const issued = Invoice.issue(invoice);
+    if (!issued.ok) return issued;
+
+    await uses.invoiceRepository.save(issued.value);
+    return ok({ status: issued.value.state.status });
+  },
+  examples: [
+    {
+      name: "issues a draft invoice",
+      input: { invoiceId },
+      given: {
+        invoiceRepository: { get: Invoice.create({ id: invoiceId, status: "draft" }) },
+      },
+      expect: {
+        output: { status: "issued" },
+        saved: { id: invoiceId, status: "issued" },
+      },
+    },
+    {
+      name: "rejects an invoice that was already issued",
+      input: { invoiceId },
+      given: {
+        invoiceRepository: { get: Invoice.create({ id: invoiceId, status: "issued" }) },
+      },
+      expect: { error: "alreadyIssued", data: { invoiceId } },
+    },
+    {
+      name: "reports an unknown invoice",
+      input: { invoiceId },
+      given: { invoiceRepository: { get: null } },
+      expect: { error: "invoiceNotFound" },
+    },
+  ],
+});
+```
+
+`fuchsia check` type-checks the project, enforces the architecture rules, and runs the examples in memory. To serve the command, add an adapter for the port and an `src/app.ts`, as shown in [Getting Started](./apps/docs/pages/docs/getting-started.mdx).
+
+## Packages
+
+| Package | Description |
+| --- | --- |
+| [`fuchsiajs`](./packages/core/README.md) | Core runtime: schemas, domain primitives, operations, ports, pages, and the HTTP server |
+| [`@fuchsiajs/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
+| [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, and `build` |
+
+## Documentation
+
+- [Why FuchsiaJS](./apps/docs/pages/docs/why-fuchsia.mdx)
+- [Getting Started](./apps/docs/pages/docs/getting-started.mdx)
+- [API](./apps/docs/pages/docs/core/index.mdx)
+- [Testing](./apps/docs/pages/docs/testing/index.mdx)
+- [Compiler](./apps/docs/pages/docs/compiler.mdx)
+- [CLI](./apps/docs/pages/docs/cli.mdx)
+
+To read them as a site, run `pnpm --filter docs dev` in a local checkout after `pnpm install`.
+
+## Development
+
+Requires Node.js `>=22.6` and pnpm.
+
+```bash
+git clone https://github.com/seppwc/fuchsia.git
+cd fuchsia
+pnpm install
+pnpm build
+pnpm test
+pnpm lint
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and the [AI policy](./AI_POLICY.md) before opening a pull request, and [SECURITY.md](./SECURITY.md) to report a vulnerability.
+
+## License
+
+[MIT](./LICENSE)
