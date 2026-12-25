@@ -25,7 +25,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `port<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — capability-typed ports
 - `command(config)` / `query(config)` — typed operations with `access`, `input`, `output`, `errors`, `uses`, `run`, and `examples`
 - `policy({ on, uses?, run })` — reactions to domain events after a command commits
-- `page(config)` — server-rendered pages using a `template` or `view`
+- `page(config)` — server-rendered pages using a `template` file path or a `view`
 - `OperationExecutor`, `PageExecutor`, `PolicyDispatcher`, `UnitOfWork` — the pipeline without HTTP
 - `ContextLayout` — context folder layout, path parsing, and import boundary rules
 

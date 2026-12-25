@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  ContextLayout,
   parseTemplate,
   type ExprNode,
   type TemplateNode,
@@ -100,37 +100,74 @@ function resolveStringLiteralFromFile(
   return null;
 }
 
-function resolvePageTemplate(
+function isImportMetaUrl(node: ts.Expression): boolean {
+  return (
+    ts.isPropertyAccessExpression(node) &&
+    node.name.text === "url" &&
+    ts.isMetaProperty(node.expression) &&
+    node.expression.keywordToken === ts.SyntaxKind.ImportKeyword
+  );
+}
+
+function resolveTemplatePath(
+  expr: ts.Expression,
+  sourceFile: ts.SourceFile,
+): string | null {
+  const unwrapped = unwrapExpression(expr);
+  if (!ts.isNewExpression(unwrapped)) {
+    const literal = resolveStringLiteralFromFile(unwrapped, sourceFile);
+    return literal === null ? null : resolve(dirname(sourceFile.fileName), literal);
+  }
+
+  const [relativeUrl, baseUrl] = unwrapped.arguments ?? [];
+  if (
+    !ts.isIdentifier(unwrapped.expression) ||
+    unwrapped.expression.text !== "URL" ||
+    !relativeUrl ||
+    !baseUrl ||
+    !isImportMetaUrl(baseUrl)
+  ) {
+    return null;
+  }
+
+  const literal = resolveStringLiteralFromFile(relativeUrl, sourceFile);
+  if (literal === null) {
+    return null;
+  }
+  const templateUrl = new URL(literal, pathToFileURL(sourceFile.fileName));
+  return templateUrl.protocol === "file:" ? fileURLToPath(templateUrl) : null;
+}
+
+function readPageTemplate(
   configObj: ts.ObjectLiteralExpression,
   sourceFile: ts.SourceFile,
+  diagnostics: Diagnostic[],
 ): { source: string; node: ts.Node } | null {
-  if (getPropertyByName(configObj, "view")) {
-    return null;
-  }
-
   const templateProp = getPropertyByName(configObj, "template");
-  if (templateProp && ts.isPropertyAssignment(templateProp)) {
-    const literal = resolveStringLiteralFromFile(templateProp.initializer, sourceFile);
-    if (literal !== null) {
-      return { source: literal, node: templateProp.initializer };
-    }
+  if (!templateProp || !ts.isPropertyAssignment(templateProp)) {
     return null;
   }
 
-  const parsedPage = ContextLayout.parsePagePath(sourceFile.fileName);
-  if (!parsedPage) {
+  const node = templateProp.initializer;
+  const templatePath = resolveTemplatePath(node, sourceFile);
+  if (templatePath === null) {
     return null;
   }
 
-  const htmlPath = join(dirname(sourceFile.fileName), `${parsedPage.slug}.html`);
-  if (!existsSync(htmlPath)) {
+  if (!existsSync(templatePath) || !statSync(templatePath).isFile()) {
+    diagnostics.push(
+      createDiagnostic(
+        sourceFile,
+        node,
+        RULE_NAME,
+        `Template file "${templatePath}" does not exist.`,
+        "Set template to the path of a template file, relative to the page file.",
+      ),
+    );
     return null;
   }
 
-  return {
-    source: readFileSync(htmlPath, "utf8"),
-    node: configObj,
-  };
+  return { source: readFileSync(templatePath, "utf8"), node };
 }
 
 function isStringLikeType(type: ts.Type): boolean {
@@ -423,7 +460,7 @@ export const templateAndPublicRule: CheckRule = (ctx) => {
         checkRunBody(sourceFile, loadNode, diagnostics);
       }
 
-      const template = resolvePageTemplate(config, sourceFile);
+      const template = readPageTemplate(config, sourceFile, diagnostics);
       if (!template) {
         continue;
       }

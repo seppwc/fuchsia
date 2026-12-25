@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { ok } from "../domain/result";
+import { resolveTemplatePath } from "../node/template-file";
 import type { ValidationIssue } from "../schema/t";
 import { guardDeny, isGuard, isGuardDeny, type GuardDenyReason } from "./guard";
 import { evaluateOperationAccess, type Actor } from "./operation";
@@ -56,6 +58,7 @@ export class PageExecutor<TView = unknown> {
   private readonly pages: ReadonlyMap<string, PageDefinition>;
   private readonly boundUsesByPage: ReadonlyMap<string, Record<string, unknown>>;
   private readonly boundGuardUsesByPage: ReadonlyMap<string, Record<string, unknown>>;
+  private readonly templatePathByPage: ReadonlyMap<string, string>;
   private readonly auth?: PageAuthPort;
   private readonly templateRenderer?: TemplateRenderer;
   private readonly renderer?: Renderer<TView>;
@@ -74,7 +77,11 @@ export class PageExecutor<TView = unknown> {
 
     const boundUsesMap = new Map<string, Record<string, unknown>>();
     const boundGuardUsesMap = new Map<string, Record<string, unknown>>();
+    const templatePathMap = new Map<string, string>();
     for (const [pageName, pageDef] of this.pages) {
+      if (pageDef.template !== undefined) {
+        templatePathMap.set(pageName, resolveTemplatePath(pageDef.template));
+      }
       boundUsesMap.set(
         pageName,
         bindUsesRecord(`Page "${pageName}"`, pageDef.uses, adaptersByToken),
@@ -93,6 +100,7 @@ export class PageExecutor<TView = unknown> {
 
     this.boundUsesByPage = boundUsesMap;
     this.boundGuardUsesByPage = boundGuardUsesMap;
+    this.templatePathByPage = templatePathMap;
     this.auth = options.auth;
     this.templateRenderer = options.templateRenderer;
     this.renderer = options.renderer;
@@ -182,13 +190,15 @@ export class PageExecutor<TView = unknown> {
     pageDef: PageDefinition,
     data: unknown,
   ): Promise<string> {
-    if (typeof pageDef.template === "string") {
+    const templatePath = this.templatePathByPage.get(pageName);
+    if (templatePath !== undefined) {
       if (!this.templateRenderer) {
         throw new Error(
           `PageExecutor requires a templateRenderer to render template page "${pageName}".`,
         );
       }
-      return await this.templateRenderer.render(pageDef.template, data);
+      const templateSource = await readFile(templatePath, "utf8");
+      return await this.templateRenderer.render(templateSource, data);
     }
 
     if (typeof pageDef.view === "function") {

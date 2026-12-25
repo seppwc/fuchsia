@@ -18,6 +18,7 @@ import { isPort, type Port, type PortKind, type ReadPort } from "./ports";
 import { isRoleSet } from "./roles";
 
 export interface TemplateRenderer {
+  /** Receives the contents of the page's template file, not its path. */
   render(template: string, data: unknown): Promise<string> | string;
 }
 
@@ -67,7 +68,15 @@ export interface PageLoadContext<
 }
 
 export type PageRenderOption<TData, TView = unknown> =
-  | { readonly template: string; readonly view?: never }
+  | {
+      /**
+       * Path to the template file, relative to the page file. Pages passed
+       * directly to `serve()`, `runExamples()`, or `PageExecutor` need an
+       * absolute path or a `file:` URL.
+       */
+      readonly template: string | URL;
+      readonly view?: never;
+    }
   | { readonly template?: never; readonly view: (data: TData) => TView };
 
 export type PageConfig<
@@ -118,7 +127,7 @@ export interface PageDef<
   readonly data: Schema<TData>;
   readonly errors: Readonly<TErrors>;
   readonly uses: Readonly<TUses>;
-  readonly template?: string;
+  readonly template?: string | URL;
   readonly view?: (data: TData) => TView;
   load(
     ctx: PageLoadContext<
@@ -140,7 +149,7 @@ export type PageDefinition = {
   readonly data: Schema<unknown>;
   readonly errors: Readonly<Record<string, Schema<unknown>>>;
   readonly uses: Readonly<Record<string, Port<unknown, PortKind>>>;
-  readonly template?: string;
+  readonly template?: string | URL;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly view?: (data: any) => unknown;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -166,6 +175,10 @@ function validatePageAccess(access: unknown): void {
     return;
   }
   throw new Error('page() requires access to be "public", a RoleSet, or a guard.');
+}
+
+function isTemplateReference(template: unknown): template is string | URL {
+  return typeof template === "string" || template instanceof URL;
 }
 
 function validatePageMetadata(config: {
@@ -210,7 +223,7 @@ function validatePageMetadata(config: {
     }
   }
 
-  const hasTemplate = typeof config.template === "string";
+  const hasTemplate = isTemplateReference(config.template);
   const hasView = typeof config.view === "function";
   if (hasTemplate === hasView) {
     throw new Error("page() requires exactly one of template or view.");
@@ -258,7 +271,7 @@ export function page<
     examples: Object.freeze([...config.examples]),
   };
 
-  if (typeof config.template === "string") {
+  if (isTemplateReference(config.template)) {
     return Object.freeze({
       ...base,
       template: config.template,

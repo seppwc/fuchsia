@@ -15,14 +15,7 @@ export default page({
   uses: {},
   load: ({ subject: order, ok }) =>
     ok({ orderId: order.id, status: order.status }),
-  template: `<!doctype html>
-<html>
-  <body>
-    <h1>Order {{ orderId }}</h1>
-    <p if="status === 'cancelled'">This order was cancelled.</p>
-    <p if="status !== 'cancelled'">Status: {{ status }}</p>
-  </body>
-</html>`,
+  template: "./order-detail.html",
   examples: [
     {
       name: "shows the order status",
@@ -44,7 +37,20 @@ export default page({
 });
 ```
 
-This file is served at `/ordering/order-detail?orderId=ord_1`. The camelCase form, `/ordering/orderDetail`, also works.
+The template lives in its own file:
+
+```html filename="src/contexts/ordering/pages/order-detail.html"
+<!doctype html>
+<html>
+  <body>
+    <h1>Order {{ orderId }}</h1>
+    <p if="status === 'cancelled'">This order was cancelled.</p>
+    <p if="status !== 'cancelled'">Status: {{ status }}</p>
+  </body>
+</html>
+```
+
+This page is served at `/ordering/order-detail?orderId=ord_1`. The camelCase form, `/ordering/orderDetail`, also works.
 
 ## Configuration
 
@@ -55,13 +61,17 @@ This file is served at `/ordering/order-detail?orderId=ord_1`. The camelCase for
 | `data` | Yes | Schema for what `load` returns |
 | `uses` | Yes | `readPort()`s only |
 | `load` | Yes | Receives the same context as `run()` in an operation |
-| `template` or `view` | Exactly one | How to render the data |
+| `template` or `view` | Exactly one | Path to a [template file](#template-files), or a function for a [custom renderer](#custom-renderers) |
 | `errors` | No | Map of error name to payload schema |
 | `examples` | Yes | At least one; `expect` is `{ contains }`, `{ data }`, or `{ error }` |
 
 Success responds with `text/html`. Every failure responds with the same [JSON body and status](/docs/core/operations#results-over-http) as an operation, and there is no hook for custom HTML error pages.
 
-> **Known limitation:** `loadContexts()` looks for a sibling `<name>.html` file to use as the template, but `page()` currently throws unless `template` or `view` is set, and setting either alongside an `.html` file is also an error. Use an inline `template` for now.
+## Template files
+
+`template` is always a reference to a file, never HTML. A relative path is resolved from the page file's directory, and the file can have any name or extension. `loadContexts()`, and so `serve()` with a contexts directory, throws at startup if the file does not exist.
+
+Pages passed directly to `serve({ pages })`, `runExamples()`, or `PageExecutor` have no known location, so a relative path throws. Give them an absolute path or a `file:` URL, such as `template: new URL("./order-detail.html", import.meta.url)`. The URL form also works in a contexts directory. The file is read each time the page renders.
 
 ## Templates
 
@@ -89,7 +99,7 @@ Templates throw a `TemplateError` for unsafe or invalid markup:
 - Interpolation inside a `/public/` path.
 - Elements that are not closed explicitly, apart from void elements such as `<br>`.
 
-`fuchsia check` also verifies that template expressions match `data`, and that `/public/` files exist in the project's `public/` directory.
+`fuchsia check` also verifies that the template file exists, that its expressions match `data`, and that `/public/` files exist in the project's `public/` directory.
 
 ## Custom renderers
 
@@ -127,7 +137,7 @@ const server = await serve({
 await server.close();
 ```
 
-A custom renderer is responsible for its own escaping. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data)`.
+A custom renderer is responsible for its own escaping. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data)`, where `template` is the contents of the template file.
 
 ## `PageExecutor`
 

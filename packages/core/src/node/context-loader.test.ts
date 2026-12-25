@@ -1,8 +1,10 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadContexts } from "./context-loader";
+
+const CORE_ENTRY = resolve(__dirname, "../index.ts");
 
 const STUB_OPERATION_SOURCE = (kind: "command" | "query") => `{
   kind: "${kind}",
@@ -130,82 +132,62 @@ export const secondOp = ${STUB_OPERATION_SOURCE("query")};`,
     expect(loaded.policies.map((p) => p.on.name)).toEqual(["OrderPlaced", "OrderPlaced"]);
   });
 
-  it("loads pages from context pages directories and applies sibling .html template", async () => {
+  it("resolves a page() template path relative to the page file", async () => {
     const root = await createTempDir();
     const pagesDir = join(root, "order-management", "pages");
-    await mkdir(pagesDir, { recursive: true });
-    await writeFile(
-      join(pagesDir, "order-list.page.mjs"),
-      `export default {
-  kind: "page",
-  access: "public",
-  input: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },
-  data: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },
-  errors: {},
-  uses: {},
-  load: () => ({ ok: true, value: {} }),
-  examples: [],
-};`,
-      "utf8",
-    );
-    await writeFile(join(pagesDir, "order-list.html"), "<h1>Orders from HTML</h1>", "utf8");
-    await writeFile(
-      join(pagesDir, "order-detail.page.mjs"),
-      `export const detailPage = {
-  kind: "page",
-  access: "public",
-  input: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },
-  data: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },
-  errors: {},
-  uses: {},
-  view: (data) => data,
-  load: () => ({ ok: true, value: {} }),
-  examples: [],
-};`,
-      "utf8",
-    );
+    await writePageFile(pagesDir, "order-list.page.ts", 'template: "./templates/list.html"');
+    await mkdir(join(pagesDir, "templates"));
+    await writeFile(join(pagesDir, "templates", "list.html"), "<h1>Orders</h1>", "utf8");
 
     const loaded = await loadContexts(root);
 
-    expect(Array.from(loaded.pages.keys())).toEqual([
-      "orderManagement.orderDetail",
-      "orderManagement.orderList",
-    ]);
     expect(loaded.pages.get("orderManagement.orderList")?.template).toBe(
-      "<h1>Orders from HTML</h1>",
+      join(pagesDir, "templates", "list.html"),
     );
-    expect(typeof loaded.pages.get("orderManagement.orderDetail")?.view).toBe("function");
   });
 
-  it.each([
-    ["template", 'template: "<p>inline</p>"'],
-    ["view", "view: (data) => data"],
-  ])(
-    "throws when a page defines both inline %s and a sibling .html file",
-    async (_kind, inlineField) => {
-      const root = await createTempDir();
-      const pagesDir = join(root, "ordering", "pages");
-      await mkdir(pagesDir, { recursive: true });
-      await writeFile(
-        join(pagesDir, "order-list.page.mjs"),
-        `export default {
-  kind: "page",
-  access: "public",
-  input: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },
-  data: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: {} }) },
-  errors: {},
-  uses: {},
-  ${inlineField},
-  load: () => ({ ok: true, value: {} }),
-  examples: [],
-};`,
-        "utf8",
-      );
-      await writeFile(join(pagesDir, "order-list.html"), "<h1>Orders</h1>", "utf8");
+  it("loads view pages without using an .html file of the same name", async () => {
+    const root = await createTempDir();
+    const pagesDir = join(root, "order-management", "pages");
+    await writePageFile(pagesDir, "order-list.page.ts", "view: (values) => values");
+    await writeFile(join(pagesDir, "order-list.html"), "<h1>Orders</h1>", "utf8");
 
-      await expect(loadContexts(root)).rejects.toThrow(/both.*html/i);
-    },
-  );
+    const loaded = await loadContexts(root);
+
+    expect(loaded.pages.get("orderManagement.orderList")?.template).toBeUndefined();
+  });
+
+  it("throws when a page references a template file that does not exist", async () => {
+    const root = await createTempDir();
+    const pagesDir = join(root, "ordering", "pages");
+    await writePageFile(pagesDir, "order-list.page.ts", 'template: "./missing.html"');
+
+    await expect(loadContexts(root)).rejects.toThrow(
+      `references template file "${join(pagesDir, "missing.html")}", which does not exist`,
+    );
+  });
+
+  async function writePageFile(
+    pagesDir: string,
+    fileName: string,
+    renderOption: string,
+  ): Promise<void> {
+    await mkdir(pagesDir, { recursive: true });
+    await writeFile(
+      join(pagesDir, fileName),
+      `import { page, t } from ${JSON.stringify(CORE_ENTRY)};
+export default page({
+  access: "public",
+  input: t.object({}),
+  data: t.object({}),
+  uses: {},
+  ${renderOption},
+  load: ({ ok }) => ok({}),
+  examples: [{ name: "renders", input: {}, expect: { contains: "Orders" } }],
+});`,
+      "utf8",
+    );
+  }
 
   async function createTempDir(): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), "fuchsia-ctx-"));

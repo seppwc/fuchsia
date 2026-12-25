@@ -16,7 +16,7 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 - `single-save` (`domainAndPortsRule`): Limits `command()` `run()` functions to at most one aggregate repository `.save()` call.
 - `thin-run` (`thinRunRule`, `templateAndPublicRule`): Enforces thin coordination in `run()` and `page()` `load()` (at most 15 statements, failure-guard `if` only, no loops, arithmetic, `switch`, `.filter()`, `.reduce()`, or helper functions).
 - `operation-rules` (`operationRulesRule`, `domainAndPortsRule`): Requires `access` and non-empty `examples`, forbids operation-to-operation calls, and forbids `actor.role` inside `run()` and `page()` `load()`.
-- `template-and-public` (`templateAndPublicRule`): Validates page templates, checks their expressions against `data`, and requires static `/public/` paths to exist.
+- `template-and-public` (`templateAndPublicRule`): Requires page template files to exist, validates their markup, checks their expressions against `data`, and requires static `/public/` paths to exist.
 
 ## `buildProject({ projectRoot, outDir? })`
 
