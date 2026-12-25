@@ -9,7 +9,7 @@ function coerceQueryScalar(raw: string, fieldIr: TypeIr | undefined): unknown {
     return raw;
   }
   const inner = unwrapOptionalIr(fieldIr);
-  if (inner.kind === "int" || inner.kind === "float") {
+  if (inner.kind === "int") {
     if (raw.trim().length > 0) {
       const parsed = Number(raw);
       if (!Number.isNaN(parsed)) {

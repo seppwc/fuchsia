@@ -188,7 +188,7 @@ export class OperationExecutor {
       if (operation.kind === "command") {
         let uow: UnitOfWork | undefined;
         try {
-          const runWithUow = async (tx: unknown): Promise<unknown> => {
+          const runWithUow = async (tx: unknown): Promise<RpcOutcome> => {
             uow = new UnitOfWork(tx);
             const prebound = this.boundUsesByOperation.get(call.operationName) ?? {};
             const uses = bindUnitOfWorkUses(
@@ -197,7 +197,7 @@ export class OperationExecutor {
               this.adaptersByToken,
               uow,
             );
-            return await operation.run({
+            const result = await operation.run({
               input: parsedInput.value,
               actor,
               subject,
@@ -205,13 +205,13 @@ export class OperationExecutor {
               ok,
               fail,
             });
+            return mapOperationOutcome(operation, result);
           };
 
-          const result = this.transaction
+          const outcome = this.transaction
             ? await this.transaction.run(runWithUow)
             : await runWithUow(undefined);
 
-          const outcome = mapOperationOutcome(operation, result);
           if (outcome.body.ok && this.eventDispatcher && uow && uow.events.length > 0) {
             try {
               await this.eventDispatcher.dispatch(uow.events);

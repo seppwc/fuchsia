@@ -12,15 +12,15 @@ FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so bo
 | Hidden side effects in domain | Entities call `fetch`, `Date.now()`, `Math.random()`, or `node:fs` | `no-domain-io` blocks I/O, clocks, network APIs, and randomness in `domain/`. |
 | Mutations inside read paths | A read endpoint writes to storage through a shared service | `read-port-only` limits `query()`, `guard()`, and `page()` `uses` to `readPort()`. |
 | Split-brain writes | One handler saves two aggregates without atomicity | `single-save` limits each `command()` `run()` block to one repository `.save()`. |
-| Business logic in handlers | Loops, retries, and calculations accumulate in route handlers | `thin-run` caps `run()` at 15 statements with guard `if` checks only. |
-| Unprotected routes | New endpoints ship without auth or ownership checks | `operation-rules` requires `access` (`"public"`, `roles`, or `guard()`). |
+| Business logic in handlers | Loops, retries, and calculations accumulate in route handlers | `thin-run` caps `run()` at 15 statements and allows only `if` checks that return a failure. |
+| Unprotected routes | New endpoints ship without auth or ownership checks | `operation-rules` requires `access` (`"public"`, `roles.any(...)`, or a `guard()`). |
 | Missing test coverage | Endpoints ship without automated checks | `operation-rules` requires non-empty `examples`, executed by `fuchsia check`. |
 
 ## Predictable Structure Across Every Context
 
 ### 1. Fixed Context Layout
 
-Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `guards/`, `operations/`, `policies/`, and `adapters/`. Cross-context communication flows through `events.ts` and post-commit policies rather than direct imports.
+Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `access/`, `operations/`, `pages/`, `policies/`, and `adapters/`. Cross-context communication flows through `events.ts` and post-commit policies rather than direct imports.
 
 ### 2. Least-Privilege Ports
 
@@ -28,12 +28,12 @@ Operations never receive a full database handle. Instead, they declare `uses` wi
 
 ### 3. Explicit `UnitOfWork` Transactions
 
-`OperationExecutor` runs each `command()` inside a `TransactionPort` and `UnitOfWork`. Repository `.save(aggregate)` calls receive `(aggregate, tx, events)` automatically without ambient `AsyncLocalStorage`, discard buffered events on rollback, and return HTTP `409` on version conflicts.
+Each `command()` runs inside a `UnitOfWork`, and inside a database transaction when you configure one. Operations call `.save(aggregate)`; the adapter receives `(aggregate, tx, events)` without ambient `AsyncLocalStorage`. A version conflict discards the buffered events and returns HTTP `409`.
 
 ## Why AI Agents Write FuchsiaJS Reliably
 
 AI coding agents struggle when a framework offers five ways to structure a feature, hides dependencies in ambient context, or requires heavy test-harness setup to verify a change. FuchsiaJS removes those failure points:
 
-- **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `guards/`, `operations/`, `policies/`, `adapters/`) and deterministic `POST /rpc/<context>/<operation>` routing eliminate structural guesswork.
-- **Actionable compiler diagnostics:** Every `@fuchsiajs/compiler` diagnostic includes `rule`, `file`, `line`, `column`, `message`, and a concrete `fix` instruction so an agent can repair boundary or purity violations in one pass.
+- **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `access/`, `operations/`, `pages/`, `policies/`, `adapters/`) and deterministic `POST /rpc/<context>.<operation>` routing eliminate structural guesswork.
+- **Actionable compiler diagnostics:** Every `@fuchsiajs/compiler` diagnostic includes its `rule`, location, `message`, and a concrete `fix` instruction so an agent can repair boundary or purity violations in one pass.
 - **Single-command verification (`fuchsia check`):** Co-located `examples` run in-memory against `given` stubs without spinning up HTTP servers or databases, closing the write-check-fix loop.

@@ -404,7 +404,7 @@ export async function serve<TView = unknown>(
             parsedInput = JSON.parse(rawBody);
           } catch {
             const invalidOutcome = invalidInputOutcome([
-              { path: [], message: "Invalid JSON request body" },
+              { path: [], code: "invalid_json", message: "Invalid JSON request body" },
             ]);
             sendJson(res, invalidOutcome.status, invalidOutcome.body);
             return;

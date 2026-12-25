@@ -1,1434 +1,299 @@
 import React, { useState } from "react";
 
-type TokenType =
-  | "plain"
-  | "kw"
-  | "fn"
-  | "str"
-  | "prop"
-  | "type"
-  | "punct"
-  | "comment";
+type TokenType = "plain" | "kw" | "fn" | "str" | "prop" | "type";
 
 interface Token {
   text: string;
   type: TokenType;
 }
 
-const t = (text: string, type: TokenType = "plain"): Token => ({ text, type });
-
-interface EditorTab {
-  id: string;
-  filename: string;
+interface EditorFile {
   path: string;
   layer: string;
-  lines: Token[][];
+  source: string;
 }
 
 type TreeNode =
-  | {
-      id: string;
-      label: string;
-      kind: "folder";
-      children: TreeNode[];
+  | { kind: "folder"; path: string; label: string; children: TreeNode[] }
+  | { kind: "file"; path: string; label: string };
+
+const TOKEN_PATTERN =
+  /(?<str>"[^"]*")|(?<kw>\b(?:import|export|default|from|const|async|await|return|if|new|as|type|null|true|false)\b(?!\s*:))|(?<prop>\b[a-z]\w*(?=\s*:))|(?<fn>\b[a-z]\w*(?=\())|(?<type>\b(?:[A-Z]\w*|string|number|boolean|void|\d+)\b)/g;
+
+function tokenizeLine(line: string): Token[] {
+  const tokens: Token[] = [];
+  let cursor = 0;
+  for (const match of Array.from(line.matchAll(TOKEN_PATTERN))) {
+    const start = match.index ?? 0;
+    if (start > cursor) {
+      tokens.push({ text: line.slice(cursor, start), type: "plain" });
     }
-  | {
-      id: string;
-      label: string;
-      kind: "file";
-      tabId: string;
-    };
+    const [type] = Object.entries(match.groups ?? {}).find(
+      ([, text]) => text !== undefined,
+    ) ?? ["plain"];
+    tokens.push({ text: match[0], type: type as TokenType });
+    cursor = start + match[0].length;
+  }
+  if (cursor < line.length) {
+    tokens.push({ text: line.slice(cursor), type: "plain" });
+  }
+  return tokens;
+}
 
-const FILE_TREE: TreeNode[] = [
-  {
-    id: "src",
-    label: "src",
-    kind: "folder",
-    children: [
-      {
-        id: "src/contexts",
-        label: "contexts",
-        kind: "folder",
-        children: [
-          {
-            id: "src/contexts/ticketing",
-            label: "ticketing",
-            kind: "folder",
-            children: [
-              {
-                id: "src/contexts/ticketing/domain",
-                label: "domain",
-                kind: "folder",
-                children: [
-                  {
-                    id: "domain",
-                    label: "venue.aggregate.ts",
-                    kind: "file",
-                    tabId: "domain",
-                  },
-                ],
-              },
-              {
-                id: "src/contexts/ticketing/ports",
-                label: "ports",
-                kind: "folder",
-                children: [
-                  {
-                    id: "port",
-                    label: "venues.port.ts",
-                    kind: "file",
-                    tabId: "port",
-                  },
-                ],
-              },
-              {
-                id: "src/contexts/ticketing/guards",
-                label: "guards",
-                kind: "folder",
-                children: [
-                  {
-                    id: "guard",
-                    label: "canReserve.guard.ts",
-                    kind: "file",
-                    tabId: "guard",
-                  },
-                ],
-              },
-              {
-                id: "src/contexts/ticketing/operations",
-                label: "operations",
-                kind: "folder",
-                children: [
-                  {
-                    id: "command",
-                    label: "reserveSeat.command.ts",
-                    kind: "file",
-                    tabId: "command",
-                  },
-                  {
-                    id: "query",
-                    label: "getVenue.query.ts",
-                    kind: "file",
-                    tabId: "query",
-                  },
-                ],
-              },
-              {
-                id: "src/contexts/ticketing/adapters",
-                label: "adapters",
-                kind: "folder",
-                children: [
-                  {
-                    id: "pgAdapter",
-                    label: "pgVenues.adapter.ts",
-                    kind: "file",
-                    tabId: "pgAdapter",
-                  },
-                ],
-              },
-              {
-                id: "events",
-                label: "events.ts",
-                kind: "file",
-                tabId: "events",
-              },
-            ],
-          },
-          {
-            id: "src/contexts/notifications",
-            label: "notifications",
-            kind: "folder",
-            children: [
-              {
-                id: "src/contexts/notifications/policies",
-                label: "policies",
-                kind: "folder",
-                children: [
-                  {
-                    id: "policy",
-                    label: "sendPass.policy.ts",
-                    kind: "file",
-                    tabId: "policy",
-                  },
-                ],
-              },
-              {
-                id: "src/contexts/notifications/adapters",
-                label: "adapters",
-                kind: "folder",
-                children: [
-                  {
-                    id: "smtpAdapter",
-                    label: "smtpMailer.adapter.ts",
-                    kind: "file",
-                    tabId: "smtpAdapter",
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      {
-        id: "main",
-        label: "main.ts",
-        kind: "file",
-        tabId: "main",
-      },
-    ],
-  },
-];
+function buildFileTree(files: EditorFile[]): TreeNode[] {
+  const roots: TreeNode[] = [];
+  for (const file of files) {
+    const segments = file.path.split("/");
+    let siblings = roots;
+    segments.forEach((label, index) => {
+      const path = segments.slice(0, index + 1).join("/");
+      if (index === segments.length - 1) {
+        siblings.push({ kind: "file", path, label });
+        return;
+      }
+      let folder = siblings.find((node) => node.path === path);
+      if (!folder) {
+        folder = { kind: "folder", path, label, children: [] };
+        siblings.push(folder);
+      }
+      if (folder.kind === "folder") {
+        siblings = folder.children;
+      }
+    });
+  }
+  return roots;
+}
 
-const TABS: EditorTab[] = [
+const EDITOR_FILES: EditorFile[] = [
   {
-    id: "command",
-    filename: "reserveSeat.command.ts",
-    path: "src/contexts/ticketing/operations/reserveSeat.command.ts",
-    layer: "Command",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("command", "fn"),
-        t(", "),
-        t("t", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("Venue", "type"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../domain/venue.aggregate"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("canReserve", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../guards/canReserve.guard"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("Venues", "type"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../ports/venues.port"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("reserveSeat", "fn"),
-        t(" = "),
-        t("command", "fn"),
-        t("({"),
-      ],
-      [t("  "), t("access", "prop"), t(": canReserve,")],
-      [
-        t("  "),
-        t("input", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("object", "fn"),
-        t("({ "),
-        t("venueId", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("id", "fn"),
-        t("("),
-        t('"venue"', "str"),
-        t("), "),
-        t("seat", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("string", "fn"),
-        t("() }),"),
-      ],
-      [
-        t("  "),
-        t("output", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("object", "fn"),
-        t("({ "),
-        t("remaining", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("int", "fn"),
-        t("() }),"),
-      ],
-      [
-        t("  "),
-        t("errors", "prop"),
-        t(": ["),
-        t('"sold_out"', "str"),
-        t("] "),
-        t("as const", "kw"),
-        t(","),
-      ],
-      [
-        t("  "),
-        t("uses", "prop"),
-        t(": { "),
-        t("venues", "prop"),
-        t(": "),
-        t("Venues", "type"),
-        t("."),
-        t("pick", "fn"),
-        t("("),
-        t('"save"', "str"),
-        t(") },"),
-      ],
-      [
-        t("  "),
-        t("run", "prop"),
-        t(": "),
-        t("async", "kw"),
-        t(" ({ subject: venue, input, actor, uses, fail }) => {"),
-      ],
-      [
-        t("    "),
-        t("const", "kw"),
-        t(" next = "),
-        t("Venue", "type"),
-        t("."),
-        t("reserve", "fn"),
-        t("(venue, input.seat, actor.id);"),
-      ],
-      [
-        t("    "),
-        t("if", "kw"),
-        t(" (!next.ok) "),
-        t("return", "kw"),
-        t(" "),
-        t("fail", "fn"),
-        t("(next.error);"),
-      ],
-      [
-        t("    "),
-        t("await", "kw"),
-        t(" uses.venues."),
-        t("save", "fn"),
-        t("(next.value);"),
-      ],
-      [
-        t("    "),
-        t("return", "kw"),
-        t(" { "),
-        t("remaining", "prop"),
-        t(": next.value.state.seatsLeft };"),
-      ],
-      [t("  },")],
-      [t("  "), t("examples", "prop"), t(": [{")],
-      [
-        t("    "),
-        t("name", "prop"),
-        t(": "),
-        t('"reserves an available seat"', "str"),
-        t(","),
-      ],
-      [
-        t("    "),
-        t("actor", "prop"),
-        t(": { "),
-        t("id", "prop"),
-        t(": "),
-        t('"usr_7"', "str"),
-        t(", "),
-        t("role", "prop"),
-        t(": "),
-        t('"member"', "str"),
-        t(" },"),
-      ],
-      [
-        t("    "),
-        t("input", "prop"),
-        t(": { "),
-        t("venueId", "prop"),
-        t(": "),
-        t('"ven_1"', "str"),
-        t(", "),
-        t("seat", "prop"),
-        t(": "),
-        t('"A12"', "str"),
-        t(" },"),
-      ],
-      [
-        t("    "),
-        t("expect", "prop"),
-        t(": { "),
-        t("ok", "prop"),
-        t(": "),
-        t("true", "kw"),
-        t(", "),
-        t("output", "prop"),
-        t(": { "),
-        t("remaining", "prop"),
-        t(": "),
-        t("41", "type"),
-        t(" } },"),
-      ],
-      [t("  }],")],
-      [t("});")],
-    ],
-  },
-  {
-    id: "query",
-    filename: "getVenue.query.ts",
-    path: "src/contexts/ticketing/operations/getVenue.query.ts",
-    layer: "Read Query",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("query", "fn"),
-        t(", "),
-        t("t", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("VenueRead", "type"),
-        t(", "),
-        t("roles", "prop"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../ports/venues.port"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("getVenue", "fn"),
-        t(" = "),
-        t("query", "fn"),
-        t("({"),
-      ],
-      [
-        t("  "),
-        t("access", "prop"),
-        t(": "),
-        t("roles", "prop"),
-        t("."),
-        t("any", "fn"),
-        t("("),
-        t('"member"', "str"),
-        t("),"),
-      ],
-      [
-        t("  "),
-        t("input", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("object", "fn"),
-        t("({ "),
-        t("venueId", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("id", "fn"),
-        t("("),
-        t('"venue"', "str"),
-        t(") }),"),
-      ],
-      [
-        t("  "),
-        t("output", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("object", "fn"),
-        t("({ "),
-        t("seatsLeft", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("int", "fn"),
-        t("() }),"),
-      ],
-      [
-        t("  "),
-        t("errors", "prop"),
-        t(": ["),
-        t('"not_found"', "str"),
-        t("] "),
-        t("as const", "kw"),
-        t(","),
-      ],
-      [
-        t("  "),
-        t("uses", "prop"),
-        t(": { "),
-        t("venues", "prop"),
-        t(": "),
-        t("VenueRead", "type"),
-        t(" },"),
-      ],
-      [
-        t("  "),
-        t("run", "prop"),
-        t(": "),
-        t("async", "kw"),
-        t(" ({ input, uses, fail }) => {"),
-      ],
-      [
-        t("    "),
-        t("const", "kw"),
-        t(" summary = "),
-        t("await", "kw"),
-        t(" uses.venues."),
-        t("findSummary", "fn"),
-        t("(input.venueId);"),
-      ],
-      [
-        t("    "),
-        t("if", "kw"),
-        t(" (!summary) "),
-        t("return", "kw"),
-        t(" "),
-        t("fail", "fn"),
-        t("("),
-        t('"not_found"', "str"),
-        t(");"),
-      ],
-      [t("    "), t("return", "kw"), t(" summary;")],
-      [t("  },")],
-      [t("  "), t("examples", "prop"), t(": [{")],
-      [
-        t("    "),
-        t("name", "prop"),
-        t(": "),
-        t('"returns remaining seats"', "str"),
-        t(","),
-      ],
-      [
-        t("    "),
-        t("actor", "prop"),
-        t(": { "),
-        t("id", "prop"),
-        t(": "),
-        t('"usr_7"', "str"),
-        t(", "),
-        t("role", "prop"),
-        t(": "),
-        t('"member"', "str"),
-        t(" },"),
-      ],
-      [
-        t("    "),
-        t("input", "prop"),
-        t(": { "),
-        t("venueId", "prop"),
-        t(": "),
-        t('"ven_1"', "str"),
-        t(" },"),
-      ],
-      [
-        t("    "),
-        t("given", "prop"),
-        t(": { "),
-        t("venues", "prop"),
-        t(": { "),
-        t("findSummary", "prop"),
-        t(": () => ({ "),
-        t("seatsLeft", "prop"),
-        t(": "),
-        t("42", "type"),
-        t(" }) } },"),
-      ],
-      [
-        t("    "),
-        t("expect", "prop"),
-        t(": { "),
-        t("ok", "prop"),
-        t(": "),
-        t("true", "kw"),
-        t(", "),
-        t("output", "prop"),
-        t(": { "),
-        t("seatsLeft", "prop"),
-        t(": "),
-        t("42", "type"),
-        t(" } },"),
-      ],
-      [t("  }],")],
-      [t("});")],
-    ],
-  },
-  {
-    id: "guard",
-    filename: "canReserve.guard.ts",
-    path: "src/contexts/ticketing/guards/canReserve.guard.ts",
-    layer: "Access Guard",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("guard", "fn"),
-        t(", "),
-        t("t", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("Venues", "type"),
-        t(", "),
-        t("roles", "prop"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../ports/venues.port"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("canReserve", "fn"),
-        t(" = "),
-        t("guard", "fn"),
-        t("({"),
-      ],
-      [
-        t("  "),
-        t("roles", "prop"),
-        t(": "),
-        t("roles", "prop"),
-        t("."),
-        t("any", "fn"),
-        t("("),
-        t('"member"', "str"),
-        t(", "),
-        t('"staff"', "str"),
-        t("),"),
-      ],
-      [
-        t("  "),
-        t("input", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("object", "fn"),
-        t("({ "),
-        t("venueId", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("id", "fn"),
-        t("("),
-        t('"venue"', "str"),
-        t(") }),"),
-      ],
-      [
-        t("  "),
-        t("uses", "prop"),
-        t(": { "),
-        t("venues", "prop"),
-        t(": "),
-        t("Venues", "type"),
-        t("."),
-        t("pick", "fn"),
-        t("("),
-        t('"get"', "str"),
-        t(") },"),
-      ],
-      [
-        t("  "),
-        t("check", "prop"),
-        t(": "),
-        t("async", "kw"),
-        t(" ({ input, actor, uses, deny }) => {"),
-      ],
-      [
-        t("    "),
-        t("const", "kw"),
-        t(" venue = "),
-        t("await", "kw"),
-        t(" uses.venues."),
-        t("get", "fn"),
-        t("(input.venueId);"),
-      ],
-      [
-        t("    "),
-        t("if", "kw"),
-        t(" (!venue) "),
-        t("return", "kw"),
-        t(" "),
-        t("deny", "fn"),
-        t("."),
-        t("notFound", "fn"),
-        t("();"),
-      ],
-      [
-        t("    "),
-        t("if", "kw"),
-        t(" (venue.state.membersOnly && actor.role === "),
-        t('"guest"', "str"),
-        t(") {"),
-      ],
-      [
-        t("      "),
-        t("return", "kw"),
-        t(" "),
-        t("deny", "fn"),
-        t("."),
-        t("forbidden", "fn"),
-        t("();"),
-      ],
-      [t("    }")],
-      [t("    "), t("return", "kw"), t(" venue;")],
-      [t("  },")],
-      [t("});")],
-    ],
-  },
-  {
-    id: "domain",
-    filename: "venue.aggregate.ts",
-    path: "src/contexts/ticketing/domain/venue.aggregate.ts",
+    path: "src/contexts/ticketing/domain/venue.ts",
     layer: "Pure Domain",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("aggregate", "fn"),
-        t(", "),
-        t("t", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("SeatReserved", "type"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../events"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("Venue", "type"),
-        t(" = "),
-        t("aggregate", "fn"),
-        t("("),
-        t('"Venue"', "str"),
-        t(", {"),
-      ],
-      [
-        t("  "),
-        t("schema", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("object", "fn"),
-        t("({"),
-      ],
-      [
-        t("    "),
-        t("id", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("id", "fn"),
-        t("("),
-        t('"venue"', "str"),
-        t("),"),
-      ],
-      [
-        t("    "),
-        t("seatsLeft", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("int", "fn"),
-        t("(),"),
-      ],
-      [
-        t("    "),
-        t("membersOnly", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("boolean", "fn"),
-        t("(),"),
-      ],
-      [t("  }),")],
-      [t("  "), t("actions", "prop"), t(": {")],
-      [
-        t("    "),
-        t("reserve", "fn"),
-        t("(venue, seat: "),
-        t("string", "type"),
-        t(", memberId: "),
-        t("string", "type"),
-        t(") {"),
-      ],
-      [
-        t("      "),
-        t("if", "kw"),
-        t(" (venue.state.seatsLeft <= "),
-        t("0", "type"),
-        t(") "),
-        t("return", "kw"),
-        t(" "),
-        t("Venue", "type"),
-        t("."),
-        t("fail", "fn"),
-        t("("),
-        t('"sold_out"', "str"),
-        t(");"),
-      ],
-      [
-        t("      "),
-        t("return", "kw"),
-        t(" "),
-        t("Venue", "type"),
-        t("."),
-        t("emit", "fn"),
-        t("("),
-      ],
-      [
-        t("        { ...venue, "),
-        t("state", "prop"),
-        t(": { ...venue.state, "),
-        t("seatsLeft", "prop"),
-        t(": venue.state.seatsLeft - "),
-        t("1", "type"),
-        t(" } },"),
-      ],
-      [
-        t("        "),
-        t("SeatReserved", "type"),
-        t("({ "),
-        t("venueId", "prop"),
-        t(": venue.state.id, seat, memberId }),"),
-      ],
-      [t("      );")],
-      [t("    },")],
-      [t("  },")],
-      [t("});")],
-    ],
+    source: `import { aggregate, event, t } from "fuchsiajs";
+
+export const SeatReserved = event(
+  "SeatReserved",
+  t.object({ venueId: t.id("venue"), seat: t.string(), memberId: t.string() }),
+);
+
+export const Venue = aggregate("Venue", {
+  state: t.object({ id: t.id("venue"), seatsLeft: t.int().min(0) }),
+  errors: { soldOut: t.object({ venueId: t.id("venue") }) },
+  actions: {
+    reserve({ state, fail, emit }, seat: string, memberId: string) {
+      if (state.seatsLeft === 0) return fail.soldOut({ venueId: state.id });
+      emit(SeatReserved.create({ venueId: state.id, seat, memberId }));
+      return { ...state, seatsLeft: state.seatsLeft - 1 };
+    },
+  },
+});`,
   },
   {
-    id: "port",
-    filename: "venues.port.ts",
-    path: "src/contexts/ticketing/ports/venues.port.ts",
-    layer: "Ports & Roles",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("defineRoles", "fn"),
-        t(", "),
-        t("readPort", "fn"),
-        t(", "),
-        t("repository", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("Venue", "type"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../domain/venue.aggregate"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("roles", "prop"),
-        t(" = "),
-        t("defineRoles", "fn"),
-        t("("),
-        t('"member"', "str"),
-        t(", "),
-        t('"staff"', "str"),
-        t(");"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("Venues", "type"),
-        t(" = "),
-        t("repository", "fn"),
-        t("("),
-        t("Venue", "type"),
-        t(");"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("VenueRead", "type"),
-        t(" = "),
-        t("readPort", "fn"),
-        t("("),
-        t('"VenueRead"', "str"),
-        t(")."),
-        t("methods", "fn"),
-        t("<{"),
-      ],
-      [
-        t("  "),
-        t("findSummary", "fn"),
-        t("(venueId: "),
-        t("string", "type"),
-        t("): "),
-        t("Promise", "type"),
-        t("<{ "),
-        t("seatsLeft", "prop"),
-        t(": "),
-        t("number", "type"),
-        t(" } | "),
-        t("null", "kw"),
-        t(">;"),
-      ],
-      [t("}>();")],
-    ],
+    path: "src/contexts/ticketing/ports/venues.ts",
+    layer: "Ports",
+    source: `import { readPort, repository } from "fuchsiajs";
+import { Venue } from "../domain/venue.ts";
+
+export const Venues = repository(Venue);
+
+export const VenueLookup = readPort<{
+  findSummary(
+    venueId: string,
+  ): Promise<{ seatsLeft: number; membersOnly: boolean } | null>;
+}>("VenueLookup");`,
   },
   {
-    id: "events",
-    filename: "events.ts",
+    path: "src/contexts/ticketing/access/can-reserve.ts",
+    layer: "Access Guard",
+    source: `import { defineRoles, guard, t } from "fuchsiajs";
+import { VenueLookup } from "../ports/venues.ts";
+
+export const roles = defineRoles("guest", "member");
+
+export const canReserve = guard({
+  roles: roles.any("guest", "member"),
+  input: t.object({ venueId: t.id("venue") }),
+  uses: { venueLookup: VenueLookup },
+  async check({ input, actor, uses, deny }) {
+    const venue = await uses.venueLookup.findSummary(input.venueId);
+    if (!venue) return deny.notFound();
+    if (venue.membersOnly && actor.role === "guest") {
+      return deny.forbidden();
+    }
+    return venue;
+  },
+});`,
+  },
+  {
+    path: "src/contexts/ticketing/operations/reserve-seat.op.ts",
+    layer: "Command",
+    source: `import { command, t, type Id } from "fuchsiajs";
+import { canReserve } from "../access/can-reserve.ts";
+import { Venue } from "../domain/venue.ts";
+import { Venues } from "../ports/venues.ts";
+
+const venueId = "ven_1" as Id<"venue">;
+
+export default command({
+  access: canReserve,
+  input: t.object({ venueId: t.id("venue"), seat: t.string() }),
+  output: t.object({ remaining: t.int() }),
+  errors: {
+    ...Venue.errors.pick("soldOut"),
+    venueNotFound: t.object({}),
+  },
+  uses: { venues: Venues },
+  async run({ input, actor, uses, ok, fail }) {
+    const venue = await uses.venues.get(input.venueId);
+    if (!venue) return fail.venueNotFound({});
+    const reserved = Venue.reserve(venue, input.seat, actor.id);
+    if (!reserved.ok) return reserved;
+    await uses.venues.save(reserved.value);
+    return ok({ remaining: reserved.value.state.seatsLeft });
+  },
+  examples: [
+    {
+      name: "reserves an available seat",
+      actor: { id: "usr_7", role: "member" },
+      input: { venueId, seat: "A12" },
+      given: {
+        venueLookup: { findSummary: { seatsLeft: 42, membersOnly: true } },
+        venues: {
+          get: Venue.create({ id: venueId, seatsLeft: 42 }),
+          save: () => {},
+        },
+      },
+      expect: { output: { remaining: 41 } },
+    },
+  ],
+});`,
+  },
+  {
+    path: "src/contexts/ticketing/operations/get-venue.op.ts",
+    layer: "Read Query",
+    source: `import { query, t, type Id } from "fuchsiajs";
+import { roles } from "../access/can-reserve.ts";
+import { VenueLookup } from "../ports/venues.ts";
+
+export default query({
+  access: roles.any("guest", "member"),
+  input: t.object({ venueId: t.id("venue") }),
+  output: t.object({ seatsLeft: t.int() }),
+  errors: { venueNotFound: t.object({}) },
+  uses: { venueLookup: VenueLookup },
+  async run({ input, uses, ok, fail }) {
+    const venue = await uses.venueLookup.findSummary(input.venueId);
+    if (!venue) return fail.venueNotFound({});
+    return ok({ seatsLeft: venue.seatsLeft });
+  },
+  examples: [
+    {
+      name: "returns remaining seats",
+      actor: { id: "usr_7", role: "member" },
+      input: { venueId: "ven_1" as Id<"venue"> },
+      given: {
+        venueLookup: { findSummary: { seatsLeft: 42, membersOnly: false } },
+      },
+      expect: { output: { seatsLeft: 42 } },
+    },
+  ],
+});`,
+  },
+  {
+    path: "src/contexts/ticketing/adapters/pg-venues.ts",
+    layer: "Adapter",
+    source: `import { adapter } from "fuchsiajs";
+import { db } from "../../../infra/postgres.ts";
+import { Venue } from "../domain/venue.ts";
+import { VenueLookup, Venues } from "../ports/venues.ts";
+
+export const pgVenues = adapter(Venues, {
+  async get(id) {
+    const row = await db.findVenue(id);
+    return row ? Venue.rehydrate(row.state, row.version) : null;
+  },
+  async save(venue, tx, events) {
+    const updated = await db.saveVenueVersioned(venue, tx);
+    if (!updated) return { ok: false, error: "conflict" };
+    await db.appendOutbox(events, tx);
+  },
+});
+
+export const pgVenueLookup = adapter(VenueLookup, {
+  findSummary: (venueId) => db.findVenueSummary(venueId),
+});`,
+  },
+  {
     path: "src/contexts/ticketing/events.ts",
     layer: "Context Contract",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("event", "fn"),
-        t(", "),
-        t("t", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("SeatReserved", "type"),
-        t(" = "),
-        t("event", "fn"),
-        t("("),
-        t('"SeatReserved"', "str"),
-        t(", {"),
-      ],
-      [
-        t("  "),
-        t("venueId", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("id", "fn"),
-        t("("),
-        t('"venue"', "str"),
-        t("),"),
-      ],
-      [
-        t("  "),
-        t("seat", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("string", "fn"),
-        t("(),"),
-      ],
-      [
-        t("  "),
-        t("memberId", "prop"),
-        t(": "),
-        t("t", "fn"),
-        t("."),
-        t("string", "fn"),
-        t("(),"),
-      ],
-      [t("});")],
-    ],
+    source: `export { SeatReserved } from "./domain/venue.ts";`,
   },
   {
-    id: "policy",
-    filename: "sendPass.policy.ts",
-    path: "src/contexts/notifications/policies/sendPass.policy.ts",
+    path: "src/contexts/notifications/ports/mailer.ts",
+    layer: "Ports",
+    source: `import { port } from "fuchsiajs";
+
+export const Mailer = port<{
+  sendPass(memberId: string, seat: string): Promise<void>;
+}>("Mailer");`,
+  },
+  {
+    path: "src/contexts/notifications/policies/send-pass.policy.ts",
     layer: "Post-Commit Policy",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("policy", "fn"),
-        t(", "),
-        t("port", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("SeatReserved", "type"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../../ticketing/events"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("const", "kw"),
-        t(" "),
-        t("Mailer", "type"),
-        t(" = "),
-        t("port", "fn"),
-        t("("),
-        t('"Mailer"', "str"),
-        t(")."),
-        t("methods", "fn"),
-        t("<{"),
-      ],
-      [
-        t("  "),
-        t("sendPass", "fn"),
-        t("(memberId: "),
-        t("string", "type"),
-        t(", seat: "),
-        t("string", "type"),
-        t("): "),
-        t("Promise", "type"),
-        t("<"),
-        t("void", "type"),
-        t(">;"),
-      ],
-      [t("}>();")],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("sendPassOnReserve", "fn"),
-        t(" = "),
-        t("policy", "fn"),
-        t("({"),
-      ],
-      [
-        t("  "),
-        t("on", "prop"),
-        t(": "),
-        t("SeatReserved", "type"),
-        t(","),
-      ],
-      [
-        t("  "),
-        t("uses", "prop"),
-        t(": { "),
-        t("mailer", "prop"),
-        t(": "),
-        t("Mailer", "type"),
-        t(" },"),
-      ],
-      [
-        t("  "),
-        t("run", "prop"),
-        t(": "),
-        t("async", "kw"),
-        t(" ({ event, uses }) => {"),
-      ],
-      [
-        t("    "),
-        t("await", "kw"),
-        t(" uses.mailer."),
-        t("sendPass", "fn"),
-        t("(event.payload.memberId, event.payload.seat);"),
-      ],
-      [t("  },")],
-      [t("});")],
-    ],
+    source: `import { policy } from "fuchsiajs";
+import { SeatReserved } from "../../ticketing/events.ts";
+import { Mailer } from "../ports/mailer.ts";
+
+export default policy({
+  on: SeatReserved,
+  uses: { mailer: Mailer },
+  async run({ event, uses }) {
+    await uses.mailer.sendPass(event.payload.memberId, event.payload.seat);
+  },
+});`,
   },
   {
-    id: "pgAdapter",
-    filename: "pgVenues.adapter.ts",
-    path: "src/contexts/ticketing/adapters/pgVenues.adapter.ts",
+    path: "src/contexts/notifications/adapters/smtp-mailer.ts",
     layer: "Adapter",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("adapter", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("Venue", "type"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../domain/venue.aggregate"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("Venues", "type"),
-        t(", "),
-        t("VenueRead", "type"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../ports/venues.port"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("db", "prop"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../../../infra/postgres"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("pgVenues", "prop"),
-        t(" = "),
-        t("adapter", "fn"),
-        t("("),
-        t("Venues", "type"),
-        t(", {"),
-      ],
-      [
-        t("  "),
-        t("async", "kw"),
-        t(" "),
-        t("get", "fn"),
-        t("(id) {"),
-      ],
-      [
-        t("    "),
-        t("const", "kw"),
-        t(" row = "),
-        t("await", "kw"),
-        t(" db."),
-        t("findVenue", "fn"),
-        t("(id);"),
-      ],
-      [
-        t("    "),
-        t("return", "kw"),
-        t(" row ? "),
-        t("Venue", "type"),
-        t("."),
-        t("rehydrate", "fn"),
-        t("(row.state, row.version) : "),
-        t("null", "kw"),
-        t(";"),
-      ],
-      [t("  },")],
-      [
-        t("  "),
-        t("async", "kw"),
-        t(" "),
-        t("save", "fn"),
-        t("(venue, tx, events) {"),
-      ],
-      [
-        t("    "),
-        t("const", "kw"),
-        t(" updated = "),
-        t("await", "kw"),
-        t(" db."),
-        t("saveVenueVersioned", "fn"),
-        t("(venue, tx);"),
-      ],
-      [
-        t("    "),
-        t("if", "kw"),
-        t(" (!updated) "),
-        t("return", "kw"),
-        t(" { "),
-        t("ok", "prop"),
-        t(": "),
-        t("false", "kw"),
-        t(", "),
-        t("error", "prop"),
-        t(": "),
-        t('"conflict"', "str"),
-        t(" };"),
-      ],
-      [
-        t("    "),
-        t("await", "kw"),
-        t(" db."),
-        t("appendOutbox", "fn"),
-        t("(events, tx);"),
-      ],
-      [t("  },")],
-      [t("});")],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("pgVenueRead", "prop"),
-        t(" = "),
-        t("adapter", "fn"),
-        t("("),
-        t("VenueRead", "type"),
-        t(", {"),
-      ],
-      [
-        t("  "),
-        t("findSummary", "prop"),
-        t(": (id) => db."),
-        t("findVenueSummary", "fn"),
-        t("(id),"),
-      ],
-      [t("});")],
-    ],
+    source: `import { adapter } from "fuchsiajs";
+import { smtp } from "../../../infra/smtp.ts";
+import { Mailer } from "../ports/mailer.ts";
+
+export const smtpMailer = adapter(Mailer, {
+  async sendPass(memberId, seat) {
+    await smtp.sendMail({ to: memberId, subject: "Your seat: " + seat });
+  },
+});`,
   },
   {
-    id: "smtpAdapter",
-    filename: "smtpMailer.adapter.ts",
-    path: "src/contexts/notifications/adapters/smtpMailer.adapter.ts",
-    layer: "Adapter",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("adapter", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("Mailer", "type"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../policies/sendPass.policy"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("smtp", "prop"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"../../../infra/smtp"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("export const", "kw"),
-        t(" "),
-        t("smtpMailer", "prop"),
-        t(" = "),
-        t("adapter", "fn"),
-        t("("),
-        t("Mailer", "type"),
-        t(", {"),
-      ],
-      [
-        t("  "),
-        t("async", "kw"),
-        t(" "),
-        t("sendPass", "fn"),
-        t("(memberId, seat) {"),
-      ],
-      [
-        t("    "),
-        t("await", "kw"),
-        t(" smtp."),
-        t("sendMail", "fn"),
-        t("({"),
-      ],
-      [
-        t("      "),
-        t("to", "prop"),
-        t(": memberId,"),
-      ],
-      [
-        t("      "),
-        t("subject", "prop"),
-        t(": "),
-        t("`Seat ${seat} confirmed`", "str"),
-        t(","),
-      ],
-      [t("    });")],
-      [t("  },")],
-      [t("});")],
-    ],
-  },
-  {
-    id: "main",
-    filename: "main.ts",
-    path: "src/main.ts",
+    path: "src/app.ts",
     layer: "Composition Root",
-    lines: [
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("loadContexts", "fn"),
-        t(", "),
-        t("serve", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"fuchsiajs"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("pgVenues", "prop"),
-        t(", "),
-        t("pgVenueRead", "prop"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"./contexts/ticketing/adapters/pgVenues.adapter"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("smtpMailer", "prop"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"./contexts/notifications/adapters/smtpMailer.adapter"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("pgTx", "prop"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"./infra/postgres"', "str"),
-        t(";"),
-      ],
-      [
-        t("import", "kw"),
-        t(" { "),
-        t("verifySession", "fn"),
-        t(" } "),
-        t("from", "kw"),
-        t(" "),
-        t('"./infra/auth"', "str"),
-        t(";"),
-      ],
-      [],
-      [
-        t("const", "kw"),
-        t(" contexts = "),
-        t("await", "kw"),
-        t(" "),
-        t("loadContexts", "fn"),
-        t("("),
-        t('"./src/contexts"', "str"),
-        t(");"),
-      ],
-      [],
-      [
-        t("await", "kw"),
-        t(" "),
-        t("serve", "fn"),
-        t("({"),
-      ],
-      [t("  "), t("contexts", "prop"), t(",")],
-      [
-        t("  "),
-        t("port", "prop"),
-        t(": "),
-        t("3000", "type"),
-        t(","),
-      ],
-      [
-        t("  "),
-        t("auth", "prop"),
-        t(": { "),
-        t("resolveActor", "prop"),
-        t(": verifySession },"),
-      ],
-      [
-        t("  "),
-        t("transaction", "prop"),
-        t(": pgTx,"),
-      ],
-      [
-        t("  "),
-        t("adapters", "prop"),
-        t(": [pgVenues, pgVenueRead, smtpMailer],"),
-      ],
-      [t("});")],
-    ],
+    source: `import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { smtpMailer } from "./contexts/notifications/adapters/smtp-mailer.ts";
+import { pgVenueLookup, pgVenues } from "./contexts/ticketing/adapters/pg-venues.ts";
+import { verifySession } from "./infra/auth.ts";
+import { pgTransaction } from "./infra/postgres.ts";
+
+await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  port: 3000,
+  authenticate: verifySession,
+  transaction: pgTransaction,
+  adapters: [pgVenues, pgVenueLookup, smtpMailer],
+});`,
   },
 ];
 
+const DEFAULT_FILE_PATH =
+  "src/contexts/ticketing/operations/reserve-seat.op.ts";
+
+const FILE_TREE = buildFileTree(EDITOR_FILES);
+
 export function HeroEditor() {
-  const [activeId, setActiveId] = useState<string>(TABS[0].id);
+  const [activePath, setActivePath] = useState<string>(DEFAULT_FILE_PATH);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const activeTab = TABS.find((tab) => tab.id === activeId) ?? TABS[0];
+  const activeFile =
+    EDITOR_FILES.find((file) => file.path === activePath) ?? EDITOR_FILES[0];
 
   const toggleFolder = (folderId: string) => {
     setCollapsed((prev) => ({ ...prev, [folderId]: !prev[folderId] }));
@@ -1437,15 +302,15 @@ export function HeroEditor() {
   const renderTree = (nodes: TreeNode[], depth: number): React.ReactNode =>
     nodes.map((node) => {
       if (node.kind === "folder") {
-        const isCollapsed = Boolean(collapsed[node.id]);
+        const isCollapsed = Boolean(collapsed[node.path]);
         return (
-          <React.Fragment key={node.id}>
+          <React.Fragment key={node.path}>
             <li style={{ paddingLeft: `${depth * 12 + 8}px` }}>
               <button
                 type="button"
                 aria-expanded={!isCollapsed}
                 className="fuchsia-hero-tree-folder-btn"
-                onClick={() => toggleFolder(node.id)}
+                onClick={() => toggleFolder(node.path)}
               >
                 <span className="fuchsia-hero-tree-chevron" aria-hidden="true">
                   {isCollapsed ? "▸" : "▾"}
@@ -1458,13 +323,13 @@ export function HeroEditor() {
         );
       }
 
-      const isActive = node.tabId === activeTab.id;
+      const isActive = node.path === activeFile.path;
       return (
-        <li key={node.id} style={{ paddingLeft: `${depth * 12 + 8}px` }}>
+        <li key={node.path} style={{ paddingLeft: `${depth * 12 + 8}px` }}>
           <button
             type="button"
             className={`fuchsia-hero-tree-btn${isActive ? " is-active" : ""}`}
-            onClick={() => setActiveId(node.tabId)}
+            onClick={() => setActivePath(node.path)}
           >
             <span className="fuchsia-hero-tree-badge">TS</span>
             <span>{node.label}</span>
@@ -1482,42 +347,48 @@ export function HeroEditor() {
             <span />
             <span />
           </div>
-          <div className="fuchsia-hero-editor-path">{activeTab.path}</div>
+          <div className="fuchsia-hero-editor-path">{activeFile.path}</div>
           <div className="fuchsia-hero-editor-status">
             <span className="fuchsia-hero-editor-status-dot" />
-            {activeTab.layer}
+            {activeFile.layer}
           </div>
         </div>
         <div className="fuchsia-hero-editor-body">
-          <aside className="fuchsia-hero-sidebar" aria-label="Project structure">
+          <aside
+            className="fuchsia-hero-sidebar"
+            aria-label="Project structure"
+          >
             <div className="fuchsia-hero-sidebar-title">Explorer</div>
             <ul className="fuchsia-hero-tree">{renderTree(FILE_TREE, 0)}</ul>
           </aside>
           <pre className="fuchsia-hero-editor-code">
             <code>
-              {activeTab.lines.map((tokens, index) => (
-                <div key={index} className="fuchsia-hero-editor-line">
-                  <span className="fuchsia-hero-editor-linenum">
-                    {index + 1}
-                  </span>
-                  <span className="fuchsia-hero-editor-linetext">
-                    {tokens.length === 0
-                      ? " "
-                      : tokens.map((tok, i) => (
-                          <span key={i} className={`fuchsia-tok-${tok.type}`}>
-                            {tok.text}
-                          </span>
-                        ))}
-                  </span>
-                </div>
-              ))}
+              {activeFile.source
+                .split("\n")
+                .map(tokenizeLine)
+                .map((tokens, index) => (
+                  <div key={index} className="fuchsia-hero-editor-line">
+                    <span className="fuchsia-hero-editor-linenum">
+                      {index + 1}
+                    </span>
+                    <span className="fuchsia-hero-editor-linetext">
+                      {tokens.length === 0
+                        ? " "
+                        : tokens.map((tok, i) => (
+                            <span key={i} className={`fuchsia-tok-${tok.type}`}>
+                              {tok.text}
+                            </span>
+                          ))}
+                    </span>
+                  </div>
+                ))}
             </code>
           </pre>
         </div>
         <div className="fuchsia-hero-editor-footer">
           <span className="fuchsia-hero-editor-cmd">$ fuchsia check</span>
           <span className="fuchsia-hero-editor-check-ok">
-            0 diagnostics · 49/49 examples passed
+            Check passed: 2/2 examples passed
           </span>
         </div>
       </div>

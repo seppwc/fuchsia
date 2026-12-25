@@ -1,10 +1,10 @@
-export const COMPILER_VERSION = "0.0.1";
+export const COMPILER_VERSION = "0.1.0";
 
 export {
   buildProject,
   type BuildProjectOptions,
   type BuildProjectResult,
-} from "./build/asset-builder";
+} from "./build-project";
 export {
   createProjectProgram,
   type CheckRule,

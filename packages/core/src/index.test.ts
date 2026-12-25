@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   AggregateValidationError,
@@ -44,8 +46,12 @@ import {
 } from "./index";
 
 describe("fuchsiajs", () => {
-  it("exports package version", () => {
-    expect(VERSION).toBe("0.0.1");
+  it("exports the version from package.json", () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(__dirname, "../package.json"), "utf8"),
+    ) as { version: string };
+
+    expect(VERSION).toBe(manifest.version);
   });
 
   it("exports Phase 1 schema, domain primitives, types, and validation errors", () => {

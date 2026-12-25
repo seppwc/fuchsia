@@ -134,12 +134,13 @@ describe("serve pages and /public/*", () => {
   data: { parse: (v) => ({ ok: true, value: v }), toIr: () => ({ kind: "object", fields: { user: { kind: "string" } } }) },
   errors: {},
   uses: {},
+  template: "./welcome.html",
   load: ({ input, ok }) => ok({ user: input.user ?? "Guest" }),
   examples: [],
 };`,
       "utf8",
     );
-    await writeFile(join(pagesDir, "welcome-page.html"), "<p>Welcome {{ user }}</p>", "utf8");
+    await writeFile(join(pagesDir, "welcome.html"), "<p>Welcome {{ user }}</p>", "utf8");
 
     const server = await serve({
       contexts: root,
@@ -155,12 +156,15 @@ describe("serve pages and /public/*", () => {
   });
 
   async function startPageServer(): Promise<FuchsiaServer> {
+    const templatePath = join(await createTempDir(), "hello.html");
+    await writeFile(templatePath, "<main><h1>{{ greeting }}</h1></main>", "utf8");
+
     const helloPage = page({
       access: "public",
       input: t.object({ name: t.string() }),
       data: t.object({ greeting: t.string() }),
       uses: { greetings: GreetingPort },
-      template: "<main><h1>{{ greeting }}</h1></main>",
+      template: templatePath,
       async load({ input, uses, ok }) {
         const prefix = await uses.greetings.prefix();
         return ok({ greeting: `${prefix}, ${input.name}` });

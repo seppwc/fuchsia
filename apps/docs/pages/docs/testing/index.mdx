@@ -1,9 +1,26 @@
-# Testing (`fuchsiajs`)
+# Testing
 
-FuchsiaJS co-locates executable specifications directly inside `command()` and `query()` definitions. You can run them with `runExamples()` in Vitest or directly from the terminal with `fuchsia check`.
+Operations and pages carry their own `examples`: executable specifications that run in memory, with no server or database.
 
-> **Note:** All testing APIs below are currently **unreleased** on `main` (current package version: `0.0.1`).
+> **Status:** All testing APIs are **unreleased** on `main` and will first ship in `0.1.0`.
 
-## Guides
+- [Examples](/docs/testing/examples): write them, stub ports, and run them with `fuchsia check` or `runExamples()`.
 
-- [Co-located Examples (`/docs/testing/examples`)](/docs/testing/examples) — Declare `examples`, stub `uses` and `guard.uses` with `given`, and run `runExamples()`.
+Aggregates and value objects are plain functions, so test them directly in any test runner:
+
+```ts
+import assert from "node:assert/strict";
+import type { Id } from "fuchsiajs";
+import { Order } from "../contexts/ordering/domain/order.ts";
+
+const order = Order.create({
+  id: "ord_1" as Id<"order">,
+  customerId: "cus_1",
+  status: "cancelled",
+  total: { amountCents: 500, currency: "USD" },
+});
+
+const result = Order.cancel(order, "changed my mind");
+
+assert.equal(result.ok, false);
+```

@@ -2,7 +2,7 @@
   "name": "@fuchsiajs/compiler",
   "description": "Ahead-of-time compiler and build transforms for FuchsiaJS",
   "author": "Sepp Wikramaratna-Clarke <phl3bas87@gmail.com>",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": false,
   "engines": {
     "node": ">=22.6"

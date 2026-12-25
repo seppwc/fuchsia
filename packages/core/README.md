@@ -2,30 +2,39 @@
 
 Core runtime and framework primitives for FuchsiaJS.
 
-> **Note:** The APIs below are currently **unreleased** on `main` and have not yet shipped in a published version.
+> **Note:** The APIs below are currently **unreleased** on `main` and will first ship in `0.1.0`.
 
 ## Primitives
 
 ### Schema (`t`)
 
-- `t.string()`, `t.int()`, `t.number()`, `t.boolean()`, `t.id(kind)`, `t.enum(values)`
-- `t.object(shape)`, `t.array(item)`, `t.optional(inner)`, `t.nullable(inner)`
-- `.refine(predicate, message)` for custom invariants and `.toIr()` for `TypeIr` / `SchemaDocument` serialization
+- `t.string()`, `t.int()` (with `.min(n)`), `t.boolean()`, `t.date()`, `t.id(entity)`, `t.enum(values)`
+- `t.object(fields)`, `t.array(element)`, `t.optional(inner)`
+- `.parse(input)` returns a `ValidationResult` without throwing, and `.toIr()` returns a serializable `TypeIr`
 
 ### Domain
 
-- `value(name, schema, methods?)` — immutable, JSON-serializable value objects with optional static methods
-- `event(type, schema)` — typed domain events
-- `aggregate(name, config)` — immutable aggregates with `create`, `rehydrate`, `fail`, `emit`, and domain actions returning `Result`
+- `value(name, schema, methods?)` — immutable values with `create`, `parse`, `refine`, and optional static methods
+- `event(name, schema)` — typed domain events with `create` and `parse`
+- `aggregate(name, { state, errors, invariants?, actions })` — immutable aggregates with `create`, `rehydrate`, and actions returning a `Result`
 
 ### Application & Ports
 
 - `defineRoles(...names)` — role definitions and `roles.any(...)` access sets
-- `port(name)` / `readPort(name)` / `.pick(...methods)` / `adapter(port, impl)` — capability-typed write and read ports
+- `guard({ roles, input, uses, check })` — data-dependent access that passes a typed `subject` to the operation
+- `port<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — capability-typed ports
 - `command(config)` / `query(config)` — typed operations with `access`, `input`, `output`, `errors`, `uses`, `run`, and `examples`
-- `ContextLayout` — context folder layout, RPC path parsing, and import boundary rules
-- `OperationExecutor` — pure operation execution over `AuthPort`, `TransactionPort`, and `EventDispatcherPort`
+- `policy({ on, uses?, run })` — reactions to domain events after a command commits
+- `page(config)` — server-rendered pages using a `template` file path or a `view`
+- `OperationExecutor`, `PageExecutor`, `PolicyDispatcher`, `UnitOfWork` — the pipeline without HTTP
+- `ContextLayout` — context folder layout, path parsing, and import boundary rules
+
+### HTTP
+
+- `serve(options)` — `node:http` server for `POST /rpc/<context>.<operation>`, `GET /<context>/<page>`, `GET /public/*`, and `GET /schema`
+- `loadContexts(directory)` — discovers operations, pages, and policies
+- `createCookieSession(options)` — signed cookie sessions and CSRF tokens
 
 ### Testing
 
-- `runExamples(operations)` — executes `command` and `query` `examples` in-memory against static or function-based `given` fakes without HTTP or a database
+- `runExamples(entries, options?)` — runs the `examples` of a `Map` or record of operations or pages in memory, with `given` port stubs

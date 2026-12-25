@@ -27,6 +27,14 @@ describe("@fuchsiajs/cli", () => {
     }
   });
 
+  it("exports the version from package.json", () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(CLI_PACKAGE_ROOT, "package.json"), "utf8"),
+    ) as { version: string };
+
+    expect(CLI_VERSION).toBe(manifest.version);
+  });
+
   it("builds dist/bin.mjs executable", () => {
     const content = readFileSync(BIN_PATH, "utf8");
     const output = execFileSync(process.execPath, [BIN_PATH, "--version"], {

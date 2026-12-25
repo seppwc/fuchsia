@@ -1,28 +1,38 @@
 # Guards, Ports & Repositories
 
-## Roles and Guards (`defineRoles`, `guard`)
+## Roles
 
-Define application roles once with `defineRoles(...names)`, then use `"public"`, `roles.any(...)`, or `guard(...)` as an operation's `access`.
+`defineRoles(...names)` declares the roles in your application. `roles.any(...)` selects the ones allowed to do something.
 
-`guard()` checks roles, validates a subset of the operation's `input`, loads data through `ReadPort`s, and returns a typed `subject` passed directly to `operation.run({ subject })` without double-loading.
-
-```ts
-import { defineRoles, guard, readPort, t } from "fuchsiajs";
+```ts filename="src/contexts/ordering/access/roles.ts"
+import { defineRoles } from "fuchsiajs";
 
 export const roles = defineRoles("customer", "staff");
+```
 
-const OrderLookup = readPort("OrderLookup").methods<{
-  findById(id: string): Promise<{ id: string; ownerId: string } | null>;
-}>();
+- `roles.names` lists every role. `roles.any("staff")` returns a role set for use as `access`.
+- Role names must be unique and non-empty, and `"public"` is reserved.
+- `roles.any()` with no arguments allows nobody.
 
-export const canEditOrder = guard({
+An actor is `{ id: string, role: string }`. You supply it through [`authenticate` or `session`](/docs/core/server#authentication).
+
+## Guards
+
+Use `guard()` when access depends on data, such as ownership. Whatever `check` returns becomes the operation's typed `subject`.
+
+```ts filename="src/contexts/ordering/access/can-view-order.ts"
+import { guard, t } from "fuchsiajs";
+import { OrderLookup } from "../ports/orders.ts";
+import { roles } from "./roles.ts";
+
+export const canViewOrder = guard({
   roles: roles.any("customer", "staff"),
   input: t.object({ orderId: t.id("order") }),
-  uses: { orders: OrderLookup },
-  check: async ({ input, actor, uses, deny }) => {
-    const order = await uses.orders.findById(input.orderId);
+  uses: { orderLookup: OrderLookup },
+  async check({ actor, input, uses, deny }) {
+    const order = await uses.orderLookup.findById(input.orderId);
     if (!order) return deny.notFound();
-    if (actor.role !== "staff" && order.ownerId !== actor.id) {
+    if (actor.role !== "staff" && order.customerId !== actor.id) {
       return deny.forbidden();
     }
     return order;
@@ -30,32 +40,143 @@ export const canEditOrder = guard({
 });
 ```
 
-## Ports and Adapters (`port`, `readPort`, `adapter`)
+| Field | Description |
+| --- | --- |
+| `roles` | `roles.any(...)`, or `"public"` to run `check` for everyone. With `"public"`, `actor` can be `null` |
+| `input` | The part of the operation's input the guard needs. The operation's `input` must include it |
+| `uses` | `readPort()`s only; use `{}` for none |
+| `check` | Returns the subject, or one of the denials below |
 
-- `readPort(name).methods<T>()` — Read-only capability port allowed in `query()`, `guard()`, and `command()`.
-- `port(name).methods<T>()` — Write capability port allowed in `command()` and `policy()`.
-- `.pick(...methodNames)` — Narrows a port or repository to only the methods an operation needs.
-- `adapter(portDef, impl)` — Binds a concrete implementation to a port token.
+| Denial | Status |
+| --- | --- |
+| `deny.unauthenticated()` | `401` |
+| `deny.forbidden()` | `403` |
+| `deny.notFound()` | `404` |
 
-## Repositories and `UnitOfWork` (`repository`)
+A guard cannot use a `repository()`, even narrowed with `.pick("get")`, because repositories are write ports. Expose a `readPort()` for the lookup instead.
 
-`repository<TExtra>(Aggregate)` creates a write port with `get(id)` and `save(aggregate, tx, events)` plus any custom lookup methods in `TExtra`.
+## Ports
 
-```ts
-import { adapter, repository } from "fuchsiajs";
-import { Order } from "../domain/order";
+A port names a capability and its methods. Pass the methods as a type argument:
 
-export const Orders = repository<{
-  findByCustomer(customerId: string): Promise<typeof Order.Type[]>;
-}>(Order);
+```ts filename="src/contexts/ordering/ports/order-ids.ts"
+import { readPort, type Id } from "fuchsiajs";
 
-export const inMemoryOrders = adapter(Orders, {
-  async get(id) { /* ... */ },
-  async findByCustomer(customerId) { /* ... */ },
-  async save(order, tx, events) {
-    // Return { ok: false, error: "conflict" } on version mismatch -> HTTP 409
-  },
+export const OrderIds = readPort<{
+  next(): Id<"order">;
+}>("OrderIds");
+```
+
+| Function | Kind | Allowed in `uses` of |
+| --- | --- | --- |
+| `readPort<Methods>(name)` | `"read"` | Commands, queries, guards, pages, policies |
+| `port<Methods>(name)` | `"write"` | Commands, policies |
+| `repository(Aggregate)` | `"write"` | Commands, policies |
+
+The kind is a declaration of intent. FuchsiaJS checks where a port is used, not what its adapter does.
+
+Each call creates a separate port, even with the same name. Export the port once and import it everywhere.
+
+### Narrowing with `.pick()`
+
+`Orders.pick("get")` returns the same port restricted to those methods, in types and at runtime. An adapter for the original port also serves the narrowed one.
+
+## Adapters
+
+`adapter(port, implementation)` binds an implementation. Pass adapters to `serve()`:
+
+```ts filename="src/contexts/ordering/adapters/random-order-ids.ts"
+import { randomUUID } from "node:crypto";
+import { adapter, type Id } from "fuchsiajs";
+import { OrderIds } from "../ports/order-ids.ts";
+
+export const randomOrderIds = adapter(OrderIds, {
+  next: () => `ord_${randomUUID()}` as Id<"order">,
 });
 ```
 
-Inside `command()` `run()`, `UnitOfWork` binds `tx` and drains pending aggregate events automatically so you only call `await uses.orders.save(updatedOrder)`. If the transaction rolls back or `save()` returns `{ ok: false, error: "conflict" }`, buffered events are discarded and `OperationExecutor` returns `409`.
+A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. If two adapters target the same port, the last one wins.
+
+## Repositories
+
+`repository(Aggregate)` creates a write port with `get` and `save`:
+
+```ts filename="src/contexts/ordering/ports/orders.ts"
+import { readPort, repository } from "fuchsiajs";
+import { Order, type OrderState } from "../domain/order.ts";
+
+export const Orders = repository(Order);
+
+export const OrderLookup = readPort<{
+  findById(orderId: string): Promise<OrderState | null>;
+}>("OrderLookup");
+```
+
+The adapter and the operation see different `save` signatures:
+
+| Method | Adapter implements | Operation calls |
+| --- | --- | --- |
+| `get` | `get(id)` returning an instance or `null` | Same |
+| `save` | `save(instance, tx, events)` | `save(instance)` |
+
+`tx` is whatever your [`transaction`](/docs/core/server#transactions) passes in (`undefined` without one), and `events` are the aggregate's pending events. `get` does not receive `tx`.
+
+```ts filename="src/contexts/ordering/adapters/in-memory-orders.ts"
+import { adapter } from "fuchsiajs";
+import { Order, type OrderState } from "../domain/order.ts";
+import { OrderLookup, Orders } from "../ports/orders.ts";
+
+const rows = new Map<string, { state: OrderState; version: number }>();
+
+export const inMemoryOrders = adapter(Orders, {
+  async get(id) {
+    const row = rows.get(id);
+    return row ? Order.rehydrate(row.state, row.version) : null;
+  },
+  async save(order) {
+    const storedVersion = rows.get(order.state.id)?.version ?? 0;
+    if (storedVersion !== order.version) {
+      return { ok: false, error: "conflict" };
+    }
+    rows.set(order.state.id, {
+      state: order.state,
+      version: order.version + 1,
+    });
+  },
+});
+
+export const inMemoryOrderLookup = adapter(OrderLookup, {
+  findById: async (orderId) => rows.get(orderId)?.state ?? null,
+});
+```
+
+The adapter owns optimistic concurrency: compare `version`, increment it when storing, and return `{ ok: false, error: "conflict" }` on a mismatch. The operation then stops and responds `409`. Any other return value counts as success.
+
+### Extra methods
+
+To add methods, pass all three type arguments. With only the first, TypeScript stops inferring the state and `state` becomes `unknown`.
+
+```ts
+import { repository } from "fuchsiajs";
+import { Order, type OrderState } from "../contexts/ordering/domain/order.ts";
+
+const SearchableOrders = repository<
+  { findIdsByCustomer(customerId: string): Promise<string[]> },
+  "Order",
+  OrderState
+>(Order);
+```
+
+## `UnitOfWork`
+
+Every command runs in a `UnitOfWork`, which supplies `tx` and `events` to `save()` and buffers saved events for [policies](/docs/core/policies). You only need the class when binding repositories outside `OperationExecutor`:
+
+| Member | Description |
+| --- | --- |
+| `new UnitOfWork(tx)` | Wraps a transaction handle |
+| `bindRepository(port, implementation)` | Returns the repository as operations see it |
+| `events` | Events from successful saves; empty after a rollback |
+| `transaction` | The handle passed to the constructor |
+| `rollback()` | Discards buffered events and makes later saves throw. It does not roll back your database |
+
+A conflict makes the bound `save()` throw `RepositoryConflictError`, so the transaction callback rejects and your `transaction` implementation can roll back.

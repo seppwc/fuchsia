@@ -2,7 +2,7 @@
   "name": "fuchsiajs",
   "description": "Core runtime and framework primitives for FuchsiaJS",
   "author": "Sepp Wikramaratna-Clarke <phl3bas87@gmail.com>",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": false,
   "engines": {
     "node": ">=22.6"

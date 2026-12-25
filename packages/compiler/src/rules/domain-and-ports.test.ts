@@ -103,7 +103,7 @@ describe("domain-and-ports rules", () => {
           async load({ ok }: { ok: (d: unknown) => unknown }) {
             return ok({});
           },
-          template: "<p>orders</p>",
+          view: () => "<p>orders</p>",
         });
       `,
     });
@@ -223,7 +223,7 @@ describe("domain-and-ports rules", () => {
           async load({ actor, ok }: { actor: { role: string }; ok: (d: unknown) => unknown }) {
             return ok({ role: actor.role });
           },
-          template: "<p>{{ role }}</p>",
+          view: () => "<p>role</p>",
         });
       `,
     });
@@ -249,7 +249,7 @@ describe("domain-and-ports rules", () => {
           async load(ctx: { actor: { role: string }; ok: (d: unknown) => unknown }) {
             return ctx.ok({ role: ctx.actor.role });
           },
-          template: "<p>{{ role }}</p>",
+          view: () => "<p>role</p>",
         });
       `,
     });

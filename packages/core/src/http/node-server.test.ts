@@ -15,13 +15,13 @@ import {
 
 const roles = defineRoles("customer", "staff");
 
-const OrderRepo = port("OrderRepo", {
-  save: (_order: { id: string }): Promise<void> => Promise.resolve(),
-});
+const OrderRepo = port<{
+  save(order: { id: string }): Promise<void>;
+}>("OrderRepo");
 
-const StockPort = readPort("StockPort", {
-  available: (_sku: string): Promise<number> => Promise.resolve(0),
-});
+const StockPort = readPort<{
+  available(sku: string): Promise<number>;
+}>("StockPort");
 
 function createCheckStockQuery() {
   return query({
@@ -210,7 +210,7 @@ describe("serve (node:http)", () => {
     expect(json).toEqual({
       ok: false,
       error: "invalidInput",
-      data: { issues: [{ path: [], message: "Invalid JSON request body" }] },
+      data: { issues: [{ path: [], code: "invalid_json", message: "Invalid JSON request body" }] },
     });
   });
 

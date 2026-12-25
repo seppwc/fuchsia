@@ -1,10 +1,11 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ContextLayout } from "../application/layout";
 import type { OperationDefinition } from "../application/operation";
 import { isPage, type PageDefinition } from "../application/page";
 import { isPolicy, type PolicyDefinition } from "../application/policy";
+import { resolveTemplatePath } from "./template-file";
 
 export interface LoadedContexts {
   readonly operations: ReadonlyMap<string, OperationDefinition>;
@@ -128,6 +129,27 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
+async function resolvePageTemplate(
+  pageDef: PageDefinition,
+  pageFile: string,
+): Promise<PageDefinition> {
+  if (pageDef.template === undefined) {
+    return pageDef;
+  }
+
+  const templatePath = resolveTemplatePath(pageDef.template, pageFile);
+  if (!(await fileExists(templatePath))) {
+    throw new Error(
+      `Page "${pageFile}" references template file "${templatePath}", which does not exist.`,
+    );
+  }
+  return Object.freeze({ ...pageDef, template: templatePath });
+}
+
+/**
+ * Imports every operation, page, and policy under `contextsDir`. Page
+ * `template` paths are resolved relative to their page file.
+ */
 export async function loadContexts(contextsDir: string): Promise<LoadedContexts> {
   const rootDir = resolve(contextsDir);
   if (!(await directoryExists(rootDir))) {
@@ -181,22 +203,7 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
 
         const fullPath = join(pagesDir, pageEntry.name);
         const mod = (await import(pathToFileURL(fullPath).href)) as Record<string, unknown>;
-        let pageDef = extractPage(mod, fullPath);
-
-        const htmlPath = join(pagesDir, `${parsedPage.slug}.html`);
-        if (await fileExists(htmlPath)) {
-          if (pageDef.template !== undefined || pageDef.view !== undefined) {
-            throw new Error(
-              `Page "${fullPath}" defines both an inline ${pageDef.view !== undefined ? "view" : "template"} and a sibling "${parsedPage.slug}.html" file; remove one.`,
-            );
-          }
-          const htmlContent = await readFile(htmlPath, "utf8");
-          pageDef = Object.freeze({
-            ...pageDef,
-            template: htmlContent,
-          });
-        }
-
+        const pageDef = await resolvePageTemplate(extractPage(mod, fullPath), fullPath);
         collectedPages.push([parsedPage.pageName, pageDef]);
       }
     }

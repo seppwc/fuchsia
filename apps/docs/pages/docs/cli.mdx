@@ -1,47 +1,83 @@
 # CLI (`@fuchsiajs/cli`)
 
-`@fuchsiajs/cli` provides the `fuchsia` command-line tool for scaffolding contexts and operations, running the hot-reloading dev server, and executing compiler checks plus co-located examples.
+The `fuchsia` command scaffolds, runs, checks, and builds a project. Run it from the project root.
 
-> **Note:** The commands below are currently **unreleased** on `main` (current package version: `0.0.1`). Requires **Node.js `>=22.6`**.
+> **Status:** These commands are **unreleased** on `main` and will first ship in `0.1.0`. See [Getting Started](/docs/getting-started#requirements) for the Node.js requirements.
 
-## Install
+| Command | Purpose |
+| --- | --- |
+| `fuchsia new context <name>` | Create a context |
+| `fuchsia new command <context>/<name>` | Create a command |
+| `fuchsia new query <context>/<name>` | Create a query |
+| `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
+| `fuchsia check` | Run diagnostics and examples |
+| `fuchsia build [--out <dir>]` | Build for production |
+| `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
 
-```bash
-pnpm add -D @fuchsiajs/cli
-# or
-npm install -g @fuchsiajs/cli
-```
+A failed command exits with status `1`.
 
-## Commands
-
-### `fuchsia new`
-
-Scaffold bounded contexts and operations with the standard folder conventions:
-
-```bash
-fuchsia new context <name>
-fuchsia new command <context>/<name>
-fuchsia new query <context>/<name>
-```
-
-- `fuchsia new context <name>` creates `src/contexts/<name>/` with `domain/`, `ports/`, `guards/`, `operations/`, `policies/`, `adapters/`, and `events.ts`.
-- `fuchsia new command <context>/<name>` creates `src/contexts/<context>/operations/<name>.command.ts`.
-- `fuchsia new query <context>/<name>` creates `src/contexts/<context>/operations/<name>.query.ts`.
-
-### `fuchsia dev`
-
-Start the development server using Node's native TypeScript type-stripping and reload automatically on source changes:
+## `fuchsia new`
 
 ```bash
-fuchsia dev --port 3000
+fuchsia new context order-desk
+fuchsia new command order-desk/place-order
+fuchsia new query order-desk/get-order
 ```
 
-### `fuchsia check`
+- Names must be kebab-case: lowercase letters, digits, and hyphens, starting with a letter.
+- `new context` creates the [standard folders](/docs/core/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
+- `new command` and `new query` write a working operation to `src/contexts/<context>/operations/<name>.op.ts`, and refuse to overwrite one.
+- `fuchsia new command order-desk place-order`, with a space, also works.
 
-Run `@fuchsiajs/compiler` diagnostics (`checkProject`) and execute all co-located operation `examples` (`runExamples`):
+Generated operations use `access: "public"`. Change it before you ship.
 
-```bash
-fuchsia check
+## `fuchsia dev`
+
+Runs `src/app.ts`, or `app.ts` if that doesn't exist, using Node's built-in TypeScript support.
+
+- `--port` (or `-p`) sets the `PORT` environment variable. Your entry file has to read it.
+- Changes to `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.html`, and `.css` files under `src/` restart the process, so in-memory state is lost.
+- It does not type-check. Run `fuchsia check` for that.
+
+## `fuchsia check`
+
+1. Runs every [compiler rule](/docs/compiler#rules), including type checking.
+2. If there are no diagnostics, loads `src/contexts/` (or `contexts/`) and runs the [examples](/docs/testing/examples) of every operation and template page.
+
+```text
+Check passed: 8/8 examples passed
 ```
 
-If any compiler rule fails or any example fails, `fuchsia check` prints the diagnostics or failures and exits with a non-zero status code.
+Problems are printed with a suggested fix:
+
+```text
+/app/src/contexts/ordering/domain/order.ts:12:20 [no-domain-io] Domain modules must not call Date.now(); inject time as an input.
+  fix: Pass the current timestamp as a parameter from the operation or a clock port.
+```
+
+Loading contexts executes your operation, page, and policy modules, so avoid side effects at the top level. Examples of `view` pages are not run; see [Running examples](/docs/testing/examples#running-examples).
+
+## `fuchsia build`
+
+Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/app.js`.
+
+- TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten. If the entry is `app.ts` in the project root, the whole project is compiled.
+- Other files under `src/`, including page templates, are copied to the same relative path. Templates outside `src/` are not copied.
+- `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/core/server#static-files) at whichever copy you deploy.
+- `*.test.*`, `*.spec.*`, and `.d.ts` files are left out.
+- The output directory is replaced on each build. The command refuses a non-empty directory that has no `app.js` from an earlier build, and one that overlaps your source files.
+
+It does not check types. Run `fuchsia check` first.
+
+## Programmatic use
+
+Each command is also exported:
+
+| Function | Returns |
+| --- | --- |
+| `runNewCommand(args, projectRoot)` | `{ createdFiles }` |
+| `scaffoldContext(projectRoot, name)` | `{ createdFiles }` |
+| `scaffoldOperation(projectRoot, kind, context, name)` | `{ createdFiles }` |
+| `runDevCommand(projectRoot, options?)` | A promise of `{ entryPath, stop() }`. Options: `entry`, `port`, `debounceMs`, `env` |
+| `runCheckCommand(projectRoot)` | A promise of `{ ok, diagnostics, examples }` |
+| `runBuildCommand(projectRoot, { outDir? })` | The [`buildProject()`](/docs/compiler#buildproject) result |

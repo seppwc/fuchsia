@@ -123,3 +123,12 @@ export function getFunctionProperty(
 export function getRunFunction(obj: ts.ObjectLiteralExpression): RunFunctionNode | null {
   return getFunctionProperty(obj, "run");
 }
+
+export function getPropertyType(
+  type: ts.Type,
+  propertyName: string,
+  checker: ts.TypeChecker,
+): ts.Type | undefined {
+  const property = checker.getPropertyOfType(type, propertyName);
+  return property && checker.getTypeOfSymbol(property);
+}

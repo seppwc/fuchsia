@@ -17,6 +17,8 @@ describe("template-and-public rules", () => {
 
   it("flags unknown template expressions against page data schema", () => {
     const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/page.html":
+        '<h1>{{ orderNumber }} - {{ missingField }}</h1><ul><li for="item in items">{{ item.unknownProp }}</li></ul>',
       "contexts/ordering/pages/order.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
@@ -27,7 +29,7 @@ describe("template-and-public rules", () => {
             items: t.array(t.object({ sku: t.string() })),
           }),
           uses: {},
-          template: "<h1>{{ orderNumber }} - {{ missingField }}</h1><ul><li for=\\"item in items\\">{{ item.unknownProp }}</li></ul>",
+          template: "./page.html",
           examples: [{ name: "ok", input: { id: "1" }, expect: { contains: "ORD" } }],
           async load({ ok }) {
             return ok({ orderNumber: "ORD-1", items: [{ sku: "A1" }] });
@@ -47,6 +49,8 @@ describe("template-and-public rules", () => {
   it("allows valid template expressions including for-loop items and if directives", () => {
     const projectDir = createTempProject(tempDirs, {
       "public/styles.css": "body { color: black; }\n",
+      "contexts/ordering/pages/page.html":
+        '<link rel="stylesheet" href="/public/styles.css"><h1 if="showSummary">{{ orderNumber }}</h1><ul><li for="item in items">{{ item.sku }} ({{ item.qty }})</li></ul>',
       "contexts/ordering/pages/order.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
@@ -58,7 +62,7 @@ describe("template-and-public rules", () => {
             items: t.array(t.object({ sku: t.string(), qty: t.int() })),
           }),
           uses: {},
-          template: '<link rel="stylesheet" href="/public/styles.css"><h1 if="showSummary">{{ orderNumber }}</h1><ul><li for="item in items">{{ item.sku }} ({{ item.qty }})</li></ul>',
+          template: "./page.html",
           examples: [{ name: "ok", input: { id: "1" }, expect: { contains: "ORD" } }],
           async load({ ok }) {
             return ok({ orderNumber: "ORD-1", showSummary: true, items: [{ sku: "A1", qty: 2 }] });
@@ -75,6 +79,8 @@ describe("template-and-public rules", () => {
   it("flags missing /public/ files referenced in templates", () => {
     const projectDir = createTempProject(tempDirs, {
       "public/app.js": "console.log('ok');\n",
+      "contexts/ordering/pages/page.html":
+        '<link rel="stylesheet" href="/public/missing.css"><script-like src="/public/app.js?v=1"></script-like><h1>{{ title }}</h1>',
       "contexts/ordering/pages/home.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
@@ -82,7 +88,7 @@ describe("template-and-public rules", () => {
           input: t.object({}),
           data: t.object({ title: t.string() }),
           uses: {},
-          template: '<link rel="stylesheet" href="/public/missing.css"><script-like src="/public/app.js?v=1"></script-like><h1>{{ title }}</h1>',
+          template: "./page.html",
           examples: [{ name: "ok", input: {}, expect: { contains: "Hi" } }],
           async load({ ok }) {
             return ok({ title: "Hi" });
@@ -100,6 +106,8 @@ describe("template-and-public rules", () => {
 
   it("enforces shared template security rules during checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/page.html":
+        '<button onclick="alert(1)">{{ title }}</button>',
       "contexts/ordering/pages/unsafe.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
@@ -107,7 +115,7 @@ describe("template-and-public rules", () => {
           input: t.object({}),
           data: t.object({ title: t.string() }),
           uses: {},
-          template: '<button onclick="alert(1)">{{ title }}</button>',
+          template: "./page.html",
           examples: [{ name: "ok", input: {}, expect: { contains: "Hi" } }],
           async load({ ok }) {
             return ok({ title: "Hi" });
@@ -123,8 +131,39 @@ describe("template-and-public rules", () => {
     expect(templateDiagnostics[0]!.message).toContain("onclick");
   });
 
+  it("flags a template file that does not exist", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/home.page.ts": createHomePage('"./missing.html"'),
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const templateDiagnostics = diagnostics.filter((d) => d.rule === "template-and-public");
+    expect(templateDiagnostics).toHaveLength(1);
+    expect(templateDiagnostics[0]!.message).toBe(
+      `Template file "${join(projectDir, "contexts/ordering/pages/missing.html")}" does not exist.`,
+    );
+  });
+
+  it("checks templates referenced with new URL(path, import.meta.url)", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/home.html": "<h1>{{ missingField }}</h1>",
+      "contexts/ordering/pages/home.page.ts": createHomePage(
+        'new URL("./home.html", import.meta.url)',
+      ),
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    const templateDiagnostics = diagnostics.filter((d) => d.rule === "template-and-public");
+    expect(templateDiagnostics).toHaveLength(1);
+    expect(templateDiagnostics[0]!.message).toContain("missingField");
+  });
+
   it("enforces thin-run rules on page load", () => {
     const projectDir = createTempProject(tempDirs, {
+      "contexts/ordering/pages/page.html":
+        "<p>{{ total }}</p>",
       "contexts/ordering/pages/orders.page.ts": `
         import { page, t } from "fuchsiajs";
         export default page({
@@ -132,7 +171,7 @@ describe("template-and-public rules", () => {
           input: t.object({ count: t.int() }),
           data: t.object({ total: t.int() }),
           uses: {},
-          template: "<p>{{ total }}</p>",
+          template: "./page.html",
           examples: [{ name: "ok", input: { count: 2 }, expect: { contains: "2" } }],
           async load({ input, ok }) {
             let sum = 0;
@@ -151,6 +190,21 @@ describe("template-and-public rules", () => {
     expect(thinDiagnostics.length).toBeGreaterThanOrEqual(1);
     expect(thinDiagnostics[0]!.message).toContain("Loops are not allowed");
   });
+
+  function createHomePage(template: string): string {
+    return `
+      import { page, t } from "fuchsiajs";
+      export default page({
+        access: "public",
+        input: t.object({}),
+        data: t.object({ title: t.string() }),
+        uses: {},
+        template: ${template},
+        examples: [{ name: "ok", input: {}, expect: { contains: "Hi" } }],
+        load: ({ ok }) => ok({ title: "Hi" }),
+      });
+    `;
+  }
 
   function createTempProject(
     dirs: string[],

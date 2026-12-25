@@ -122,7 +122,7 @@ async function main(argv: readonly string[]): Promise<void> {
     );
     const outLabel = relative(process.cwd(), result.outDir) || "dist";
     process.stdout.write(
-      `Built ${result.emittedFiles.length} file(s), ${result.hashedAssets.size} asset(s), ${result.copiedTemplates.length} template(s) -> ${outLabel}\n`,
+      `Built ${result.emittedFiles.length} file(s), ${result.copiedAssets.length} asset(s), ${result.copiedTemplates.length} template(s) -> ${outLabel}\n`,
     );
     return;
   }

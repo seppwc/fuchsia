@@ -1,32 +1,82 @@
-# Policies (`policy`, `PolicyDispatcher`)
+# Policies
 
-Policies react to committed domain events asynchronously after a command transaction commits.
+A policy reacts to a domain event after the command that caused it has committed. Policies are how contexts communicate.
 
-## Defining a Policy
+```ts filename="src/contexts/notifications/ports/mailer.ts"
+import { port } from "fuchsiajs";
 
-Use `policy({ on, uses, run })` in `src/contexts/<ctx>/policies/*.policy.ts`. A policy can subscribe to an event from its own context or another context's `events.ts`.
+export const Mailer = port<{
+  sendReceipt(customerId: string, orderId: string): Promise<void>;
+}>("Mailer");
+```
 
-```ts
-import { policy, port } from "fuchsiajs";
-import { OrderPlaced } from "../../ordering/events";
+```ts filename="src/contexts/notifications/policies/send-receipt.policy.ts"
+import { policy } from "fuchsiajs";
+import { OrderPlaced } from "../../ordering/events.ts";
+import { Mailer } from "../ports/mailer.ts";
 
-const EmailPort = port("EmailPort").methods<{
-  sendReceipt(orderId: string): Promise<void>;
-}>();
-
-export const sendReceiptOnOrderPlaced = policy({
+export default policy({
   on: OrderPlaced,
-  uses: { email: EmailPort },
-  run: async ({ event, uses }) => {
-    await uses.email.sendReceipt(event.payload.orderId);
+  uses: { mailer: Mailer },
+  async run({ event, uses }) {
+    const { customerId, orderId } = event.payload;
+    await uses.mailer.sendReceipt(customerId, orderId);
   },
 });
 ```
 
-## Post-Commit Dispatch and Error Isolation
+```ts filename="src/contexts/notifications/adapters/console-mailer.ts"
+import { adapter } from "fuchsiajs";
+import { Mailer } from "../ports/mailer.ts";
 
-- `loadContexts()` discovers `*.policy.ts` files automatically, and `serve()` registers them with `PolicyDispatcher`.
-- Events dispatch **only after** `TransactionPort` commits and the command succeeds (`ok: true`).
-- If a transaction rolls back or returns `fail()`, no events are dispatched.
-- Each policy runs in isolation: an error inside one policy is passed to `onError` and does not fail the HTTP response or block other policies.
-- If a policy uses a `repository()`, `PolicyDispatcher` wraps its execution in a `UnitOfWork` (and `TransactionPort` when configured).
+export const consoleMailer = adapter(Mailer, {
+  async sendReceipt(customerId, orderId) {
+    console.log(`Receipt for ${orderId} sent to ${customerId}`);
+  },
+});
+```
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `on` | Yes | The `event()` definition to subscribe to |
+| `uses` | No | Any kind of port |
+| `run({ event, uses })` | Yes | The handler; `event` is `{ type, payload }` |
+
+`serve()` registers every `policies/*.policy.ts` file it discovers. Their adapters go in the same `adapters` list as everything else.
+
+## When policies run
+
+An event is dispatched when a command saves an aggregate with pending events, the transaction commits, and the command returns `ok`. Events are not dispatched if the command fails, throws, or hits a conflict.
+
+## Delivery guarantees
+
+- **The response waits.** Policies run one at a time, in order, before the HTTP response is sent. Queue slow work.
+- **Errors are isolated.** A throwing policy is reported to `onError`. The command still succeeds and other policies still run.
+- **Delivery is at most once.** Events are held in memory, with no retries. If the process stops after the commit, they are lost. For reliable delivery, store the `events` argument in an outbox inside your repository's `save()`.
+- **Each policy gets its own transaction** when `transaction` is configured.
+- **Policies do not chain.** Events from an aggregate saved inside a policy reach that repository's `save()`, but do not trigger other policies.
+
+## `PolicyDispatcher`
+
+`serve()` creates one automatically when there are policies. Construct it yourself to use with `OperationExecutor`:
+
+```ts
+import { PolicyDispatcher } from "fuchsiajs";
+import { consoleMailer } from "../contexts/notifications/adapters/console-mailer.ts";
+import sendReceipt from "../contexts/notifications/policies/send-receipt.policy.ts";
+
+const eventDispatcher = new PolicyDispatcher({
+  policies: [sendReceipt],
+  adapters: [consoleMailer],
+  onError: (error, event) => console.error(event.type, error),
+});
+```
+
+| Option | Description |
+| --- | --- |
+| `policies` | The policy definitions |
+| `adapters` | Adapters for their ports; a missing one throws in the constructor |
+| `transaction` | Optional `TransactionPort`, used once per policy run |
+| `onError` | Called with the error and the event |
+
+Passing your own `eventDispatcher` to `serve()` replaces this dispatcher, so discovered policies no longer run unless yours calls them.

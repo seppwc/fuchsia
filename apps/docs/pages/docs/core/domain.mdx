@@ -1,79 +1,199 @@
-# Domain Primitives
+# Domain
 
-Domain modules in `src/contexts/<ctx>/domain/` contain pure business rules with zero I/O, network calls, clocks, or randomness.
+Files in `domain/` hold business rules only. `fuchsia check` rejects I/O, clocks, timers, and randomness there (see [`no-domain-io`](/docs/compiler#rules)); pass times and generated IDs in as arguments.
 
-## Value Objects (`value`)
+## Value objects
 
-`value(name, schema, methods?)` creates an immutable, JSON-serializable value object constructor with optional static helpers.
+`value(name, schema, methods?)` returns a definition that validates and deep-freezes plain data.
 
-```ts
-import { t, value } from "fuchsiajs";
+```ts filename="src/contexts/ordering/domain/money.ts"
+import { t, value, type Infer } from "fuchsiajs";
 
-export const Money = value(
-  "Money",
-  t
-    .object({
-      amountCents: t.int(),
-      currency: t.enum(["USD", "EUR"]),
-    })
-    .refine((v) => v.amountCents >= 0, "Money cannot be negative."),
-  {
-    add(a, b) {
-      if (a.currency !== b.currency) {
-        throw new Error("Currency mismatch.");
-      }
-      return Money({
-        amountCents: a.amountCents + b.amountCents,
-        currency: a.currency,
-      });
-    },
+const MoneySchema = t.object({
+  amountCents: t.int().min(0),
+  currency: t.enum(["USD", "EUR"]),
+});
+
+type MoneyData = Readonly<Infer<typeof MoneySchema>>;
+
+export const Money = value("Money", MoneySchema, {
+  add(left: MoneyData, right: MoneyData): MoneyData {
+    if (left.currency !== right.currency) {
+      throw new Error("Cannot add different currencies.");
+    }
+    return { ...left, amountCents: left.amountCents + right.amountCents };
   },
+}).refine(
+  (money) => money.amountCents <= 1_000_000,
+  "Amount exceeds the order limit.",
+  ["amountCents"],
 );
 ```
 
-## Domain Events (`event`)
-
-`event(type, schema)` defines a typed, immutable domain event factory.
-
 ```ts
-import { event, t } from "fuchsiajs";
+import { Money } from "../contexts/ordering/domain/money.ts";
 
-export const OrderPlaced = event("OrderPlaced", {
-  orderId: t.id("order"),
-  totalCents: t.int(),
-});
+const price = Money.create({ amountCents: 500, currency: "USD" });
+const total = Money.create(Money.add(price, price));
+
+Money.parse({ amountCents: -1, currency: "USD" }); // { ok: false, issues: [...] }
 ```
 
-## Aggregates (`aggregate`)
+| Member | Behavior |
+| --- | --- |
+| `create(input)` | Returns the frozen value, or throws `ValueValidationError` |
+| `parse(input)` | Returns a `ValidationResult` without throwing |
+| `refine(predicate, message, path?)` | Returns a **new** definition with an extra rule; the original is unchanged |
+| `toIr()` | Returns the `TypeIr` of the underlying schema |
+| `name`, `schema` | The arguments you passed |
+| Your `methods` | Attached to the definition as static helpers |
 
-`aggregate(name, config)` manages immutable aggregate state, optimistic concurrency `version`, and pending domain events. Actions return `Result` via `Aggregate.ok(...)`, `Aggregate.emit(...)`, or `Aggregate.fail(...)`.
+- Values are plain data: methods live on `Money`, not on the value.
+- Annotate method parameters; they are not inferred from the schema.
+- Methods return whatever you return. Pass the result through `create()` to validate it.
+- Methods cannot be named `name`, `schema`, `parse`, `create`, `refine`, or `toIr`.
+- A value definition is a schema, so `t.object({ total: Money })` works.
 
-```ts
-import { aggregate, event, t } from "fuchsiajs";
+## Events
 
-const OrderConfirmed = event("OrderConfirmed", {
-  orderId: t.id("order"),
+`event(name, schema)` defines a domain event. The payload is a schema, usually `t.object()`.
+
+```ts filename="src/contexts/ordering/domain/order-events.ts"
+import { event, t } from "fuchsiajs";
+
+export const OrderPlaced = event(
+  "OrderPlaced",
+  t.object({ orderId: t.id("order"), customerId: t.string() }),
+);
+
+export const OrderCancelled = event(
+  "OrderCancelled",
+  t.object({ orderId: t.id("order"), reason: t.string() }),
+);
+```
+
+| Member | Behavior |
+| --- | --- |
+| `create(payload)` | Returns a frozen `{ type, payload }`, or throws `EventValidationError` |
+| `parse(payload)` | Same, as a `ValidationResult`; takes the payload, not the whole event |
+| `toIr()`, `name`, `schema` | Payload description and definition metadata |
+
+Policies are matched by event **name**, so keep names unique across contexts.
+
+## Aggregates
+
+`aggregate(name, config)` defines state plus the actions that may change it.
+
+```ts filename="src/contexts/ordering/domain/order.ts"
+import { aggregate, t, type Infer } from "fuchsiajs";
+import { Money } from "./money.ts";
+import { OrderCancelled, OrderPlaced } from "./order-events.ts";
+
+const OrderStateSchema = t.object({
+  id: t.id("order"),
+  customerId: t.string(),
+  status: t.enum(["draft", "placed", "cancelled"]),
+  total: Money,
 });
 
+export type OrderState = Infer<typeof OrderStateSchema>;
+
 export const Order = aggregate("Order", {
-  schema: t.object({
-    id: t.id("order"),
-    status: t.enum(["draft", "confirmed"]),
-  }),
+  state: OrderStateSchema,
+  errors: {
+    notDraft: t.object({ orderId: t.id("order") }),
+    alreadyCancelled: t.object({ orderId: t.id("order") }),
+  },
+  invariants: [
+    {
+      check: (state) =>
+        state.status !== "placed" || state.total.amountCents > 0,
+      message: "A placed order needs a positive total.",
+      path: ["total"],
+    },
+  ],
   actions: {
-    confirm(order) {
-      if (order.state.status === "confirmed") {
-        return Order.fail("already_confirmed");
+    place({ state, fail, emit }) {
+      if (state.status !== "draft") {
+        return fail.notDraft({ orderId: state.id });
       }
-      return Order.emit(
-        { ...order, state: { ...order.state, status: "confirmed" } },
-        OrderConfirmed({ orderId: order.state.id }),
+      emit(
+        OrderPlaced.create({ orderId: state.id, customerId: state.customerId }),
       );
+      return { ...state, status: "placed" };
+    },
+    cancel({ state, fail, emit }, reason: string) {
+      if (state.status === "cancelled") {
+        return fail.alreadyCancelled({ orderId: state.id });
+      }
+      emit(OrderCancelled.create({ orderId: state.id, reason }));
+      return { ...state, status: "cancelled" };
     },
   },
 });
 ```
 
-- `Order.create(state)` initializes a new aggregate at `version: 0`.
-- `Order.rehydrate(state, version)` restores a persisted aggregate.
-- Pending events are drained automatically when `repository.save()` runs inside `UnitOfWork`.
+### Configuration
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `state` | Yes | Schema for the state |
+| `errors` | Yes | Map of error name to payload schema; use `{}` for none |
+| `actions` | Yes | Functions that take a context, then any arguments |
+| `invariants` | No | Rules checked on every new instance |
+
+The action context contains:
+
+- `state`: the current frozen state.
+- `fail`: builds a typed failure, as `fail.notDraft(payload)` or `fail("notDraft", payload)`. You must `return` it.
+- `emit(event)`: records an event. Events are kept only if the action succeeds.
+
+### Using an aggregate
+
+Call actions on the definition and pass the instance first. An action returns a `Result` and never mutates the instance.
+
+```ts
+import type { Id } from "fuchsiajs";
+import { Order } from "../contexts/ordering/domain/order.ts";
+
+const draft = Order.create({
+  id: "ord_1" as Id<"order">,
+  customerId: "cus_1",
+  status: "draft",
+  total: { amountCents: 500, currency: "USD" },
+});
+
+const placed = Order.place(draft);
+if (placed.ok) {
+  placed.value.state.status; // "placed"
+  placed.value.version; // 0
+} else {
+  placed.error; // "notDraft"
+  placed.data; // { orderId }
+}
+```
+
+| Member | Behavior |
+| --- | --- |
+| `create(state)` | New instance at `version: 0`. Emits no events, so use an action to emit a "created" event |
+| `rehydrate(state, version)` | Restores a stored instance; `version` must be a non-negative integer |
+| `<action>(instance, ...args)` | Runs an action; also available under `actions` |
+| `errors` | The error schemas, plus `errors.pick(...names)` for reuse in an operation |
+| `drainEvents(instance)` | Returns the pending events and clears them |
+
+- An instance is `{ state, version }`. Actions keep the same `version`; the [repository adapter](/docs/core/guards-and-ports#repositories) increments it on save.
+- Pending events carry over when you chain actions. `save()` drains them, so you rarely call `drainEvents()` outside tests.
+- Actions cannot reuse a member name such as `create`, `state`, or `errors`. Errors cannot be named `pick`, `name`, `length`, `call`, `apply`, `bind`, `arguments`, `caller`, or `prototype`.
+
+### Invariants
+
+Invariants run in `create()`, `rehydrate()`, and after every successful action. A broken invariant **throws** `AggregateValidationError`, which becomes a `500` in an operation. Use an action error for anything a caller can cause.
+
+## `Result`
+
+`Result<T, E, Data>` is the exported type behind actions and operations:
+
+- Success: `{ ok: true, value }`
+- Failure: `{ ok: false, error, data }`
+
+Operations recognize only results made by the framework. Return `ok(...)`, `fail.<name>(...)`, or a result from an aggregate action; a hand-written `{ ok: true, value }` object is treated as an internal error.

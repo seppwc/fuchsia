@@ -1,4 +1,8 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { t } from "../schema/t";
 import { runExamples } from "../testing/run-examples";
 import { HtmlTemplateRenderer } from "../template/html-renderer";
@@ -24,6 +28,14 @@ interface FakeVNode {
 }
 
 describe("page", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects pages with both template and view via @ts-expect-error", () => {
     expect(() =>
       // @ts-expect-error both template and view cannot be specified
@@ -33,7 +45,7 @@ describe("page", () => {
         data: t.object({ title: t.string() }),
         errors: {},
         uses: { views: OrderViews },
-        template: "<h1>{{ title }}</h1>",
+        template: "./orders.html",
         view: (data: { title: string }) => ({ title: data.title }),
         load: ({ ok }) => ok({ title: "Orders" }),
         examples: [
@@ -79,7 +91,7 @@ describe("page", () => {
         errors: {},
         // @ts-expect-error write ports are forbidden on page()
         uses: { store: OrderStore },
-        template: "<h1>{{ title }}</h1>",
+        template: "./orders.html",
         load: ({ ok }) => ok({ title: "Orders" }),
         examples: [
           {
@@ -231,7 +243,7 @@ describe("page", () => {
       input: t.object({}),
       data: t.object({ name: t.string() }),
       uses: {},
-      template: "<p>Hello {{ name }}</p>",
+      template: writeTemplate("<p>Hello {{ name }}</p>"),
       load: ({ ok }) => ok({ name: "World" }),
       examples: [
         {
@@ -254,6 +266,48 @@ describe("page", () => {
     expect(result.failures[0]?.message).toContain("Goodbye");
   });
 
+  it("reads the template from a file: URL", async () => {
+    const templateUrl = pathToFileURL(writeTemplate("<p>Hello {{ name }}</p>"));
+    const helloPage = createHelloPage(templateUrl);
+
+    const result = await runExamples({ "site.hello": helloPage });
+
+    expect(result.failures).toEqual([]);
+  });
+
+  it.each(["./hello.html", "<p>Hello {{ name }}</p>"])(
+    "rejects template %s when the page file location is unknown",
+    (template) => {
+      const helloPage = createHelloPage(template);
+
+      expect(() => new PageExecutor({ pages: { "site.hello": helloPage } })).toThrow(
+        /absolute path or a file: URL/,
+      );
+    },
+  );
+
+  function createHelloPage(template: string | URL) {
+    return page({
+      access: "public",
+      input: t.object({}),
+      data: t.object({ name: t.string() }),
+      uses: {},
+      template,
+      load: ({ ok }) => ok({ name: "World" }),
+      examples: [
+        { name: "greets", input: {}, expect: { contains: "<p>Hello World</p>" } },
+      ],
+    });
+  }
+
+  function writeTemplate(html: string): string {
+    const dir = mkdtempSync(join(tmpdir(), "fuchsia-template-"));
+    tempDirs.push(dir);
+    const templatePath = join(dir, "page.html");
+    writeFileSync(templatePath, html, "utf8");
+    return templatePath;
+  }
+
   function createOrderListPage() {
     return page({
       access: "public",
@@ -264,7 +318,9 @@ describe("page", () => {
       }),
       errors: {},
       uses: { views: OrderViews },
-      template: '<h1>{{ heading }}</h1><ul><li for="item in items">{{ item.id }}</li></ul>',
+      template: writeTemplate(
+        '<h1>{{ heading }}</h1><ul><li for="item in items">{{ item.id }}</li></ul>',
+      ),
       async load({ input, uses, ok }) {
         const items = await uses.views.list();
         return ok({ heading: `Filter: ${input.filter}`, items: [...items] });
@@ -325,7 +381,7 @@ describe("page", () => {
         archived: t.object({ orderId: t.string() }),
       },
       uses: {},
-      template: "<p>{{ summary }}</p>",
+      template: writeTemplate("<p>{{ summary }}</p>"),
       load({ subject, ok, fail }) {
         if (subject.orderId === "ord_archived") {
           return fail.archived({ orderId: subject.orderId });

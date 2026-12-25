@@ -1,46 +1,125 @@
-# Compiler & Diagnostics (`@fuchsiajs/compiler`)
+# Compiler (`@fuchsiajs/compiler`)
 
-`@fuchsiajs/compiler` loads a single TypeScript `Program` for your project, runs type-checking, and executes all built-in architecture rules via `checkProject()`.
+`@fuchsiajs/compiler` type-checks a project and enforces the architecture rules. [`fuchsia check`](/docs/cli#fuchsia-check) is the usual way to run it.
 
-> **Note:** All APIs and check rules below are currently **unreleased** on `main` (current package version: `0.0.1`).
+> **Status:** All APIs and rules are **unreleased** on `main` and will first ship in `0.1.0`.
 
-## Programmatic Usage (`checkProject`)
+## `checkProject()`
 
 ```ts
 import { checkProject } from "@fuchsiajs/compiler";
 
 const diagnostics = checkProject(process.cwd());
-if (diagnostics.length > 0) {
-  for (const d of diagnostics) {
-    console.error(`${d.file}:${d.line ?? 1} [${d.rule}] ${d.message}`);
-    console.error(`  Fix: ${d.fix}`);
-  }
+
+for (const { file, line, rule, message, fix } of diagnostics) {
+  console.error(`${file}:${line ?? 1} [${rule}] ${message}\n  fix: ${fix}`);
 }
 ```
 
-## Diagnostic Format
+`checkProject(projectRoot, options?)` is synchronous and returns an array of diagnostics, empty when the project passes. It uses the project's `tsconfig.json`, or every `.ts` and `.tsx` file in strict mode if there is none.
 
-Every `Diagnostic` returned by `checkProject()` includes a `rule` identifier, `message`, location, and a concrete `fix` instruction:
+| Option | Default | Description |
+| --- | --- | --- |
+| `rules` | `DEFAULT_CHECK_RULES` | Replaces the built-in rules |
+| `extraRules` | `[]` | Adds rules after them |
+| `typeCheck` | `true` | Set to `false` to skip TypeScript errors |
+
+Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`.
+
+## Rules
+
+| Rule ID | Enforces | Exported as |
+| --- | --- | --- |
+| `typescript` | TypeScript errors in project files | Controlled by `typeCheck` |
+| `context-boundary` | The [import rules](/docs/core/layout#import-rules) between layers and contexts | `contextBoundaryRule` |
+| `no-domain-io` | No I/O, clocks, timers, or randomness in `domain/` | `domainAndPortsRule` |
+| `read-port-only` | Queries, guards, and pages use only `readPort()`s | `domainAndPortsRule` |
+| `single-save` | At most one repository `.save()` call in a command's `run()` | `domainAndPortsRule` |
+| `thin-run` | `run()` and `load()` only coordinate | `thinRunRule`, `templateAndPublicRule` for pages |
+| `operation-rules` | Operations declare `access` and `examples`, do not call each other, and do not read `actor.role` | `operationRulesRule`, `domainAndPortsRule` for pages |
+| `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
+
+### `no-domain-io`
+
+Rejected in `domain/`:
+
+- Importing or requiring Node built-in modules.
+- `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`.
+- `setTimeout`, `setInterval`, and `setImmediate`.
+- `Date.now()`, `new Date()` without arguments, and `performance.now()`.
+- `Math.random()`, `crypto.randomUUID()`, and `crypto.getRandomValues()`.
+- Any `process.*` access.
+
+Third-party packages are not inspected.
+
+### `thin-run`
+
+Inside `run()` and a page's `load()`:
+
+- At most 15 statements, counting nested ones.
+- No loops, `switch`, arithmetic (including `+` on strings), `.filter()`, or `.reduce()`.
+- No local helper functions. Operation files cannot declare top-level ones either.
+- An `if` may only return a failure: `return fail.<name>(...)` or `return someVariable`, with no `else`.
 
 ```ts
-export interface Diagnostic {
-  readonly file: string;
-  readonly line?: number;
-  readonly column?: number;
-  readonly rule: string;
-  readonly message: string;
-  readonly fix: string;
-}
+import { command, t } from "fuchsiajs";
+
+export const rename = command({
+  access: "public",
+  input: t.object({ name: t.string() }),
+  output: t.object({ name: t.string() }),
+  errors: { emptyName: t.object({}) },
+  uses: {},
+  run({ input, ok, fail }) {
+    if (input.name === "") return fail.emptyName({});
+    return ok({ name: input.name });
+  },
+  examples: [
+    { name: "renames", input: { name: "A" }, expect: { output: { name: "A" } } },
+  ],
+});
 ```
 
-## Built-in Rules (`DEFAULT_CHECK_RULES`)
+### `template-and-public`
 
-| Rule | Export | What It Enforces |
-| --- | --- | --- |
-| `typescript` | `checkProject` | Pre-emit TypeScript compiler errors across the project. |
-| `context-boundary` | `contextBoundaryRule` | Keeps `domain/` pure of outer layers, restricts cross-context imports, and allows only `policies/` to import another context's `events.ts`. |
-| `no-domain-io` | `domainAndPortsRule` | Rejects Node built-in imports, `require()`, dynamic `import()`, `fetch`, `WebSocket`, `Date.now()`, zero-arg `new Date()`, `performance.now()`, `Math.random()`, `crypto.randomUUID()`, timers, and `process.*` in `domain/`. |
-| `read-port-only` | `domainAndPortsRule` | Restricts `query()`, `guard()`, and `page()` `uses` entries to `readPort()` (rejects `repository()` and write `port()`). |
-| `single-save` | `domainAndPortsRule` | Limits each `command()` `run()` block to at most one aggregate repository `.save()` call (including destructured `uses`). |
-| `thin-run` | `thinRunRule` | Enforces thin coordination in `run()` (at most 15 statements, failure-guard `if` only, no loops, arithmetic, `switch`, `.filter()`, `.reduce()`, or nested helper functions). |
-| `operation-rules` | `operationRulesRule`, `domainAndPortsRule` | Requires explicit `access`, requires non-empty `examples`, forbids operation-to-operation calls, and forbids `actor.role` inside `run()` and `page()` `load()`. |
+For pages with a `template` written as a string literal, a constant in the same file, or `new URL("...", import.meta.url)`:
+
+- The [template file](/docs/core/pages#template-files) must exist.
+- The template must parse and contain no [unsafe markup](/docs/core/pages#templates).
+- Every expression must refer to a field that exists in `data`, and `for` must loop over an array.
+- `/public/...` paths must be static and point to a file in `<project>/public/`.
+
+## Custom rules
+
+A rule is a function from a `RuleContext` to diagnostics:
+
+```ts
+import { checkProject, type CheckRule } from "@fuchsiajs/compiler";
+
+const noDefaultPort: CheckRule = ({ sourceFiles }) =>
+  sourceFiles
+    .filter((file) => file.text.includes("port: 3000"))
+    .map((file) => ({
+      file: file.fileName,
+      rule: "no-default-port",
+      message: "Do not hard-code the port.",
+      fix: "Read it from process.env.PORT.",
+    }));
+
+checkProject(process.cwd(), { extraRules: [noDefaultPort] });
+```
+
+`RuleContext` contains the TypeScript `program` and `checker`, plus `projectRoot`, `compilerOptions`, and `sourceFiles`. `createProjectProgram(projectRoot)` builds one if you want to call rules yourself.
+
+## `buildProject()`
+
+`buildProject({ projectRoot, outDir? })` performs the build behind [`fuchsia build`](/docs/cli#fuchsia-build). It returns:
+
+| Field | Description |
+| --- | --- |
+| `outDir` | Absolute path of the output directory |
+| `emittedFiles` | Compiled modules and other copied source files |
+| `copiedTemplates` | Copied `.html` files |
+| `copiedAssets` | Files copied from `public/` |
+
+It throws if there is no `app.ts`, a file has a syntax error, or the output directory is not safe to replace.

@@ -1,52 +1,139 @@
-# Co-located Examples (`runExamples`)
+# Examples (`runExamples`)
 
-Every `command()` and `query()` requires a non-empty `examples` array (enforced by `@fuchsiajs/compiler`). `runExamples(operations)` executes every example in-memory through `OperationExecutor` without HTTP or a database.
+Every operation and page needs at least one example. `command()`, `query()`, and `page()` throw without one.
 
-## Example Shape
+```ts filename="src/contexts/ordering/operations/cancel-order.op.ts"
+import { command, t, type Id } from "fuchsiajs";
+import { roles } from "../access/roles.ts";
+import { Order } from "../domain/order.ts";
+import { Orders } from "../ports/orders.ts";
 
-Each example specifies:
+const orderId = "ord_1" as Id<"order">;
+const staff = { id: "usr_1", role: "staff" };
+const placedOrder = Order.rehydrate(
+  {
+    id: orderId,
+    customerId: "cus_1",
+    status: "placed",
+    total: { amountCents: 500, currency: "USD" },
+  },
+  1,
+);
 
-- `name` — Clear specification title.
-- `actor` — `Actor` (`{ id, role }`) or `null` for unauthenticated calls.
-- `input` — Input payload matching the operation's `input` schema.
-- `given` — Optional port stubs (static values or functions) for `uses` and `guard.uses`.
-- `expect` — Expected outcome:
-  - `{ ok: true, output }`
-  - `{ ok: false, error }` for typed `fail()` errors (`422`) or built-in errors (`"unauthenticated"`, `"forbidden"`, `"notFound"`, `"conflict"`, `"validation"`).
+export default command({
+  access: roles.any("staff"),
+  input: t.object({ orderId: t.id("order"), reason: t.string() }),
+  output: t.object({ status: t.string() }),
+  errors: {
+    ...Order.errors.pick("alreadyCancelled"),
+    orderNotFound: t.object({ orderId: t.id("order") }),
+  },
+  uses: { orders: Orders },
+  async run({ input, uses, ok, fail }) {
+    const order = await uses.orders.get(input.orderId);
+    if (!order) return fail.orderNotFound({ orderId: input.orderId });
 
-```ts
-import { command, runExamples, t } from "fuchsiajs";
+    const cancelled = Order.cancel(order, input.reason);
+    if (!cancelled.ok) return cancelled;
 
-export const cancelOrder = command({
-  access: "public",
-  input: t.object({ orderId: t.id("order") }),
-  output: t.object({ cancelled: t.boolean() }),
-  errors: ["not_cancellable"] as const,
-  uses: {},
-  run: async ({ input, fail }) => {
-    if (input.orderId === "ord_shipped") {
-      return fail("not_cancellable");
-    }
-    return { cancelled: true };
+    await uses.orders.save(cancelled.value);
+    return ok({ status: cancelled.value.state.status });
   },
   examples: [
     {
-      name: "cancels a draft order",
-      actor: null,
-      input: { orderId: "ord_1" },
-      expect: { ok: true, output: { cancelled: true } },
+      name: "cancels a placed order",
+      actor: staff,
+      input: { orderId, reason: "out of stock" },
+      given: { orders: { get: placedOrder, save: () => {} } },
+      expect: { output: { status: "cancelled" } },
     },
     {
-      name: "rejects a shipped order",
-      actor: null,
-      input: { orderId: "ord_shipped" },
-      expect: { ok: false, error: "not_cancellable" },
+      name: "reports a missing order",
+      actor: staff,
+      input: { orderId, reason: "out of stock" },
+      given: { orders: { get: null } },
+      expect: { error: "orderNotFound", data: { orderId } },
+    },
+    {
+      name: "reports a concurrent change",
+      actor: staff,
+      input: { orderId, reason: "out of stock" },
+      given: {
+        orders: { get: placedOrder, save: { ok: false, error: "conflict" } },
+      },
+      expect: { error: "conflict" },
+    },
+    {
+      name: "is limited to staff",
+      actor: { id: "cus_1", role: "customer" },
+      input: { orderId, reason: "changed my mind" },
+      expect: { error: "forbidden" },
     },
   ],
 });
-
-const summary = await runExamples([cancelOrder]);
-// { ok: true, total: 2, passed: 2, failed: 0, failures: [] }
 ```
 
-When you run `fuchsia check`, the CLI automatically loads all contexts and runs `runExamples()` on every discovered operation.
+## Example fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `name` | Yes | A non-empty description |
+| `input` | Yes | The operation's input |
+| `actor` | No | `{ id, role }`; defaults to `null` (not signed in) |
+| `given` | No | Port stubs |
+| `expect` | Yes | The expected outcome |
+
+### `given`
+
+Keys match the names in `uses`, including the guard's `uses`. Each method is either a function or a fixed return value, so `get: null` and `get: async () => null` are equivalent.
+
+Calling a method you did not stub fails the example and names the method. This includes `save` on a successful path; stub it with `save: () => {}`.
+
+If a guard and its operation use the same key for different ports, one stub feeds both. Give them different names.
+
+### `expect`
+
+| Shape | Passes when |
+| --- | --- |
+| `{ output }` | An operation succeeds with exactly this output |
+| `{ error }` | It fails with this error |
+| `{ error, data }` | It fails with this error and exactly this payload |
+| `{ contains }` | Pages only: the HTML contains this text |
+| `{ data }` | Pages only: `load` returns exactly this data |
+
+Besides the declared errors, `error` can be `"unauthenticated"`, `"forbidden"`, `"notFound"`, `"invalidInput"`, or `"conflict"`.
+
+## What examples cover
+
+Examples run the full pipeline: roles, input parsing, the guard, `run()` or `load()`, and output validation. They do not run HTTP, CSRF checks, your `transaction`, or policies.
+
+## Running examples
+
+`fuchsia check` runs the examples of every discovered operation and of every page with a `template`. It skips pages with a `view`, because the `renderer` they need is only known to your `serve()` call.
+
+To include those, or to run examples elsewhere, call `runExamples()` from a script or a test. It takes a `Map` or a record of names to definitions, not an array:
+
+```ts
+import { fileURLToPath } from "node:url";
+import { loadContexts, runExamples } from "fuchsiajs";
+
+const { operations, pages } = await loadContexts(
+  fileURLToPath(new URL("../contexts", import.meta.url)),
+);
+const results = [await runExamples(operations), await runExamples(pages)];
+
+for (const failure of results.flatMap((result) => result.failures)) {
+  console.error(failure.message);
+}
+if (results.some((result) => !result.ok)) process.exitCode = 1;
+```
+
+It resolves to:
+
+| Field | Description |
+| --- | --- |
+| `ok` | `true` when nothing failed |
+| `total`, `passed`, `failed` | Counts |
+| `failures` | Array of `{ operationName, exampleName, message }` |
+
+An optional second argument accepts the `renderer` and `templateRenderer` used for pages. `renderer` is required for pages that use `view`.
