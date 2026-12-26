@@ -58,7 +58,8 @@ For a policy error, `call.name` is `policy:<EventName>`.
 
 | Request | Handles |
 | --- | --- |
-| `POST /rpc/<context>.<operation>` | Commands and queries |
+| `POST /rpc/<context>.<operation>` | Commands, and queries with `method: "POST"` |
+| `GET /rpc/<context>.<operation>?input=<json>` | Other queries |
 | `GET /<context>/<page>` | [Pages](/docs/core/pages) |
 | `GET /public/<path>` | Files from `publicDir` |
 | `GET /schema` | JSON description of every operation, if [turned on](#schema) |
@@ -73,7 +74,17 @@ curl -X POST http://127.0.0.1:3000/rpc/ordering.placeOrder \
 # {"ok":true,"data":{"orderId":"ord_..."}}
 ```
 
-An empty body is treated as `{}`. See [Results over HTTP](/docs/core/operations#results-over-http) for the response format. The server adds two cases: `413` with `payloadTooLarge`, and `403` for a failed CSRF check.
+A query has its input in the URL, as JSON in the `input` parameter:
+
+```bash
+curl -G http://127.0.0.1:3000/rpc/ordering.getOrder \
+  -H 'authorization: Bearer demo' \
+  --data-urlencode 'input={"orderId":"ord_1"}'
+```
+
+An empty body, or no `input`, is treated as `{}`. The wrong method gets a `405` with `methodNotAllowed`, so a link can never run a command. Responses to `GET` have `cache-control: no-store`, because they can depend on who is asking.
+
+ See [Results over HTTP](/docs/core/operations#results-over-http) for the response format. The server adds three cases: `405`, `413` with `payloadTooLarge`, and `403` for a failed CSRF check.
 
 ### `/schema`
 

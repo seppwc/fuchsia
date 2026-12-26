@@ -63,6 +63,12 @@ export type Api = {
     };
   };
 };
+
+export const api: { readonly types?: Api; readonly getOperations: readonly string[] } = {
+  getOperations: [
+    "ordering.search",
+  ],
+};
 `);
   });
 

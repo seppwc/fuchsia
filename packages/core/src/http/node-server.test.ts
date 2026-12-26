@@ -12,6 +12,7 @@ import {
   t,
   type FuchsiaServer,
   type EntryPointCall,
+  type OperationMethod,
   type ServeOptions,
 } from "../index";
 
@@ -25,8 +26,9 @@ const StockPort = readPort<{
   available(sku: string): Promise<number>;
 }>("StockPort");
 
-function createCheckStockQuery() {
+function createCheckStockQuery(method?: OperationMethod) {
   return query({
+    method,
     access: roles.any("customer"),
     input: t.object({ sku: t.string(), qty: t.int().min(1) }),
     output: t.object({ available: t.int() }),
@@ -72,7 +74,12 @@ describe("serve (node:http)", () => {
     options: Pick<ServeOptions, "maxBodyBytes" | "onError" | "schema"> = {},
   ): Promise<FuchsiaServer> {
     const server = await serve({
-      contexts: { operations: { "inventory.checkStock": createCheckStockQuery() } },
+      contexts: {
+        operations: {
+          "inventory.checkStock": createCheckStockQuery(),
+          "inventory.searchStock": createCheckStockQuery("POST"),
+        },
+      },
       adapters: [adapter(StockPort, { available: async () => 5 })],
       authenticate: (call) => {
         const token = call.headers?.["x-actor"];
@@ -121,7 +128,7 @@ describe("serve (node:http)", () => {
     {
       name: "200 ok",
       op: "inventory.checkStock",
-      body: { sku: "SKU-1", qty: 2 },
+      input: { sku: "SKU-1", qty: 2 },
       actor: "customer",
       expectedStatus: 200,
       expectedBody: { ok: true, data: { available: 5 } },
@@ -129,7 +136,7 @@ describe("serve (node:http)", () => {
     {
       name: "401 unauthenticated",
       op: "inventory.checkStock",
-      body: { sku: "SKU-1", qty: 1 },
+      input: { sku: "SKU-1", qty: 1 },
       actor: undefined,
       expectedStatus: 401,
       expectedBody: { ok: false, error: "unauthenticated" },
@@ -137,7 +144,7 @@ describe("serve (node:http)", () => {
     {
       name: "403 forbidden",
       op: "inventory.checkStock",
-      body: { sku: "SKU-1", qty: 1 },
+      input: { sku: "SKU-1", qty: 1 },
       actor: "staff",
       expectedStatus: 403,
       expectedBody: { ok: false, error: "forbidden" },
@@ -145,7 +152,7 @@ describe("serve (node:http)", () => {
     {
       name: "404 unknown operation",
       op: "inventory.missing",
-      body: {},
+      input: {},
       actor: "customer",
       expectedStatus: 404,
       expectedBody: { ok: false, error: "notFound" },
@@ -153,7 +160,7 @@ describe("serve (node:http)", () => {
     {
       name: "422 domain failure",
       op: "inventory.checkStock",
-      body: { sku: "SKU-1", qty: 10 },
+      input: { sku: "SKU-1", qty: 10 },
       actor: "customer",
       expectedStatus: 422,
       expectedBody: { ok: false, error: "outOfStock", data: { sku: "SKU-1" } },
@@ -161,22 +168,19 @@ describe("serve (node:http)", () => {
     {
       name: "500 unexpected throw",
       op: "inventory.checkStock",
-      body: { sku: "BOOM", qty: 1 },
+      input: { sku: "BOOM", qty: 1 },
       actor: "customer",
       expectedStatus: 500,
       expectedBody: { ok: false, error: "internal" },
     },
   ])(
-    "serves POST /rpc/<ctx>.<op> with $name",
-    async ({ op, body, actor, expectedStatus, expectedBody }) => {
+    "serves GET /rpc/<ctx>.<op> with $name",
+    async ({ op, input, actor, expectedStatus, expectedBody }) => {
       const server = await startCheckStockServer();
-      const headers: Record<string, string> = { "content-type": "application/json" };
-      if (actor) headers["x-actor"] = actor;
+      const query = new URLSearchParams({ input: JSON.stringify(input) });
 
-      const res = await fetch(`${server.url}/rpc/${op}`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
+      const res = await fetch(`${server.url}/rpc/${op}?${query}`, {
+        headers: actor ? { "x-actor": actor } : {},
       });
       const json = await res.json();
 
@@ -185,10 +189,64 @@ describe("serve (node:http)", () => {
     },
   );
 
+  it("rejects malformed JSON in the input of a GET", async () => {
+    const server = await startCheckStockServer();
+
+    const res = await fetch(`${server.url}/rpc/inventory.checkStock?input={bad`, {
+      headers: { "x-actor": "customer" },
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalidInput" });
+  });
+
+  it("does not let responses to GET be stored, because they depend on the caller", async () => {
+    const server = await startCheckStockServer();
+
+    const res = await fetch(`${server.url}/rpc/inventory.checkStock`);
+
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("answers 405 to the wrong method, and never runs a command for a GET", async () => {
+    let runs = 0;
+    const restock = command({
+      access: "public",
+      input: t.object({}),
+      output: t.object({}),
+      errors: {},
+      uses: {},
+      run({ ok }) {
+        runs += 1;
+        return ok({});
+      },
+      examples: [{ name: "restocks", input: {}, expect: { output: {} } }],
+    });
+    const server = await serve({
+      contexts: {
+        operations: {
+          "inventory.checkStock": createCheckStockQuery(),
+          "inventory.restock": restock,
+        },
+      },
+      adapters: [adapter(StockPort, { available: async () => 5 })],
+      port: 0,
+    });
+    activeServers.push(server);
+
+    const commandRes = await fetch(`${server.url}/rpc/inventory.restock`);
+    const queryRes = await fetch(`${server.url}/rpc/inventory.checkStock`, { method: "POST" });
+
+    expect([commandRes.status, commandRes.headers.get("allow")]).toEqual([405, "POST"]);
+    expect([queryRes.status, queryRes.headers.get("allow")]).toEqual([405, "GET, HEAD"]);
+    expect(await commandRes.json()).toEqual({ ok: false, error: "methodNotAllowed" });
+    expect(runs).toBe(0);
+  });
+
   it("returns 400 invalidInput when input fails schema validation", async () => {
     const server = await startCheckStockServer();
 
-    const res = await fetch(`${server.url}/rpc/inventory.checkStock`, {
+    const res = await fetch(`${server.url}/rpc/inventory.searchStock`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-actor": "customer" },
       body: JSON.stringify({ sku: "SKU-1", qty: 0 }),
@@ -202,7 +260,7 @@ describe("serve (node:http)", () => {
   it("returns 400 invalidInput for malformed JSON request body", async () => {
     const server = await startCheckStockServer();
 
-    const res = await fetch(`${server.url}/rpc/inventory.checkStock`, {
+    const res = await fetch(`${server.url}/rpc/inventory.searchStock`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-actor": "customer" },
       body: "{bad-json",
@@ -213,7 +271,7 @@ describe("serve (node:http)", () => {
     expect(json).toEqual({
       ok: false,
       error: "invalidInput",
-      data: { issues: [{ path: [], code: "invalid_json", message: "Invalid JSON request body" }] },
+      data: { issues: [{ path: [], code: "invalid_json", message: "Invalid JSON input" }] },
     });
   });
 
@@ -230,7 +288,7 @@ describe("serve (node:http)", () => {
   it("returns 413 payloadTooLarge when request body exceeds maxBodyBytes", async () => {
     const server = await startCheckStockServer({ maxBodyBytes: 16 });
 
-    const res = await fetch(`${server.url}/rpc/inventory.checkStock`, {
+    const res = await fetch(`${server.url}/rpc/inventory.searchStock`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-actor": "customer" },
       body: JSON.stringify({ sku: "SKU-LONGER-THAN-16", qty: 1 }),
@@ -252,7 +310,7 @@ describe("serve (node:http)", () => {
     const fakeReq = new EventEmitter() as unknown as import("node:http").IncomingMessage;
     Object.assign(fakeReq, {
       method: "POST",
-      url: "/rpc/inventory.checkStock",
+      url: "/rpc/inventory.searchStock",
       headers: { "x-actor": "customer" },
     });
     let statusCode = 0;
@@ -284,7 +342,7 @@ describe("serve (node:http)", () => {
     expect(JSON.parse(rawResponse)).toEqual({ ok: false, error: "internal" });
     expect(reported).toHaveLength(1);
     expect((reported[0]!.error as Error).message).toBe("stream reset");
-    expect(reported[0]!.call.name).toBe("inventory.checkStock");
+    expect(reported[0]!.call.name).toBe("inventory.searchStock");
   });
 
   it.each([
@@ -339,6 +397,7 @@ describe("serve (node:http)", () => {
           context: "system",
           name: "ping",
           kind: "query",
+          method: "GET",
           input: { kind: "object", fields: { echo: { kind: "string" } } },
           output: { kind: "object", fields: { reply: { kind: "string" } } },
           errors: {

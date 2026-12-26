@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { ok } from "../domain/result";
+import { ok, type Ok } from "../domain/result";
 import { t } from "../schema/t";
 import { guard } from "./guard";
 import { command, evaluateOperationAccess, query } from "./operation";
@@ -283,5 +283,23 @@ describe("command and query operations", () => {
     ])("$label", ({ actor, expected }) => {
       expect(evaluateOperationAccess(customerGuard, actor)).toEqual(expected);
     });
+  });
+
+  it("calls queries with GET unless they say POST, and commands always with POST", () => {
+    const config = {
+      access: "public",
+      input: t.object({}),
+      output: t.object({}),
+      errors: {},
+      uses: {},
+      run: ({ ok }: { ok: (value: object) => Ok<object> }) => ok({}),
+      examples: [{ name: "runs", input: {}, expect: { output: {} } }],
+    } as const;
+
+    expect(query(config).method).toBe("GET");
+    expect(query({ ...config, method: "POST" }).method).toBe("POST");
+    expect(command(config).method).toBe("POST");
+    // @ts-expect-error only GET and POST are supported
+    expect(() => query({ ...config, method: "PUT" })).toThrow('"GET" or "POST"');
   });
 });

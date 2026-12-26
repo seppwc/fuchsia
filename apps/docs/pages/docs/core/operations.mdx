@@ -106,7 +106,7 @@ export const getOrder = query({
 
 ## Configuration
 
-Every field is required. Use `{}` when there are no `errors` or `uses`.
+Every field except `method` is required. Use `{}` when there are no `errors` or `uses`.
 
 | Field | Description |
 | --- | --- |
@@ -116,7 +116,38 @@ Every field is required. Use `{}` when there are no `errors` or `uses`.
 | `errors` | Map of error name to payload schema. The [built-in error names](#results-over-http) are reserved |
 | `uses` | Map of ports. Queries accept only `readPort()`s |
 | `run` | The handler, sync or async |
+| `method` | Queries only: `"GET"` (the default) or `"POST"`. See [Queries over HTTP](#queries-over-http) |
 | `examples` | At least one [example](/docs/testing/examples) |
+
+### Queries over HTTP
+
+Queries are called with `GET`, which puts the input in the URL. Set `method: "POST"` when that does not fit:
+
+- The input can be long. Node.js limits a request's URL and headers to 16 KB together.
+- The input is private. URLs end up in access logs and in the browser history.
+
+```ts
+import { query, t } from "fuchsiajs";
+
+export const findByEmail = query({
+  method: "POST",
+  access: "public",
+  input: t.object({ email: t.string() }),
+  output: t.object({ found: t.boolean() }),
+  errors: {},
+  uses: {},
+  run: ({ ok }) => ok({ found: false }),
+  examples: [
+    {
+      name: "finds nobody",
+      input: { email: "ada@example.com" },
+      expect: { output: { found: false } },
+    },
+  ],
+});
+```
+
+Each operation accepts only its own method. Commands always use `POST`.
 
 ## The `run` context
 

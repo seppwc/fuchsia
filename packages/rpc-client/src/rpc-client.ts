@@ -9,6 +9,14 @@ export interface RpcOperationTypes {
 /** Operations by context and name. */
 export type RpcApi = Readonly<Record<string, Readonly<Record<string, RpcOperationTypes>>>>;
 
+/** The `api` that `fuchsia rpc-types` writes. */
+export interface RpcApiDescription<Api extends RpcApi> {
+  /** Only for type inference. It is never set. */
+  readonly types?: Api;
+  /** The names of the operations to call with `GET`. The others use `POST`. */
+  readonly getOperations: readonly string[];
+}
+
 interface ValidationIssue {
   readonly path: readonly (string | number)[];
   readonly code: string;
@@ -30,7 +38,8 @@ type BuiltinFailure =
         | "notFound"
         | "conflict"
         | "internal"
-        | "payloadTooLarge";
+        | "payloadTooLarge"
+        | "methodNotAllowed";
       readonly data?: undefined;
     };
 
@@ -59,7 +68,8 @@ export type RpcClient<Api extends RpcApi> = {
 
 type RequestHeaders = Readonly<Record<string, string>>;
 
-export interface RpcClientOptions {
+export interface RpcClientOptions<Api extends RpcApi> {
+  readonly api: RpcApiDescription<Api>;
   /** Where the app is served, such as `https://api.example.com`. */
   readonly baseUrl: string;
   /** Sent with every call. Use a function for values that change, such as a token. */
@@ -87,18 +97,32 @@ function isOutcome(body: unknown): body is RpcOutcome<RpcOperationTypes> {
   );
 }
 
+function createRequest(
+  url: string,
+  method: "GET" | "POST",
+  input: unknown,
+  headers: RequestHeaders | undefined,
+): [url: string, init: RequestInit] {
+  const json = JSON.stringify(input);
+  return method === "GET"
+    ? [`${url}?${new URLSearchParams({ input: json })}`, { method, headers }]
+    : [url, { method, headers: { "content-type": "application/json", ...headers }, body: json }];
+}
+
 async function callOperation(
-  options: RpcClientOptions,
+  options: RpcClientOptions<RpcApi>,
   operationName: string,
   input: unknown,
 ): Promise<RpcOutcome<RpcOperationTypes>> {
-  const { baseUrl, headers, fetch = globalThis.fetch } = options;
-  const extraHeaders = typeof headers === "function" ? await headers() : headers;
-  const response = await fetch(`${baseUrl.replace(/\/+$/, "")}/rpc/${operationName}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...extraHeaders },
-    body: JSON.stringify(input),
-  });
+  const { api, baseUrl, headers, fetch = globalThis.fetch } = options;
+  const response = await fetch(
+    ...createRequest(
+      `${baseUrl.replace(/\/+$/, "")}/rpc/${operationName}`,
+      api.getOperations.includes(operationName) ? "GET" : "POST",
+      input,
+      typeof headers === "function" ? await headers() : headers,
+    ),
+  );
   const body: unknown = await response.json().catch(() => null);
   if (!isOutcome(body)) {
     throw new RpcResponseError(operationName, response.status);
@@ -119,10 +143,12 @@ function lazyObject(createProperty: (name: string) => unknown): object {
 }
 
 /**
- * Calls the operations of a FuchsiaJS app. `Api` comes from `fuchsia rpc-types`.
+ * Calls the operations of a FuchsiaJS app. `api` comes from `fuchsia rpc-types`.
  * A failure is returned, not thrown. A call rejects only if there is no outcome.
  */
-export function createRpcClient<Api extends RpcApi>(options: RpcClientOptions): RpcClient<Api> {
+export function createRpcClient<Api extends RpcApi>(
+  options: RpcClientOptions<Api>,
+): RpcClient<Api> {
   return lazyObject((context) =>
     lazyObject(
       (operation) => (input: unknown) => callOperation(options, `${context}.${operation}`, input),

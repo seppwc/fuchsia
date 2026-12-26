@@ -89,11 +89,8 @@ async function callRpc(
   operation: string,
   input: Record<string, unknown>,
 ): Promise<unknown> {
-  const response = await fetch(`${baseUrl}/rpc/${operation}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  const query = new URLSearchParams({ input: JSON.stringify(input) });
+  const response = await fetch(`${baseUrl}/rpc/${operation}?${query}`);
   return response.json();
 }
 
