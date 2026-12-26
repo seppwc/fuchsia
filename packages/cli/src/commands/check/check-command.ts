@@ -4,14 +4,16 @@ import {
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
+import type { CommandArguments } from "../../command-line/command-arguments";
 import { ProjectChecker, type ProjectCheckResult } from "./project-checker";
 
 export class CheckCommand implements CliCommand {
   readonly names = ["check"];
   readonly usage = ["check"];
+  readonly options = [];
 
   async run(
-    _args: readonly string[],
+    _args: CommandArguments,
     { projectRoot, stdout, stderr }: CommandContext,
   ): Promise<number> {
     const result = await new ProjectChecker(projectRoot).check();

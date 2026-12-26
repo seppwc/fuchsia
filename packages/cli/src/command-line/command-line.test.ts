@@ -12,10 +12,13 @@ describe("CommandLine", () => {
         createCommand("greet", 3),
       ]);
 
-      const exitCode = await commandLine.run([name, "Ada", "--loud"], context);
+      const exitCode = await commandLine.run(
+        [name, "Ada", "--title", "Dr"],
+        context,
+      );
 
       expect(exitCode).toBe(3);
-      expect(output.stdout).toBe("greet Ada --loud");
+      expect(output.stdout).toBe("greet Ada title=Dr");
     },
   );
 
@@ -56,8 +59,11 @@ Usage:
     return {
       names: [name, `-${name.charAt(0)}`],
       usage: [`${name} <name>`],
+      options: ["--title"],
       async run(args, { stdout }) {
-        stdout.write([name, ...args].join(" "));
+        stdout.write(
+          `${name} ${args.positionals.join(" ")} title=${args.path("--title")}`,
+        );
         return exitCode;
       },
     };

@@ -5,7 +5,7 @@ import {
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
-import { parseHeaders, parseOut, parseUrl } from "../../command-line/options";
+import type { CommandArguments } from "../../command-line/command-arguments";
 import { RpcClientGenerator } from "./rpc-client-generator";
 
 const USAGE =
@@ -14,20 +14,21 @@ const USAGE =
 export class RpcTypesCommand implements CliCommand {
   readonly names = ["rpc-types"];
   readonly usage = [USAGE];
+  readonly options = ["--url", "--out", "--header"];
 
   async run(
-    args: readonly string[],
+    args: CommandArguments,
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
-    const url = parseUrl(args);
-    const outFile = parseOut(args);
+    const url = args.url("--url");
+    const outFile = args.path("--out");
     if (url === undefined || outFile === undefined) {
       throw new Error(`Usage: fuchsia ${USAGE}`);
     }
 
     const generator = new RpcClientGenerator({
       url,
-      headers: parseHeaders(args),
+      headers: args.headers("--header"),
     });
     const { source, operationCount } = await generator.generate();
     const outPath = resolve(projectRoot, outFile);
