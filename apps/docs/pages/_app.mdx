@@ -1,10 +1,10 @@
 import '../styles.css'
 import { LogoWatermark } from '../components/logo-watermark'
 
-export default function MyApp({ Component, pageProps }) {
+export default function MyApp({ Component, pageProps, router }) {
   return (
     <>
-      <LogoWatermark />
+      {router.pathname !== '/' && <LogoWatermark />}
       <Component {...pageProps} />
     </>
   )

@@ -1,0 +1,133 @@
+import React from "react";
+import Image from "next/image";
+import Link from "next/link";
+import screenshot from "../../../examples/support-desk/screenshot.png";
+import { HeroEditor } from "./hero-editor";
+import styles from "./landing.module.css";
+import { MistakeChecker } from "./mistake-checker";
+
+const REPOSITORY_URL = "https://github.com/seppwc/fuchsia";
+
+const RUN_EXAMPLE = `git clone ${REPOSITORY_URL}.git
+cd fuchsia
+pnpm install
+pnpm --filter "support-desk^..." build
+cd examples/support-desk
+pnpm dev`;
+
+interface Feature {
+  title: string;
+  description: string;
+  from: string;
+  to: string;
+}
+
+const FEATURES: readonly Feature[] = [
+  {
+    title: "A file is an endpoint",
+    description: "Add a file and it is served. There is no route table to keep in step.",
+    from: "tickets/operations/close-ticket.op.ts",
+    to: "POST /rpc/tickets.closeTicket",
+  },
+  {
+    title: "Examples are the tests",
+    description:
+      "Each operation lists example inputs and results. They run in memory, without a server or a database.",
+    from: "fuchsia check",
+    to: "Check passed: 33/33 examples passed",
+  },
+  {
+    title: "Modules react to events",
+    description:
+      "One module announces what happened, and others respond. Neither needs to know how the other works.",
+    from: "emit(TicketOpened.create({ ... }))",
+    to: "policy({ on: TicketOpened, ... })",
+  },
+  {
+    title: "Coding agents get the same rules",
+    description:
+      "Every error names the rule, the line, and a fix, so an agent can correct itself as you would.",
+    from: "fuchsia new agents",
+    to: "AGENTS.md",
+  },
+];
+
+export function Landing() {
+  return (
+    <main className={styles.page}>
+      <header className={styles.hero}>
+        <h1>Check your architecture like you check your types</h1>
+        <p className={styles.lead}>
+          FuchsiaJS is a Node.js framework for TypeScript backends. Business rules, database code,
+          and access control each have their own place, and one command tells you when something is
+          in the wrong one.
+        </p>
+        <div className={styles.actions}>
+          <Link href="/docs" className={styles.primary}>
+            Read the docs
+          </Link>
+          <a href="#try-it" className={styles.secondary}>
+            Try the example
+          </a>
+        </div>
+      </header>
+
+      <section aria-label="What fuchsia check catches">
+        <MistakeChecker />
+        <p className={styles.caption}>
+          Pick a mistake to see what the check says. These are{" "}
+          <Link href="/docs/why-fuchsia">some of the rules</Link> it enforces.
+        </p>
+      </section>
+
+      <section className={styles.section}>
+        <h2>Every feature has the same shape</h2>
+        <p className={styles.lead}>
+          Open the files to follow one seat reservation, from the rule that limits it to the email
+          that confirms it.
+        </p>
+        <HeroEditor />
+      </section>
+
+      <section className={styles.section}>
+        <h2>Less to set up, less to keep in step</h2>
+        <dl className={styles.features}>
+          {FEATURES.map(({ title, description, from, to }) => (
+            <div key={title} className={styles.feature}>
+              <dt>{title}</dt>
+              <dd>{description}</dd>
+              <dd className={styles.mapping}>
+                <code>{from}</code>
+                <span aria-label="becomes">→</span>
+                <code>{to}</code>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section id="try-it" className={`${styles.section} ${styles.example}`}>
+        <div className={styles.exampleText}>
+          <h2>Try a finished app</h2>
+          <p>
+            The support desk has sign-in, two roles, pages, and a SQLite database. FuchsiaJS is not
+            on npm yet, so run it from a copy of the repository. You need Node.js 22.18 or later,
+            and pnpm.
+          </p>
+          <pre className={styles.commands} tabIndex={0}>
+            <code>{RUN_EXAMPLE}</code>
+          </pre>
+          <p>
+            Then open <code>http://127.0.0.1:3000/accounts/sign-in</code>, or{" "}
+            <Link href="/docs/tutorials/support-desk">read how to build one</Link>.
+          </p>
+        </div>
+        <Image
+          src={screenshot}
+          alt="The support desk example: a conversation between a customer and a support agent"
+          className={styles.screenshot}
+        />
+      </section>
+    </main>
+  );
+}
