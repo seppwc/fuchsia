@@ -6,6 +6,9 @@
   --accent: #a3127f;
   --on-accent: #ffffff;
 
+  /* Above the background watermark. */
+  position: relative;
+  z-index: 2;
   max-width: 1120px;
   margin: 0 auto;
   padding: 0 24px 96px;
@@ -23,7 +26,12 @@
 }
 
 .hero {
-  padding: 80px 0 48px;
+  padding: 64px 0 48px;
+}
+
+.hero .logo {
+  width: min(100%, 440px);
+  margin: 0 0 40px -8px;
 }
 
 .page h1 {
