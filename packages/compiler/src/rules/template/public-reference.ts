@@ -2,20 +2,22 @@ import { existsSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 const PUBLIC_PREFIX = "/public/";
+/** Matches the start of a URL that names its own host. */
+const OTHER_SITE_PATTERN = /^\s*(?:https?:)?\/\//i;
 
 export interface PublicReferenceProblem {
   readonly message: string;
   readonly fix: string;
 }
 
-/** Checks that a `/public/` URL in a template is static and names an existing file. */
+/** Checks that a local `/public/` URL in a template is static and names an existing file. */
 export function findPublicReferenceProblem(
   rawUrl: string,
   hasInterpolation: boolean,
   projectRoot: string,
 ): PublicReferenceProblem | null {
   const publicIndex = rawUrl.indexOf(PUBLIC_PREFIX);
-  if (publicIndex === -1) {
+  if (publicIndex === -1 || OTHER_SITE_PATTERN.test(rawUrl)) {
     return null;
   }
 

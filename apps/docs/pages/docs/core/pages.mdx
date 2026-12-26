@@ -97,7 +97,7 @@ Templates throw a `TemplateError` for unsafe or invalid markup:
 
 - `<script>` elements and inline handlers such as `onclick`.
 - `javascript:`, `vbscript:`, and `data:text/html` URLs.
-- Interpolation inside a `/public/` path.
+- Interpolation inside a `/public/` path of this site.
 - Elements that are not closed explicitly, apart from void elements such as `<br>`.
 
 `fuchsia check` also verifies that the template file exists, that its expressions match `data`, and that `/public/` files exist in the project's `public/` directory.

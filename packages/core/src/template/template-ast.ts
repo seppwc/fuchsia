@@ -409,6 +409,9 @@ export function isUnsafeUrl(value: string): boolean {
   );
 }
 
+/** Matches the start of a URL that names its own host. */
+const OTHER_SITE_PATTERN = /^\s*(?:https?:)?\/\//i;
+
 function validateAttributeSecurity(
   attrName: string,
   rawValue: string | null,
@@ -425,7 +428,11 @@ function validateAttributeSecurity(
   }
 
   const hasInterpolation = parts.some((part) => part.kind === "interpolation");
-  if (hasInterpolation && rawValue.includes("/public/")) {
+  if (
+    hasInterpolation &&
+    rawValue.includes("/public/") &&
+    !OTHER_SITE_PATTERN.test(rawValue)
+  ) {
     throw new TemplateError(
       `Dynamic /public/ path in "${attrName}" is not allowed: "${rawValue}".`,
     );
