@@ -4,6 +4,8 @@ Make sure that every event is handled, even if the app crashes. This tutorial co
 
 > The `outbox` option and `@fuchsiajs/postgres` are **unreleased**.
 
+This is known as the *transactional outbox* pattern. It is not a feature of PostgreSQL: `postgresOutbox()` is an ordinary table and a few queries. The pattern works with any database that has transactions, and you can [write the store yourself](#use-another-database).
+
 ## The problem
 
 Policies normally run in memory, right after the commit:
@@ -150,6 +152,10 @@ process.once("SIGTERM", async () => {
   process.exit();
 });
 ```
+
+## Use another database
+
+The relay does not know about PostgreSQL. It works with any object that implements `OutboxStore`, which has five methods. [Write Your Own Outbox](/docs/tutorials/custom-outbox) builds one for SQLite, and the [reference](/docs/core/policies#outbox) lists what each method must do.
 
 ## Next steps
 
