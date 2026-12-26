@@ -92,20 +92,19 @@ If the request fails or the response is not a schema, nothing is written.
 
 > **Unreleased.** Replaces functions such as `runCheckCommand()`.
 
-Each command is also exported as a class: `NewCommand`, `DevCommand`, `CheckCommand`, `BuildCommand`, and `RpcTypesCommand`. `run(args, context)` takes the arguments after the command name, and returns a promise of the exit code:
+The logic behind the commands is exported as classes, which return results instead of printing them:
+
+| Class | Command | Use |
+| --- | --- | --- |
+| `Scaffolder(projectRoot)` | `new` | `create(kind, target)` returns `{ createdFiles }` |
+| `DevServer(projectRoot, { port?, onReload? })` | `dev` | `start()`, and `stop()`, which returns a promise |
+| `ProjectChecker(projectRoot)` | `check` | `check()` returns a promise of `{ ok, diagnostics, examples, skippedPages }` |
+| `RpcClientGenerator({ url, headers? })` | `rpc-types` | `generate()` returns a promise of `{ source, operationCount }`, and writes no file |
 
 ```ts
-import { CheckCommand } from "@fuchsiajs/cli";
+import { ProjectChecker } from "@fuchsiajs/cli";
 
-const exitCode = await new CheckCommand().run([], {
-  projectRoot: process.cwd(),
-  stdout: process.stdout,
-  stderr: process.stderr,
-});
+const { ok, diagnostics } = await new ProjectChecker(process.cwd()).check();
 ```
 
-- `stdout` and `stderr` can be any object with a `write(text)` method, for example to collect the output.
-- Invalid arguments reject the promise, with a message for the user.
-- `DevCommand` resolves when the process gets `SIGINT` or `SIGTERM`.
-
-For structured results, use [`checkProject()` and `buildProject()`](/docs/compiler) from the compiler and [`runExamples()`](/docs/testing/examples#running-examples).
+For `build`, use [`buildProject()`](/docs/compiler#buildproject) from the compiler.

@@ -2,4 +2,4 @@
 "@fuchsiajs/cli": minor
 ---
 
-Export each command as a class with `run(args, context)`, such as `CheckCommand`. They replace `runNewCommand()`, `runDevCommand()`, `runCheckCommand()`, and `runBuildCommand()`.
+Export the logic of the commands as classes: `Scaffolder`, `DevServer`, `ProjectChecker`, and `RpcClientGenerator`. They replace `runNewCommand()`, `runDevCommand()`, and `runCheckCommand()`. Instead of `runBuildCommand()`, use `buildProject()` from `@fuchsiajs/compiler`.

@@ -6,8 +6,7 @@ import {
   type CommandContext,
 } from "../../command-line/cli-command";
 import { parseHeaders, parseOut, parseUrl } from "../../command-line/options";
-import { renderRpcTypes } from "./rpc-types-renderer";
-import { requestSchemaDocument } from "./schema-request";
+import { RpcClientGenerator } from "./rpc-client-generator";
 
 const USAGE =
   'rpc-types --url <schema-url> --out <file> [--header "<name>: <value>"]';
@@ -26,11 +25,15 @@ export class RpcTypesCommand implements CliCommand {
       throw new Error(`Usage: fuchsia ${USAGE}`);
     }
 
-    const schemaDocument = await requestSchemaDocument(url, parseHeaders(args));
+    const generator = new RpcClientGenerator({
+      url,
+      headers: parseHeaders(args),
+    });
+    const { source, operationCount } = await generator.generate();
     const outPath = resolve(projectRoot, outFile);
-    this.writeFile(outPath, renderRpcTypes(schemaDocument));
+    this.writeFile(outPath, source);
     stdout.write(
-      `Wrote a client for ${schemaDocument.operations.length} operation(s) -> ${relative(projectRoot, outPath)}\n`,
+      `Wrote a client for ${operationCount} operation(s) -> ${relative(projectRoot, outPath)}\n`,
     );
     return EXIT_SUCCESS;
   }

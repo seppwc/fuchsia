@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { CheckCommand } from "@fuchsiajs/cli";
+import { ProjectChecker } from "@fuchsiajs/cli";
 import { describe, expect, it } from "vitest";
 import { createDocumentedApp } from "./documented-app.js";
 
@@ -33,10 +33,11 @@ describe("apps in the documentation", () => {
   ])("%s passes fuchsia check", async (name, pages) => {
     const appDir = createDocumentedApp(name, pages);
 
-    const { exitCode, stdout, stderr } = await runCheck(appDir);
+    const { diagnostics, examples } = await new ProjectChecker(appDir).check();
 
-    expect(exitCode, stderr).toBe(0);
-    expect(stdout).toMatch(/^Check passed: [1-9]/);
+    expect(diagnostics.map(({ file, line, message }) => `${file}:${line} ${message}`)).toEqual([]);
+    expect(examples.failures).toEqual([]);
+    expect(examples.passed).toBeGreaterThan(0);
   });
 });
 
@@ -44,20 +45,10 @@ describe("examples/support-desk", () => {
   it("passes fuchsia check", async () => {
     const appDir = fileURLToPath(new URL("../../examples/support-desk", import.meta.url));
 
-    const { exitCode, stdout, stderr } = await runCheck(appDir);
+    const { diagnostics, examples } = await new ProjectChecker(appDir).check();
 
-    expect(exitCode, stderr).toBe(0);
-    expect(stdout).toMatch(/^Check passed: [1-9]/);
+    expect(diagnostics).toEqual([]);
+    expect(examples.failures).toEqual([]);
+    expect(examples.passed).toBeGreaterThan(0);
   });
 });
-
-async function runCheck(projectRoot) {
-  let stdout = "";
-  let stderr = "";
-  const exitCode = await new CheckCommand().run([], {
-    projectRoot,
-    stdout: { write: (text) => (stdout += text) },
-    stderr: { write: (text) => (stderr += text) },
-  });
-  return { exitCode, stdout, stderr };
-}

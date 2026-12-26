@@ -12,7 +12,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { CONTEXT_FOLDERS } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
-import { CheckCommand, CLI_VERSION, NewCommand } from "./index";
+import { CheckCommand } from "./commands/check/check-command";
+import { NewCommand } from "./commands/new/new-command";
+import { CLI_VERSION } from "./index";
 import { runCommand, type CommandRun } from "./testing/run-command";
 
 const CLI_PACKAGE_ROOT = resolve(__dirname, "..");

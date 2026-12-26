@@ -1,15 +1,10 @@
-import { existsSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
 import {
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
 import { parsePort } from "../../command-line/options";
-import { AppProcess } from "./app-process";
-import { watchDirectory } from "./dev-watcher";
-
-const APP_ENTRY = "src/app.ts";
+import { DevServer } from "./dev-server";
 
 export class DevCommand implements CliCommand {
   readonly names = ["dev"];
@@ -21,38 +16,17 @@ export class DevCommand implements CliCommand {
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
     const port = parsePort(args);
-    const root = resolve(projectRoot);
-    const app = new AppProcess(
-      this.resolveEntryPath(root),
-      root,
-      this.createEnv(port),
-    );
-
-    app.start();
-    const watcher = watchDirectory(join(root, "src"), (changedFile) => {
-      app.scheduleRestart(() => {
+    const server = new DevServer(projectRoot, {
+      ...(port !== undefined ? { port } : {}),
+      onReload: (changedFile) => {
         stdout.write(`[fuchsia dev] Reloading (${changedFile})...\n`);
-      });
+      },
     });
+
+    server.start();
     await this.waitForStopSignal();
-    watcher.close();
-    await app.stop();
+    await server.stop();
     return EXIT_SUCCESS;
-  }
-
-  private resolveEntryPath(root: string): string {
-    const entryPath = join(root, APP_ENTRY);
-    if (!existsSync(entryPath) || !statSync(entryPath).isFile()) {
-      throw new Error(`Could not find app entry "${entryPath}".`);
-    }
-    return entryPath;
-  }
-
-  private createEnv(port: number | undefined): NodeJS.ProcessEnv {
-    return {
-      ...process.env,
-      ...(port !== undefined ? { PORT: String(port) } : {}),
-    };
   }
 
   private waitForStopSignal(): Promise<void> {
