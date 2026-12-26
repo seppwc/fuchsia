@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { CONTEXT_FOLDERS, ContextLayout } from "fuchsiajs";
+import { renderApp } from "./app-template";
 import {
   AGENTS_GUIDE,
   renderScaffold,
@@ -45,6 +46,19 @@ function createFiles(
     writeFileSync(path, content, "utf8");
   }
   return { createdFiles: files.map(({ path }) => relative(projectRoot, path)) };
+}
+
+function scaffoldApp(parentDir: string, rawAppName: string): ScaffoldResult {
+  const appName = assertKebabCase(rawAppName, "app name");
+  const appDir = join(parentDir, appName);
+  if (existsSync(appDir) && readdirSync(appDir).length > 0) {
+    throw new Error(`Directory "${appName}" is not empty.`);
+  }
+  const files = [...renderApp(appName), { path: "AGENTS.md", content: AGENTS_GUIDE }];
+  return createFiles(
+    parentDir,
+    files.map(({ path, content }) => ({ path: join(appDir, path), content })),
+  );
 }
 
 function scaffoldContext(
@@ -107,16 +121,22 @@ export function runNewCommand(
     ]);
   }
 
-  const expectedTarget = kind === "context" ? "<name>" : "<context>/<name>";
-  if (kind !== "context" && !isScaffoldKind(kind)) {
+  const takesName = kind === "app" || kind === "context";
+  const expectedTarget = takesName ? "<name>" : "<context>/<name>";
+  if (!takesName && !isScaffoldKind(kind)) {
     throw new Error(
-      `Unknown "new" target "${kind ?? ""}". Expected one of: context, ${SCAFFOLD_KINDS.join(", ")}, agents.`,
+      `Unknown "new" target "${kind ?? ""}". Expected one of: app, context, ${SCAFFOLD_KINDS.join(", ")}, agents.`,
     );
   }
   if (!target || rest.length > 0) {
     throw new Error(`Usage: fuchsia new ${kind} ${expectedTarget}`);
   }
-  return kind === "context"
-    ? scaffoldContext(projectRoot, target)
-    : scaffoldInContext(projectRoot, kind, target);
+  switch (kind) {
+    case "app":
+      return scaffoldApp(projectRoot, target);
+    case "context":
+      return scaffoldContext(projectRoot, target);
+    default:
+      return scaffoldInContext(projectRoot, kind, target);
+  }
 }
