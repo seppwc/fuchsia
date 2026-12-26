@@ -107,6 +107,32 @@ describe("template-and-public rules", () => {
     expect(publicDiagnostics[0]!.message).toContain("/public/missing.css");
   });
 
+  it("ignores /public/ in the URLs of other sites", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/pages/page.html":
+        '<img src="https://cdn.example.com/public/logo.png"><img src="//cdn.example.com/public/logo.png">',
+      "src/contexts/ordering/pages/home.page.ts": `
+        import { page, t } from "fuchsiajs";
+        export const home = page({
+          access: "public",
+          input: t.object({}),
+          data: t.object({}),
+          errors: {},
+          uses: {},
+          template: "./page.html",
+          examples: [{ name: "ok", input: {}, expect: { contains: "img" } }],
+          async load({ ok }) {
+            return ok({});
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics).toEqual([]);
+  });
+
   it("enforces shared template security rules during checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/pages/page.html":
