@@ -10,6 +10,7 @@ import {
 import type { GuardAccess } from "../application/guard";
 import { builtinFailure } from "../application/outcome";
 import type { Renderer, TemplateRenderer } from "../application/page";
+import type { IdempotencyStore } from "../application/idempotency";
 import { OutboxRecorder, type OutboxStore } from "../application/outbox";
 import { OutboxRelay, type RelaySettings } from "../application/outbox-relay";
 import { PageExecutor } from "../application/page-executor";
@@ -58,6 +59,11 @@ export interface ServeOptions<TView = unknown> {
    * with retries. Requires a `transaction`.
    */
   readonly outbox?: OutboxOptions;
+  /**
+   * Lets clients repeat a command safely, with an `Idempotency-Key` header.
+   * Requires a `transaction`.
+   */
+  readonly idempotency?: IdempotencyStore;
   /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
   readonly templateRenderer?: TemplateRenderer;
@@ -192,6 +198,7 @@ function createRequestHandlers<TView>(
     transaction,
     eventDispatcher,
     eventRecorder,
+    idempotency: options.idempotency,
     onError,
   });
   const pageExecutor = new PageExecutor<TView>({

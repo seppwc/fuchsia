@@ -118,6 +118,7 @@ export {
   type PolicyDispatcherOptions,
 } from "./application/policy-dispatcher";
 export type { PolicyDelivery, PolicyRecord } from "./application/policy-runner";
+export type { CommandReceipt, IdempotencyStore } from "./application/idempotency";
 export { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./application/outbox";
 export {
   DeliveryAbandonedError,
