@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { renderChangelogSection } from "./changelog.mjs";
 
 const PACKAGE_JSON_PATHS = [
   "packages/core/package.json",
@@ -15,16 +16,6 @@ const VERSION_SOURCE_PATHS = [
 ];
 
 const VERSION_CONSTANT = /(?<=^export const (?:[A-Z]+_)?VERSION = ")[^"]+(?=";$)/m;
-
-const GROUP_ORDER = [
-  ["feat", "Features"],
-  ["fix", "Bug Fixes"],
-  ["refactor", "Refactors"],
-  ["docs", "Documentation"],
-  ["perf", "Performance"],
-  ["test", "Tests"],
-  ["chore", "Maintenance"],
-];
 
 function run(cmd, args, options = {}) {
   return execFileSync(cmd, args, {
@@ -74,56 +65,21 @@ function getLatestTag() {
   return tags[0] ?? null;
 }
 
-function buildChangelogSection(version, prevTag) {
+function readCommits(prevTag) {
   const range = prevTag ? `${prevTag}..HEAD` : "HEAD";
-  const rawLog = run("git", ["log", range, "--pretty=format:%h\t%s"]);
-  const commits = rawLog
+  return run("git", ["log", range, "--pretty=format:%h\t%s"])
     .split("\n")
     .filter(Boolean)
     .map((line) => {
       const [hash, ...rest] = line.split("\t");
       return { hash, subject: rest.join("\t") };
-    })
-    .filter(
-      ({ subject }) =>
-        !subject.startsWith("chore(release):") &&
-        !subject.startsWith("Merge pull request ")
-    );
-
-  const grouped = new Map();
-  for (const [key] of GROUP_ORDER) {
-    grouped.set(key, []);
-  }
-
-  for (const commit of commits) {
-    const match = /^([a-z]+)(?:\([^)]+\))?:\s*(.+)$/.exec(commit.subject);
-    const type = match ? match[1] : "chore";
-    const text = commit.subject;
-    const bucket = grouped.has(type) ? type : "chore";
-    grouped.get(bucket).push(`- ${text} (\`${commit.hash}\`)`);
-  }
-
-  const today = new Date().toISOString().slice(0, 10);
-  const lines = [`## v${version} (${today})`, ""];
-
-  let hasEntries = false;
-  for (const [key, title] of GROUP_ORDER) {
-    const entries = grouped.get(key);
-    if (entries.length === 0) continue;
-    hasEntries = true;
-    lines.push(`### ${title}`, "", ...entries, "");
-  }
-
-  if (!hasEntries) {
-    lines.push("- Maintenance release.", "");
-  }
-
-  return lines.join("\n");
+    });
 }
 
 function updateChangelog(version, prevTag, dryRun) {
   const changelogPath = path.resolve("CHANGELOG.md");
-  const section = buildChangelogSection(version, prevTag);
+  const date = new Date().toISOString().slice(0, 10);
+  const section = renderChangelogSection(version, date, readCommits(prevTag));
 
   const existing = fs.existsSync(changelogPath)
     ? fs.readFileSync(changelogPath, "utf8")
