@@ -12,6 +12,7 @@ import {
   t,
   type FuchsiaServer,
   type EntryPointCall,
+  type ServeOptions,
 } from "../index";
 
 const roles = defineRoles("customer", "staff");
@@ -68,7 +69,7 @@ describe("serve (node:http)", () => {
   });
 
   async function startCheckStockServer(
-    options: { maxBodyBytes?: number; onError?: (error: unknown, call: EntryPointCall) => void } = {},
+    options: Pick<ServeOptions, "maxBodyBytes" | "onError" | "schema"> = {},
   ): Promise<FuchsiaServer> {
     const server = await serve({
       contexts: { operations: { "inventory.checkStock": createCheckStockQuery() } },
@@ -82,6 +83,7 @@ describe("serve (node:http)", () => {
       port: 0,
       maxBodyBytes: options.maxBodyBytes,
       onError: options.onError,
+      schema: options.schema,
     });
     activeServers.push(server);
     return server;
@@ -321,6 +323,7 @@ describe("serve (node:http)", () => {
 
     const server = await serve({
       contexts: { operations: { "system.ping": ping } },
+      schema: { access: "public" },
       port: 0,
     });
     activeServers.push(server);
@@ -344,6 +347,26 @@ describe("serve (node:http)", () => {
         },
       ],
     });
+  });
+
+  it("does not serve /schema unless it is turned on", async () => {
+    const server = await startCheckStockServer();
+
+    const res = await fetch(`${server.url}/schema`, { headers: { "x-actor": "staff" } });
+
+    expect(res.status).toBe(404);
+  });
+
+  it.each([
+    ["nobody", 401],
+    ["customer", 403],
+    ["staff", 200],
+  ])("serves /schema to the roles in its access (%s gets %i)", async (actor, status) => {
+    const server = await startCheckStockServer({ schema: { access: roles.any("staff") } });
+
+    const res = await fetch(`${server.url}/schema`, { headers: { "x-actor": actor } });
+
+    expect(res.status).toBe(status);
   });
 
   /** `fetch()` normalizes the target, so this sends it as is. */

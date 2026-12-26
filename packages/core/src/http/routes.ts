@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ContextLayout } from "../application/layout";
-import type { OperationDefinition } from "../application/operation";
+import type { Authenticate } from "../application/entry-point";
+import { assertRoleAccess, type GuardAccess } from "../application/guard";
+import { evaluateOperationAccess, type OperationDefinition } from "../application/operation";
 import type { OperationExecutor } from "../application/operation-executor";
 import { builtinFailure, type Failure } from "../application/outcome";
 import type { PageDefinition } from "../application/page";
@@ -35,17 +37,37 @@ function sendFailure(res: ServerResponse, failure: Failure): void {
   sendJson(res, httpStatusOf(failure), failure);
 }
 
+export interface SchemaRouteOptions {
+  readonly access: GuardAccess;
+  readonly authenticate?: Authenticate;
+}
+
+/** `GET /schema`, for the callers that `access` allows. */
 export class SchemaRoute implements Route {
-  constructor(private readonly schemaDocument: SchemaDocument) {}
+  constructor(
+    private readonly schemaDocument: SchemaDocument,
+    private readonly options: SchemaRouteOptions,
+  ) {
+    assertRoleAccess("serve() option schema", options.access);
+  }
 
   match(method: string, url: URL): RouteMatch | null {
     if (method !== "GET" || url.pathname !== "/schema") {
       return null;
     }
-    return {
-      name: "schema",
-      respond: (_req, res) => sendJson(res, 200, this.schemaDocument),
-    };
+    return { name: "schema", respond: (req, res) => this.respond(req, res) };
+  }
+
+  private async respond(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const { access, authenticate } = this.options;
+    const actor =
+      (await authenticate?.({ name: "schema", input: undefined, headers: req.headers })) ?? null;
+    const evaluation = evaluateOperationAccess(access, actor);
+    if (!evaluation.allowed) {
+      sendFailure(res, builtinFailure(evaluation.reason));
+      return;
+    }
+    sendJson(res, 200, this.schemaDocument);
   }
 }
 

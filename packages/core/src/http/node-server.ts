@@ -6,6 +6,7 @@ import {
   type EventDispatcherPort,
   type TransactionPort,
 } from "../application/operation-executor";
+import type { GuardAccess } from "../application/guard";
 import { builtinFailure } from "../application/outcome";
 import type { Renderer, TemplateRenderer } from "../application/page";
 import { PageExecutor } from "../application/page-executor";
@@ -37,6 +38,8 @@ export interface ServeOptions<TView = unknown> {
   /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
   readonly templateRenderer?: TemplateRenderer;
+  /** Serves a description of every operation at `/schema`, to those `access` allows. */
+  readonly schema?: { readonly access: GuardAccess };
   /** Served at `/public/`. */
   readonly publicDir?: string;
   readonly port?: number;
@@ -117,7 +120,14 @@ function createRoutes<TView>(
   });
 
   return [
-    new SchemaRoute(buildSchemaDocument(operations)),
+    ...(options.schema
+      ? [
+          new SchemaRoute(buildSchemaDocument(operations), {
+            access: options.schema.access,
+            authenticate,
+          }),
+        ]
+      : []),
     new PublicFileRoute(options.publicDir),
     new PageRoute(pages, pageExecutor),
     new RpcRoute(operations, operationExecutor, {
