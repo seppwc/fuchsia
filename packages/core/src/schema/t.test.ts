@@ -166,4 +166,61 @@ describe("t schema DSL", () => {
     expect(schema.parse(10)).toEqual({ ok: true, value: 10 });
     expect(schema.toIr()).toEqual({ kind: "int", min: 10 });
   });
+
+  it("limits the length of a string, keeping the strictest limits", () => {
+    const schema = t.string().min(1).min(2).max(5).max(4);
+
+    expect(schema.parse("a")).toEqual({
+      ok: false,
+      issues: [{ path: [], code: "too_small", message: "Expected at least 2 character(s)" }],
+    });
+    expect(schema.parse("abcde")).toEqual({
+      ok: false,
+      issues: [{ path: [], code: "too_big", message: "Expected at most 4 character(s)" }],
+    });
+    expect([schema.parse("ab").ok, schema.parse("abcd").ok]).toEqual([true, true]);
+    expect(schema.toIr()).toEqual({ kind: "string", min: 2, max: 4 });
+  });
+
+  it("accepts null for a nullable field, but still requires the field", () => {
+    const schema = t.object({ note: t.nullable(t.string()) });
+
+    expectTypeOf<Infer<typeof schema>>().toEqualTypeOf<{ note: string | null }>();
+    expect(schema.parse({ note: null })).toEqual({ ok: true, value: { note: null } });
+    expect(schema.parse({ note: "hi" })).toEqual({ ok: true, value: { note: "hi" } });
+    expect(schema.parse({}).ok).toBe(false);
+    expect(schema.toIr()).toEqual({
+      kind: "object",
+      fields: { note: { kind: "nullable", inner: { kind: "string" } } },
+    });
+  });
+
+  it("parses a union with the first option that accepts the input", () => {
+    const schema = t.union([
+      t.object({ kind: t.enum(["card"]), last4: t.string() }),
+      t.object({ kind: t.enum(["cash"]) }),
+    ]);
+
+    expectTypeOf<Infer<typeof schema>>().toEqualTypeOf<
+      { kind: "card"; last4: string } | { kind: "cash" }
+    >();
+    expect(schema.parse({ kind: "cash", last4: "dropped" })).toEqual({
+      ok: true,
+      value: { kind: "cash" },
+    });
+    expect(schema.parse({ kind: "card" })).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: [],
+          code: "invalid_union",
+          message: "Expected a value that matches one of the options",
+        },
+      ],
+    });
+    expect(schema.toIr()).toMatchObject({
+      kind: "union",
+      options: [{ kind: "object" }, { kind: "object" }],
+    });
+  });
 });

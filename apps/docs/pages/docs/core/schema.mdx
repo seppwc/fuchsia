@@ -7,6 +7,7 @@
 | Builder | Inferred type | Accepts |
 | --- | --- | --- |
 | `t.string()` | `string` | Any string, including empty |
+| `t.string().min(n).max(n)` | `string` | Strings of that length, as counted by `String.length`; the strictest limits apply |
 | `t.int()` | `number` | Integers only |
 | `t.int().min(n)` | `number` | Integers `>= n`; with repeated calls the highest minimum applies |
 | `t.boolean()` | `boolean` | `true` or `false` |
@@ -15,9 +16,22 @@
 | `t.enum(values)` | Union of the values | One of the listed strings |
 | `t.object(fields)` | Object | An object whose fields all validate |
 | `t.array(element)` | `T[]` | An array whose elements all validate |
+| `t.union(options)` | Union of the options | What one of the options accepts |
+| `t.nullable(inner)` | `T \| null` | `null` or a valid `inner` |
 | `t.optional(inner)` | `T \| undefined` | `undefined` or a valid `inner`; makes an object field optional |
 
-There is no float, nullable, union, or record builder. Store fractional amounts as integers (cents, basis points), and use `t.optional()` for missing values. `null` is rejected everywhere.
+There is no float or record builder. Store fractional amounts as integers (cents, basis points). `null` is rejected everywhere except in `t.nullable()`. A nullable field must still be present; use `t.optional()` for a field that can be left out.
+
+`t.union()` tries its options in order and uses the first that accepts the input. Unknown object keys are removed rather than rejected, so give each object a field that tells it apart:
+
+```ts
+import { t } from "fuchsiajs";
+
+const Payment = t.union([
+  t.object({ method: t.enum(["card"]), last4: t.string().min(4).max(4) }),
+  t.object({ method: t.enum(["cash"]) }),
+]);
+```
 
 ```ts
 import { t, type Infer } from "fuchsiajs";
@@ -57,11 +71,13 @@ if (result.ok) {
 
 | Issue code | Produced by |
 | --- | --- |
-| `invalid_type` | Every builder except `t.enum()` |
-| `too_small` | `t.int().min()` |
+| `invalid_type` | Every builder except `t.enum()` and `t.union()` |
+| `too_small` | `t.int().min()`, `t.string().min()` |
+| `too_big` | `t.string().max()` |
 | `invalid_date` | `t.date()` |
 | `invalid_id` | `t.id()` with an empty string |
 | `invalid_enum` | `t.enum()` |
+| `invalid_union` | `t.union()`, when no option accepts the input |
 | `custom_invariant` | `value().refine()` and aggregate `invariants` |
 
 ## Branded IDs
@@ -89,4 +105,4 @@ t.object({ total: t.int().min(0) }).toIr();
 // { kind: "object", fields: { total: { kind: "int", min: 0 } } }
 ```
 
-`serve()` publishes every operation in this format at [`GET /schema`](/docs/core/server#endpoints). Refinements and invariants are not part of it.
+`serve()` can publish every operation in this format at [`GET /schema`](/docs/core/server#schema), and `buildSchemaDocument(operations)` returns the same document. Refinements and invariants are not part of it.

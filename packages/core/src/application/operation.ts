@@ -251,7 +251,7 @@ export type OperationDefinition = {
   readonly output: Schema<unknown>;
   readonly errors: Readonly<Record<string, Schema<unknown>>>;
   readonly uses: Readonly<Record<string, Port<unknown, PortKind>>>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   run(ctx: any): Promise<unknown> | unknown;
   readonly examples: readonly OperationExample<
     unknown,

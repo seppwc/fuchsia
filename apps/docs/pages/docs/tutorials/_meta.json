@@ -1,6 +1,7 @@
 {
   "index": "Overview",
   "support-desk": "Build a Support Desk (SQLite)",
+  "sign-in": "Sign In with Cookies",
   "postgres": "PostgreSQL",
   "mongodb": "MongoDB",
   "redis": "Redis Cache",

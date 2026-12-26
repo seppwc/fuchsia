@@ -6,12 +6,14 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 
 | Command | Purpose |
 | --- | --- |
+| `fuchsia new app <name>` | Create an app in a new directory |
 | `fuchsia new context <name>` | Create a context |
 | `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `port`, `guard`, `command`, `query`, `page`, or `policy` |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
+| `fuchsia rpc-types --out <file>` | Write the types for the [typed client](/docs/rpc-client) |
 | `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
 
 A failed command exits with status `1`.
@@ -19,6 +21,7 @@ A failed command exits with status `1`.
 ## `fuchsia new`
 
 ```bash
+fuchsia new app support-desk
 fuchsia new context order-desk
 fuchsia new command order-desk/place-order
 fuchsia new aggregate order-desk/order
@@ -26,6 +29,7 @@ fuchsia new agents
 ```
 
 - Names must be kebab-case: lowercase letters, digits, and hyphens, starting with a letter.
+- `new app` creates a directory with a `package.json`, `tsconfig.json`, `AGENTS.md`, `src/app.ts`, and one public query to try. It does not install packages, and refuses a directory that has files.
 - `new context` creates the [standard folders](/docs/core/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
 - Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
 
@@ -69,6 +73,14 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
 
 It does not check types. Run `fuchsia check` first.
 
+## `fuchsia rpc-types`
+
+```bash
+fuchsia rpc-types --out ../web/src/api.ts
+```
+
+Loads the operations in `src/contexts/` and writes an `Api` type that describes them, for use with [`createRpcClient<Api>()`](/docs/rpc-client). The app does not have to be running. Run it again when operations change; the file is replaced.
+
 ## Programmatic use
 
 Each command is also exported:
@@ -76,6 +88,7 @@ Each command is also exported:
 | Function | Returns |
 | --- | --- |
 | `runNewCommand(args, projectRoot)` | `{ createdFiles }` |
+| `runRpcTypesCommand(projectRoot, outFile)` | A promise of `{ outFile, operationCount }` |
 | `runDevCommand(projectRoot, options?)` | A promise of `{ entryPath, stop() }`. Options: `entry`, `port`, `debounceMs`, `env` |
 | `runCheckCommand(projectRoot)` | A promise of `{ ok, diagnostics, examples, skippedPages }` |
 | `runBuildCommand(projectRoot, { outDir? })` | The [`buildProject()`](/docs/compiler#buildproject) result |

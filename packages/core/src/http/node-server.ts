@@ -6,6 +6,7 @@ import {
   type EventDispatcherPort,
   type TransactionPort,
 } from "../application/operation-executor";
+import type { GuardAccess } from "../application/guard";
 import { builtinFailure } from "../application/outcome";
 import type { Renderer, TemplateRenderer } from "../application/page";
 import { PageExecutor } from "../application/page-executor";
@@ -16,10 +17,12 @@ import { buildSchemaDocument } from "../application/schema-document";
 import { loadContexts, type LoadedContexts } from "../node/context-loader";
 import { fileTemplateLoader, resolveTemplatePath } from "../node/template-file";
 import { HtmlTemplateRenderer } from "../template/html-renderer";
+import { FailureResponder } from "./failure-responder";
 import { PayloadTooLargeError } from "./request-body";
 import { sendJson } from "./responses";
 import { PageRoute, PublicFileRoute, RpcRoute, SchemaRoute, type Route } from "./routes";
-import type { SessionAuthReader } from "./session-csrf";
+import { SessionCommands, type SessionCommandNames } from "./session-commands";
+import type { SessionStore } from "./session-csrf";
 
 export interface ServeOptions<TView = unknown> {
   /** The contexts directory, or contexts that are already loaded. */
@@ -28,8 +31,15 @@ export interface ServeOptions<TView = unknown> {
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   /** Resolves the actor. Defaults to the actor stored in `session`. */
   readonly authenticate?: Authenticate;
-  /** Enables CSRF checks for commands. */
-  readonly session?: SessionAuthReader;
+  /** Enables CSRF checks for commands, and adds CSRF tokens to the forms of pages. */
+  readonly session?: SessionStore;
+  /** The commands that start and end a `session`. */
+  readonly sessionCommands?: SessionCommandNames;
+  /**
+   * A public page that browsers get instead of a JSON failure. Its input is
+   * `{ status: t.int(), error: t.string() }`.
+   */
+  readonly errorPage?: string;
   /** Wraps every command and every policy run. */
   readonly transaction?: TransactionPort;
   /** Replaces the dispatcher that runs policies. */
@@ -37,6 +47,8 @@ export interface ServeOptions<TView = unknown> {
   /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
   readonly templateRenderer?: TemplateRenderer;
+  /** Serves a description of every operation at `/schema`, to those `access` allows. */
+  readonly schema?: { readonly access: GuardAccess };
   /** Served at `/public/`. */
   readonly publicDir?: string;
   readonly port?: number;
@@ -68,7 +80,7 @@ function isActor(value: unknown): value is Actor {
   );
 }
 
-function authenticateWithSession(session: SessionAuthReader): Authenticate {
+function authenticateWithSession(session: SessionStore): Authenticate {
   return (call) => {
     const sessionData = session.readSession(call.headers);
     return isActor(sessionData) ? sessionData : null;
@@ -88,10 +100,28 @@ function createPolicyDispatcher(
   });
 }
 
-function createRoutes<TView>(
+function createSessionCommands(
+  { session, sessionCommands }: Pick<ServeOptions, "session" | "sessionCommands">,
+  operations: LoadedContexts["operations"],
+): SessionCommands | undefined {
+  if (!sessionCommands) {
+    return undefined;
+  }
+  if (!session) {
+    throw new Error("serve() option sessionCommands requires a session.");
+  }
+  return new SessionCommands(session, sessionCommands, operations);
+}
+
+interface RequestHandlers<TView> {
+  readonly routes: readonly Route[];
+  readonly failureResponder: FailureResponder<TView>;
+}
+
+function createRequestHandlers<TView>(
   { operations, pages, policies }: LoadedContexts,
   options: ServeOptions<TView>,
-): readonly Route[] {
+): RequestHandlers<TView> {
   const { adapters, session, transaction, onError } = options;
   const authenticate =
     options.authenticate ?? (session ? authenticateWithSession(session) : undefined);
@@ -116,34 +146,61 @@ function createRoutes<TView>(
     onError,
   });
 
-  return [
-    new SchemaRoute(buildSchemaDocument(operations)),
+  const failureResponder = new FailureResponder(pageExecutor, pages, options.errorPage);
+
+  const routes = [
+    ...(options.schema
+      ? [
+          new SchemaRoute(buildSchemaDocument(operations), {
+            access: options.schema.access,
+            authenticate,
+          }),
+        ]
+      : []),
     new PublicFileRoute(options.publicDir),
-    new PageRoute(pages, pageExecutor),
+    new PageRoute(pages, pageExecutor, { failureResponder, session }),
     new RpcRoute(operations, operationExecutor, {
       maxBodyBytes: options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
+      failureResponder,
       session,
+      sessionCommands: createSessionCommands(options, operations),
     }),
   ];
+  return { routes, failureResponder };
 }
 
-function createHttpServer(
-  routes: readonly Route[],
+/** Accepts the origin form (`/path`) and the absolute form that proxies send. */
+function parseRequestUrl(target: string): URL | null {
+  const absoluteUrl = target.startsWith("/") ? `http://localhost${target}` : target;
+  return URL.canParse(absoluteUrl) ? new URL(absoluteUrl) : null;
+}
+
+/** Node leaves out the body of a response to `HEAD`. */
+function toRouteMethod(method = "GET"): string {
+  return method === "HEAD" ? "GET" : method;
+}
+
+function createHttpServer<TView>(
+  { routes, failureResponder }: RequestHandlers<TView>,
   onError: ServeOptions["onError"],
 ): Server {
   return createServer(async (req, res) => {
     let name = "";
     try {
-      const url = new URL(req.url ?? "/", "http://localhost");
+      const url = parseRequestUrl(req.url ?? "/");
+      if (!url) {
+        sendJson(res, 400, builtinFailure("invalidInput"));
+        return;
+      }
       for (const route of routes) {
-        const match = route.match(req.method ?? "GET", url);
+        const match = route.match(toRouteMethod(req.method), url);
         if (match) {
           name = match.name;
           await match.respond(req, res);
           return;
         }
       }
-      sendJson(res, 404, builtinFailure("notFound"));
+      await failureResponder.send(req, res, 404, builtinFailure("notFound"));
     } catch (error) {
       if (error instanceof PayloadTooLargeError) {
         sendJson(res, PAYLOAD_TOO_LARGE, { ok: false, error: "payloadTooLarge" });
@@ -179,7 +236,7 @@ export async function serve<TView = unknown>(
     }
   }
 
-  const server = createHttpServer(createRoutes(contexts, options), options.onError);
+  const server = createHttpServer(createRequestHandlers(contexts, options), options.onError);
   const hostname = options.hostname ?? DEFAULT_HOSTNAME;
   const port = await listen(server, options.port ?? DEFAULT_PORT, hostname);
 

@@ -4,7 +4,7 @@
     "node": ">=22.6"
   },
   "scripts": {
-    "test": "turbo run test",
+    "test": "node --test scripts/changelog.test.mjs && turbo run test",
     "test:watch": "turbo run test:watch",
     "build": "turbo run build",
     "dev": "turbo run dev",

@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { CONTEXT_FOLDERS } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { CLI_VERSION, runCheckCommand, runNewCommand } from "./index";
@@ -90,9 +90,30 @@ describe("@fuchsiajs/cli", () => {
     [["command", "ordering"], /Invalid command name/],
     [["command", "ordering/PlaceOrder"], /Invalid command name/],
     [["command", "ordering/delete"], /"delete" cannot be an export name/],
-    [["service", "ordering/pricing"], /Expected one of: context, aggregate/],
+    [["service", "ordering/pricing"], /Expected one of: app, context, aggregate/],
   ])("rejects fuchsia new %j", (args, message) => {
     expect(() => runNewCommand(args, createTempDir(tempDirs))).toThrow(message);
+  });
+
+  it("scaffolds an app that passes check", async () => {
+    const parentDir = createTempDir(tempDirs);
+
+    runNewCommand(["app", "hello-desk"], parentDir);
+    const appDir = join(parentDir, "hello-desk");
+    linkPackage(appDir, "fuchsiajs", CORE_PACKAGE_ROOT);
+    linkPackage(appDir, "@types/node", join(CLI_PACKAGE_ROOT, "../../node_modules/@types/node"));
+    const result = await runCheckCommand(appDir);
+
+    expect(result.diagnostics).toEqual([]);
+    expect(result.examples).toMatchObject({ ok: true, passed: 2 });
+  });
+
+  it("does not scaffold an app in a directory that has files", () => {
+    const parentDir = createTempDir(tempDirs);
+    mkdirSync(join(parentDir, "hello-desk"));
+    writeFileSync(join(parentDir, "hello-desk/notes.txt"), "keep", "utf8");
+
+    expect(() => runNewCommand(["app", "hello-desk"], parentDir)).toThrow("is not empty");
   });
 
   it("writes a guide for coding agents that names every folder", () => {
@@ -200,10 +221,15 @@ describe("@fuchsiajs/cli", () => {
     return dir;
   }
 
+  function linkPackage(projectDir: string, name: string, target: string): void {
+    const link = join(projectDir, "node_modules", name);
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(target, link, "dir");
+  }
+
   function createProjectWithCoreLink(dirs: string[]): string {
     const dir = createTempDir(dirs);
-    mkdirSync(join(dir, "node_modules"), { recursive: true });
-    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/fuchsiajs"), "dir");
+    linkPackage(dir, "fuchsiajs", CORE_PACKAGE_ROOT);
     writeFileSync(
       join(dir, "tsconfig.json"),
       JSON.stringify({

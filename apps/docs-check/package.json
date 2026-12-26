@@ -1,0 +1,22 @@
+{
+  "name": "docs-check",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Checks that the apps in the documentation work",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-sns": "^3.0.0",
+    "@aws-sdk/client-sqs": "^3.0.0",
+    "@fuchsiajs/cli": "workspace:*",
+    "@google-cloud/pubsub": "^6.0.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.0.0",
+    "fuchsiajs": "workspace:*",
+    "mongodb": "^8.0.0",
+    "pg": "^8.0.0",
+    "redis": "^6.0.0"
+  }
+}

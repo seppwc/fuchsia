@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import { request } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   adapter,
@@ -11,6 +12,7 @@ import {
   t,
   type FuchsiaServer,
   type EntryPointCall,
+  type ServeOptions,
 } from "../index";
 
 const roles = defineRoles("customer", "staff");
@@ -67,7 +69,7 @@ describe("serve (node:http)", () => {
   });
 
   async function startCheckStockServer(
-    options: { maxBodyBytes?: number; onError?: (error: unknown, call: EntryPointCall) => void } = {},
+    options: Pick<ServeOptions, "maxBodyBytes" | "onError" | "schema"> = {},
   ): Promise<FuchsiaServer> {
     const server = await serve({
       contexts: { operations: { "inventory.checkStock": createCheckStockQuery() } },
@@ -81,6 +83,7 @@ describe("serve (node:http)", () => {
       port: 0,
       maxBodyBytes: options.maxBodyBytes,
       onError: options.onError,
+      schema: options.schema,
     });
     activeServers.push(server);
     return server;
@@ -284,6 +287,20 @@ describe("serve (node:http)", () => {
     expect(reported[0]!.call.name).toBe("inventory.checkStock");
   });
 
+  it.each([
+    ["//", 404],
+    ["*", 400],
+    ["http://proxied.example/missing", 404],
+  ])("answers the request target %s with %i, without reporting an error", async (target, status) => {
+    const errors: unknown[] = [];
+    const server = await startCheckStockServer({ onError: (error) => errors.push(error) });
+
+    const receivedStatus = await requestStatus(server, target);
+
+    expect(receivedStatus).toBe(status);
+    expect(errors).toEqual([]);
+  });
+
   it("serves SchemaDocument JSON at GET /schema", async () => {
     const ping = query({
       access: "public",
@@ -306,6 +323,7 @@ describe("serve (node:http)", () => {
 
     const server = await serve({
       contexts: { operations: { "system.ping": ping } },
+      schema: { access: "public" },
       port: 0,
     });
     activeServers.push(server);
@@ -330,4 +348,36 @@ describe("serve (node:http)", () => {
       ],
     });
   });
+
+  it("does not serve /schema unless it is turned on", async () => {
+    const server = await startCheckStockServer();
+
+    const res = await fetch(`${server.url}/schema`, { headers: { "x-actor": "staff" } });
+
+    expect(res.status).toBe(404);
+  });
+
+  it.each([
+    ["nobody", 401],
+    ["customer", 403],
+    ["staff", 200],
+  ])("serves /schema to the roles in its access (%s gets %i)", async (actor, status) => {
+    const server = await startCheckStockServer({ schema: { access: roles.any("staff") } });
+
+    const res = await fetch(`${server.url}/schema`, { headers: { "x-actor": actor } });
+
+    expect(res.status).toBe(status);
+  });
+
+  /** `fetch()` normalizes the target, so this sends it as is. */
+  function requestStatus(server: FuchsiaServer, target: string): Promise<number | undefined> {
+    return new Promise((resolveStatus, rejectStatus) => {
+      request({ port: server.port, path: target }, (res) => {
+        res.resume();
+        resolveStatus(res.statusCode);
+      })
+        .on("error", rejectStatus)
+        .end();
+    });
+  }
 });

@@ -33,10 +33,15 @@ export interface CookieSession<TData = Record<string, unknown>> {
   verifyCsrfToken(token: string, sessionToken?: string): boolean;
 }
 
-/** The part of a session that `serve()` reads. `CookieSession` provides it. */
-export type SessionAuthReader = Pick<
+/** The part of a session that `serve()` uses. `CookieSession` provides it. */
+export type SessionStore = Pick<
   CookieSession<unknown>,
-  "cookieName" | "readRawSessionToken" | "readSession" | "verifyCsrfToken"
+  | "clearSessionCookie"
+  | "createSessionCookie"
+  | "generateCsrfToken"
+  | "readRawSessionToken"
+  | "readSession"
+  | "verifyCsrfToken"
 >;
 
 interface SignedEnvelope<TData> {

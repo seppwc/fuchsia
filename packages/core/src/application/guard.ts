@@ -49,6 +49,12 @@ export function isGuardDeny(value: unknown): value is GuardDeny {
 
 export type GuardAccess = PublicAccess | RoleSet<string>;
 
+export function assertRoleAccess(owner: string, access: unknown): void {
+  if (access !== "public" && !isRoleSet(access)) {
+    throw new Error(`${owner} requires access to be "public" or a RoleSet.`);
+  }
+}
+
 export type GuardActorOf<TAccess extends GuardAccess> =
   TAccess extends PublicAccess ? Actor | null : Actor;
 
@@ -129,9 +135,7 @@ export function guard<
   Exclude<Awaited<TCheckResult>, GuardDeny>,
   TUses
 > {
-  if (config.access !== "public" && !isRoleSet(config.access)) {
-    throw new Error('guard() requires access to be "public" or a RoleSet.');
-  }
+  assertRoleAccess("guard()", config.access);
   if (!isSchema(config.input)) {
     throw new Error("guard() requires a valid input schema.");
   }

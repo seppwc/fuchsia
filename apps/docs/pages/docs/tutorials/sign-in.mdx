@@ -1,0 +1,303 @@
+# Sign In with Cookies
+
+Build a sign-in form, a page for members, and a sign-out button, without any client-side JavaScript. This tutorial stands on its own, so start with a new app:
+
+```bash
+pnpm dlx @fuchsiajs/cli new app members
+cd members
+pnpm install
+pnpm exec fuchsia new context accounts
+pnpm exec fuchsia new context site
+```
+
+## 1. Say who can sign in
+
+```ts filename="src/contexts/accounts/access/roles.ts"
+import { defineRoles } from "fuchsiajs";
+
+export const roles = defineRoles("member");
+```
+
+Checking a password needs a user store and a slow hash, so it belongs behind a port:
+
+```ts filename="src/contexts/accounts/ports/credential-checker.ts"
+import { readPort } from "fuchsiajs";
+
+export interface Member {
+  readonly id: string;
+  readonly role: string;
+}
+
+export const CredentialChecker = readPort<{
+  /** The member, or `null` if the email or the password is wrong. */
+  check(email: string, password: string): Promise<Member | null>;
+}>("CredentialChecker");
+```
+
+```ts filename="src/contexts/accounts/adapters/in-memory-credential-checker.ts"
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { adapter } from "fuchsiajs";
+import { CredentialChecker } from "../ports/credential-checker.ts";
+
+const KEY_BYTES = 64;
+const deriveKey = promisify<string, Buffer, number, Buffer>(scrypt);
+
+async function createAccount(id: string, password: string) {
+  const salt = randomBytes(16);
+  return { id, role: "member", salt, key: await deriveKey(password, salt, KEY_BYTES) };
+}
+
+// Demo only: read accounts from your database.
+const accounts = new Map([["ada@example.com", await createAccount("usr_1", "correct horse")]]);
+const unknownAccount = await createAccount("", randomBytes(16).toString("hex"));
+
+export const inMemoryCredentialChecker = adapter(CredentialChecker, {
+  async check(email, password) {
+    // Hash for unknown emails too, so that the timing does not reveal who has an account.
+    const account = accounts.get(email) ?? unknownAccount;
+    const key = await deriveKey(password, account.salt, KEY_BYTES);
+    const isMember = timingSafeEqual(key, account.key) && account !== unknownAccount;
+    return isMember ? { id: account.id, role: account.role } : null;
+  },
+});
+```
+
+## 2. Write the commands
+
+Signing in is a command that returns who signed in. It does not know about cookies:
+
+```ts filename="src/contexts/accounts/operations/sign-in.op.ts"
+import { command, t } from "fuchsiajs";
+import { CredentialChecker } from "../ports/credential-checker.ts";
+
+const input = { email: "ada@example.com", password: "correct horse" };
+
+export const signIn = command({
+  access: "public",
+  input: t.object({ email: t.string().min(1), password: t.string().min(1).max(200) }),
+  output: t.object({ id: t.string(), role: t.string() }),
+  errors: { wrongCredentials: t.object({}) },
+  uses: { credentialChecker: CredentialChecker },
+  async run({ input, uses, ok, fail }) {
+    const member = await uses.credentialChecker.check(input.email, input.password);
+    if (!member) return fail.wrongCredentials({});
+    return ok(member);
+  },
+  examples: [
+    {
+      name: "returns the member",
+      input,
+      given: { credentialChecker: { check: { id: "usr_1", role: "member" } } },
+      expect: { output: { id: "usr_1", role: "member" } },
+    },
+    {
+      name: "rejects wrong credentials",
+      input,
+      given: { credentialChecker: { check: null } },
+      expect: { error: "wrongCredentials" },
+    },
+  ],
+});
+```
+
+```ts filename="src/contexts/accounts/operations/sign-out.op.ts"
+import { command, t } from "fuchsiajs";
+
+export const signOut = command({
+  access: "public",
+  input: t.object({}),
+  output: t.object({}),
+  errors: {},
+  uses: {},
+  run: ({ ok }) => ok({}),
+  examples: [{ name: "signs out", input: {}, expect: { output: {} } }],
+});
+```
+
+The error does not say whether the email or the password was wrong, because that would tell strangers who has an account.
+
+## 3. Add the pages
+
+```ts filename="src/contexts/accounts/pages/sign-in.page.ts"
+import { page, t } from "fuchsiajs";
+
+export const signIn = page({
+  access: "public",
+  input: t.object({ error: t.optional(t.string()) }),
+  data: t.object({ error: t.optional(t.string()) }),
+  errors: {},
+  uses: {},
+  load: ({ input, ok }) => ok({ error: input.error }),
+  template: "./sign-in.html",
+  examples: [
+    { name: "shows the form", input: {}, expect: { contains: "<button>Sign in</button>" } },
+    {
+      name: "explains a failed attempt",
+      input: { error: "wrongCredentials" },
+      expect: { contains: "Wrong email or password." },
+    },
+  ],
+});
+```
+
+```html filename="src/contexts/accounts/pages/sign-in.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Sign in</title>
+  </head>
+  <body>
+    <h1>Sign in</h1>
+    <p if="error === 'wrongCredentials'">Wrong email or password.</p>
+    <p if="error && error !== 'wrongCredentials'">Please check the form and try again.</p>
+    <form method="post" action="/rpc/accounts.signIn?redirect=/accounts/home&amp;errorRedirect=/accounts/sign-in">
+      <label>Email <input type="email" name="email" required></label>
+      <label>Password <input type="password" name="password" required></label>
+      <button>Sign in</button>
+    </form>
+  </body>
+</html>
+```
+
+After signing in, the form goes on to `redirect`. A failed attempt goes to `errorRedirect` with `?error=<name>` added, which is the `error` that the page reads.
+
+The page for members requires a role, like any operation:
+
+```ts filename="src/contexts/accounts/pages/home.page.ts"
+import { page, t } from "fuchsiajs";
+import { roles } from "../access/roles.ts";
+
+export const home = page({
+  access: roles.any("member"),
+  input: t.object({}),
+  data: t.object({ memberId: t.string() }),
+  errors: {},
+  uses: {},
+  load: ({ actor, ok }) => ok({ memberId: actor.id }),
+  template: "./home.html",
+  examples: [
+    {
+      name: "greets the member",
+      actor: { id: "usr_1", role: "member" },
+      input: {},
+      expect: { contains: "Signed in as usr_1" },
+    },
+    { name: "needs a session", input: {}, expect: { error: "unauthenticated" } },
+  ],
+});
+```
+
+```html filename="src/contexts/accounts/pages/home.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Members</title>
+  </head>
+  <body>
+    <h1>Members</h1>
+    <p>Signed in as {{ memberId }}.</p>
+    <form method="post" action="/rpc/accounts.signOut?redirect=/accounts/sign-in">
+      <button>Sign out</button>
+    </form>
+  </body>
+</html>
+```
+
+**Where is the CSRF token?** Signing out needs one, or another site could do it for the visitor. Templates add it to every form that posts to your own site, so there is nothing to write.
+
+Last, a page for everything that goes wrong:
+
+```ts filename="src/contexts/site/pages/error.page.ts"
+import { page, t } from "fuchsiajs";
+
+export const error = page({
+  access: "public",
+  input: t.object({ status: t.int(), error: t.string() }),
+  data: t.object({ status: t.int(), error: t.string() }),
+  errors: {},
+  uses: {},
+  load: ({ input, ok }) => ok(input),
+  template: "./error.html",
+  examples: [
+    {
+      name: "offers to sign in",
+      input: { status: 401, error: "unauthenticated" },
+      expect: { contains: "/accounts/sign-in" },
+    },
+    {
+      name: "shows other errors",
+      input: { status: 404, error: "notFound" },
+      expect: { contains: "This page does not exist." },
+    },
+  ],
+});
+```
+
+```html filename="src/contexts/site/pages/error.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Something went wrong</title>
+  </head>
+  <body>
+    <h1>{{ status }}</h1>
+    <p if="error === 'unauthenticated'"><a href="/accounts/sign-in">Sign in</a> to see this page.</p>
+    <p if="error === 'notFound'">This page does not exist.</p>
+    <p if="error !== 'unauthenticated' && error !== 'notFound'">Please try again.</p>
+  </body>
+</html>
+```
+
+## 4. Connect them
+
+```ts filename="src/app.ts"
+import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { createCookieSession, serve } from "fuchsiajs";
+import { inMemoryCredentialChecker } from "./contexts/accounts/adapters/in-memory-credential-checker.ts";
+
+const session = createCookieSession({
+  // Without a fixed secret, restarting the app signs everyone out.
+  secret: process.env.SESSION_SECRET ?? randomBytes(32).toString("hex"),
+  maxAgeSeconds: 60 * 60 * 24,
+  secure: process.env.NODE_ENV === "production",
+});
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [inMemoryCredentialChecker],
+  session,
+  sessionCommands: { signIn: "accounts.signIn", signOut: "accounts.signOut" },
+  errorPage: "site.error",
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
+
+console.log(`Listening on ${server.url}`);
+```
+
+`sessionCommands` is the only link between the commands and the cookie. When `accounts.signIn` succeeds, its output becomes the session, and its `id` and `role` become the actor of the requests that follow. When `accounts.signOut` succeeds, the cookie is removed.
+
+## 5. Try it
+
+```bash
+pnpm exec fuchsia check
+pnpm exec fuchsia dev
+```
+
+1. Open `http://127.0.0.1:3000/accounts/home`. The error page asks you to sign in.
+2. Sign in as `ada@example.com` with a wrong password. The form explains what happened.
+3. Use the password `correct horse`. You arrive at the members' page.
+4. Sign out, and open the members' page again.
+
+## Before you go live
+
+- **Set `SESSION_SECRET`** to a long random value, and `NODE_ENV=production` so that the cookie is only sent over HTTPS.
+- **Limit sign-in attempts**, for example in your reverse proxy. FuchsiaJS does not.
+- **A signed-out cookie is only forgotten by the browser.** Sessions are not stored on the server, so a copied cookie works until `maxAgeSeconds` passes.
+
+## Next steps
+
+- [Cookie sessions](/docs/core/server#cookie-sessions): every option, and how CSRF checks work.
+- [Pages](/docs/core/pages): what templates can do.

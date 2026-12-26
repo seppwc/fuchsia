@@ -1,11 +1,19 @@
 import { EntryPointGate, type Authenticate, type EntryPointCall } from "./entry-point";
 import { builtinFailure, toOutcome, type Failure } from "./outcome";
-import type { PageDefinition, Renderer, TemplateLoader, TemplateRenderer } from "./page";
+import type {
+  PageDefinition,
+  PageRenderContext,
+  Renderer,
+  TemplateLoader,
+  TemplateRenderer,
+} from "./page";
 import { AdapterRegistry, type PortAdapter, type PortKind } from "./ports";
 
 export type PageOutcome =
   | { readonly ok: true; readonly html: string; readonly data: unknown }
   | Failure;
+
+const NO_SESSION: PageRenderContext = Object.freeze({ csrfToken: null });
 
 export interface PageExecutorOptions<TView = unknown> {
   readonly pages: Readonly<Record<string, PageDefinition>>;
@@ -34,21 +42,24 @@ export class PageExecutor<TView = unknown> {
     this.options = options;
   }
 
-  async execute(call: EntryPointCall): Promise<PageOutcome> {
+  async execute(
+    call: EntryPointCall,
+    context: PageRenderContext = NO_SESSION,
+  ): Promise<PageOutcome> {
     try {
       const admission = await this.gate.admit(call);
       if (!admission.admitted) {
         return admission.failure;
       }
-      const { definition, context } = admission;
+      const { definition, context: loadContext } = admission;
       const outcome = toOutcome(
         { output: definition.data, errors: definition.errors },
-        await definition.load(context),
+        await definition.load(loadContext),
       );
       if (!outcome.ok) {
         return outcome;
       }
-      const html = await this.renderPage(call.name, definition, outcome.data);
+      const html = await this.renderPage(call.name, definition, outcome.data, context);
       return { ok: true, html, data: outcome.data };
     } catch (error) {
       this.options.onError?.(error, call);
@@ -60,6 +71,7 @@ export class PageExecutor<TView = unknown> {
     pageName: string,
     { template, view }: PageDefinition,
     data: unknown,
+    context: PageRenderContext,
   ): Promise<string> {
     const { templateLoader, templateRenderer, renderer } = this.options;
 
@@ -69,7 +81,7 @@ export class PageExecutor<TView = unknown> {
           `PageExecutor requires a templateLoader and a templateRenderer for page "${pageName}".`,
         );
       }
-      return templateRenderer.render(await templateLoader.load(template), data);
+      return templateRenderer.render(await templateLoader.load(template), data, context);
     }
 
     if (!view) {
@@ -78,6 +90,6 @@ export class PageExecutor<TView = unknown> {
     if (!renderer) {
       throw new Error(`PageExecutor requires a renderer for view page "${pageName}".`);
     }
-    return renderer.render(view(data) as TView);
+    return renderer.render(view(data, context) as TView);
   }
 }
