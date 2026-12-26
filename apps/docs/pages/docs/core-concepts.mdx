@@ -170,6 +170,8 @@ POST /rpc/tickets.openTicket
 
 A failure at steps 1 to 5 ends the request with the status on the right. A failing policy does not: the ticket is already saved, so the caller still gets a success, and the error goes to `onError`.
 
+By default, step 6 happens in memory: a policy that fails is not tried again, and a crash loses the event. When that matters, add an [outbox](/docs/core/policies#outbox) _(unreleased)_. It stores the event together with the ticket, sends the response without waiting for policies, and tries failed ones again.
+
 ## Where does my code go?
 
 | You are writing | Put it in |

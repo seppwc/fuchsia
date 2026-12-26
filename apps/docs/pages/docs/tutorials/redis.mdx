@@ -100,7 +100,7 @@ export const evictClosedTicket = policy({
 });
 ```
 
-**Why a policy, and not inside `save()`?** `save()` runs before the commit. If it cleared the entry, another request could read the old row and cache it again before the change became visible. A policy runs after the commit, and before the response is sent, so an agent who closes a ticket and reloads it sees it closed.
+**Why a policy, and not inside `save()`?** `save()` runs before the commit. If it cleared the entry, another request could read the old row and cache it again before the change became visible. A policy runs after the commit, and before the response is sent, so an agent who closes a ticket and reloads it sees it closed. With an [outbox](/docs/tutorials/outbox) _(unreleased)_, the response does not wait for policies, so that agent may see the old status for a moment.
 
 **Why have an expiry too?** Two small gaps remain. The process could stop between the commit and the policy, or a slow reader could store an old ticket just after it was cleared. The expiry limits both to 60 seconds.
 
