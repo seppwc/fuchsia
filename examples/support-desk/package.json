@@ -1,0 +1,25 @@
+{
+  "name": "support-desk",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The app from the Build a Support Desk tutorial",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "fuchsia dev",
+    "check": "fuchsia check",
+    "build": "fuchsia build",
+    "start": "node dist/app.js"
+  },
+  "dependencies": {
+    "fuchsiajs": "workspace:*"
+  },
+  "devDependencies": {
+    "@fuchsiajs/cli": "workspace:*",
+    "@fuchsiajs/compiler": "workspace:*",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3"
+  }
+}

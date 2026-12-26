@@ -97,6 +97,25 @@ importers:
         specifier: ^6.0.0
         version: 6.4.0(@opentelemetry/api@1.9.1)
 
+  examples/support-desk:
+    dependencies:
+      fuchsiajs:
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@fuchsiajs/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
+      '@fuchsiajs/compiler':
+        specifier: workspace:*
+        version: link:../../packages/compiler
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/cli:
     dependencies:
       '@fuchsiajs/compiler':

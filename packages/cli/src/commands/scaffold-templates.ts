@@ -243,6 +243,8 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
   \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
 - A command saves one aggregate. Update others from a policy.
+- A query is called with \`GET\`, so its input fields must be plain values or arrays of them. Set
+  \`method: "POST"\` for nested objects, \`t.nullable()\`, \`t.union()\`, or private input.
 - To sign in, write a command whose output has a string \`id\` and \`role\`, and name it in the
   \`sessionCommands\` of \`serve()\`. Never set cookies yourself.
 - Use named exports. An operation, page, or policy file exports one value, named after the file:

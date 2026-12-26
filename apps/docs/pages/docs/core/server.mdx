@@ -64,7 +64,7 @@ For a policy error, `call.name` is `policy:<EventName>`.
 | `GET /public/<path>` | Files from `publicDir` |
 | `GET /schema` | JSON description of every operation, if [turned on](#schema) |
 
-`HEAD` works wherever `GET` does. Anything else is a `404`.
+`HEAD` works wherever `GET` does. The wrong method for an operation gets a `405`, and anything else a `404`.
 
 ```bash
 curl -X POST http://127.0.0.1:3000/rpc/ordering.placeOrder \
@@ -81,9 +81,9 @@ curl 'http://127.0.0.1:3000/rpc/ordering.getOrder?orderId=ord_1' \
   -H 'authorization: Bearer demo'
 ```
 
-An empty body is treated as `{}`. The wrong method gets a `405` with `methodNotAllowed`, so a link can never run a command. Responses to `GET` have `cache-control: no-store`, because they can depend on who is asking.
+An empty body is treated as `{}`. A `405` has the error `methodNotAllowed`. Because commands only accept `POST`, a link can never run one. Responses to `GET` have `cache-control: no-store`, because they can depend on who is asking.
 
- See [Results over HTTP](/docs/core/operations#results-over-http) for the response format. The server adds three cases: `405`, `413` with `payloadTooLarge`, and `403` for a failed CSRF check.
+See [Results over HTTP](/docs/core/operations#results-over-http) for the response format. The server adds three cases: `405`, `413` with `payloadTooLarge`, and `403` for a failed CSRF check.
 
 ### `/schema`
 

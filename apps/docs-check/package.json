@@ -2,7 +2,7 @@
   "name": "docs-check",
   "version": "0.0.1",
   "private": true,
-  "description": "Checks that the apps in the documentation work",
+  "description": "Checks that the apps in the documentation and in examples/ work",
   "type": "module",
   "scripts": {
     "test": "vitest run"
