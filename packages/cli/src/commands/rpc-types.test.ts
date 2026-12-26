@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSchemaDocument, query, t } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
-import { renderRpcTypes, runRpcTypesCommand } from "./rpc-types";
+import { runRpcTypesCommand } from "./rpc-types";
+import { renderRpcTypes } from "./rpc-types-renderer";
 
 const MINIMAL_APP = join(__dirname, "../../test/fixtures/minimal-app");
 
