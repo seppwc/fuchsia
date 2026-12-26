@@ -5,6 +5,7 @@ import {
   type Authenticate,
   type EntryPointCall,
 } from "./entry-point";
+import { executeOnce, findKeyProblem, type IdempotencyStore } from "./idempotency";
 import type { OperationDefinition } from "./operation";
 import {
   builtinFailure,
@@ -38,6 +39,8 @@ export interface OperationExecutorOptions {
   readonly eventDispatcher?: EventDispatcherPort;
   /** Runs before the commit, so it needs a `transaction`. */
   readonly eventRecorder?: EventRecorderPort;
+  /** Accepts calls with an `idempotencyKey`. Needs a `transaction`. */
+  readonly idempotency?: IdempotencyStore;
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
@@ -61,11 +64,15 @@ export class OperationExecutor {
   private readonly transaction?: TransactionPort;
   private readonly eventDispatcher?: EventDispatcherPort;
   private readonly eventRecorder?: EventRecorderPort;
+  private readonly idempotency?: IdempotencyStore;
   private readonly onError?: (error: unknown, call: EntryPointCall) => void;
 
   constructor(options: OperationExecutorOptions) {
     if (options.eventRecorder && !options.transaction) {
       throw new Error("Recording events requires a transaction.");
+    }
+    if (options.idempotency && !options.transaction) {
+      throw new Error("Idempotency keys require a transaction.");
     }
     this.adapters = new AdapterRegistry(options.adapters);
     this.gate = new EntryPointGate({
@@ -77,6 +84,7 @@ export class OperationExecutor {
     this.transaction = options.transaction;
     this.eventDispatcher = options.eventDispatcher;
     this.eventRecorder = options.eventRecorder;
+    this.idempotency = options.idempotency;
     this.onError = options.onError;
   }
 
@@ -100,9 +108,13 @@ export class OperationExecutor {
     call: EntryPointCall,
     { definition, context }: AdmittedOperation,
   ): Promise<OperationOutcome> {
+    const keyProblem = findKeyProblem(call, this.idempotency);
+    if (keyProblem) {
+      return keyProblem;
+    }
     let unitOfWork: UnitOfWork | undefined;
 
-    const runInTransaction = async (tx: unknown): Promise<Success> => {
+    const runCommand = async (tx: unknown): Promise<Success> => {
       unitOfWork = new UnitOfWork(tx);
       const uses = unitOfWork.bindUses(definition.uses, context.uses, this.adapters);
       const outcome = toOutcome(definition, await definition.run({ ...context, uses }));
@@ -111,6 +123,24 @@ export class OperationExecutor {
       }
       if (unitOfWork.events.length > 0) {
         await this.eventRecorder?.record(unitOfWork.events, tx);
+      }
+      return outcome;
+    };
+
+    const runInTransaction = async (tx: unknown): Promise<Success> => {
+      const { idempotencyKey, name } = call;
+      if (!this.idempotency || idempotencyKey === undefined) {
+        return runCommand(tx);
+      }
+      const { input, actor } = context;
+      const outcome = await executeOnce(
+        this.idempotency,
+        { name, idempotencyKey, actor, input, output: definition.output },
+        tx,
+        () => runCommand(tx),
+      );
+      if (!outcome.ok) {
+        throw new CommandFailedError(outcome);
       }
       return outcome;
     };

@@ -240,7 +240,12 @@ export class RpcRoute<TView> implements Route {
         !verifyCookieCsrf(session, req.headers, parsed.csrfToken));
     const outcome = isForged
       ? builtinFailure("forbidden")
-      : await this.executor.execute({ name, input: parsed.input, headers: req.headers });
+      : await this.executor.execute({
+          name,
+          input: parsed.input,
+          headers: req.headers,
+          idempotencyKey: readIdempotencyKey(req),
+        });
 
     const sessionCookie = sessionCommands?.cookieAfter(name, outcome);
     if (sessionCookie) {
@@ -259,6 +264,11 @@ export class RpcRoute<TView> implements Route {
       await failureResponder.send(req, res, httpStatusOf(outcome), outcome);
     }
   }
+}
+
+function readIdempotencyKey(req: IncomingMessage): string | undefined {
+  const header = req.headers["idempotency-key"];
+  return Array.isArray(header) ? header.join(", ") : header;
 }
 
 function sendInvalidJson(res: ServerResponse): void {

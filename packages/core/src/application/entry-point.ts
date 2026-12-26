@@ -14,6 +14,8 @@ export interface EntryPointCall {
   readonly input: unknown;
   readonly actor?: Actor | null;
   readonly headers?: Readonly<Record<string, string | string[] | undefined>>;
+  /** Makes a command that already succeeded return the same result again. Queries ignore it. */
+  readonly idempotencyKey?: string;
 }
 
 /** Resolves who is calling. It runs before the input is validated. */

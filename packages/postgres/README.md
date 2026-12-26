@@ -1,6 +1,6 @@
 # `@fuchsiajs/postgres`
 
-PostgreSQL transactions and outbox for FuchsiaJS.
+PostgreSQL transactions, outbox, and idempotency keys for FuchsiaJS.
 
 > **Unreleased.**
 
@@ -20,6 +20,7 @@ await serve({
 
 - `postgresTransaction(pool)` — runs each command and policy in a transaction. `save()` receives a client of `pool` as `tx`
 - `postgresOutbox(pool)` — stores events in the table `fuchsia_outbox`. Create it with [`outbox.sql`](./outbox.sql), for example in a migration
+- `postgresIdempotency()` — remembers commands that were sent with an `Idempotency-Key`, in the table `fuchsia_idempotency`. Create it with [`idempotency.sql`](./idempotency.sql)
 
 Use a second pool for the reads in your adapters. With only one, commands that each hold a connection can wait for each other forever.
 

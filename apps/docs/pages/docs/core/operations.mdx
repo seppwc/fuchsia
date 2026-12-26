@@ -259,6 +259,7 @@ const outcome = await executor.execute({
 | `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
 | `eventDispatcher` | `{ dispatch(events) }`, such as a `PolicyDispatcher`; runs after the commit |
 | `eventRecorder` | `{ record(events, tx) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction`. Unreleased |
+| `idempotency` | An [`IdempotencyStore`](/docs/core/server#idempotency-keys), for calls with an `idempotencyKey`; needs a `transaction`. Unreleased |
 | `onError` | Called with thrown errors and the call |
 
 `execute()` does not reject for errors thrown by your handlers; it returns `{ ok: false, error: "internal" }`. Outcomes are the response bodies [above](#results-over-http); only `serve()` knows about status codes.
