@@ -1,14 +1,14 @@
 import type { TypeIr } from "../schema/type-ir";
 
-function unwrapOptionalIr(ir: TypeIr): TypeIr {
-  return ir.kind === "optional" ? ir.inner : ir;
+function unwrapIr(ir: TypeIr): TypeIr {
+  return ir.kind === "optional" || ir.kind === "nullable" ? unwrapIr(ir.inner) : ir;
 }
 
 function coerceQueryScalar(raw: string, fieldIr: TypeIr | undefined): unknown {
   if (!fieldIr) {
     return raw;
   }
-  const inner = unwrapOptionalIr(fieldIr);
+  const inner = unwrapIr(fieldIr);
   if (inner.kind === "int") {
     if (raw.trim().length > 0) {
       const parsed = Number(raw);
@@ -42,7 +42,7 @@ export function parseSearchParamsInput(
     seenKeys.add(key);
     const values = searchParams.getAll(key);
     const fieldIr = fields[key];
-    const unwrapped = fieldIr ? unwrapOptionalIr(fieldIr) : undefined;
+    const unwrapped = fieldIr ? unwrapIr(fieldIr) : undefined;
     if (unwrapped?.kind === "array") {
       result[key] = values.map((value) => coerceQueryScalar(value, unwrapped.element));
     } else if (values.length > 1) {

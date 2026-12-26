@@ -1,7 +1,7 @@
 export const SCHEMA_DOCUMENT_VERSION = 1 as const;
 
 export type TypeIr =
-  | { readonly kind: "string" }
+  | { readonly kind: "string"; readonly min?: number; readonly max?: number }
   | { readonly kind: "int"; readonly min?: number }
   | { readonly kind: "boolean" }
   | { readonly kind: "date" }
@@ -9,6 +9,8 @@ export type TypeIr =
   | { readonly kind: "enum"; readonly values: readonly string[] }
   | { readonly kind: "object"; readonly fields: Readonly<Record<string, TypeIr>> }
   | { readonly kind: "array"; readonly element: TypeIr }
+  | { readonly kind: "union"; readonly options: readonly TypeIr[] }
+  | { readonly kind: "nullable"; readonly inner: TypeIr }
   | { readonly kind: "optional"; readonly inner: TypeIr };
 
 export interface OperationSchemaEntry {
