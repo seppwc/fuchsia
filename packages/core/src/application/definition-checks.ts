@@ -77,3 +77,16 @@ export function assertExamples(owner: string, examples: unknown): void {
     }
   }
 }
+
+const ISO_DATE_LENGTH = "2027-06-01".length;
+
+function isCalendarDate(value: string): boolean {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, ISO_DATE_LENGTH) === value;
+}
+
+export function assertSunset(owner: string, sunset: unknown): void {
+  if (sunset !== undefined && !(typeof sunset === "string" && isCalendarDate(sunset))) {
+    throw new Error(`${owner}() requires sunset to be a date such as "2027-06-01".`);
+  }
+}

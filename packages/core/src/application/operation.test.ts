@@ -322,4 +322,22 @@ describe("command and query operations", () => {
     expect(() => query(config)).toThrow('cannot take "filter" from a URL');
     expect(query({ ...config, method: "POST" }).method).toBe("POST");
   });
+
+  it.each(["2027-02-30", "June 2027", "2027-06-01T00:00:00Z"])(
+    "refuses %s as the sunset of an operation",
+    (sunset) => {
+      const config = {
+        access: "public",
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+        uses: {},
+        sunset,
+        run: ({ ok: succeed }: { ok: (value: object) => Ok<object> }) => succeed({}),
+        examples: [{ name: "runs", input: {}, expect: { output: {} } }],
+      } as const;
+
+      expect(() => command(config)).toThrow('command() requires sunset to be a date');
+    },
+  );
 });

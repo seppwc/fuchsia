@@ -180,6 +180,9 @@ export class RpcRoute<TView> implements Route {
           sendFailure(res, builtinFailure("notFound"));
           return;
         }
+        if (operation.sunset !== undefined) {
+          res.setHeader("sunset", new Date(operation.sunset).toUTCString());
+        }
         if (operation.method !== method) {
           sendJson(
             res,
