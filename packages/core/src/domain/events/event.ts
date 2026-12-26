@@ -1,6 +1,6 @@
-import type { Infer, Schema, ValidationIssue, ValidationResult } from "../schema/t";
-import type { TypeIr } from "../schema/type-ir";
-import { deepFreeze } from "./freeze";
+import type { Infer, Schema, ValidationIssue, ValidationResult } from "../../schema/t";
+import type { TypeIr } from "../../schema/type-ir";
+import { deepFreeze } from "../freeze";
 
 export class EventValidationError extends Error {
   readonly eventName: string;

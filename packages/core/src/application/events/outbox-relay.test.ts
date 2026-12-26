@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aggregate } from "../../domain/aggregate";
-import { event } from "../../domain/event";
-import { serve, type ServeOptions } from "../../http/node-server";
+import { aggregate } from "../../domain/aggregates/aggregate";
+import { event } from "../../domain/events/event";
+import { serve } from "../../http/server/node-server";
+import type { ServeOptions } from "../../http/server/serve-options";
 import { t } from "../../schema/t";
 import { command } from "../operations/operation";
 import { OperationExecutor } from "../operations/operation-executor";

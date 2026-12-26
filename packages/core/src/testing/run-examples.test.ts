@@ -3,8 +3,8 @@ import { command, query, type ExampleExpect } from "../application/operations/op
 import { writePort, readPort } from "../application/ports/ports";
 import { repository } from "../application/ports/repository";
 import { defineRoles } from "../application/access/roles";
-import { aggregate } from "../domain/aggregate";
-import { event } from "../domain/event";
+import { aggregate } from "../domain/aggregates/aggregate";
+import { event } from "../domain/events/event";
 import { t } from "../schema/t";
 import { runExamples } from "./run-examples";
 

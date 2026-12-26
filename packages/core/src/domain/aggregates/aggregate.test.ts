@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { t } from "../schema/t";
-import { aggregate, AggregateValidationError } from "./aggregate";
-import { event } from "./event";
-import { isOk } from "./result";
+import { t } from "../../schema/t";
+import { aggregate } from "./aggregate";
+import { AggregateValidationError } from "./invariants";
+import { event } from "../events/event";
+import { isOk } from "../results/result";
 
 describe("aggregate()", () => {
   it("creates a frozen version 0 aggregate", () => {

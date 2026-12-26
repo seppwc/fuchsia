@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { DomainEvent } from "../../domain/event";
+import type { DomainEvent } from "../../domain/events/event";
 import type { TransactionPort } from "../transaction";
 import type { PolicyDefinition } from "./policy";
 import { AdapterRegistry } from "../ports/adapter-registry";

@@ -15,7 +15,7 @@ import {
   type OperationMethod,
   type SchemaDocument,
   type ServeOptions,
-} from "../index";
+} from "../../index";
 
 const roles = defineRoles("customer", "staff");
 

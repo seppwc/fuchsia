@@ -1,7 +1,7 @@
-import type { AggregateInstance } from "../../domain/aggregate";
-import type { DomainEvent } from "../../domain/event";
-import type { Fail } from "../../domain/failures";
-import type { Ok } from "../../domain/result";
+import type { AggregateInstance } from "../../domain/aggregates/aggregate-types";
+import type { DomainEvent } from "../../domain/events/event";
+import type { Fail } from "../../domain/results/failures";
+import type { Ok } from "../../domain/results/result";
 import type { Infer, Schema } from "../../schema/t";
 import type { OperationMethod } from "../../schema/type-ir";
 import { findFieldsUnfitForUrl } from "../../schema/url-input";

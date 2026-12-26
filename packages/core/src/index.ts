@@ -10,11 +10,12 @@ export {
 } from "./schema/t";
 export type { OperationMethod, OperationSchemaEntry, SchemaDocument, TypeIr } from "./schema/type-ir";
 export { buildSchemaDocument } from "./application/operations/schema-document";
-export { value, ValueValidationError } from "./domain/value";
-export { event, EventValidationError, type DomainEvent } from "./domain/event";
-export { aggregate, AggregateValidationError } from "./domain/aggregate";
-export type { Fail } from "./domain/failures";
-export type { Result } from "./domain/result";
+export { value, ValueValidationError } from "./domain/values/value";
+export { event, EventValidationError, type DomainEvent } from "./domain/events/event";
+export { aggregate } from "./domain/aggregates/aggregate";
+export { AggregateValidationError } from "./domain/aggregates/invariants";
+export type { Fail } from "./domain/results/failures";
+export type { Result } from "./domain/results/result";
 
 export {
   defineRoles,
@@ -153,21 +154,17 @@ export {
   loadContexts,
   type LoadedContexts,
 } from "./node/context-loader";
-export {
-  serve,
-  type FuchsiaServer,
-  type OutboxOptions,
-  type ServeOptions,
-} from "./http/node-server";
-export type { SessionCommandNames } from "./http/session-commands";
+export { serve, type FuchsiaServer } from "./http/server/node-server";
+export type { OutboxOptions, ServeOptions } from "./http/server/serve-options";
+export type { SessionCommandNames } from "./http/session/session-commands";
 export {
   createCookieSession,
-  parseCookies,
   type CookieSameSite,
   type CookieSession,
   type CookieSessionOptions,
-  type SessionStore,
-} from "./http/session-csrf";
+} from "./http/session/cookie-session";
+export { parseCookies } from "./http/session/cookies";
+export type { SessionStore } from "./http/session/session-store";
 export {
   parseTemplate,
   TemplateError,

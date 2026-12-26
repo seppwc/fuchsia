@@ -1,5 +1,5 @@
-import type { AggregateInstance } from "../../domain/aggregate";
-import type { DomainEvent } from "../../domain/event";
+import type { AggregateInstance } from "../../domain/aggregates/aggregate-types";
+import type { DomainEvent } from "../../domain/events/event";
 import type { Schema } from "../../schema/t";
 import { isPort, type InferPortMethods, type Port } from "./ports";
 

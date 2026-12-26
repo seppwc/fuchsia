@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { t } from "../../schema/t";
 import { runExamples } from "../../testing/run-examples";
-import { serve } from "../../http/node-server";
+import { serve } from "../../http/server/node-server";
 import { fileTemplateLoader } from "../../node/template-file";
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
 import { guard } from "../access/guard";

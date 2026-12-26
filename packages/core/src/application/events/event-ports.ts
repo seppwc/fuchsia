@@ -1,4 +1,4 @@
-import type { DomainEvent } from "../../domain/event";
+import type { DomainEvent } from "../../domain/events/event";
 
 export interface EventDispatcherPort {
   dispatch(events: readonly DomainEvent[]): Promise<void> | void;

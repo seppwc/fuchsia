@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { aggregate } from "../../domain/aggregate";
-import { event, type DomainEvent } from "../../domain/event";
-import { serve } from "../../http/node-server";
+import { aggregate } from "../../domain/aggregates/aggregate";
+import { event, type DomainEvent } from "../../domain/events/event";
+import { serve } from "../../http/server/node-server";
 import { t, type Id } from "../../schema/t";
 import { runExamples } from "../../testing/run-examples";
 import { command, query } from "../operations/operation";
