@@ -153,6 +153,34 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
   });
 
   it.each([
+    "//evil.example",
+    "/\\evil.example",
+    "/\t/evil.example",
+    "/.//evil.example",
+    "https://evil.example",
+  ])("does not redirect a form post to another site through %j", async (redirect) => {
+    const server = await serve({
+      contexts: { operations: { "orders.place": createPlaceOrderCommand() } },
+      authenticate: () => ({ id: "cust-1", role: "customer" }),
+      port: 0,
+    });
+    activeServers.push(server);
+
+    const responses = await Promise.all(
+      ["widget", "empty"].map((item) =>
+        fetch(`${server.url}/rpc/orders.place?${new URLSearchParams({ redirect })}`, {
+          method: "POST",
+          body: new URLSearchParams({ item, quantity: "1" }),
+          headers: { referer: "https://shop.example//evil.example" },
+          redirect: "manual",
+        }),
+      ),
+    );
+
+    expect(responses.map(({ status }) => status)).toEqual([200, 422]);
+  });
+
+  it.each([
     {
       name: "form-urlencoded POST missing _csrf",
       contentType: "application/x-www-form-urlencoded",

@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from "node:http";
 import type { OperationOutcome } from "../application/outcome";
+import { toLocalUrl } from "../url/local-url";
 import { httpStatusOf, UNPROCESSABLE_CONTENT } from "./responses";
 import type { SessionAuthReader } from "./session-csrf";
 
@@ -31,33 +32,29 @@ export function verifyCookieCsrf(
 
 function resolveFormRedirectTarget(
   url: URL,
-  refererHeader: string | string[] | undefined,
+  refererHeader: string | undefined,
 ): string | null {
   const redirectParam = url.searchParams.get("redirect");
-  if (redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//")) {
-    return redirectParam;
+  const redirectTarget = redirectParam?.startsWith("/") ? toLocalUrl(redirectParam) : null;
+  if (redirectTarget) {
+    return redirectTarget;
   }
-  const rawReferer = Array.isArray(refererHeader) ? refererHeader[0] : refererHeader;
-  if (rawReferer) {
-    try {
-      const parsed = new URL(rawReferer);
-      return `${parsed.pathname}${parsed.search}`;
-    } catch {
-      return null;
-    }
+  if (!refererHeader || !URL.canParse(refererHeader)) {
+    return null;
   }
-  return null;
+  const { pathname, search } = new URL(refererHeader);
+  return toLocalUrl(`${pathname}${search}`);
 }
 
 function appendErrorQuery(location: string, errorCode: string): string {
   const parsed = new URL(location, "http://localhost");
   parsed.searchParams.set("error", errorCode);
-  return `${parsed.pathname}${parsed.search}`;
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
 export function resolveFormRedirectLocation(
   url: URL,
-  refererHeader: string | string[] | undefined,
+  refererHeader: string | undefined,
   outcome: OperationOutcome,
 ): string | null {
   const redirectTarget = resolveFormRedirectTarget(url, refererHeader);

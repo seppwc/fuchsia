@@ -127,6 +127,17 @@ function createRoutes<TView>(
   ];
 }
 
+/** Accepts the origin form (`/path`) and the absolute form that proxies send. */
+function parseRequestUrl(target: string): URL | null {
+  const absoluteUrl = target.startsWith("/") ? `http://localhost${target}` : target;
+  return URL.canParse(absoluteUrl) ? new URL(absoluteUrl) : null;
+}
+
+/** Node leaves out the body of a response to `HEAD`. */
+function toRouteMethod(method = "GET"): string {
+  return method === "HEAD" ? "GET" : method;
+}
+
 function createHttpServer(
   routes: readonly Route[],
   onError: ServeOptions["onError"],
@@ -134,9 +145,13 @@ function createHttpServer(
   return createServer(async (req, res) => {
     let name = "";
     try {
-      const url = new URL(req.url ?? "/", "http://localhost");
+      const url = parseRequestUrl(req.url ?? "/");
+      if (!url) {
+        sendJson(res, 400, builtinFailure("invalidInput"));
+        return;
+      }
       for (const route of routes) {
-        const match = route.match(req.method ?? "GET", url);
+        const match = route.match(toRouteMethod(req.method), url);
         if (match) {
           name = match.name;
           await match.respond(req, res);

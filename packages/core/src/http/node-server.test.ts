@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import { request } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   adapter,
@@ -284,6 +285,20 @@ describe("serve (node:http)", () => {
     expect(reported[0]!.call.name).toBe("inventory.checkStock");
   });
 
+  it.each([
+    ["//", 404],
+    ["*", 400],
+    ["http://proxied.example/missing", 404],
+  ])("answers the request target %s with %i, without reporting an error", async (target, status) => {
+    const errors: unknown[] = [];
+    const server = await startCheckStockServer({ onError: (error) => errors.push(error) });
+
+    const receivedStatus = await requestStatus(server, target);
+
+    expect(receivedStatus).toBe(status);
+    expect(errors).toEqual([]);
+  });
+
   it("serves SchemaDocument JSON at GET /schema", async () => {
     const ping = query({
       access: "public",
@@ -330,4 +345,16 @@ describe("serve (node:http)", () => {
       ],
     });
   });
+
+  /** `fetch()` normalizes the target, so this sends it as is. */
+  function requestStatus(server: FuchsiaServer, target: string): Promise<number | undefined> {
+    return new Promise((resolveStatus, rejectStatus) => {
+      request({ port: server.port, path: target }, (res) => {
+        res.resume();
+        resolveStatus(res.statusCode);
+      })
+        .on("error", rejectStatus)
+        .end();
+    });
+  }
 });
