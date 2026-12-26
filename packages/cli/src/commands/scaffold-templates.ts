@@ -181,25 +181,23 @@ export const ${toCamelCase(name)} = policy({
   ];
 }
 
+const SCAFFOLD_RENDERERS: Readonly<
+  Record<ScaffoldKind, (name: string) => readonly ScaffoldFile[]>
+> = {
+  aggregate: renderAggregate,
+  port: renderPort,
+  guard: renderGuard,
+  command: (name) => renderOperation("command", name),
+  query: (name) => renderOperation("query", name),
+  page: renderPage,
+  policy: renderPolicy,
+};
+
 export function renderScaffold(
   kind: ScaffoldKind,
   name: string,
 ): readonly ScaffoldFile[] {
-  switch (kind) {
-    case "aggregate":
-      return renderAggregate(name);
-    case "port":
-      return renderPort(name);
-    case "guard":
-      return renderGuard(name);
-    case "command":
-    case "query":
-      return renderOperation(kind, name);
-    case "page":
-      return renderPage(name);
-    case "policy":
-      return renderPolicy(name);
-  }
+  return SCAFFOLD_RENDERERS[kind](name);
 }
 
 export const AGENTS_GUIDE = `# FuchsiaJS project guide
