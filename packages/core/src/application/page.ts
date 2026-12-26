@@ -160,9 +160,9 @@ export type PageDefinition = {
   readonly errors: Readonly<Record<string, Schema<unknown>>>;
   readonly uses: Readonly<Record<string, Port<unknown, PortKind>>>;
   readonly template?: string | URL;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   readonly view?: (data: any) => unknown;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   load(ctx: any): Promise<unknown> | unknown;
   readonly examples: readonly PageExample<
     unknown,

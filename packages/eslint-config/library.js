@@ -5,13 +5,13 @@ const project = resolve(process.cwd(), "tsconfig.json");
 /** @type {import("eslint").Linter.Config} */
 module.exports = {
   extends: ["eslint:recommended", "prettier", "eslint-config-turbo"],
-  plugins: ["only-warn"],
   globals: {
     React: true,
     JSX: true,
   },
   env: {
     node: true,
+    es2022: true,
   },
   settings: {
     "import/resolver": {
@@ -35,9 +35,12 @@ module.exports = {
       parser: "@typescript-eslint/parser",
       plugins: ["@typescript-eslint"],
       rules: {
+        // TypeScript reports these itself, and understands types and overloads.
+        "no-redeclare": "off",
+        "no-undef": "off",
         "no-unused-vars": "off",
         "@typescript-eslint/no-unused-vars": [
-          "warn",
+          "error",
           {
             argsIgnorePattern: "^_",
             varsIgnorePattern: "^_",

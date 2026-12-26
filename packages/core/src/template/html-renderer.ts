@@ -79,10 +79,10 @@ function evaluateExpression(expr: ExprNode, scope: Readonly<Record<string, unkno
       const right = evaluateExpression(expr.right, scope);
       switch (expr.operator) {
         case "==":
-          // eslint-disable-next-line eqeqeq
+           
           return left == right;
         case "!=":
-          // eslint-disable-next-line eqeqeq
+           
           return left != right;
         case "===":
           return left === right;

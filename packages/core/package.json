@@ -41,7 +41,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint \"src/**/*.ts*\"",
+    "lint": "eslint --max-warnings 0 \"src/**/*.ts*\"",
     "build": "unbuild",
     "dev": "unbuild --stub"
   },
