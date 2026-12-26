@@ -88,6 +88,10 @@ export function Landing() {
           Open the files to follow one seat reservation, from the rule that limits it to the email
           that confirms it.
         </p>
+        <p className={styles.caption}>
+          New to domains, ports, and adapters?{" "}
+          <Link href="/docs/core-concepts">Core Concepts</Link> explains them in plain words.
+        </p>
         <HeroEditor />
       </section>
 
