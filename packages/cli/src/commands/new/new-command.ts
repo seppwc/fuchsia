@@ -3,6 +3,7 @@ import {
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
+import type { CommandArguments } from "../../command-line/command-arguments";
 import { Scaffolder } from "./scaffolder";
 import { SCAFFOLD_KINDS } from "./templates/scaffold-templates";
 
@@ -14,11 +15,13 @@ export class NewCommand implements CliCommand {
     `new <${SCAFFOLD_KINDS.join("|")}> <context>/<name>`,
     "new agents",
   ];
+  readonly options = [];
 
   async run(
-    [kind = "", ...targetArgs]: readonly string[],
+    { positionals }: CommandArguments,
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
+    const [kind = "", ...targetArgs] = positionals;
     const { createdFiles } = new Scaffolder(projectRoot).create(
       kind,
       ...targetArgs,

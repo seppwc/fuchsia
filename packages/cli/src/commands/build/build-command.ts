@@ -5,17 +5,18 @@ import {
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
-import { parseOut } from "../../command-line/options";
+import type { CommandArguments } from "../../command-line/command-arguments";
 
 export class BuildCommand implements CliCommand {
   readonly names = ["build"];
   readonly usage = ["build [--out <dir>]"];
+  readonly options = ["--out"];
 
   async run(
-    args: readonly string[],
+    args: CommandArguments,
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
-    const outDir = parseOut(args);
+    const outDir = args.path("--out");
     const result = buildProject({
       projectRoot,
       ...(outDir !== undefined ? { outDir } : {}),
