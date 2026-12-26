@@ -1,8 +1,9 @@
-# The publish job is disabled. To enable releases, remove its `if: false` and add a `v*` tag trigger.
 name: CI
 
 on:
   workflow_dispatch:
+  # Called by release.yml.
+  workflow_call:
   push:
     branches:
       - main
@@ -54,39 +55,3 @@ jobs:
 
       - name: Lint
         run: pnpm lint
-
-  publish:
-    if: false
-    name: Publish to npm
-    needs: ci
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: write
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Upgrade npm for OIDC Trusted Publishing
-        run: npm install -g npm@latest
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Publish packages to npm
-        run: pnpm release
-
-      - name: Create GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --latest
-          fi

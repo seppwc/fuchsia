@@ -1,0 +1,119 @@
+# Only the owner of the repository can run this. See RELEASING.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: patch, minor, major, or an exact version such as 0.1.0
+        required: true
+        type: string
+      dry-run:
+        description: Only show what would be released
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Preview
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Show what would be released
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-tag.mjs "$VERSION" --dry-run | tee "$GITHUB_STEP_SUMMARY"
+
+  ci:
+    needs: preview
+    if: ${{ !inputs.dry-run }}
+    uses: ./.github/workflows/ci.yml
+
+  tag:
+    name: Bump versions and tag
+    needs: ci
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    outputs:
+      name: ${{ steps.tag.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Set the author of the release commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Bump versions, commit, tag, and push
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release-tag.mjs "$VERSION"
+
+      - name: Read the name of the tag
+        id: tag
+        run: echo "name=$(git describe --exact-match --tags)" >> "$GITHUB_OUTPUT"
+
+  # A tag pushed by a workflow does not start other workflows, so this has to be here.
+  publish:
+    name: Publish to npm
+    needs: tag
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.tag.outputs.name }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Upgrade npm for OIDC Trusted Publishing
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Publish packages to npm
+        run: pnpm release
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --generate-notes --latest
+          fi

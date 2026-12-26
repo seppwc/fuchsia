@@ -1,34 +1,33 @@
 # Releasing
 
-Use `pnpm release:tag` to bump package versions, update `CHANGELOG.md`, and push a release tag.
+Releases run in GitHub Actions, from the [Release workflow](https://github.com/seppwc/fuchsia/actions/workflows/release.yml). Only the owner of the repository can run it.
 
-## Prerequisites
+## Set Up Once
 
-- Switch to the `main` branch.
-- Pull the latest changes from `origin/main`.
-- Ensure the working tree has no uncommitted changes.
+**Do this before the first release.** GitHub creates a missing environment without any protection, so the workflow would not ask for approval.
+
+In **Settings > Environments**, create an environment named `release`:
+
+- Add yourself under **Required reviewers**, and leave **Prevent self-review** off.
+- Under **Deployment branches and tags**, choose **Selected branches and tags**, and add only the branch `main`.
+
+The workflow pushes a commit to `main`. If you protect that branch, let GitHub Actions bypass the rule.
 
 ## Release Steps
 
-1. Preview the release with `--dry-run`:
+1. Open the [Release workflow](https://github.com/seppwc/fuchsia/actions/workflows/release.yml) and choose **Run workflow** on `main`. Enter `patch`, `minor`, `major`, or an exact version, and leave **dry-run** on.
+2. Read the changelog section in the summary of the run.
+3. Run it again with **dry-run** off. It builds, tests, and lints first.
+4. Approve **Bump versions and tag**.
+5. Approve **Publish to npm**.
 
-```bash
-pnpm release:tag patch --dry-run
-```
+The packages are already set to `0.1.0` for the first release, so enter that version explicitly. `patch` or `minor` would skip it. The first release also needs [another step](#first-release-of-a-package).
 
-2. Run the release script with a bump type (`patch`, `minor`, `major`) or an explicit version:
+`pnpm release:tag patch --dry-run` shows the same preview locally, on an up-to-date `main` without uncommitted changes. Do not run it without `--dry-run`: it would push a tag, but publish nothing.
 
-```bash
-pnpm release:tag patch
-```
+## What the Workflow Does
 
-The packages are already set to `0.1.0` for the first release, so pass that version explicitly. `patch` or `minor` would skip it:
-
-```bash
-pnpm release:tag 0.1.0
-```
-
-The script performs these actions in order:
+**Bump versions and tag** runs `scripts/release-tag.mjs`, which:
 
 - Bumps `"version"` in `packages/core`, `packages/compiler`, `packages/cli`, `packages/rpc-client`, and `packages/postgres`, and the matching version constant in the `src/index.ts` of the first three.
 - Prepends a grouped release section to `CHANGELOG.md` from commits since the previous `v*` tag.
@@ -36,6 +35,33 @@ The script performs these actions in order:
 - Creates tag `v<version>`.
 - Pushes `main` and `v<version>` to `origin`.
 
-## CI Publish
+It stops if `main` has changed since the run started, because the new commits were not tested. Start a new run.
 
-Pushing a `v*` tag triggers the `Publish to npm` job in `.github/workflows/ci.yml` once CI publishing is enabled. After CI checks pass, the job runs `pnpm build`, runs `changeset publish`, and creates the GitHub Release.
+**Publish to npm** checks out the tag, runs `pnpm build` and `changeset publish`, and creates the GitHub Release. If it fails, choose **Re-run failed jobs**. Packages that were already published are skipped.
+
+## First Release of a Package
+
+The workflow publishes with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so there is no npm token to store. npm can only set that up for a package that exists, so publish the first version of a new package yourself.
+
+When the workflow waits for you to approve **Publish to npm**, do this first:
+
+```bash
+git fetch --tags
+git checkout v0.1.0
+pnpm install --frozen-lockfile
+npm login
+pnpm release
+```
+
+Then approve the job. It finds nothing left to publish, and creates the GitHub Release.
+
+Before the next release, add a trusted publisher in the settings of each package on npm:
+
+| Field | Value |
+| --- | --- |
+| Organization or user | `seppwc` |
+| Repository | `fuchsia` |
+| Workflow filename | `release.yml` |
+| Environment name | `release` |
+
+Do this shortly before you release. npm removes a new trusted publisher that is not used within 2 days.
