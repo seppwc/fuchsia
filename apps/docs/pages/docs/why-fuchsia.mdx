@@ -30,6 +30,10 @@ Operations never receive a full database handle. Instead, they declare `uses` wi
 
 Each `command()` runs inside a `UnitOfWork`, and inside a database transaction when you configure one. Operations call `.save(aggregate)`; the adapter receives `(aggregate, tx, events)` without ambient `AsyncLocalStorage`. A version conflict returns HTTP `409`, and any failure rolls back the transaction and discards the events.
 
+### 4. Events That Survive a Crash _(Unreleased)_
+
+A handler that saves to the database and then calls another service can stop in between, and the call is lost. With an [outbox](/docs/core/policies#outbox), a command's events are stored in its own transaction, and each policy is tried again until it succeeds or reaches its retry limit. [Idempotency keys](/docs/core/server#idempotency-keys) do the same for callers: a command that is sent again with the same key after a timeout changes nothing more.
+
 ## Why AI Agents Write FuchsiaJS Reliably
 
 AI coding agents struggle when a framework offers five ways to structure a feature, hides dependencies in ambient context, or requires heavy test-harness setup to verify a change. FuchsiaJS removes those failure points:
