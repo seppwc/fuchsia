@@ -243,6 +243,11 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
   \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
 - A command saves one aggregate. Update others from a policy.
+- A policy can run more than once for the same event. Pass the \`idempotencyKey\` that its \`run()\`
+  receives to any service that accepts one, such as a payment or email service.
+- Do not break callers of an existing operation. Add a second one, such as
+  \`place-order-v2.op.ts\`, and set \`sunset: "2027-06-01"\` on the old one, with the date you plan
+  to delete it.
 - A query is called with \`GET\`, so its input fields must be plain values or arrays of them. Set
   \`method: "POST"\` for nested objects, \`t.nullable()\`, \`t.union()\`, or private input.
 - To sign in, write a command whose output has a string \`id\` and \`role\`, and name it in the

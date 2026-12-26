@@ -245,10 +245,9 @@ export const pgVenueRepository = adapter(VenueRepository, {
     const row = await db.findVenue(id);
     return row ? Venue.rehydrate(row.state, row.version) : null;
   },
-  async save(venue, tx, events) {
+  async save(venue, tx) {
     const updated = await db.saveVenueVersioned(venue, tx);
     if (!updated) return { ok: false, error: "conflict" };
-    await db.appendOutbox(events, tx);
   },
 });
 
