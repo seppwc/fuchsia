@@ -24,6 +24,8 @@ export interface OperationSchemaEntry {
   readonly input: TypeIr;
   readonly output: TypeIr;
   readonly errors?: Readonly<Record<string, TypeIr>>;
+  /** The day on which the operation is planned to be removed. */
+  readonly sunset?: string;
 }
 
 export interface SchemaDocument {

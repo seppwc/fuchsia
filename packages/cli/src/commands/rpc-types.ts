@@ -74,7 +74,10 @@ function renderOperation(entry: OperationSchemaEntry, indent: string): string {
     `output: ${renderType(entry.output, "output", memberIndent)}`,
     `errors: ${renderBlock(errors, memberIndent)}`,
   ];
-  return `${renderKey(entry.name)}: ${renderBlock(members, indent)}`;
+  const operation = `${renderKey(entry.name)}: ${renderBlock(members, indent)}`;
+  return entry.sunset === undefined
+    ? operation
+    : `/** @deprecated Will be removed on ${entry.sunset}. */\n${indent}${operation}`;
 }
 
 /** Renders the `api` that `createRpcClient({ api })` takes, and its `Api` type. */

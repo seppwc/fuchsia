@@ -106,7 +106,7 @@ export const getOrder = query({
 
 ## Configuration
 
-Every field except `method` is required. Use `{}` when there are no `errors` or `uses`.
+Every field except `method` and `sunset` is required. Use `{}` when there are no `errors` or `uses`.
 
 | Field | Description |
 | --- | --- |
@@ -117,6 +117,7 @@ Every field except `method` is required. Use `{}` when there are no `errors` or 
 | `uses` | Map of ports. Queries accept only `readPort()`s |
 | `run` | The handler, sync or async |
 | `method` | Queries only: `"GET"` (the default) or `"POST"`. See [Queries over HTTP](#queries-over-http) |
+| `sunset` | The day you plan to remove the operation. See [Changing an operation](#changing-an-operation). Unreleased |
 | `examples` | At least one [example](/docs/testing/examples) |
 
 ### Queries over HTTP
@@ -149,6 +150,31 @@ export const findByEmail = query({
 ```
 
 Each operation accepts only its own method. Commands always use `POST`.
+
+### Changing an operation
+
+Clients that you do not deploy together with the app keep calling the operation as it was. Some changes are safe for them: a new optional input field, a new output field, or a new operation. A new error is safe if they handle errors they do not know.
+
+For any other change, add a second operation and keep the first for a while. Its file name is its version, so it needs nothing special: `get-status-v2.op.ts` is served at `/rpc/ordering.getStatusV2`. Both call the same domain code. Announce the end of the old one with `sunset` _(unreleased)_:
+
+```ts filename="src/contexts/ordering/operations/get-status.op.ts"
+import { query, t } from "fuchsiajs";
+
+export const getStatus = query({
+  sunset: "2027-06-01",
+  access: "public",
+  input: t.object({}),
+  output: t.object({ open: t.boolean() }),
+  errors: {},
+  uses: {},
+  run: ({ ok }) => ok({ open: true }),
+  examples: [{ name: "is open", input: {}, expect: { output: { open: true } } }],
+});
+```
+
+- Every response has a `Sunset: Tue, 01 Jun 2027 00:00:00 GMT` header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)), and [`/schema`](/docs/core/server#schema) includes the date.
+- [`fuchsia rpc-types`](/docs/rpc-client) marks the operation as `@deprecated`, so editors strike through calls to it.
+- The operation keeps working after that day, until you delete its file.
 
 ## The `run` context
 

@@ -13,6 +13,7 @@ import {
   type FuchsiaServer,
   type EntryPointCall,
   type OperationMethod,
+  type SchemaDocument,
   type ServeOptions,
 } from "../index";
 
@@ -444,6 +445,39 @@ describe("serve (node:http)", () => {
         },
       ],
     });
+  });
+
+  it("announces the sunset of an operation in its responses and in /schema", async () => {
+    const ping = query({
+      access: "public",
+      input: t.object({ id: t.string() }),
+      output: t.object({}),
+      errors: {},
+      uses: {},
+      sunset: "2027-06-01",
+      run: ({ ok }) => ok({}),
+      examples: [{ name: "answers", input: { id: "1" }, expect: { output: {} } }],
+    });
+    const server = await serve({
+      port: 0,
+      contexts: { operations: { "health.ping": ping } },
+      schema: { access: "public" },
+    });
+
+    const success = await fetch(`${server.url}/rpc/health.ping?id=1`);
+    const failure = await fetch(`${server.url}/rpc/health.ping`);
+    const schema = (await (await fetch(`${server.url}/schema`)).json()) as SchemaDocument;
+    await server.close();
+
+    expect([success.status, success.headers.get("sunset")]).toEqual([
+      200,
+      "Tue, 01 Jun 2027 00:00:00 GMT",
+    ]);
+    expect([failure.status, failure.headers.get("sunset")]).toEqual([
+      400,
+      "Tue, 01 Jun 2027 00:00:00 GMT",
+    ]);
+    expect(schema.operations[0]?.sunset).toBe("2027-06-01");
   });
 
   it("does not serve /schema unless it is turned on", async () => {
