@@ -1,49 +1,11 @@
-import type { IncomingHttpHeaders } from "node:http";
-import type { OperationOutcome } from "../application/outcome";
-import { toLocalUrl } from "../url/local-url";
+import type { OperationOutcome } from "../../application/outcome";
+import { toLocalUrl } from "../../url/local-url";
 import { httpStatusOf } from "./responses";
-import type { SessionStore } from "./session-csrf";
 
 const ERROR_PARAM = "error";
+
 /** Failures the visitor can correct in the form: invalid input, a conflict, or a declared error. */
 const CORRECTABLE_STATUSES: ReadonlySet<number> = new Set([400, 409, 422]);
-
-export function isFormUrlEncoded(contentType: string | undefined): boolean {
-  if (!contentType) {
-    return false;
-  }
-  return contentType.toLowerCase().split(";")[0]?.trim() === "application/x-www-form-urlencoded";
-}
-
-/** A token for the forms of a page, or `null` without a valid session. */
-export function issueCsrfToken(
-  session: SessionStore | undefined,
-  headers: IncomingHttpHeaders,
-): string | null {
-  const sessionToken = session?.readRawSessionToken(headers);
-  return session && sessionToken && session.readSession(headers) !== null
-    ? session.generateCsrfToken(sessionToken)
-    : null;
-}
-
-export function verifyCookieCsrf(
-  session: SessionStore,
-  headers: IncomingHttpHeaders,
-  formCsrfToken: string | undefined,
-): boolean {
-  const rawSessionToken = session.readRawSessionToken(headers);
-  const hasCookieSession =
-    rawSessionToken !== null &&
-    session.readSession(headers) !== null &&
-    !headers["authorization"];
-  if (!hasCookieSession) {
-    return true;
-  }
-  const headerCsrf = headers["x-csrf-token"];
-  const csrfToken =
-    (typeof headerCsrf === "string" ? headerCsrf : undefined) ?? formCsrfToken;
-  return Boolean(csrfToken && session.verifyCsrfToken(csrfToken, rawSessionToken));
-}
 
 function readRedirectParam(url: URL, name: "redirect" | "errorRedirect"): string | null {
   const target = url.searchParams.get(name);

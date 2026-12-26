@@ -1,5 +1,5 @@
-import { describeIssues, type ErrorSchemas } from "../domain/failures";
-import { isErr, isOk, type Err, type Ok } from "../domain/result";
+import { describeIssues, type ErrorSchemas } from "../domain/results/failures";
+import { isErr, isOk, type Err, type Ok } from "../domain/results/result";
 import type { Infer, Schema } from "../schema/t";
 
 /** Error names the framework reports itself. Operations and pages cannot declare them. */

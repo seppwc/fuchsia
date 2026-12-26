@@ -1,5 +1,5 @@
-import type { Fail } from "../../domain/failures";
-import type { Ok } from "../../domain/result";
+import type { Fail } from "../../domain/results/failures";
+import type { Ok } from "../../domain/results/result";
 import type { Infer, Schema } from "../../schema/t";
 import {
   assertErrors,

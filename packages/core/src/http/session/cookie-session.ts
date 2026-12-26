@@ -1,4 +1,6 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { parseCookies } from "./cookies";
+import { constantTimeEqual, hmacSign } from "./signature";
 
 const DEFAULT_COOKIE_NAME = "fuchsia_session";
 const DEFAULT_PATH = "/";
@@ -33,57 +35,9 @@ export interface CookieSession<TData = Record<string, unknown>> {
   verifyCsrfToken(token: string, sessionToken?: string): boolean;
 }
 
-/** The part of a session that `serve()` uses. `CookieSession` provides it. */
-export type SessionStore = Pick<
-  CookieSession<unknown>,
-  | "clearSessionCookie"
-  | "createSessionCookie"
-  | "generateCsrfToken"
-  | "readRawSessionToken"
-  | "readSession"
-  | "verifyCsrfToken"
->;
-
 interface SignedEnvelope<TData> {
   readonly data: TData;
   readonly exp?: number;
-}
-
-function hmacSign(secret: string, value: string): string {
-  return createHmac("sha256", secret).update(value).digest("base64url");
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) {
-    return false;
-  }
-  return timingSafeEqual(bufA, bufB);
-}
-
-export function parseCookies(
-  cookieHeader: string | string[] | undefined,
-): Record<string, string> {
-  if (!cookieHeader) {
-    return {};
-  }
-  const raw = Array.isArray(cookieHeader) ? cookieHeader.join("; ") : cookieHeader;
-  const result: Record<string, string> = {};
-  for (const part of raw.split(";")) {
-    const trimmed = part.trim();
-    if (!trimmed) {
-      continue;
-    }
-    const eqIndex = trimmed.indexOf("=");
-    if (eqIndex <= 0) {
-      continue;
-    }
-    const name = trimmed.slice(0, eqIndex).trim();
-    const value = trimmed.slice(eqIndex + 1).trim();
-    result[name] = value;
-  }
-  return result;
 }
 
 export function createCookieSession<TData = Record<string, unknown>>(

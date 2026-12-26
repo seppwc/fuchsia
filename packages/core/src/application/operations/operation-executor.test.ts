@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { err } from "../../domain/result";
+import { err } from "../../domain/results/result";
 import { t } from "../../schema/t";
 import { command, query } from "./operation";
 import type { OperationAccess } from "../access/access";

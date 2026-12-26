@@ -1,4 +1,4 @@
-import type { DomainEvent } from "../../domain/event";
+import type { DomainEvent } from "../../domain/events/event";
 import type { EventRecorderPort } from "./event-ports";
 import { planDeliveries, type PolicyDelivery, type PolicyRecord } from "../policies/policy-runner";
 

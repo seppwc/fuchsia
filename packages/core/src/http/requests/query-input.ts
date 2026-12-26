@@ -1,4 +1,4 @@
-import type { TypeIr } from "../schema/type-ir";
+import type { TypeIr } from "../../schema/type-ir";
 
 function unwrapIr(ir: TypeIr): TypeIr {
   return ir.kind === "optional" || ir.kind === "nullable" ? unwrapIr(ir.inner) : ir;

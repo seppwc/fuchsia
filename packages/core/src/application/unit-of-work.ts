@@ -1,5 +1,5 @@
-import type { AggregateInstance } from "../domain/aggregate";
-import type { DomainEvent } from "../domain/event";
+import type { AggregateInstance } from "../domain/aggregates/aggregate-types";
+import type { DomainEvent } from "../domain/events/event";
 import { bindPort, type AdapterRegistry } from "./ports/adapter-registry";
 import type { PortUses } from "./ports/ports";
 import {

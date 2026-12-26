@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { aggregate } from "../../domain/aggregate";
-import { event } from "../../domain/event";
-import { serve } from "../../http/node-server";
+import { aggregate } from "../../domain/aggregates/aggregate";
+import { event } from "../../domain/events/event";
+import { serve } from "../../http/server/node-server";
 import { t } from "../../schema/t";
 import type { CommandReceipt, IdempotencyStore } from "./idempotency";
 import { command, query } from "./operation";

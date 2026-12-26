@@ -1,5 +1,8 @@
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
-import type { BuiltinError, Failure } from "../application/outcome";
+import type { BuiltinError, Failure } from "../../application/outcome";
+
+/** For responses that can differ for each visitor. */
+export const NOT_CACHED = { "cache-control": "no-store" };
 
 const UNPROCESSABLE_CONTENT = 422;
 
@@ -54,6 +57,10 @@ export function sendJson(
   headers?: OutgoingHttpHeaders,
 ): void {
   send(res, status, "application/json", JSON.stringify(body), headers);
+}
+
+export function sendFailure(res: ServerResponse, failure: Failure): void {
+  sendJson(res, httpStatusOf(failure), failure);
 }
 
 export function sendRedirect(res: ServerResponse, location: string): void {

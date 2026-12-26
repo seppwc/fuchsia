@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Failure } from "../application/outcome";
-import type { PageDefinition } from "../application/pages/page";
-import type { PageExecutor } from "../application/pages/page-executor";
+import type { Failure } from "../../application/outcome";
+import type { PageDefinition } from "../../application/pages/page";
+import type { PageExecutor } from "../../application/pages/page-executor";
 import { sendHtml, sendJson } from "./responses";
 
 const SAMPLE_INPUT = { status: 404, error: "notFound" };
