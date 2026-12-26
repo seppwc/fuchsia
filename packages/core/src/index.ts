@@ -165,13 +165,13 @@ export {
 } from "./http/session/cookie-session";
 export { parseCookies } from "./http/session/cookies";
 export type { SessionStore } from "./http/session/session-store";
-export {
-  parseTemplate,
-  TemplateError,
-  type BinaryOperator,
-  type ExprNode,
-  type ForDirective,
-  type TemplateAttribute,
-  type TemplateNode,
-  type TextPart,
+export { parseTemplate } from "./template/html-parser";
+export { TemplateError } from "./template/template-error";
+export type {
+  BinaryOperator,
+  ExprNode,
+  ForDirective,
+  TemplateAttribute,
+  TemplateNode,
+  TextPart,
 } from "./template/template-ast";
