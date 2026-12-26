@@ -1,7 +1,8 @@
-import type { DomainEvent } from "../domain/event";
-import type { EventDispatcherPort, TransactionPort } from "./operation-executor";
+import type { DomainEvent } from "../../domain/event";
+import type { EventDispatcherPort } from "../events/event-ports";
+import type { TransactionPort } from "../transaction";
 import { planDeliveries, PolicyRunner, type PolicyRecord } from "./policy-runner";
-import type { PortAdapter, PortKind } from "./ports";
+import type { PortAdapter, PortKind } from "../ports/ports";
 
 export interface PolicyDispatcherOptions {
   /** Keyed by `<context>.<name>`, as returned by `loadContexts()`. */

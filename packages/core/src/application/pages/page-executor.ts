@@ -1,5 +1,5 @@
-import { EntryPointGate, type Authenticate, type EntryPointCall } from "./entry-point";
-import { builtinFailure, toOutcome, type Failure } from "./outcome";
+import { EntryPointGate, type Authenticate, type EntryPointCall } from "../entry-point";
+import { builtinFailure, toOutcome, type Failure } from "../outcome";
 import type {
   PageDefinition,
   PageRenderContext,
@@ -7,7 +7,8 @@ import type {
   TemplateLoader,
   TemplateRenderer,
 } from "./page";
-import { AdapterRegistry, type PortAdapter, type PortKind } from "./ports";
+import { AdapterRegistry } from "../ports/adapter-registry";
+import type { PortAdapter, PortKind } from "../ports/ports";
 
 export type PageOutcome =
   | { readonly ok: true; readonly html: string; readonly data: unknown }

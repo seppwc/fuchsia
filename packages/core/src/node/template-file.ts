@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { TemplateLoader } from "../application/page";
+import type { TemplateLoader } from "../application/pages/page";
 
 /**
  * Resolves a page's `template` to an absolute file path. A relative path is

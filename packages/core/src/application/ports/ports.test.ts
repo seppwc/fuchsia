@@ -1,7 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   adapter,
-  bindPort,
   isPort,
   writePort,
   readPort,
@@ -10,6 +9,7 @@ import {
   type ReadPort,
   type WritePort,
 } from "./ports";
+import { bindPort } from "./adapter-registry";
 
 interface PaymentMethods {
   charge(orderId: string, cents: number): Promise<{ ok: boolean }>;

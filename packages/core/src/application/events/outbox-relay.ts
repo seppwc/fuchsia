@@ -1,8 +1,8 @@
-import type { DomainEvent } from "../domain/event";
-import type { TransactionPort } from "./operation-executor";
+import type { DomainEvent } from "../../domain/event";
+import type { TransactionPort } from "../transaction";
 import type { ClaimedDelivery, OutboxStore } from "./outbox";
-import { PolicyRunner, type PolicyRecord } from "./policy-runner";
-import type { PortAdapter, PortKind } from "./ports";
+import { PolicyRunner, type PolicyRecord } from "../policies/policy-runner";
+import type { PortAdapter, PortKind } from "../ports/ports";
 
 export interface RelaySettings {
   /** How often to look for deliveries that other processes stored. Defaults to 1 second. */

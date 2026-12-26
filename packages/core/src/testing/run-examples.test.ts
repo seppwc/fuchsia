@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { command, query, type ExampleExpect } from "../application/operation";
-import { writePort, readPort } from "../application/ports";
-import { repository } from "../application/repository";
-import { defineRoles } from "../application/roles";
+import { command, query, type ExampleExpect } from "../application/operations/operation";
+import { writePort, readPort } from "../application/ports/ports";
+import { repository } from "../application/ports/repository";
+import { defineRoles } from "../application/access/roles";
 import { aggregate } from "../domain/aggregate";
 import { event } from "../domain/event";
 import { t } from "../schema/t";

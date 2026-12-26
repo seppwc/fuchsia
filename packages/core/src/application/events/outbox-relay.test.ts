@@ -1,16 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aggregate } from "../domain/aggregate";
-import { event } from "../domain/event";
-import { serve, type ServeOptions } from "../http/node-server";
-import { t } from "../schema/t";
-import { command } from "./operation";
-import { OperationExecutor, type TransactionPort } from "./operation-executor";
+import { aggregate } from "../../domain/aggregate";
+import { event } from "../../domain/event";
+import { serve, type ServeOptions } from "../../http/node-server";
+import { t } from "../../schema/t";
+import { command } from "../operations/operation";
+import { OperationExecutor } from "../operations/operation-executor";
+import type { TransactionPort } from "../transaction";
 import type { ClaimedDelivery, OutboxStore } from "./outbox";
 import { DeliveryAbandonedError, OutboxRelay } from "./outbox-relay";
-import { policy } from "./policy";
-import type { PolicyDelivery } from "./policy-runner";
-import { adapter } from "./ports";
-import { repository } from "./repository";
+import { policy } from "../policies/policy";
+import type { PolicyDelivery } from "../policies/policy-runner";
+import { adapter } from "../ports/ports";
+import { repository } from "../ports/repository";
 
 const PLACED_AT = new Date("2026-01-02T03:04:05.000Z");
 

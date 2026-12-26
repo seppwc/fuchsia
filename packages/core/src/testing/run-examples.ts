@@ -1,8 +1,8 @@
 import type { AggregateInstance } from "../domain/aggregate";
 import type { DomainEvent } from "../domain/event";
-import { isGuard } from "../application/guard";
-import type { ExampleExpect, OperationDefinition } from "../application/operation";
-import { OperationExecutor } from "../application/operation-executor";
+import { isGuard } from "../application/access/guard";
+import type { ExampleExpect, OperationDefinition } from "../application/operations/operation";
+import { OperationExecutor } from "../application/operations/operation-executor";
 import type { Failure, OperationOutcome } from "../application/outcome";
 import {
   isPage,
@@ -10,10 +10,10 @@ import {
   type PageExampleExpect,
   type Renderer,
   type TemplateRenderer,
-} from "../application/page";
-import { PageExecutor, type PageOutcome } from "../application/page-executor";
-import type { Port, PortAdapter, PortKind, PortUses } from "../application/ports";
-import { isRepository } from "../application/repository";
+} from "../application/pages/page";
+import { PageExecutor, type PageOutcome } from "../application/pages/page-executor";
+import type { Port, PortAdapter, PortKind, PortUses } from "../application/ports/ports";
+import { isRepository } from "../application/ports/repository";
 import type { Schema } from "../schema/t";
 import { fileTemplateLoader } from "../node/template-file";
 import { HtmlTemplateRenderer } from "../template/html-renderer";

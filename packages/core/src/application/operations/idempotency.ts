@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { EntryPointCall } from "./entry-point";
+import type { EntryPointCall } from "../entry-point";
 import type { OperationDefinition } from "./operation";
-import { builtinFailure, type Failure, type Success } from "./outcome";
-import type { Actor } from "./roles";
+import { builtinFailure, type Failure, type Success } from "../outcome";
+import type { Actor } from "../access/roles";
 
 /** What a command returned when it succeeded. */
 export interface CommandReceipt {

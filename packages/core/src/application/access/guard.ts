@@ -1,11 +1,11 @@
-import { isSchema, type Infer, type Schema } from "../schema/t";
-import { assertUses } from "./definition-checks";
+import { isSchema, type Infer, type Schema } from "../../schema/t";
+import { assertUses } from "../definition-checks";
 import {
   type InferPortMethods,
   type Port,
   type PortKind,
   type ReadPort,
-} from "./ports";
+} from "../ports/ports";
 import { isRoleSet, type Actor, type PublicAccess, type RoleSet } from "./roles";
 
 const GUARD_DENY = Symbol("fuchsia.guard.deny");

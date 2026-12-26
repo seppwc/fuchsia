@@ -1,10 +1,10 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { t } from "../schema/t";
-import { runExamples } from "../testing/run-examples";
+import { t } from "../../schema/t";
+import { runExamples } from "../../testing/run-examples";
 import { guard } from "./guard";
-import { command, query } from "./operation";
-import { OperationExecutor } from "./operation-executor";
-import { adapter, writePort, readPort } from "./ports";
+import { command, query } from "../operations/operation";
+import { OperationExecutor } from "../operations/operation-executor";
+import { adapter, writePort, readPort } from "../ports/ports";
 import { defineRoles } from "./roles";
 
 interface OrderRecord {

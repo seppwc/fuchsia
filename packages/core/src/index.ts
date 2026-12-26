@@ -9,7 +9,7 @@ export {
   type ValidationResult,
 } from "./schema/t";
 export type { OperationMethod, OperationSchemaEntry, SchemaDocument, TypeIr } from "./schema/type-ir";
-export { buildSchemaDocument } from "./application/schema-document";
+export { buildSchemaDocument } from "./application/operations/schema-document";
 export { value, ValueValidationError } from "./domain/value";
 export { event, EventValidationError, type DomainEvent } from "./domain/event";
 export { aggregate, AggregateValidationError } from "./domain/aggregate";
@@ -22,7 +22,7 @@ export {
   type PublicAccess,
   type RoleSet,
   type RolesDefinition,
-} from "./application/roles";
+} from "./application/access/roles";
 export {
   adapter,
   writePort,
@@ -36,7 +36,7 @@ export {
   type PortMethodsConstraint,
   type ReadPort,
   type WritePort,
-} from "./application/ports";
+} from "./application/ports/ports";
 export {
   isRepository,
   repository,
@@ -47,7 +47,7 @@ export {
   type RepositoryPort,
   type SaveConflictResult,
   type SaveResult,
-} from "./application/repository";
+} from "./application/ports/repository";
 export {
   RepositoryConflictError,
   UnitOfWork,
@@ -64,28 +64,24 @@ export {
   type GuardDenyReason,
   type GuardAccess,
   type GuardUsesConstraint,
-} from "./application/guard";
+} from "./application/access/guard";
 export {
   command,
   query,
-  type Actor,
-  type BuiltinExampleError,
   type CommandConfig,
   type CommandDefinition,
   type ExampleExpect,
-  type ExampleGiven,
-  type GuardInputOf,
-  type GuardUsesOf,
-  type OperationAccess,
   type OperationDefinition,
   type OperationExample,
-  type OperationResult,
   type OperationRunContext,
-  type PortStub,
   type QueryConfig,
   type QueryDefinition,
   type SavedState,
-} from "./application/operation";
+} from "./application/operations/operation";
+export type { Actor } from "./application/access/roles";
+export type { BuiltinExampleError, ExampleGiven, PortStub } from "./application/examples";
+export type { GuardInputOf, GuardUsesOf, OperationAccess } from "./application/access/access";
+export type { OperationResult } from "./application/outcome";
 export {
   CONTEXT_FOLDERS,
   ContextLayout,
@@ -96,36 +92,35 @@ export {
   type ParsedOperationPath,
   type ParsedPagePath,
   type ParsedPolicyPath,
-} from "./application/layout";
+} from "./layout/layout";
 export type { Authenticate, EntryPointCall } from "./application/entry-point";
 export type { BuiltinError, Failure, OperationOutcome, Success } from "./application/outcome";
 export {
   OperationExecutor,
-  type EventDispatcherPort,
-  type EventRecorderPort,
   type OperationExecutorOptions,
-  type TransactionPort,
-} from "./application/operation-executor";
+} from "./application/operations/operation-executor";
+export type { EventDispatcherPort, EventRecorderPort } from "./application/events/event-ports";
+export type { TransactionPort } from "./application/transaction";
 export {
   isPolicy,
   policy,
   type PolicyConfig,
   type PolicyDefinition,
   type PolicyRunContext,
-} from "./application/policy";
+} from "./application/policies/policy";
 export {
   PolicyDispatcher,
   type PolicyDispatcherOptions,
-} from "./application/policy-dispatcher";
-export type { PolicyDelivery, PolicyRecord } from "./application/policy-runner";
-export type { CommandReceipt, IdempotencyStore } from "./application/idempotency";
-export { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./application/outbox";
+} from "./application/policies/policy-dispatcher";
+export type { PolicyDelivery, PolicyRecord } from "./application/policies/policy-runner";
+export type { CommandReceipt, IdempotencyStore } from "./application/operations/idempotency";
+export { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./application/events/outbox";
 export {
   DeliveryAbandonedError,
   OutboxRelay,
   type OutboxRelayOptions,
   type RelaySettings,
-} from "./application/outbox-relay";
+} from "./application/events/outbox-relay";
 export {
   isPage,
   page,
@@ -140,12 +135,12 @@ export {
   type Renderer,
   type TemplateLoader,
   type TemplateRenderer,
-} from "./application/page";
+} from "./application/pages/page";
 export {
   PageExecutor,
   type PageExecutorOptions,
   type PageOutcome,
-} from "./application/page-executor";
+} from "./application/pages/page-executor";
 export {
   runExamples,
   type ExampleFailure,

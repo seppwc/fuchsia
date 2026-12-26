@@ -2,7 +2,7 @@ import {
   CSRF_FIELD,
   type PageRenderContext,
   type TemplateRenderer,
-} from "../application/page";
+} from "../application/pages/page";
 import { toLocalUrl } from "../url/local-url";
 import {
   FORBIDDEN_PROPERTY_NAMES,

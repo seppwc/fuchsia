@@ -1,14 +1,15 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { aggregate } from "../domain/aggregate";
-import { event, type DomainEvent } from "../domain/event";
-import { serve } from "../http/node-server";
-import { t, type Id } from "../schema/t";
-import { runExamples } from "../testing/run-examples";
-import { command, query } from "./operation";
-import { OperationExecutor, type TransactionPort } from "./operation-executor";
+import { aggregate } from "../../domain/aggregate";
+import { event, type DomainEvent } from "../../domain/event";
+import { serve } from "../../http/node-server";
+import { t, type Id } from "../../schema/t";
+import { runExamples } from "../../testing/run-examples";
+import { command, query } from "../operations/operation";
+import { OperationExecutor } from "../operations/operation-executor";
+import type { TransactionPort } from "../transaction";
 import { adapter, type InferPortMethods, type WritePort } from "./ports";
 import { isRepository, repository } from "./repository";
-import { UnitOfWork } from "./unit-of-work";
+import { UnitOfWork } from "../unit-of-work";
 
 const OrderPlaced = event("OrderPlaced", t.object({ orderId: t.string() }));
 
