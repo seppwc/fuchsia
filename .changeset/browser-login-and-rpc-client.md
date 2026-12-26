@@ -14,5 +14,6 @@ Sign in from the browser, and call operations from typed clients.
 - `/schema` is off by default. Turn it on with `serve({ schema: { access } })`.
 - Adds `t.string().min()` and `.max()`, `t.nullable()`, and `t.union()`.
 - `HEAD` works wherever `GET` does, and a malformed request target gets a `400` or `404` instead of a `500`.
-- Adds `@fuchsiajs/rpc-client`, `fuchsia rpc-types`, and `fuchsia new app`.
+- Adds `@fuchsiajs/rpc-client` and `fuchsia new app`.
+- Adds `fuchsia rpc-types --url <schema-url> --out <file>`, which requests `/schema` from a running app and generates a typed `createClient()`.
 - `SessionStore` replaces the `SessionAuthReader` type.
