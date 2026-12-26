@@ -5,6 +5,7 @@
   },
   "scripts": {
     "test": "node --test scripts/changelog.test.mjs && turbo run test",
+    "test:browser": "pnpm --filter docs-check test:browser",
     "test:watch": "turbo run test:watch",
     "build": "turbo run build",
     "dev": "turbo run dev",

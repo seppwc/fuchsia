@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Support desk</title>
+    <link rel="icon" href="/public/icon.svg">
+    <link rel="stylesheet" href="/public/support-desk.css">
+  </head>
+  <body>
+    <main class="door">
+      <h1 if="error === 'unauthenticated'">Sign in to see this page</h1>
+      <h1 if="error === 'forbidden'">This page is not for your account</h1>
+      <h1 if="error === 'notFound'">There is nothing here</h1>
+      <h1 if="error !== 'unauthenticated' && error !== 'forbidden' && error !== 'notFound'">Something went wrong</h1>
+      <p if="error === 'forbidden'">Customers and agents have different pages. You can switch to another person.</p>
+      <p if="error === 'notFound'">The page does not exist, or you cannot see it.</p>
+      <p if="error !== 'unauthenticated' && error !== 'forbidden' && error !== 'notFound'">Please try again.</p>
+      <p><a class="button" href="/accounts/sign-in">Go to sign in</a></p>
+    </main>
+  </body>
+</html>

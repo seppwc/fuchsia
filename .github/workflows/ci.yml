@@ -49,6 +49,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Test the example in a browser
+        run: pnpm test:browser
+
       - name: Lint
         run: pnpm lint
 

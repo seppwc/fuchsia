@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Support desk</title>
+    <link rel="icon" href="/public/icon.svg">
+    <link rel="stylesheet" href="/public/support-desk.css">
+  </head>
+  <body>
+    <main class="door">
+      <h1>Support desk</h1>
+      <p>This is a demo, so there are no passwords. Pick who you want to be. To see both sides, use a private window for the second person.</p>
+      <ul class="people">
+        <li>
+          <form method="post" action="/rpc/accounts.signIn?redirect=/tickets/mine">
+            <input type="hidden" name="accountId" value="cus_ada">
+            <button><strong>Ada</strong> <span>Customer with a billing question</span></button>
+          </form>
+        </li>
+        <li>
+          <form method="post" action="/rpc/accounts.signIn?redirect=/tickets/mine">
+            <input type="hidden" name="accountId" value="cus_ben">
+            <button><strong>Ben</strong> <span>Customer with a broken export</span></button>
+          </form>
+        </li>
+        <li>
+          <form method="post" action="/rpc/accounts.signIn?redirect=/tickets/queue">
+            <input type="hidden" name="accountId" value="agt_sam">
+            <button><strong>Sam</strong> <span>Support agent</span></button>
+          </form>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

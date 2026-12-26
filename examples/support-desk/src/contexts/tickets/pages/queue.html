@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Queue</title>
+    <link rel="icon" href="/public/icon.svg">
+    <link rel="stylesheet" href="/public/support-desk.css">
+  </head>
+  <body>
+    <header class="bar">
+      <a class="home" href="/tickets/queue">Support desk</a>
+      <form class="who" method="post" action="/rpc/accounts.signOut?redirect=/accounts/sign-in">
+        <span>{{ viewerName }}</span>
+        <button class="quiet">Sign out</button>
+      </form>
+    </header>
+    <main>
+      <h1>Queue</h1>
+      <section>
+        <h2>Needs a reply <span class="count">{{ open.length }}</span></h2>
+        <p class="empty" if="open.length === 0">Nobody is waiting.</p>
+        <ul class="tickets">
+          <li for="ticket in open">
+            <a href="/tickets/conversation?ticketId={{ ticket.id }}">
+              <strong>{{ ticket.subject }}</strong>
+              <time>{{ ticket.lastSentAt }}</time>
+              <span class="last">{{ ticket.lastAuthor }}: {{ ticket.lastMessage }}</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>Waiting for the customer <span class="count">{{ answered.length }}</span></h2>
+        <p class="empty" if="answered.length === 0">No answered tickets.</p>
+        <ul class="tickets">
+          <li for="ticket in answered">
+            <a href="/tickets/conversation?ticketId={{ ticket.id }}">
+              <strong>{{ ticket.subject }}</strong>
+              <time>{{ ticket.lastSentAt }}</time>
+              <span class="last">{{ ticket.lastAuthor }}: {{ ticket.lastMessage }}</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>Closed <span class="count">{{ closed.length }}</span></h2>
+        <p class="empty" if="closed.length === 0">No closed tickets.</p>
+        <ul class="tickets">
+          <li for="ticket in closed">
+            <a href="/tickets/conversation?ticketId={{ ticket.id }}">
+              <strong>{{ ticket.subject }}</strong>
+              <time>{{ ticket.lastSentAt }}</time>
+              <span class="last">{{ ticket.lastAuthor }}: {{ ticket.lastMessage }}</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

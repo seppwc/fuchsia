@@ -45,8 +45,8 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 - `packages/cli`: Command-line interface for FuchsiaJS projects (`@fuchsiajs/cli`)
 - `packages/rpc-client`: Typed client for the RPC API (`@fuchsiajs/rpc-client`)
 - `apps/docs`: Documentation site
-- `apps/docs-check`: Assembles the apps in the documentation from their code blocks, and runs `fuchsia check` on them. Also checks that `examples/support-desk` runs and matches its tutorial
-- `examples/support-desk`: The app from the Build a Support Desk tutorial
+- `apps/docs-check`: Assembles the apps in the documentation from their code blocks, and runs `fuchsia check` on them. Also tests `examples/support-desk`: `pnpm test:browser` clicks through it in Google Chrome, or in the browser that `CHROME_PATH` names
+- `examples/support-desk`: An app to run and learn from
 
 ## Pull Request Guidelines
 

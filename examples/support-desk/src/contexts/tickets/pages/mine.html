@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My tickets</title>
+    <link rel="icon" href="/public/icon.svg">
+    <link rel="stylesheet" href="/public/support-desk.css">
+  </head>
+  <body>
+    <header class="bar">
+      <a class="home" href="/tickets/mine">Support desk</a>
+      <form class="who" method="post" action="/rpc/accounts.signOut?redirect=/accounts/sign-in">
+        <span>{{ viewerName }}</span>
+        <button class="quiet">Sign out</button>
+      </form>
+    </header>
+    <main class="split">
+      <section>
+        <h1>My tickets</h1>
+        <p class="empty" if="tickets.length === 0">You have no tickets yet. Ask us anything.</p>
+        <ul class="tickets">
+          <li for="ticket in tickets">
+            <a href="/tickets/conversation?ticketId={{ ticket.id }}">
+              <strong>{{ ticket.subject }}</strong>
+              <span class="status {{ ticket.status }}">{{ ticket.statusLabel }}</span>
+              <span class="last">{{ ticket.lastAuthor }}: {{ ticket.lastMessage }}</span>
+              <time>{{ ticket.lastSentAt }}</time>
+            </a>
+          </li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Open a ticket</h2>
+        <p class="problem" role="alert" if="error === 'emptySubject'">Write a subject, so we know what this is about.</p>
+        <p class="problem" role="alert" if="error === 'emptyMessage'">Write a message, so we know how to help.</p>
+        <p class="problem" role="alert" if="error && error !== 'emptySubject' && error !== 'emptyMessage'">Your ticket was not sent. Check the form and try again.</p>
+        <form method="post" action="/rpc/tickets.openTicket?redirect=/tickets/mine">
+          <label>Subject <input name="subject" maxlength="120" required></label>
+          <label>What happened? <textarea name="body" rows="6" maxlength="5000" required></textarea></label>
+          <button>Open ticket</button>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>

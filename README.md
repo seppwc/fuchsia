@@ -130,7 +130,7 @@ export const issueInvoice = command({
 - [CLI](./apps/docs/pages/docs/cli.mdx)
 - [Typed Client](./apps/docs/pages/docs/rpc-client.mdx)
 
-The [Support Desk example](./examples/support-desk/README.md) is a complete app that you can run from a local checkout.
+The [Support Desk example](./examples/support-desk/README.md) is a complete app with pages, sign-in, and a database that you can run from a local checkout.
 
 To read the documentation as a site, run `pnpm --filter docs dev` in a local checkout after `pnpm install`.
 

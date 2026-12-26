@@ -5,7 +5,8 @@
   "description": "Checks that the apps in the documentation and in examples/ work",
   "type": "module",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.js"
   },
   "devDependencies": {
     "@aws-sdk/client-sns": "^3.0.0",
@@ -17,6 +18,7 @@
     "fuchsiajs": "workspace:*",
     "mongodb": "^8.0.0",
     "pg": "^8.0.0",
+    "playwright-core": "^1.66.1",
     "redis": "^6.0.0"
   }
 }

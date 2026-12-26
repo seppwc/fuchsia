@@ -9,8 +9,7 @@ const CODE_BLOCK = /```\w+ filename="([^"]+)"[^\n]*\n([\s\S]*?)```/g;
 const TSCONFIG_PAGE = "getting-started";
 const TSCONFIG = "tsconfig.json";
 
-/** The files that the code blocks of a page show, in order. */
-export function readFiles(page) {
+function readFiles(page) {
   const source = readFileSync(join(DOCS_DIR, `${page}.mdx`), "utf8");
   return [...source.matchAll(CODE_BLOCK)].map(([, path, content]) => ({ path, content }));
 }

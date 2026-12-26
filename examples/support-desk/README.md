@@ -1,6 +1,8 @@
 # Support Desk
 
-The finished app from the [Build a Support Desk](../../apps/docs/pages/docs/tutorials/support-desk.mdx) tutorial. Customers open tickets, and support agents close them. It uses an aggregate, ports, roles, a guard, commands, queries, a policy between two contexts, and SQLite.
+Customers open tickets, and support agents answer them, all in the browser.
+
+![A conversation between a customer and an agent](./screenshot.png)
 
 ## Run it
 
@@ -13,26 +15,35 @@ cd examples/support-desk
 pnpm dev
 ```
 
-In another terminal, open a ticket as a customer, then list the open tickets as an agent:
+Open <http://127.0.0.1:3000/accounts/sign-in>, and pick who you want to be. A few sample tickets are already there.
 
-```bash
-curl -X POST http://127.0.0.1:3000/rpc/tickets.openTicket \
-  -H 'authorization: Bearer customer' \
-  -H 'content-type: application/json' \
-  -d '{"subject":"Cannot log in"}'
+## Try this
 
-curl http://127.0.0.1:3000/rpc/tickets.listOpenTickets \
-  -H 'authorization: Bearer agent'
-```
+1. Sign in as **Sam**, the agent. The queue shows who has waited longest.
+2. Open "Charged twice in December" and reply. The ticket moves to "Waiting for the customer", and the terminal prints the message that Ada would get.
+3. In a private window, sign in as **Ada**, and open the same ticket. Leave it open.
+4. As Sam, close the ticket. Then send a reply as Ada: the page explains that the ticket was closed.
+5. As Ada, open `/tickets/conversation?ticketId=tkt_sample_export`. It is Ben's ticket, so it looks like it does not exist.
 
-The [tutorial](../../apps/docs/pages/docs/tutorials/support-desk.mdx#9-try-it) has more to try. Tickets are saved in `support-desk.db`. Delete that file to start again.
+Tickets are saved in `desk.db`. Delete that file to start again.
 
-`pnpm check` type-checks the app, enforces the architecture rules, and runs the examples. `pnpm build` and `pnpm start` run the compiled app.
+## Where to look
 
-## Copy it
+| To see | Look at |
+| --- | --- |
+| The rules: who waits for whom, and no replies to a closed ticket | `src/contexts/tickets/domain/ticket.ts` |
+| Customers only seeing their own tickets | `src/contexts/tickets/access/can-view-ticket.ts` |
+| A form that posts to a command, and explains what went wrong | `src/contexts/tickets/pages/conversation.html` |
+| One context reacting to another | `src/contexts/notifications/policies/` |
+| Two agents changing a ticket at the same time | `src/contexts/tickets/adapters/sqlite-tickets.ts` |
+| Cookies, the error page, and all adapters | `src/app.ts` |
 
-To use the app outside this repository, replace each `workspace:*` in `package.json` with a published version.
+`pnpm check` type-checks the app, enforces the architecture rules, and runs the examples in every operation and page.
 
-## Change it
+## Before you use it for real
 
-The code here must be the same as the code in the tutorial, and a test checks that. Change both together.
+- **Anyone can sign in as anyone.** [Sign In with Cookies](../../apps/docs/pages/docs/tutorials/sign-in.mdx) shows how to check passwords.
+- Set `SESSION_SECRET`, and `NODE_ENV=production` when you serve it over HTTPS.
+- To use it outside this repository, replace each `workspace:*` in `package.json` with a published version.
+
+The [Build a Support Desk](../../apps/docs/pages/docs/tutorials/support-desk.mdx) tutorial explains the basics step by step, with a smaller app.

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { runCheckCommand } from "@fuchsiajs/cli";
 import { describe, expect, it } from "vitest";
 import { createDocumentedApp } from "./documented-app.js";
@@ -34,6 +35,18 @@ describe("apps in the documentation", () => {
     const { diagnostics, examples } = await runCheckCommand(appDir);
 
     expect(diagnostics.map(({ file, line, message }) => `${file}:${line} ${message}`)).toEqual([]);
+    expect(examples.failures).toEqual([]);
+    expect(examples.passed).toBeGreaterThan(0);
+  });
+});
+
+describe("examples/support-desk", () => {
+  it("passes fuchsia check", async () => {
+    const appDir = fileURLToPath(new URL("../../examples/support-desk", import.meta.url));
+
+    const { diagnostics, examples } = await runCheckCommand(appDir);
+
+    expect(diagnostics).toEqual([]);
     expect(examples.failures).toEqual([]);
     expect(examples.passed).toBeGreaterThan(0);
   });

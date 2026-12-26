@@ -1,1 +1,1 @@
-export { TicketClosed, TicketOpened } from "./domain/ticket-events.ts";
+export { TicketAnswered, TicketOpened } from "./domain/ticket-events.ts";
