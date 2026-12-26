@@ -72,6 +72,26 @@ export const api: { readonly types?: Api; readonly getOperations: readonly strin
 `);
   });
 
+  it("marks an operation with a sunset as deprecated", () => {
+    const ping = query({
+      access: "public",
+      input: t.object({}),
+      output: t.object({}),
+      errors: {},
+      uses: {},
+      sunset: "2027-06-01",
+      run: ({ ok }) => ok({}),
+      examples: [{ name: "answers", input: {}, expect: { output: {} } }],
+    });
+
+    const types = renderRpcTypes(buildSchemaDocument({ "health.ping": ping }));
+
+    expect(types).toContain(`  health: {
+    /** @deprecated Will be removed on 2027-06-01. */
+    ping: {
+`);
+  });
+
   it("writes the types of the operations in src/contexts", async () => {
     const outDir = mkdtempSync(join(tmpdir(), "fuchsia-rpc-types-"));
     tempDirs.push(outDir);

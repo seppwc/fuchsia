@@ -35,6 +35,7 @@ export function buildSchemaDocument(
       input: toTypeIr(operation.input),
       output: toTypeIr(operation.output),
       ...(errors ? { errors } : {}),
+      ...(operation.sunset === undefined ? {} : { sunset: operation.sunset }),
     });
   }
 

@@ -10,7 +10,7 @@ In the app, run:
 pnpm exec fuchsia rpc-types --out ../web/src/api.ts
 ```
 
-The file exports the `Api` type, and an `api` with the names of the operations to call with [`GET`](/docs/core/operations#queries-over-http). Run the command again when operations change.
+The file exports the `Api` type, and an `api` with the names of the operations to call with [`GET`](/docs/core/operations#queries-over-http). Run the command again when operations change. An operation with a [`sunset`](/docs/core/operations#changing-an-operation) _(unreleased)_ is marked as `@deprecated`.
 
 ## 2. Create a client
 
