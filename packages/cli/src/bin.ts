@@ -5,6 +5,7 @@ import { runBuildCommand } from "./commands/build";
 import { runCheckCommand } from "./commands/check";
 import { runDevCommand } from "./commands/dev";
 import { runNewCommand, SCAFFOLD_KINDS } from "./commands/new";
+import { runRpcTypesCommand } from "./commands/rpc-types";
 import { CLI_VERSION } from "./index";
 
 function printHelp(): void {
@@ -13,12 +14,14 @@ function printHelp(): void {
       `fuchsia v${CLI_VERSION}`,
       "",
       "Usage:",
+      "  fuchsia new app <name>",
       "  fuchsia new context <name>",
       `  fuchsia new <${SCAFFOLD_KINDS.join("|")}> <context>/<name>`,
       "  fuchsia new agents",
       "  fuchsia dev [--port <port>]",
       "  fuchsia check",
       "  fuchsia build [--out <dir>]",
+      "  fuchsia rpc-types --out <file>",
       "  fuchsia --version",
       "  fuchsia --help",
       "",
@@ -41,13 +44,13 @@ function parseDevPort(args: readonly string[]): number | undefined {
   return undefined;
 }
 
-function parseBuildOutDir(args: readonly string[]): string | undefined {
+function parseOut(args: readonly string[]): string | undefined {
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
     if (arg === "--out") {
       const value = args[index + 1];
       if (!value || value.startsWith("-")) {
-        throw new Error('Missing directory path after "--out".');
+        throw new Error('Missing path after "--out".');
       }
       return value;
     }
@@ -125,7 +128,7 @@ async function main(argv: readonly string[]): Promise<void> {
   }
 
   if (command === "build") {
-    const outDir = parseBuildOutDir(rest);
+    const outDir = parseOut(rest);
     const result = runBuildCommand(
       process.cwd(),
       outDir !== undefined ? { outDir } : {},
@@ -133,6 +136,18 @@ async function main(argv: readonly string[]): Promise<void> {
     const outLabel = relative(process.cwd(), result.outDir) || "dist";
     process.stdout.write(
       `Built ${result.emittedFiles.length} file(s), ${result.copiedAssets.length} asset(s), ${result.copiedTemplates.length} template(s) -> ${outLabel}\n`,
+    );
+    return;
+  }
+
+  if (command === "rpc-types") {
+    const outFile = parseOut(rest);
+    if (outFile === undefined) {
+      throw new Error("Usage: fuchsia rpc-types --out <file>");
+    }
+    const result = await runRpcTypesCommand(process.cwd(), outFile);
+    process.stdout.write(
+      `Wrote the types of ${result.operationCount} operation(s) -> ${relative(process.cwd(), result.outFile)}\n`,
     );
     return;
   }
