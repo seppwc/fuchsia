@@ -5,9 +5,10 @@ import {
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
-import { parseOut } from "../../command-line/options";
+import { parseHeaders, parseOut, parseUrl } from "../../command-line/options";
 
-const USAGE = "rpc-types --out <file>";
+const USAGE =
+  'rpc-types --url <schema-url> --out <file> [--header "<name>: <value>"]';
 
 export class RpcTypesCommand implements CliCommand {
   readonly names = ["rpc-types"];
@@ -17,13 +18,18 @@ export class RpcTypesCommand implements CliCommand {
     args: readonly string[],
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
+    const url = parseUrl(args);
     const outFile = parseOut(args);
-    if (outFile === undefined) {
+    if (url === undefined || outFile === undefined) {
       throw new Error(`Usage: fuchsia ${USAGE}`);
     }
-    const result = await runRpcTypesCommand(projectRoot, outFile);
+    const result = await runRpcTypesCommand(projectRoot, {
+      url,
+      outFile,
+      headers: parseHeaders(args),
+    });
     stdout.write(
-      `Wrote the types of ${result.operationCount} operation(s) -> ${relative(projectRoot, result.outFile)}\n`,
+      `Wrote a client for ${result.operationCount} operation(s) -> ${relative(projectRoot, result.outFile)}\n`,
     );
     return EXIT_SUCCESS;
   }

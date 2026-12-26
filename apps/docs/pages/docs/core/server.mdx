@@ -104,7 +104,7 @@ const server = await serve({
 await server.close();
 ```
 
-Others get a `401` or a `403`. The [typed client](/docs/rpc-client) does not need it.
+Others get a `401` or a `403`. [`fuchsia rpc-types`](/docs/rpc-client) reads it to generate a typed client _(unreleased)_; the client itself does not need it.
 
 ## Query strings and forms
 

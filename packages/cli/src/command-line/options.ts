@@ -30,3 +30,35 @@ export function parseOut(args: readonly string[]): string | undefined {
   }
   return option.value;
 }
+
+export function parseUrl(args: readonly string[]): string | undefined {
+  const option = readOption(args, ["--url"]);
+  if (!option) {
+    return undefined;
+  }
+  const { value = "" } = option;
+  if (!URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
+    throw new Error(
+      `Invalid URL "${value}". Expected one such as http://127.0.0.1:3000/schema.`,
+    );
+  }
+  return value;
+}
+
+/** Reads every `--header "<name>: <value>"`. */
+export function parseHeaders(
+  args: readonly string[],
+): Readonly<Record<string, string>> {
+  const headers = args.flatMap((arg, index) => {
+    if (arg !== "--header") {
+      return [];
+    }
+    const [, name, value] =
+      /^([^:\s]+):\s*(.+)$/.exec(args[index + 1] ?? "") ?? [];
+    if (name === undefined || value === undefined) {
+      throw new Error('Invalid header. Expected --header "<name>: <value>".');
+    }
+    return [[name, value]];
+  });
+  return Object.fromEntries(headers) as Record<string, string>;
+}
