@@ -66,7 +66,7 @@ This page is served at `/ordering/order-detail?orderId=ord_1`.
 | `errors` | Yes | Map of error name to payload schema; use `{}` for none |
 | `examples` | Yes | At least one; `expect` is `{ contains }`, `{ data }`, or `{ error }` |
 
-Success responds with `text/html`. Every failure responds with the same [JSON body and status](/docs/core/operations#results-over-http) as an operation, and there is no hook for custom HTML error pages.
+Success responds with `text/html`. Every failure has the same [status and JSON body](/docs/core/operations#results-over-http) as an operation, unless you set an [error page](/docs/core/server#error-pages).
 
 ## Template files
 
@@ -101,6 +101,19 @@ Templates throw a `TemplateError` for unsafe or invalid markup:
 - Elements that are not closed explicitly, apart from void elements such as `<br>`.
 
 `fuchsia check` also verifies that the template file exists, that its expressions match `data`, and that `/public/` files exist in the project's `public/` directory.
+
+### Forms
+
+Post a form to an operation's RPC path, and say [where to go next](/docs/core/server#query-strings-and-forms):
+
+```html
+<form method="post" action="/rpc/ordering.cancelOrder?redirect=/ordering/list">
+  <input type="hidden" name="orderId" value="{{ orderId }}">
+  <button>Cancel order</button>
+</form>
+```
+
+If the visitor has a [cookie session](/docs/core/server#cookie-sessions), a hidden `_csrf` field is added to every form with `method="post"` whose action is on your own site.
 
 ## Custom renderers
 
@@ -138,10 +151,10 @@ const server = await serve({
 await server.close();
 ```
 
-A custom renderer is responsible for its own escaping. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data)`, where `template` is the contents of the template file.
+A custom renderer is responsible for its own escaping. It also adds its own CSRF field: `view` receives `{ csrfToken }` as its second argument, which is `null` without a session. Send it as the `_csrf` field of forms that post to a command. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data, { csrfToken })`, where `template` is the contents of the template file.
 
 ## `PageExecutor`
 
 `PageExecutor` runs pages without HTTP. Its options are `pages`, `adapters`, `authenticate`, `renderer`, `templateLoader`, `templateRenderer`, and `onError`.
 
-`execute({ name, input, actor })` returns `{ ok: true, html, data }` or `{ ok: false, error, data? }`. Unlike `serve()`, it has no defaults for templates, so pass a `templateLoader`, with `load(template)` returning the file contents, and a `templateRenderer` for template pages.
+`execute({ name, input, actor }, { csrfToken }?)` returns `{ ok: true, html, data }` or `{ ok: false, error, data? }`. Unlike `serve()`, it has no defaults for templates, so pass a `templateLoader`, with `load(template)` returning the file contents, and a `templateRenderer` for template pages.

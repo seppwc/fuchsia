@@ -7,6 +7,7 @@ const PACKAGE_JSON_PATHS = [
   "packages/core/package.json",
   "packages/compiler/package.json",
   "packages/cli/package.json",
+  "packages/rpc-client/package.json",
 ];
 
 const VERSION_SOURCE_PATHS = [
