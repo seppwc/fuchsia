@@ -1,332 +1,13 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import {
-  parseTemplate,
-  type ExprNode,
-  type TemplateNode,
-} from "fuchsiajs";
-import ts from "typescript";
+import { parseTemplate, type TemplateNode } from "fuchsiajs";
+import type ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
-import {
-  createDiagnostic,
-  findDefinitions,
-  getPropertyByName,
-  getPropertyType,
-  unwrapExpression,
-} from "./ast-helpers";
+import { createDiagnostic, findDefinitions } from "./ast-helpers";
+import { getArrayElementType, validateExpressionType } from "./template/expression-types";
+import { extractPageDataType, findPageTemplate } from "./template/page-template";
+import { findPublicReferenceProblem } from "./template/public-reference";
 
 const RULE_NAME = "template-and-public";
-
-function extractPageDataType(
-  configObj: ts.ObjectLiteralExpression,
-  checker: ts.TypeChecker,
-): ts.Type | null {
-  const dataProp = getPropertyByName(configObj, "data");
-  if (!dataProp) {
-    return null;
-  }
-
-  let expr: ts.Node;
-  if (ts.isPropertyAssignment(dataProp)) {
-    expr = dataProp.initializer;
-  } else if (ts.isShorthandPropertyAssignment(dataProp)) {
-    expr = dataProp.name;
-  } else {
-    return null;
-  }
-
-  const schemaType = checker.getTypeAtLocation(expr);
-  const parseType = getPropertyType(schemaType, "parse", checker);
-  if (!parseType) {
-    return null;
-  }
-
-  const signatures = parseType.getCallSignatures();
-  if (signatures.length === 0) {
-    return null;
-  }
-
-  const validationResultType = signatures[0]!.getReturnType();
-  const candidates = validationResultType.isUnion()
-    ? validationResultType.types
-    : [validationResultType];
-
-  for (const member of candidates) {
-    const valueType = getPropertyType(member, "value", checker);
-    if (valueType) {
-      return valueType;
-    }
-  }
-
-  return null;
-}
-
-function resolveStringLiteralFromFile(
-  expr: ts.Expression,
-  sourceFile: ts.SourceFile,
-): string | null {
-  const unwrapped = unwrapExpression(expr);
-  if (ts.isStringLiteral(unwrapped) || ts.isNoSubstitutionTemplateLiteral(unwrapped)) {
-    return unwrapped.text;
-  }
-
-  if (ts.isIdentifier(unwrapped)) {
-    for (const stmt of sourceFile.statements) {
-      if (!ts.isVariableStatement(stmt)) {
-        continue;
-      }
-      for (const decl of stmt.declarationList.declarations) {
-        if (
-          ts.isIdentifier(decl.name) &&
-          decl.name.text === unwrapped.text &&
-          decl.initializer
-        ) {
-          const init = unwrapExpression(decl.initializer);
-          if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
-            return init.text;
-          }
-        }
-      }
-    }
-  }
-
-  return null;
-}
-
-function isImportMetaUrl(node: ts.Expression): boolean {
-  return (
-    ts.isPropertyAccessExpression(node) &&
-    node.name.text === "url" &&
-    ts.isMetaProperty(node.expression) &&
-    node.expression.keywordToken === ts.SyntaxKind.ImportKeyword
-  );
-}
-
-function resolveTemplatePath(
-  expr: ts.Expression,
-  sourceFile: ts.SourceFile,
-): string | null {
-  const unwrapped = unwrapExpression(expr);
-  if (!ts.isNewExpression(unwrapped)) {
-    const literal = resolveStringLiteralFromFile(unwrapped, sourceFile);
-    return literal === null ? null : resolve(dirname(sourceFile.fileName), literal);
-  }
-
-  const [relativeUrl, baseUrl] = unwrapped.arguments ?? [];
-  if (
-    !ts.isIdentifier(unwrapped.expression) ||
-    unwrapped.expression.text !== "URL" ||
-    !relativeUrl ||
-    !baseUrl ||
-    !isImportMetaUrl(baseUrl)
-  ) {
-    return null;
-  }
-
-  const literal = resolveStringLiteralFromFile(relativeUrl, sourceFile);
-  if (literal === null) {
-    return null;
-  }
-  const templateUrl = new URL(literal, pathToFileURL(sourceFile.fileName));
-  return templateUrl.protocol === "file:" ? fileURLToPath(templateUrl) : null;
-}
-
-function readPageTemplate(
-  configObj: ts.ObjectLiteralExpression,
-  sourceFile: ts.SourceFile,
-  diagnostics: Diagnostic[],
-): { source: string; node: ts.Node } | null {
-  const templateProp = getPropertyByName(configObj, "template");
-  if (!templateProp || !ts.isPropertyAssignment(templateProp)) {
-    return null;
-  }
-
-  const node = templateProp.initializer;
-  const templatePath = resolveTemplatePath(node, sourceFile);
-  if (templatePath === null) {
-    return null;
-  }
-
-  if (!existsSync(templatePath) || !statSync(templatePath).isFile()) {
-    diagnostics.push(
-      createDiagnostic(
-        sourceFile,
-        node,
-        RULE_NAME,
-        `Template file "${templatePath}" does not exist.`,
-        "Set template to the path of a template file, relative to the page file.",
-      ),
-    );
-    return null;
-  }
-
-  return { source: readFileSync(templatePath, "utf8"), node };
-}
-
-function isStringLikeType(type: ts.Type): boolean {
-  if ((type.flags & ts.TypeFlags.StringLike) !== 0) {
-    return true;
-  }
-  if (type.isUnion()) {
-    return type.types.length > 0 && type.types.every((member) => isStringLikeType(member));
-  }
-  return false;
-}
-
-function resolvePathType(
-  segments: readonly string[],
-  rawPath: string,
-  dataType: ts.Type,
-  loopScope: ReadonlyMap<string, ts.Type>,
-  checker: ts.TypeChecker,
-  reportUnknown: (message: string) => void,
-): ts.Type | null {
-  const firstSegment = segments[0]!;
-  let current: ts.Type | undefined;
-
-  if (loopScope.has(firstSegment)) {
-    current = loopScope.get(firstSegment)!;
-  } else {
-    const nonNullableRoot = checker.getNonNullableType(dataType);
-    if ((nonNullableRoot.flags & ts.TypeFlags.Any) !== 0) {
-      return nonNullableRoot;
-    }
-    const rootProp = checker.getPropertyOfType(nonNullableRoot, firstSegment);
-    if (!rootProp) {
-      reportUnknown(
-        `Unknown template expression "${rawPath}": property "${firstSegment}" does not exist on page data.`,
-      );
-      return null;
-    }
-    current = checker.getTypeOfSymbol(rootProp);
-  }
-
-  for (let i = 1; i < segments.length; i += 1) {
-    const segment = segments[i]!;
-    if (!current) {
-      return null;
-    }
-
-    const nonNullable = checker.getNonNullableType(current);
-    if ((nonNullable.flags & ts.TypeFlags.Any) !== 0) {
-      return nonNullable;
-    }
-
-    if (
-      segment === "length" &&
-      (isStringLikeType(nonNullable) ||
-        checker.isArrayType(nonNullable) ||
-        checker.isTupleType(nonNullable))
-    ) {
-      current = checker.getNumberType();
-      continue;
-    }
-
-    const prop = checker.getPropertyOfType(nonNullable, segment);
-    if (!prop) {
-      reportUnknown(
-        `Unknown template expression "${rawPath}": property "${segment}" does not exist.`,
-      );
-      return null;
-    }
-
-    current = checker.getTypeOfSymbol(prop);
-  }
-
-  return current ?? null;
-}
-
-function getArrayElementType(type: ts.Type, checker: ts.TypeChecker): ts.Type | null {
-  const nonNullable = checker.getNonNullableType(type);
-  if ((nonNullable.flags & ts.TypeFlags.Any) !== 0) {
-    return nonNullable;
-  }
-  if (!checker.isArrayType(nonNullable) && !checker.isTupleType(nonNullable)) {
-    return null;
-  }
-  return checker.getIndexTypeOfType(nonNullable, ts.IndexKind.Number) ?? null;
-}
-
-function validateExpressionType(
-  expr: ExprNode,
-  dataType: ts.Type,
-  loopScope: ReadonlyMap<string, ts.Type>,
-  checker: ts.TypeChecker,
-  reportUnknown: (message: string) => void,
-): ts.Type | null {
-  switch (expr.kind) {
-    case "literal":
-      return null;
-    case "path":
-      return resolvePathType(
-        expr.segments,
-        expr.raw,
-        dataType,
-        loopScope,
-        checker,
-        reportUnknown,
-      );
-    case "unary":
-      validateExpressionType(expr.operand, dataType, loopScope, checker, reportUnknown);
-      return null;
-    case "binary":
-      validateExpressionType(expr.left, dataType, loopScope, checker, reportUnknown);
-      validateExpressionType(expr.right, dataType, loopScope, checker, reportUnknown);
-      return null;
-  }
-}
-
-function checkPublicPathReference(
-  rawUrl: string,
-  hasInterpolation: boolean,
-  ctx: RuleContext,
-  sourceFile: ts.SourceFile,
-  node: ts.Node,
-  diagnostics: Diagnostic[],
-): void {
-  if (!rawUrl.includes("/public/")) {
-    return;
-  }
-
-  if (hasInterpolation) {
-    diagnostics.push(
-      createDiagnostic(
-        sourceFile,
-        node,
-        RULE_NAME,
-        `Dynamic /public/ path "${rawUrl}" is not allowed in templates.`,
-        "Use a static /public/ file path without {{ ... }} interpolation.",
-      ),
-    );
-    return;
-  }
-
-  const publicIndex = rawUrl.indexOf("/public/");
-  const pathPart = rawUrl
-    .slice(publicIndex + "/public/".length)
-    .split(/[?#]/, 1)[0]!;
-
-  if (pathPart.length === 0) {
-    return;
-  }
-
-  const publicRoot = resolve(ctx.projectRoot, "public");
-  const candidate = resolve(publicRoot, pathPart);
-  const rel = relative(publicRoot, candidate);
-
-  if (rel.startsWith("..") || !existsSync(candidate) || !statSync(candidate).isFile()) {
-    diagnostics.push(
-      createDiagnostic(
-        sourceFile,
-        node,
-        RULE_NAME,
-        `Template references missing /public/ file "${rawUrl.slice(publicIndex)}".`,
-        `Create the file at "public/${pathPart}" or update the template path.`,
-      ),
-    );
-  }
-}
 
 function validateTemplateNodes(
   nodes: readonly TemplateNode[],
@@ -407,14 +88,16 @@ function validateTemplateNodes(
     for (const attr of node.attributes) {
       if (attr.rawValue !== null && attr.parts !== null) {
         const hasInterpolation = attr.parts.some((p) => p.kind === "interpolation");
-        checkPublicPathReference(
+        const problem = findPublicReferenceProblem(
           attr.rawValue,
           hasInterpolation,
-          ctx,
-          sourceFile,
-          templateNode,
-          diagnostics,
+          ctx.projectRoot,
         );
+        if (problem) {
+          diagnostics.push(
+            createDiagnostic(sourceFile, templateNode, RULE_NAME, problem.message, problem.fix),
+          );
+        }
 
         if (dataType) {
           for (const part of attr.parts) {
@@ -449,14 +132,27 @@ export const templateAndPublicRule: CheckRule = (ctx) => {
 
   for (const sourceFile of ctx.sourceFiles) {
     for (const { config } of findDefinitions(sourceFile, ["page"])) {
-      const template = readPageTemplate(config, sourceFile, diagnostics);
+      const template = findPageTemplate(config, sourceFile);
       if (!template) {
         continue;
       }
+      if (!existsSync(template.path) || !statSync(template.path).isFile()) {
+        diagnostics.push(
+          createDiagnostic(
+            sourceFile,
+            template.node,
+            RULE_NAME,
+            `Template file "${template.path}" does not exist.`,
+            "Set template to the path of a template file, relative to the page file.",
+          ),
+        );
+        continue;
+      }
 
+      const templateSource = readFileSync(template.path, "utf8");
       let ast: TemplateNode[];
       try {
-        ast = parseTemplate(template.source);
+        ast = parseTemplate(templateSource);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         diagnostics.push(
