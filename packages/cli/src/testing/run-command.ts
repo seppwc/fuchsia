@@ -1,3 +1,4 @@
+import { CommandArguments } from "../command-line/command-arguments";
 import type { CliCommand } from "../command-line/cli-command";
 
 export interface CommandRun {
@@ -14,10 +15,13 @@ export async function runCommand(
 ): Promise<CommandRun> {
   let stdout = "";
   let stderr = "";
-  const exitCode = await command.run(args, {
-    projectRoot,
-    stdout: { write: (text) => (stdout += text) },
-    stderr: { write: (text) => (stderr += text) },
-  });
+  const exitCode = await command.run(
+    CommandArguments.parse(args, command.options),
+    {
+      projectRoot,
+      stdout: { write: (text) => (stdout += text) },
+      stderr: { write: (text) => (stderr += text) },
+    },
+  );
   return { exitCode, stdout, stderr };
 }

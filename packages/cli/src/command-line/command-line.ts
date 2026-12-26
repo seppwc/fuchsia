@@ -1,3 +1,4 @@
+import { CommandArguments } from "./command-arguments";
 import {
   EXIT_FAILURE,
   EXIT_SUCCESS,
@@ -27,7 +28,7 @@ export class CommandLine {
       context.stdout.write(this.renderHelp());
       return EXIT_FAILURE;
     }
-    return command.run(args, context);
+    return command.run(CommandArguments.parse(args, command.options), context);
   }
 
   private renderHelp(): string {
