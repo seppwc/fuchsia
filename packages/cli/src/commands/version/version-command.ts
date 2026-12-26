@@ -2,7 +2,7 @@ import {
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
-} from "./cli-command";
+} from "../../command-line/cli-command";
 
 export class VersionCommand implements CliCommand {
   readonly names = ["--version", "-v"];

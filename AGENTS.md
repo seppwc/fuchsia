@@ -63,6 +63,33 @@ function extractValue(
 }
 ```
 
+## File Organisation
+
+Apply this whenever you add, split, or move files, without waiting to be asked. Splitting a file is not finished until the new files are in the right folders.
+
+- **Group by concept**: Give each feature or domain concept its own folder, named after it (`commands/new/`, `http/session/`). Do not leave a flat folder of files that belong to different concepts.
+- **Keep what changes together together**: Put a feature's entry point, logic, helpers, and tests in the same folder. Do not split one feature across parallel folders by technical layer, such as `cli/build-command.ts` and `commands/build.ts`.
+- **Name folders for their contents**: Avoid catch-all names like `utils`, `helpers`, `common`, or `misc`. Put shared code in a folder named after what it does, such as `command-line/`.
+- **Nest when a folder mixes concepts**: Add subfolders when a folder holds several distinct groups of files (`new/targets/`, `new/templates/`). Do not nest deeper than the concepts require.
+- **Check before committing**: List the folders you touched and confirm that each file belongs with its neighbours.
+
+```
+❌ BAD: flat, and each command is spread over two folders
+src/cli/build-command.ts
+src/cli/new-command.ts
+src/commands/build.ts
+src/commands/new.ts
+src/commands/app-template.ts
+
+✅ GOOD: one folder per command, shared code named for its purpose
+src/command-line/options.ts
+src/commands/build/build-command.ts
+src/commands/build/build.ts
+src/commands/new/new-command.ts
+src/commands/new/new.ts
+src/commands/new/templates/app-template.ts
+```
+
 ## OOP: Composition Over Inheritance
 
 - **Default to composition**: Inject dependencies and delegate behaviour to collaborator objects instead of extending base classes just to share code.

@@ -1,13 +1,16 @@
-import { AgentsTarget } from "./new-targets/agents-target";
-import { AppTarget } from "./new-targets/app-target";
-import { ContextFileTarget } from "./new-targets/context-file-target";
-import { ContextTarget } from "./new-targets/context-target";
-import type { ScaffoldResult } from "./new-targets/create-files";
-import type { NewTarget } from "./new-targets/new-target";
-import { SCAFFOLD_KINDS } from "./scaffold-templates";
+import { AgentsTarget } from "./targets/agents-target";
+import { AppTarget } from "./targets/app-target";
+import { ContextFileTarget } from "./targets/context-file-target";
+import { ContextTarget } from "./targets/context-target";
+import type { ScaffoldResult } from "./targets/create-files";
+import type { NewTarget } from "./targets/new-target";
+import { SCAFFOLD_KINDS } from "./templates/scaffold-templates";
 
-export type { ScaffoldResult } from "./new-targets/create-files";
-export { SCAFFOLD_KINDS, type ScaffoldKind } from "./scaffold-templates";
+export type { ScaffoldResult } from "./targets/create-files";
+export {
+  SCAFFOLD_KINDS,
+  type ScaffoldKind,
+} from "./templates/scaffold-templates";
 
 const NEW_TARGETS: readonly NewTarget[] = [
   new AppTarget(),

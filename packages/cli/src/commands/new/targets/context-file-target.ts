@@ -1,6 +1,9 @@
 import { join } from "node:path";
 import { ContextLayout } from "fuchsiajs";
-import { renderScaffold, type ScaffoldKind } from "../scaffold-templates";
+import {
+  renderScaffold,
+  type ScaffoldKind,
+} from "../templates/scaffold-templates";
 import { createFiles, type ScaffoldResult } from "./create-files";
 import {
   assertKebabCase,

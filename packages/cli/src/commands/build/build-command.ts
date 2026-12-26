@@ -1,11 +1,11 @@
 import { relative } from "node:path";
-import { runBuildCommand } from "../commands/build";
+import { runBuildCommand } from "./build";
 import {
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
-} from "./cli-command";
-import { parseOut } from "./options";
+} from "../../command-line/cli-command";
+import { parseOut } from "../../command-line/options";
 
 export class BuildCommand implements CliCommand {
   readonly names = ["build"];
