@@ -31,6 +31,14 @@ html:not(.dark) footer {
   background-color: #ececef;
 }
 
+html.dark .fuchsia-logo-word {
+  fill: #fff;
+}
+
+html.dark .fuchsia-logo-outline {
+  display: none;
+}
+
 .fuchsia-bg-watermark {
   position: fixed;
   inset: 0;

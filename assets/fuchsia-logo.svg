@@ -26,7 +26,7 @@
 
   <!-- wordmark: white outline underneath, coloured glyphs on top -->
   <g transform="translate(0 2.5)">
-    <g fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round">
+    <g fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round">
       <use href="#fuchsia"/>
       <use href="#js"/>
     </g>

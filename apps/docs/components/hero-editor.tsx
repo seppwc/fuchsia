@@ -40,6 +40,31 @@ function tokenizeLine(line: string): Token[] {
   return tokens;
 }
 
+interface CodeLineProps {
+  source: string;
+  lineNumber: number;
+  className?: string;
+}
+
+/** One line of TypeScript, with its number and syntax colours. */
+export function CodeLine({ source, lineNumber, className = "" }: CodeLineProps) {
+  const tokens = tokenizeLine(source);
+  return (
+    <div className={`fuchsia-hero-editor-line ${className}`.trim()}>
+      <span className="fuchsia-hero-editor-linenum">{lineNumber}</span>
+      <span className="fuchsia-hero-editor-linetext">
+        {tokens.length === 0
+          ? " "
+          : tokens.map((token, index) => (
+              <span key={index} className={`fuchsia-tok-${token.type}`}>
+                {token.text}
+              </span>
+            ))}
+      </span>
+    </div>
+  );
+}
+
 function buildFileTree(files: EditorFile[]): TreeNode[] {
   const roots: TreeNode[] = [];
   for (const file of files) {
@@ -372,25 +397,9 @@ export function HeroEditor() {
           </aside>
           <pre className="fuchsia-hero-editor-code">
             <code>
-              {activeFile.source
-                .split("\n")
-                .map(tokenizeLine)
-                .map((tokens, index) => (
-                  <div key={index} className="fuchsia-hero-editor-line">
-                    <span className="fuchsia-hero-editor-linenum">
-                      {index + 1}
-                    </span>
-                    <span className="fuchsia-hero-editor-linetext">
-                      {tokens.length === 0
-                        ? " "
-                        : tokens.map((tok, i) => (
-                            <span key={i} className={`fuchsia-tok-${tok.type}`}>
-                              {tok.text}
-                            </span>
-                          ))}
-                    </span>
-                  </div>
-                ))}
+              {activeFile.source.split("\n").map((line, index) => (
+                <CodeLine key={index} source={line} lineNumber={index + 1} />
+              ))}
             </code>
           </pre>
         </div>
