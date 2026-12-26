@@ -88,7 +88,7 @@ export function Logo({ className, style }: LogoProps) {
         d="M90.125 12L158.25 49.5V124.5L90.125 162 22 124.5V49.5z"
       />
       <g transform="translate(0 2.5)">
-        <g fill="#fff" stroke="#fff" strokeWidth="12" strokeLinejoin="round">
+        <g fill="#fff" stroke="#fff" strokeWidth="6" strokeLinejoin="round">
           <use href="#fuchsia-word" />
           <use href="#fuchsia-js" />
         </g>
