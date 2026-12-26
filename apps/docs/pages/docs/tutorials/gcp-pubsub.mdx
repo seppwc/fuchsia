@@ -3,8 +3,8 @@
 Publish events to Google Cloud Pub/Sub, so that other services can react to them. This tutorial continues from [Reliable Events](/docs/tutorials/outbox).
 
 ```text
-app -> outbox -> relay -> topic -> subscription -> worker -> policies
-                                -> subscription -> another service
+app -> outbox -> policy -> topic -> subscription -> worker
+                                 -> subscription -> another service
 ```
 
 **How does it work?** You publish to a topic. Every subscription on it gets its own copy of each message, and keeps it until a consumer acknowledges it. One service does what [SNS and SQS](/docs/tutorials/aws-sns-sqs) do together on AWS.
@@ -69,65 +69,105 @@ node scripts/create-pubsub-resources.ts
 
 On the real Pub/Sub, its service account also needs permission to publish to the dead-letter topic and to subscribe to `notifications`. See [Dead-letter topics](https://cloud.google.com/pubsub/docs/dead-letter-topics). For production, describe all of this in Terraform or a similar tool.
 
-## 3. Publish from the relay
+## 3. Publish from a policy
 
-The relay hands each event to a function. Until now that function ran the policies. Now it publishes:
+Publishing is one more reaction to an event, so it is a policy. The outbox already makes sure that it runs, and tries again while Pub/Sub is unreachable.
 
-```ts filename="src/messaging/pubsub-publisher.ts"
+```ts filename="src/contexts/integration/ports/event-publisher.ts"
+import { writePort, type DomainEvent } from "fuchsiajs";
+
+export const EventPublisher = writePort<{
+  publish(event: DomainEvent, idempotencyKey: string): Promise<void>;
+}>("EventPublisher");
+```
+
+```ts filename="src/contexts/integration/policies/publish-ticket-opened.policy.ts"
+import { policy } from "fuchsiajs";
+import { TicketOpened } from "../../tickets/events.ts";
+import { EventPublisher } from "../ports/event-publisher.ts";
+
+export const publishTicketOpened = policy({
+  on: TicketOpened,
+  uses: { eventPublisher: EventPublisher },
+  run: ({ event, idempotencyKey, uses }) => uses.eventPublisher.publish(event, idempotencyKey),
+});
+```
+
+**Why one policy per event?** Other teams will depend on what you publish. This way each event leaves your app because someone decided that it should.
+
+```ts filename="src/contexts/integration/adapters/pubsub-event-publisher.ts"
 import { PubSub } from "@google-cloud/pubsub";
-import type { DeliverEvent } from "./outbox.ts";
+import { adapter } from "fuchsiajs";
+import { EventPublisher } from "../ports/event-publisher.ts";
 
-export function createPubSubPublisher(topicName: string): DeliverEvent {
+export function pubSubEventPublisher(topicName: string) {
   const topic = new PubSub().topic(topicName);
 
-  return async (event) => {
-    await topic.publishMessage({ json: event, attributes: { type: event.type } });
-  };
-}
-```
-
-Awaiting `publishMessage()` matters. It resolves once Pub/Sub has stored the message, and only then may the relay mark the event as delivered. The `type` attribute lets a subscription filter for certain events.
-
-```ts filename="src/relay.ts"
-import { setTimeout as sleep } from "node:timers/promises";
-import { relayNextEvent } from "./messaging/outbox.ts";
-import { createPubSubPublisher } from "./messaging/pubsub-publisher.ts";
-
-const POLL_INTERVAL_MS = 1000;
-
-const publish = createPubSubPublisher("support-desk-events");
-
-console.log("Relaying events to Pub/Sub");
-
-while (true) {
-  const relayed = await relayNextEvent(publish).catch((error: unknown) => {
-    console.error("Could not read the outbox", error);
-    return false;
+  return adapter(EventPublisher, {
+    async publish({ type, payload }, idempotencyKey) {
+      await topic.publishMessage({
+        json: { id: idempotencyKey, type, payload },
+        attributes: { type },
+      });
+    },
   });
-  if (!relayed) await sleep(POLL_INTERVAL_MS);
 }
 ```
+
+Awaiting `publishMessage()` matters. It resolves once Pub/Sub has stored the message, and only then may the policy succeed. The `type` attribute lets a subscription filter for certain events.
+
+Add it to `app.ts`:
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { postgresOutbox } from "@fuchsiajs/postgres";
+import { serve } from "fuchsiajs";
+import { authenticate } from "./authenticate.ts";
+import { pubSubEventPublisher } from "./contexts/integration/adapters/pubsub-event-publisher.ts";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import {
+  postgresTicketLookup,
+  postgresTicketRepository,
+} from "./contexts/tickets/adapters/postgres-tickets.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import { transaction, transactionPool } from "./database/postgres.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [
+    postgresTicketRepository,
+    postgresTicketLookup,
+    randomTicketIdGenerator,
+    consoleAgentNotifier,
+    pubSubEventPublisher("support-desk-events"),
+  ],
+  transaction,
+  outbox: { store: postgresOutbox(transactionPool) },
+  authenticate,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
+
+console.log(`Listening on ${server.url}`);
+
+process.once("SIGTERM", () => void server.close());
+```
+
+If you run the relay in its own process, add the adapter there too.
 
 ## 4. Consume from the subscription
 
-The worker runs the policies, using the `createEventConsumer()` you already have. It needs every policy adapter that the relay had:
+The worker stands for another service, so it imports nothing from the app. It only knows the messages:
 
 ```ts filename="src/worker.ts"
 import { PubSub, type Message } from "@google-cloud/pubsub";
-import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
-import { postgresTransaction } from "./database/postgres.ts";
-import { createEventConsumer } from "./messaging/event-consumer.ts";
 
 const MAX_CONCURRENT_MESSAGES = 10;
 
-const consume = await createEventConsumer({
-  adapters: [consoleAgentNotifier],
-  transaction: postgresTransaction,
-});
-
-async function handleMessage(message: Message): Promise<void> {
+function handleMessage(message: Message): void {
   try {
-    await consume(JSON.parse(message.data.toString()));
+    const { id, type, payload } = JSON.parse(message.data.toString());
+    console.log(`Received ${type} (${id})`, payload);
     message.ack();
   } catch (error) {
     console.error(`Message ${message.id} failed and will be retried`, error);
@@ -138,7 +178,7 @@ async function handleMessage(message: Message): Promise<void> {
 const subscription = new PubSub().subscription("notifications", {
   flowControl: { maxMessages: MAX_CONCURRENT_MESSAGES },
 });
-subscription.on("message", (message: Message) => void handleMessage(message));
+subscription.on("message", handleMessage);
 subscription.on("error", (error) => {
   console.error("Subscription failed", error);
   process.exit(1);
@@ -157,16 +197,16 @@ Run each in its own terminal, with the variables set:
 
 ```bash
 pnpm exec fuchsia dev
-node src/relay.ts
 node src/worker.ts
 ```
 
-[Open a ticket](/docs/tutorials/support-desk#9-try-it). The worker prints the alert. Stop the worker, open another ticket, and start it again: the message was waiting in the subscription.
+[Open a ticket](/docs/tutorials/support-desk#9-try-it). The worker prints the event. Stop the worker, open another ticket, and start it again: the message was waiting in the subscription.
 
 ## Good to know
 
-- **Duplicates are normal.** Pub/Sub delivers at least once, and so does the relay. The advice in [Expect duplicates](/docs/tutorials/outbox#expect-duplicates) applies here too.
+- **Duplicates are normal.** Pub/Sub delivers at least once, and so does the [outbox](/docs/tutorials/outbox#expect-duplicates). Both copies have the same `id`, so a consumer can store the ones it has handled and skip the rest.
 - **Order is not guaranteed.** `TicketClosed` can arrive before `TicketOpened`. If that matters, publish with an `orderingKey` such as the ticket's ID, and enable message ordering on the subscription.
+- **Dates arrive as strings**, because messages are JSON.
 - **Published events are a contract.** Other teams now depend on their shape. Add optional fields freely, but do not rename or remove any.
 
 ## Next steps

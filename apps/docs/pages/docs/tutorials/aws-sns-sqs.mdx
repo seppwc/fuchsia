@@ -3,8 +3,8 @@
 Publish events to AWS, so that other services can react to them. This tutorial continues from [Reliable Events](/docs/tutorials/outbox).
 
 ```text
-app -> outbox -> relay -> SNS topic -> SQS queue -> worker -> policies
-                                    -> SQS queue -> another service
+app -> outbox -> policy -> SNS topic -> SQS queue -> worker
+                                     -> SQS queue -> another service
 ```
 
 **Why two AWS services?** SNS copies each message to every subscriber, but does not keep it. SQS keeps messages until a consumer has handled them, but each message goes to one consumer. Together, every service gets its own queue with its own copy, and can be down for a while without losing anything.
@@ -100,26 +100,51 @@ Run the two `export` lines it prints, in every terminal. For production, describ
 - **`RedrivePolicy`** moves a message to the dead-letter queue after 5 failed attempts, so a message that can never succeed does not go around forever. Set an alarm on that queue.
 - **`RawMessageDelivery`** delivers your message as you sent it, not wrapped in SNS metadata.
 
-## 3. Publish from the relay
+## 3. Publish from a policy
 
-The relay hands each event to a function. Until now that function ran the policies. Now it publishes:
+Publishing is one more reaction to an event, so it is a policy. The outbox already makes sure that it runs, and tries again while SNS is unreachable.
 
-```ts filename="src/messaging/sns-publisher.ts"
+```ts filename="src/contexts/integration/ports/event-publisher.ts"
+import { writePort, type DomainEvent } from "fuchsiajs";
+
+export const EventPublisher = writePort<{
+  publish(event: DomainEvent, idempotencyKey: string): Promise<void>;
+}>("EventPublisher");
+```
+
+```ts filename="src/contexts/integration/policies/publish-ticket-opened.policy.ts"
+import { policy } from "fuchsiajs";
+import { TicketOpened } from "../../tickets/events.ts";
+import { EventPublisher } from "../ports/event-publisher.ts";
+
+export const publishTicketOpened = policy({
+  on: TicketOpened,
+  uses: { eventPublisher: EventPublisher },
+  run: ({ event, idempotencyKey, uses }) => uses.eventPublisher.publish(event, idempotencyKey),
+});
+```
+
+**Why one policy per event?** Other teams will depend on what you publish. This way each event leaves your app because someone decided that it should.
+
+```ts filename="src/contexts/integration/adapters/sns-event-publisher.ts"
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns";
-import type { DeliverEvent } from "./outbox.ts";
+import { adapter } from "fuchsiajs";
+import { EventPublisher } from "../ports/event-publisher.ts";
 
-export function createSnsPublisher(topicArn: string): DeliverEvent {
+export function snsEventPublisher(topicArn: string) {
   const sns = new SNSClient();
 
-  return async (event) => {
-    await sns.send(
-      new PublishCommand({
-        TopicArn: topicArn,
-        Message: JSON.stringify(event),
-        MessageAttributes: { type: { DataType: "String", StringValue: event.type } },
-      }),
-    );
-  };
+  return adapter(EventPublisher, {
+    async publish({ type, payload }, idempotencyKey) {
+      await sns.send(
+        new PublishCommand({
+          TopicArn: topicArn,
+          Message: JSON.stringify({ id: idempotencyKey, type, payload }),
+          MessageAttributes: { type: { DataType: "String", StringValue: type } },
+        }),
+      );
+    },
+  });
 }
 ```
 
@@ -133,30 +158,49 @@ export function requireEnvironmentVariable(name: string): string {
 }
 ```
 
-```ts filename="src/relay.ts"
-import { setTimeout as sleep } from "node:timers/promises";
+Add it to `app.ts`:
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { postgresOutbox } from "@fuchsiajs/postgres";
+import { serve } from "fuchsiajs";
+import { authenticate } from "./authenticate.ts";
+import { snsEventPublisher } from "./contexts/integration/adapters/sns-event-publisher.ts";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import {
+  postgresTicketLookup,
+  postgresTicketRepository,
+} from "./contexts/tickets/adapters/postgres-tickets.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import { transaction, transactionPool } from "./database/postgres.ts";
 import { requireEnvironmentVariable } from "./environment.ts";
-import { relayNextEvent } from "./messaging/outbox.ts";
-import { createSnsPublisher } from "./messaging/sns-publisher.ts";
 
-const POLL_INTERVAL_MS = 1000;
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [
+    postgresTicketRepository,
+    postgresTicketLookup,
+    randomTicketIdGenerator,
+    consoleAgentNotifier,
+    snsEventPublisher(requireEnvironmentVariable("EVENTS_TOPIC_ARN")),
+  ],
+  transaction,
+  outbox: { store: postgresOutbox(transactionPool) },
+  authenticate,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
 
-const publish = createSnsPublisher(requireEnvironmentVariable("EVENTS_TOPIC_ARN"));
+console.log(`Listening on ${server.url}`);
 
-console.log("Relaying events to SNS");
-
-while (true) {
-  const relayed = await relayNextEvent(publish).catch((error: unknown) => {
-    console.error("Could not read the outbox", error);
-    return false;
-  });
-  if (!relayed) await sleep(POLL_INTERVAL_MS);
-}
+process.once("SIGTERM", () => void server.close());
 ```
+
+If you run the relay in its own process, add the adapter there too.
 
 ## 4. Consume from the queue
 
-The worker runs the policies, using the `createEventConsumer()` you already have. It needs every policy adapter that the relay had:
+The worker stands for another service, so it imports nothing from the app. It only knows the messages:
 
 ```ts filename="src/worker.ts"
 import { setTimeout as sleep } from "node:timers/promises";
@@ -166,10 +210,7 @@ import {
   SQSClient,
   type Message,
 } from "@aws-sdk/client-sqs";
-import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
-import { postgresTransaction } from "./database/postgres.ts";
 import { requireEnvironmentVariable } from "./environment.ts";
-import { createEventConsumer } from "./messaging/event-consumer.ts";
 
 const LONG_POLL_SECONDS = 20;
 const MAX_MESSAGES = 10;
@@ -177,14 +218,11 @@ const RETRY_DELAY_MS = 1000;
 
 const queueUrl = requireEnvironmentVariable("NOTIFICATIONS_QUEUE_URL");
 const sqs = new SQSClient();
-const consume = await createEventConsumer({
-  adapters: [consoleAgentNotifier],
-  transaction: postgresTransaction,
-});
 
 async function handleMessage({ Body, MessageId, ReceiptHandle }: Message): Promise<void> {
   try {
-    await consume(JSON.parse(Body ?? ""));
+    const { id, type, payload } = JSON.parse(Body ?? "");
+    console.log(`Received ${type} (${id})`, payload);
     await sqs.send(new DeleteMessageCommand({ QueueUrl: queueUrl, ReceiptHandle }));
   } catch (error) {
     console.error(`Message ${MessageId} failed and will be retried`, error);
@@ -214,7 +252,7 @@ while (true) {
 }
 ```
 
-- **A message is deleted only after it was handled.** Receiving one just hides it, for 30 seconds by default. If the worker crashes, the message reappears. If your policies can take longer than that, raise the queue's `VisibilityTimeout`.
+- **A message is deleted only after it was handled.** Receiving one just hides it, for 30 seconds by default. If the worker crashes, the message reappears. If handling one can take longer than that, raise the queue's `VisibilityTimeout`.
 - **`WaitTimeSeconds`** keeps the request open until a message arrives, which costs less and reacts faster than asking repeatedly.
 
 ## 5. Try it
@@ -223,16 +261,16 @@ Run each in its own terminal, with the variables set:
 
 ```bash
 pnpm exec fuchsia dev
-node src/relay.ts
 node src/worker.ts
 ```
 
-[Open a ticket](/docs/tutorials/support-desk#9-try-it). The worker prints the alert. Stop the worker, open another ticket, and start it again: the message was waiting in the queue.
+[Open a ticket](/docs/tutorials/support-desk#9-try-it). The worker prints the event. Stop the worker, open another ticket, and start it again: the message was waiting in the queue.
 
 ## Good to know
 
-- **Duplicates are normal.** Standard queues can deliver a message twice, and so can the relay. The advice in [Expect duplicates](/docs/tutorials/outbox#expect-duplicates) applies here too.
+- **Duplicates are normal.** Standard queues can deliver a message twice, and so can the [outbox](/docs/tutorials/outbox#expect-duplicates). Both copies have the same `id`, so a consumer can store the ones it has handled and skip the rest.
 - **Order is not guaranteed.** `TicketClosed` can arrive before `TicketOpened`. If that matters, use a FIFO topic and queue, with `ticketId` as the `MessageGroupId`.
+- **Dates arrive as strings**, because messages are JSON.
 - **Published events are a contract.** Other teams now depend on their shape. Add optional fields freely, but do not rename or remove any.
 
 ## Next steps

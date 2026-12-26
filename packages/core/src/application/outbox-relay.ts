@@ -1,0 +1,191 @@
+import type { DomainEvent } from "../domain/event";
+import type { TransactionPort } from "./operation-executor";
+import type { ClaimedDelivery, OutboxStore } from "./outbox";
+import { PolicyRunner, type PolicyRecord } from "./policy-runner";
+import type { PortAdapter, PortKind } from "./ports";
+
+export interface RelaySettings {
+  /** How often to look for deliveries that other processes stored. Defaults to 1 second. */
+  readonly pollIntervalMs?: number;
+  /** How long a policy may take before another relay may run it. Defaults to 1 minute. */
+  readonly leaseMs?: number;
+  /** Defaults to 15, which takes about 3 hours. */
+  readonly maxAttempts?: number;
+}
+
+export interface OutboxRelayOptions extends RelaySettings {
+  /** Keyed by `<context>.<name>`, as returned by `loadContexts()`. */
+  readonly policies: PolicyRecord;
+  readonly store: OutboxStore;
+  readonly transaction: TransactionPort;
+  readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
+  /** Called for every failed attempt, and without a delivery when the store fails. */
+  readonly onError?: (error: unknown, delivery?: ClaimedDelivery) => void;
+}
+
+/** Reported when a delivery failed for the last time. `cause` is the last error. */
+export class DeliveryAbandonedError extends Error {
+  readonly delivery: ClaimedDelivery;
+
+  constructor(delivery: ClaimedDelivery, cause: unknown) {
+    super(
+      `Gave up on delivering "${delivery.event.type}" to policy "${delivery.policy}" (${delivery.id}).`,
+      { cause },
+    );
+    this.name = "DeliveryAbandonedError";
+    this.delivery = delivery;
+  }
+}
+
+const DEFAULT_POLL_INTERVAL_MS = 1_000;
+const DEFAULT_LEASE_MS = 60_000;
+const DEFAULT_MAX_ATTEMPTS = 15;
+const FIRST_RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 3_600_000;
+
+function retryDelayMs(attempt: number): number {
+  return Math.min(FIRST_RETRY_DELAY_MS * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS);
+}
+
+function assertPositiveInteger(name: string, value: number): number {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`OutboxRelay option ${name} must be a positive integer.`);
+  }
+  return value;
+}
+
+/**
+ * Runs policies from an outbox, at least once each. Several relays can share an
+ * outbox. Changes that a policy makes in its transaction happen exactly once.
+ */
+export class OutboxRelay {
+  private readonly policies: PolicyRecord;
+  private readonly store: OutboxStore;
+  private readonly runner: PolicyRunner;
+  private readonly onError?: OutboxRelayOptions["onError"];
+  private readonly pollIntervalMs: number;
+  private readonly leaseMs: number;
+  private readonly maxAttempts: number;
+
+  private running?: Promise<void>;
+  private stopping = false;
+  private hasNewDeliveries = false;
+  private endWait?: () => void;
+
+  constructor(options: OutboxRelayOptions) {
+    this.policies = options.policies;
+    this.store = options.store;
+    this.runner = new PolicyRunner(options);
+    this.onError = options.onError;
+    this.pollIntervalMs = assertPositiveInteger(
+      "pollIntervalMs",
+      options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    );
+    this.leaseMs = assertPositiveInteger("leaseMs", options.leaseMs ?? DEFAULT_LEASE_MS);
+    this.maxAttempts = assertPositiveInteger(
+      "maxAttempts",
+      options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
+    );
+  }
+
+  start(): void {
+    if (this.running) {
+      return;
+    }
+    this.stopping = false;
+    this.running = this.relayUntilStopped();
+  }
+
+  /** Resolves once the policy that is running, if any, has finished. */
+  async stop(): Promise<void> {
+    this.stopping = true;
+    this.endWait?.();
+    await this.running;
+    this.running = undefined;
+  }
+
+  /** Looks for deliveries now, instead of after the poll interval. */
+  wake(): void {
+    this.hasNewDeliveries = true;
+    this.endWait?.();
+  }
+
+  private async relayUntilStopped(): Promise<void> {
+    while (!this.stopping) {
+      this.hasNewDeliveries = false;
+      const delivered = await this.relayNext();
+      if (!delivered) {
+        await this.waitForDeliveries();
+      }
+    }
+  }
+
+  /** Returns `false` when there is nothing to do now. */
+  private async relayNext(): Promise<boolean> {
+    try {
+      const delivery = await this.store.claim(this.leaseMs);
+      if (!delivery) {
+        return false;
+      }
+      await this.attempt(delivery);
+      return true;
+    } catch (error) {
+      this.onError?.(error);
+      return false;
+    }
+  }
+
+  private async attempt(delivery: ClaimedDelivery): Promise<void> {
+    // Only possible if the last attempt ended the process or outlived its lease.
+    if (delivery.attempt > this.maxAttempts) {
+      await this.abandon(delivery, new Error("The last attempt did not finish."));
+      return;
+    }
+    try {
+      await this.runner.run({ ...delivery, event: this.restoreEvent(delivery) }, async (tx) => {
+        if (!(await this.store.complete(delivery, tx))) {
+          throw new Error(`The lease of delivery ${delivery.id} ended before its policy did.`);
+        }
+      });
+    } catch (error) {
+      if (delivery.attempt === this.maxAttempts) {
+        await this.abandon(delivery, error);
+        return;
+      }
+      this.onError?.(error, delivery);
+      await this.store.retry(delivery, retryDelayMs(delivery.attempt), String(error));
+    }
+  }
+
+  private async abandon(delivery: ClaimedDelivery, cause: unknown): Promise<void> {
+    this.onError?.(new DeliveryAbandonedError(delivery, cause), delivery);
+    await this.store.abandon(delivery, String(cause));
+  }
+
+  /** Undoes what JSON did to the payload, such as turning dates into strings. */
+  private restoreEvent({ policy, event }: ClaimedDelivery): DomainEvent {
+    const parsed = this.policies[policy]?.on.parse(event.payload);
+    if (!parsed) {
+      throw new Error(`Policy "${policy}" does not exist.`);
+    }
+    if (!parsed.ok) {
+      const issues = parsed.issues.map(({ message }) => message).join("; ");
+      throw new Error(`Stored event "${event.type}" no longer matches its schema: ${issues}`);
+    }
+    return parsed.value;
+  }
+
+  private async waitForDeliveries(): Promise<void> {
+    if (this.stopping || this.hasNewDeliveries) {
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, this.pollIntervalMs);
+      this.endWait = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    this.endWait = undefined;
+  }
+}

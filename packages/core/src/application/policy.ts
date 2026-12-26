@@ -9,6 +9,11 @@ export interface PolicyRunContext<
   TUses = Record<string, Port<unknown, PortKind>>,
 > {
   readonly event: DomainEvent<TEventName, Readonly<TPayload>>;
+  /**
+   * Unique for this event and this policy, and the same when it is retried. Pass
+   * it to services that can ignore a request they have already handled.
+   */
+  readonly idempotencyKey: string;
   readonly uses: BoundUses<TUses>;
 }
 

@@ -7,11 +7,11 @@ import { isPage, type PageDefinition } from "../application/page";
 import { isPolicy, type PolicyDefinition } from "../application/policy";
 import { resolveTemplatePath } from "./template-file";
 
-/** Operations and pages are keyed by `<context>.<name>`, in camelCase. */
+/** Everything is keyed by `<context>.<name>`, in camelCase. */
 export interface LoadedContexts {
   readonly operations: Readonly<Record<string, OperationDefinition>>;
   readonly pages: Readonly<Record<string, PageDefinition>>;
-  readonly policies: readonly PolicyDefinition[];
+  readonly policies: Readonly<Record<string, PolicyDefinition>>;
 }
 
 async function isExisting(path: string, kind: "file" | "directory"): Promise<boolean> {
@@ -62,7 +62,7 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
 
   const operations: Record<string, OperationDefinition> = {};
   const pages: Record<string, PageDefinition> = {};
-  const policies: PolicyDefinition[] = [];
+  const policies: Record<string, PolicyDefinition> = {};
 
   for (const path of (await readdir(rootDir, { recursive: true })).sort()) {
     const filePath = join(rootDir, path);
@@ -87,7 +87,12 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
         pages[file.name] = await importPage(filePath, file.exportName);
         break;
       case "policy":
-        policies.push(await importDefinition(filePath, file.exportName, isPolicy, "policy()"));
+        policies[file.name] = await importDefinition(
+          filePath,
+          file.exportName,
+          isPolicy,
+          "policy()",
+        );
         break;
     }
   }
