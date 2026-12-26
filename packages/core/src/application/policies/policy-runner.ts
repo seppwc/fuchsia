@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { DomainEvent } from "../domain/event";
-import type { TransactionPort } from "./operation-executor";
+import type { DomainEvent } from "../../domain/event";
+import type { TransactionPort } from "../transaction";
 import type { PolicyDefinition } from "./policy";
-import { AdapterRegistry, type PortAdapter, type PortKind } from "./ports";
-import { UnitOfWork } from "./unit-of-work";
+import { AdapterRegistry } from "../ports/adapter-registry";
+import type { PortAdapter, PortKind } from "../ports/ports";
+import { UnitOfWork } from "../unit-of-work";
 
 /** One event on its way to one policy. */
 export interface PolicyDelivery {

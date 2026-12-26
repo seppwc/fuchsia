@@ -1,14 +1,15 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { aggregate } from "../domain/aggregate";
-import { event, type DomainEvent } from "../domain/event";
-import { serve } from "../http/node-server";
-import { t } from "../schema/t";
-import { command } from "./operation";
-import { OperationExecutor, type TransactionPort } from "./operation-executor";
+import { aggregate } from "../../domain/aggregate";
+import { event, type DomainEvent } from "../../domain/event";
+import { serve } from "../../http/node-server";
+import { t } from "../../schema/t";
+import { command } from "../operations/operation";
+import { OperationExecutor } from "../operations/operation-executor";
+import type { TransactionPort } from "../transaction";
 import { policy } from "./policy";
 import { PolicyDispatcher } from "./policy-dispatcher";
-import { adapter, writePort } from "./ports";
-import { repository } from "./repository";
+import { adapter, writePort } from "../ports/ports";
+import { repository } from "../ports/repository";
 
 const OrderPlaced = event(
   "OrderPlaced",

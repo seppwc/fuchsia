@@ -1,13 +1,14 @@
 import type { AggregateInstance } from "../domain/aggregate";
 import type { DomainEvent } from "../domain/event";
-import { bindPort, type AdapterRegistry, type PortUses } from "./ports";
+import { bindPort, type AdapterRegistry } from "./ports/adapter-registry";
+import type { PortUses } from "./ports/ports";
 import {
   isRepository,
   type RepositoryMethods,
   type RepositoryPort,
   type SaveConflictResult,
   type SaveResult,
-} from "./repository";
+} from "./ports/repository";
 
 export class RepositoryConflictError extends Error {
   readonly repositoryName: string;

@@ -1,6 +1,6 @@
-import type { DomainEvent } from "../domain/event";
-import type { EventRecorderPort } from "./operation-executor";
-import { planDeliveries, type PolicyDelivery, type PolicyRecord } from "./policy-runner";
+import type { DomainEvent } from "../../domain/event";
+import type { EventRecorderPort } from "./event-ports";
+import { planDeliveries, type PolicyDelivery, type PolicyRecord } from "../policies/policy-runner";
 
 /** A delivery that one relay may work on until its lease ends. */
 export interface ClaimedDelivery extends PolicyDelivery {

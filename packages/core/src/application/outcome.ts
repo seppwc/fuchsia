@@ -1,6 +1,6 @@
 import { describeIssues, type ErrorSchemas } from "../domain/failures";
-import { isErr, isOk } from "../domain/result";
-import type { Schema } from "../schema/t";
+import { isErr, isOk, type Err, type Ok } from "../domain/result";
+import type { Infer, Schema } from "../schema/t";
 
 /** Error names the framework reports itself. Operations and pages cannot declare them. */
 export const BUILTIN_ERRORS = Object.freeze([
@@ -68,3 +68,13 @@ export function toOutcome(
   }
   return { ok: false, error: result.error, data: parsedData.value };
 }
+
+/** What the handler of an operation or a page returns: `ok()` or a declared `fail`. */
+export type OperationResult<
+  TOutput,
+  TErrors extends Record<string, Schema<unknown>>,
+> =
+  | Ok<TOutput>
+  | {
+      [K in Extract<keyof TErrors, string>]: Err<K, Infer<TErrors[K]>>;
+    }[Extract<keyof TErrors, string>];

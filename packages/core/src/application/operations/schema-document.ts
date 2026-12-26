@@ -4,7 +4,7 @@ import {
   type OperationSchemaEntry,
   type SchemaDocument,
   type TypeIr,
-} from "../schema/type-ir";
+} from "../../schema/type-ir";
 import type { OperationDefinition } from "./operation";
 
 export function buildSchemaDocument(

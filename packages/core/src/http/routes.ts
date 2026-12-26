@@ -1,12 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { ContextLayout } from "../application/layout";
+import { ContextLayout } from "../layout/layout";
 import type { Authenticate } from "../application/entry-point";
-import { assertRoleAccess, type GuardAccess } from "../application/guard";
-import { evaluateOperationAccess, type OperationDefinition } from "../application/operation";
-import type { OperationExecutor } from "../application/operation-executor";
+import { assertRoleAccess, type GuardAccess } from "../application/access/guard";
+import { evaluateOperationAccess } from "../application/access/access";
+import type { OperationDefinition } from "../application/operations/operation";
+import type { OperationExecutor } from "../application/operations/operation-executor";
 import { builtinFailure, type Failure } from "../application/outcome";
-import { CSRF_FIELD, type PageDefinition } from "../application/page";
-import type { PageExecutor } from "../application/page-executor";
+import { CSRF_FIELD, type PageDefinition } from "../application/pages/page";
+import type { PageExecutor } from "../application/pages/page-executor";
 import type { OperationMethod, SchemaDocument } from "../schema/type-ir";
 import type { FailureResponder } from "./failure-responder";
 import {

@@ -3,16 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
-import { t } from "../schema/t";
-import { runExamples } from "../testing/run-examples";
-import { serve } from "../http/node-server";
-import { fileTemplateLoader } from "../node/template-file";
-import { HtmlTemplateRenderer } from "../template/html-renderer";
-import { guard } from "./guard";
+import { t } from "../../schema/t";
+import { runExamples } from "../../testing/run-examples";
+import { serve } from "../../http/node-server";
+import { fileTemplateLoader } from "../../node/template-file";
+import { HtmlTemplateRenderer } from "../../template/html-renderer";
+import { guard } from "../access/guard";
 import { page, type Renderer } from "./page";
 import { PageExecutor } from "./page-executor";
-import { writePort, readPort } from "./ports";
-import { defineRoles } from "./roles";
+import { writePort, readPort } from "../ports/ports";
+import { defineRoles } from "../access/roles";
 
 const roles = defineRoles("customer", "staff");
 

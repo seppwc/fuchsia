@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { err } from "../domain/result";
-import { t } from "../schema/t";
-import { command, query, type OperationAccess } from "./operation";
+import { err } from "../../domain/result";
+import { t } from "../../schema/t";
+import { command, query } from "./operation";
+import type { OperationAccess } from "../access/access";
 import { OperationExecutor } from "./operation-executor";
-import { adapter, readPort } from "./ports";
-import { defineRoles } from "./roles";
+import { adapter, readPort } from "../ports/ports";
+import { defineRoles } from "../access/roles";
 
 const roles = defineRoles("customer", "staff");
 

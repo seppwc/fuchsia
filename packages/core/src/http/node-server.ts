@@ -1,23 +1,20 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Authenticate, EntryPointCall } from "../application/entry-point";
-import {
-  OperationExecutor,
-  type EventDispatcherPort,
-  type EventRecorderPort,
-  type TransactionPort,
-} from "../application/operation-executor";
-import type { GuardAccess } from "../application/guard";
+import { OperationExecutor } from "../application/operations/operation-executor";
+import type { EventDispatcherPort, EventRecorderPort } from "../application/events/event-ports";
+import type { TransactionPort } from "../application/transaction";
+import type { GuardAccess } from "../application/access/guard";
 import { builtinFailure } from "../application/outcome";
-import type { Renderer, TemplateRenderer } from "../application/page";
-import type { IdempotencyStore } from "../application/idempotency";
-import { OutboxRecorder, type OutboxStore } from "../application/outbox";
-import { OutboxRelay, type RelaySettings } from "../application/outbox-relay";
-import { PageExecutor } from "../application/page-executor";
-import { PolicyDispatcher } from "../application/policy-dispatcher";
-import type { PortAdapter, PortKind } from "../application/ports";
-import type { Actor } from "../application/roles";
-import { buildSchemaDocument } from "../application/schema-document";
+import type { Renderer, TemplateRenderer } from "../application/pages/page";
+import type { IdempotencyStore } from "../application/operations/idempotency";
+import { OutboxRecorder, type OutboxStore } from "../application/events/outbox";
+import { OutboxRelay, type RelaySettings } from "../application/events/outbox-relay";
+import { PageExecutor } from "../application/pages/page-executor";
+import { PolicyDispatcher } from "../application/policies/policy-dispatcher";
+import type { PortAdapter, PortKind } from "../application/ports/ports";
+import type { Actor } from "../application/access/roles";
+import { buildSchemaDocument } from "../application/operations/schema-document";
 import { loadContexts, type LoadedContexts } from "../node/context-loader";
 import { fileTemplateLoader, resolveTemplatePath } from "../node/template-file";
 import { HtmlTemplateRenderer } from "../template/html-renderer";

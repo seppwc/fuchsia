@@ -1,10 +1,10 @@
-import type { AggregateInstance } from "../domain/aggregate";
-import type { DomainEvent } from "../domain/event";
-import type { Fail } from "../domain/failures";
-import type { Err, Ok } from "../domain/result";
-import type { Infer, Schema } from "../schema/t";
-import type { OperationMethod } from "../schema/type-ir";
-import { findFieldsUnfitForUrl } from "../schema/url-input";
+import type { AggregateInstance } from "../../domain/aggregate";
+import type { DomainEvent } from "../../domain/event";
+import type { Fail } from "../../domain/failures";
+import type { Ok } from "../../domain/result";
+import type { Infer, Schema } from "../../schema/t";
+import type { OperationMethod } from "../../schema/type-ir";
+import { findFieldsUnfitForUrl } from "../../schema/url-input";
 import {
   assertErrors,
   assertExamples,
@@ -12,78 +12,20 @@ import {
   assertSchema,
   assertSunset,
   assertUses,
-} from "./definition-checks";
-import { isGuard, type GuardDefinition, type GuardAccess } from "./guard";
-import type { BuiltinError } from "./outcome";
-import type { InferPortMethods, Port, PortKind, ReadPort } from "./ports";
-import type { InferBoundPortMethods } from "./repository";
-import { isRoleSet, matchesAccess, type Actor, type PublicAccess, type RoleSet } from "./roles";
-
-export type { Actor };
-
-export type OperationAccess<
-  TGuardInput = unknown,
-  TResource = unknown,
-  TGuardUses = Record<string, Port<unknown, PortKind>>,
-  TRoles extends GuardAccess = GuardAccess,
-> =
-  | PublicAccess
-  | RoleSet<string>
-  | GuardDefinition<TRoles, TGuardInput, TResource, TGuardUses>;
-
-export type GuardInputOf<TAccess> =
-  TAccess extends GuardDefinition<GuardAccess, infer TGuardInput, unknown, Record<string, Port<unknown, PortKind>>>
-    ? TGuardInput
-    : unknown;
-
-export type GuardUsesOf<TAccess> =
-  TAccess extends GuardDefinition<GuardAccess, unknown, unknown, infer TGuardUses>
-    ? TGuardUses
-    : Record<never, never>;
-
-export type ResourceOf<TAccess> =
-  TAccess extends GuardDefinition<GuardAccess, unknown, infer TResource, Record<string, Port<unknown, PortKind>>>
-    ? TResource
-    : undefined;
-
-export type ActorOf<TAccess> =
-  TAccess extends PublicAccess
-    ? Actor | null
-    : TAccess extends GuardDefinition<infer TRoles, unknown, unknown, Record<string, Port<unknown, PortKind>>>
-      ? TRoles extends PublicAccess
-        ? Actor | null
-        : Actor
-      : Actor;
-
-export type BoundUses<TUses> = {
-  readonly [K in keyof TUses]: InferBoundPortMethods<TUses[K]>;
-};
-
-export type CommandUsesConstraint<TUses> = {
-  readonly [K in keyof TUses]: Port<InferPortMethods<TUses[K]>, PortKind>;
-};
-
-export type QueryUsesConstraint<TUses> = {
-  readonly [K in keyof TUses]: ReadPort<InferPortMethods<TUses[K]>>;
-};
-
-export type PortStub<TMethods> = {
-  readonly [K in keyof TMethods]?:
-    | TMethods[K]
-    | (TMethods[K] extends (...args: never[]) => Promise<infer R>
-        ? R
-        : TMethods[K] extends (...args: never[]) => infer R
-          ? R
-          : never);
-};
-
-export type ExampleGiven<TUses, TAccess = OperationAccess> = {
-  readonly [K in keyof TUses | keyof GuardUsesOf<TAccess>]?: PortStub<
-    InferPortMethods<(TUses & GuardUsesOf<TAccess>)[K]>
-  >;
-};
-
-export type BuiltinExampleError = Exclude<BuiltinError, "internal">;
+} from "../definition-checks";
+import {
+  assertAccess,
+  type ActorOf,
+  type GuardInputOf,
+  type OperationAccess,
+  type ResourceOf,
+} from "../access/access";
+import type { Actor } from "../access/roles";
+import type { BuiltinExampleError, ExampleGiven } from "../examples";
+import type { OperationResult } from "../outcome";
+import type { Port, PortKind, ReadPort } from "../ports/ports";
+import type { InferBoundPortMethods } from "../ports/repository";
+import type { BoundUses, CommandUsesConstraint, QueryUsesConstraint } from "../ports/uses";
 
 type SavedStateOf<TMethods> = unknown extends TMethods
   ? unknown
@@ -129,15 +71,6 @@ export interface OperationExample<
   readonly given?: ExampleGiven<TUses, TAccess>;
   readonly expect: ExampleExpect<TOutput, TErrors, TUses>;
 }
-
-export type OperationResult<
-  TOutput,
-  TErrors extends Record<string, Schema<unknown>>,
-> =
-  | Ok<TOutput>
-  | {
-      [K in Extract<keyof TErrors, string>]: Err<K, Infer<TErrors[K]>>;
-    }[Extract<keyof TErrors, string>];
 
 export interface OperationRunContext<
   TInput,
@@ -290,36 +223,6 @@ export function isOperation(value: unknown): value is OperationDefinition {
 }
 
 type OperationConfigShape = Omit<OperationDefinition, "kind" | "method">;
-
-export type AccessEvaluationResult =
-  | { readonly allowed: true }
-  | { readonly allowed: false; readonly reason: "unauthenticated" | "forbidden" };
-
-export function evaluateOperationAccess(
-  access: OperationAccess,
-  actor: Actor | null | undefined,
-): AccessEvaluationResult {
-  if (access === "public") {
-    return { allowed: true };
-  }
-  const requiredRoles = isGuard(access) ? access.access : access;
-  if (requiredRoles === "public") {
-    return { allowed: true };
-  }
-  if (!actor) {
-    return { allowed: false, reason: "unauthenticated" };
-  }
-  if (!matchesAccess(requiredRoles, actor)) {
-    return { allowed: false, reason: "forbidden" };
-  }
-  return { allowed: true };
-}
-
-export function assertAccess(owner: string, access: unknown): void {
-  if (access !== "public" && !isRoleSet(access) && !isGuard(access)) {
-    throw new Error(`${owner}() requires access to be "public", a RoleSet, or a guard.`);
-  }
-}
 
 function defineOperation<TConfig extends OperationConfigShape>(
   kind: "command" | "query",

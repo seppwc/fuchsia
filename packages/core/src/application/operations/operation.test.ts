@@ -1,10 +1,11 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { ok, type Ok } from "../domain/result";
-import { t } from "../schema/t";
-import { guard } from "./guard";
-import { command, evaluateOperationAccess, query } from "./operation";
-import { writePort, readPort } from "./ports";
-import { defineRoles } from "./roles";
+import { ok, type Ok } from "../../domain/result";
+import { t } from "../../schema/t";
+import { guard } from "../access/guard";
+import { command, query } from "./operation";
+import { evaluateOperationAccess } from "../access/access";
+import { writePort, readPort } from "../ports/ports";
+import { defineRoles } from "../access/roles";
 
 interface OrderViewMethods {
   forCustomer(customerId: string): Promise<{ orderId: string; status: string }[]>;
