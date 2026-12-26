@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { ok, type Ok } from "../../domain/result";
+import { ok, type Ok } from "../../domain/results/result";
 import { t } from "../../schema/t";
 import { guard } from "../access/guard";
 import { command, query } from "./operation";

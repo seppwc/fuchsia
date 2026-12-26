@@ -11,7 +11,7 @@ import {
   t,
   type FuchsiaServer,
   type Renderer,
-} from "../index";
+} from "../../index";
 
 const roles = defineRoles("staff");
 

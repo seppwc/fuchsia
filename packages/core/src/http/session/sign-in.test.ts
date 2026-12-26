@@ -11,7 +11,7 @@ import {
   t,
   type FuchsiaServer,
   type ServeOptions,
-} from "../index";
+} from "../../index";
 
 const roles = defineRoles("member");
 const FORM = "application/x-www-form-urlencoded";

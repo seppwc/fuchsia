@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { t, type Id } from "../schema/t";
-import { EventValidationError, event } from "./event";
+import { t, type Id } from "../../schema/t";
+import { EventValidationError, event } from "../events/event";
 import { ValueValidationError, value } from "./value";
 
 describe("value()", () => {

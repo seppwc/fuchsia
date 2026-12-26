@@ -1,5 +1,5 @@
-import { createFail, type ErrorSchemas, type Fail } from "../domain/failures";
-import { ok } from "../domain/result";
+import { createFail, type ErrorSchemas, type Fail } from "../domain/results/failures";
+import { ok } from "../domain/results/result";
 import type { Schema } from "../schema/t";
 import { guardDeny, isGuard, isGuardDeny } from "./access/guard";
 import { evaluateOperationAccess, type OperationAccess } from "./access/access";

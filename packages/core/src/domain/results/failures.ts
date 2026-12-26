@@ -1,4 +1,4 @@
-import type { Infer, Schema, ValidationIssue } from "../schema/t";
+import type { Infer, Schema, ValidationIssue } from "../../schema/t";
 import { err, type Err } from "./result";
 
 export type ErrorSchemas = Record<string, Schema<unknown>>;

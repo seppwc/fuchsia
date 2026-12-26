@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { command } from "../application/operations/operation";
-import { defineRoles } from "../application/access/roles";
-import { t } from "../schema/t";
-import { serve, type FuchsiaServer } from "./node-server";
-import { createCookieSession } from "./session-csrf";
+import { command } from "../../application/operations/operation";
+import { defineRoles } from "../../application/access/roles";
+import { t } from "../../schema/t";
+import { serve, type FuchsiaServer } from "../server/node-server";
+import { createCookieSession } from "./cookie-session";
 
 const roles = defineRoles("customer");
 

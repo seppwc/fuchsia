@@ -1,8 +1,8 @@
 import type { IncomingHttpHeaders } from "node:http";
-import type { OperationDefinition } from "../application/operations/operation";
-import type { OperationOutcome } from "../application/outcome";
-import type { TypeIr } from "../schema/type-ir";
-import type { SessionStore } from "./session-csrf";
+import type { OperationDefinition } from "../../application/operations/operation";
+import type { OperationOutcome } from "../../application/outcome";
+import type { TypeIr } from "../../schema/type-ir";
+import type { SessionStore } from "./session-store";
 
 export interface SessionCommandNames {
   /** A command whose output becomes the session. The output needs a string `id` and `role`. */
