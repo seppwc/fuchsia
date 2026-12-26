@@ -57,6 +57,17 @@ describe("serve sign-in, page forms, and error pages", () => {
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 
+  it("sends failures to errorRedirect, and successes to redirect", async () => {
+    const { url } = await startServer();
+    const action = `${url}/rpc/accounts.signIn?redirect=/accounts/home&errorRedirect=/sign-in`;
+
+    const failed = await postForm(action, { password: "wrong" });
+    const succeeded = await postForm(action, { password: "correct" });
+
+    expect(failed.headers.get("location")).toBe("/sign-in?error=wrongPassword");
+    expect(succeeded.headers.get("location")).toBe("/accounts/home");
+  });
+
   it("does not let another site sign a visitor in", async () => {
     const { url } = await startServer();
 

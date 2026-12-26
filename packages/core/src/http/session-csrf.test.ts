@@ -168,7 +168,7 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
 
     const responses = await Promise.all(
       ["widget", "empty"].map((item) =>
-        fetch(`${server.url}/rpc/orders.place?${new URLSearchParams({ redirect })}`, {
+        fetch(`${server.url}/rpc/orders.place?${new URLSearchParams({ redirect, errorRedirect: redirect })}`, {
           method: "POST",
           body: new URLSearchParams({ item, quantity: "1" }),
           headers: { referer: "https://shop.example//evil.example" },

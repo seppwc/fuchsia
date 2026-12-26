@@ -45,15 +45,12 @@ export function verifyCookieCsrf(
   return Boolean(csrfToken && session.verifyCsrfToken(csrfToken, rawSessionToken));
 }
 
-function resolveFormRedirectTarget(
-  url: URL,
-  refererHeader: string | undefined,
-): string | null {
-  const redirectParam = url.searchParams.get("redirect");
-  const redirectTarget = redirectParam?.startsWith("/") ? toLocalUrl(redirectParam) : null;
-  if (redirectTarget) {
-    return redirectTarget;
-  }
+function readRedirectParam(url: URL, name: "redirect" | "errorRedirect"): string | null {
+  const target = url.searchParams.get(name);
+  return target?.startsWith("/") ? toLocalUrl(target) : null;
+}
+
+function readReferer(refererHeader: string | undefined): string | null {
   if (!refererHeader || !URL.canParse(refererHeader)) {
     return null;
   }
@@ -74,14 +71,12 @@ export function resolveFormRedirectLocation(
   refererHeader: string | undefined,
   outcome: OperationOutcome,
 ): string | null {
-  const redirectTarget = resolveFormRedirectTarget(url, refererHeader);
-  if (!redirectTarget) {
-    return null;
-  }
+  const successTarget = readRedirectParam(url, "redirect") ?? readReferer(refererHeader);
   if (outcome.ok) {
-    return redirectTarget;
+    return successTarget;
   }
-  return CORRECTABLE_STATUSES.has(httpStatusOf(outcome))
-    ? appendErrorQuery(redirectTarget, outcome.error)
+  const errorTarget = readRedirectParam(url, "errorRedirect") ?? successTarget;
+  return errorTarget && CORRECTABLE_STATUSES.has(httpStatusOf(outcome))
+    ? appendErrorQuery(errorTarget, outcome.error)
     : null;
 }
