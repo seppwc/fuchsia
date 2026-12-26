@@ -51,8 +51,9 @@ export function sendJson(
   res: ServerResponse,
   status: number,
   body: unknown,
+  headers?: OutgoingHttpHeaders,
 ): void {
-  send(res, status, "application/json", JSON.stringify(body));
+  send(res, status, "application/json", JSON.stringify(body), headers);
 }
 
 export function sendRedirect(res: ServerResponse, location: string): void {

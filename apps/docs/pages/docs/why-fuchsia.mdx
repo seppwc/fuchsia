@@ -34,6 +34,6 @@ Each `command()` runs inside a `UnitOfWork`, and inside a database transaction w
 
 AI coding agents struggle when a framework offers five ways to structure a feature, hides dependencies in ambient context, or requires heavy test-harness setup to verify a change. FuchsiaJS removes those failure points:
 
-- **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `access/`, `operations/`, `pages/`, `policies/`, `adapters/`) and deterministic `POST /rpc/<context>.<operation>` routing eliminate structural guesswork.
+- **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `access/`, `operations/`, `pages/`, `policies/`, `adapters/`) and deterministic `/rpc/<context>.<operation>` routing eliminate structural guesswork.
 - **Actionable compiler diagnostics:** Every `@fuchsiajs/compiler` diagnostic includes its `rule`, location, `message`, and a concrete `fix` instruction so an agent can repair boundary or purity violations in one pass.
 - **Single-command verification (`fuchsia check`):** Co-located `examples` run in-memory against `given` stubs without spinning up HTTP servers or databases, closing the write-check-fix loop.

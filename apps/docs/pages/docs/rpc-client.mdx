@@ -2,7 +2,7 @@
 
 Call the operations of a FuchsiaJS app from other TypeScript code, such as a web front end or another service. It has no dependencies, and runs wherever `fetch` does.
 
-## 1. Generate the types
+## 1. Describe the API
 
 In the app, run:
 
@@ -10,7 +10,7 @@ In the app, run:
 pnpm exec fuchsia rpc-types --out ../web/src/api.ts
 ```
 
-The file contains one type, `Api`, and no code. Run the command again when operations change.
+The file exports the `Api` type, and an `api` with the names of the operations to call with [`GET`](/docs/core/operations#queries-over-http). Run the command again when operations change.
 
 ## 2. Create a client
 
@@ -20,9 +20,9 @@ pnpm add @fuchsiajs/rpc-client
 
 ```ts
 import { createRpcClient } from "@fuchsiajs/rpc-client";
-import type { Api } from "./api.ts";
+import { api } from "./api.ts";
 
-const client = createRpcClient<Api>({ baseUrl: "http://127.0.0.1:3000" });
+const client = createRpcClient({ api, baseUrl: "http://127.0.0.1:3000" });
 
 const outcome = await client.billing.issueInvoice({ invoiceId: "inv_1" });
 
@@ -50,6 +50,7 @@ A call rejects only when there is no outcome:
 
 | Option | Description |
 | --- | --- |
+| `api` | The description from `fuchsia rpc-types`. The types come from it too |
 | `baseUrl` | Where the app is served |
 | `headers` | Headers for every call: an object, or a function that returns one or a promise of one |
 | `fetch` | Replaces the global `fetch` |

@@ -7,7 +7,7 @@ import type { OperationExecutor } from "../application/operation-executor";
 import { builtinFailure, type Failure } from "../application/outcome";
 import { CSRF_FIELD, type PageDefinition } from "../application/page";
 import type { PageExecutor } from "../application/page-executor";
-import type { SchemaDocument } from "../schema/type-ir";
+import type { OperationMethod, SchemaDocument } from "../schema/type-ir";
 import type { FailureResponder } from "./failure-responder";
 import {
   isFormUrlEncoded,
@@ -16,7 +16,7 @@ import {
   verifyCookieCsrf,
 } from "./form-csrf";
 import { servePublicFile } from "./public-files";
-import { parseSearchParamsInput } from "./query-input";
+import { parseSearchParamsInput, withEmptyArrays } from "./query-input";
 import { readRequestBody } from "./request-body";
 import { httpStatusOf, sendHtml, sendJson, sendRedirect } from "./responses";
 import type { SessionCommands } from "./session-commands";
@@ -24,7 +24,9 @@ import type { SessionStore } from "./session-csrf";
 
 const RPC_PREFIX = "/rpc/";
 const PUBLIC_PREFIX = "/public/";
-/** A page with a CSRF token belongs to one session. */
+const METHOD_NOT_ALLOWED = 405;
+const ALLOW_HEADER: Readonly<Record<OperationMethod, string>> = { GET: "GET, HEAD", POST: "POST" };
+/** For responses that can differ for each visitor. */
 const NOT_CACHED = { "cache-control": "no-store" };
 
 export interface RouteMatch {
@@ -145,7 +147,10 @@ interface RpcInput {
   readonly csrfToken?: string;
 }
 
-/** `POST /rpc/<context>.<operation>`, with a JSON or form body. */
+/**
+ * `/rpc/<context>.<operation>`. A `GET` has its input in the query string, and
+ * a `POST` has it in a JSON or form body.
+ */
 export class RpcRoute<TView> implements Route {
   private readonly operations: ReadonlyMap<string, OperationDefinition>;
 
@@ -163,37 +168,71 @@ export class RpcRoute<TView> implements Route {
   }
 
   match(method: string, url: URL): RouteMatch | null {
-    if (method !== "POST" || !url.pathname.startsWith(RPC_PREFIX)) {
+    if ((method !== "GET" && method !== "POST") || !url.pathname.startsWith(RPC_PREFIX)) {
       return null;
     }
     const name = url.pathname.slice(RPC_PREFIX.length);
-    return { name, respond: (req, res) => this.respond(name, url, req, res) };
+    const operation = this.operations.get(name);
+    return {
+      name,
+      respond: (req, res) => {
+        if (!operation) {
+          sendFailure(res, builtinFailure("notFound"));
+          return;
+        }
+        if (operation.method !== method) {
+          sendJson(
+            res,
+            METHOD_NOT_ALLOWED,
+            { ok: false, error: "methodNotAllowed" },
+            { allow: ALLOW_HEADER[operation.method] },
+          );
+          return;
+        }
+        return method === "GET"
+          ? this.respondToGet(name, operation, url, req, res)
+          : this.respondToPost(name, operation, url, req, res);
+      },
+    };
   }
 
-  private async respond(
+  private async respondToGet(
     name: string,
+    operation: OperationDefinition,
     url: URL,
     req: IncomingMessage,
     res: ServerResponse,
   ): Promise<void> {
-    const operation = this.operations.get(name);
+    const outcome = await this.executor.execute({
+      name,
+      input: withEmptyArrays(
+        parseSearchParamsInput(url.searchParams, operation.input.toIr()),
+        operation.input.toIr(),
+      ),
+      headers: req.headers,
+    });
+    sendJson(res, httpStatusOf(outcome), outcome, NOT_CACHED);
+  }
+
+  private async respondToPost(
+    name: string,
+    operation: OperationDefinition,
+    url: URL,
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> {
     const body = await readRequestBody(req, this.options.maxBodyBytes);
     const isForm = isFormUrlEncoded(req.headers["content-type"]);
     const parsed = isForm ? parseForm(body, operation) : parseJson(body);
     if (!parsed) {
-      const issue = {
-        path: [],
-        code: "invalid_json",
-        message: "Invalid JSON request body",
-      };
-      sendFailure(res, builtinFailure("invalidInput", { issues: [issue] }));
+      sendInvalidJson(res);
       return;
     }
 
     const { failureResponder, session, sessionCommands } = this.options;
     const isForged =
       sessionCommands?.isForgedSignIn(name, req.headers) ||
-      (operation?.kind === "command" &&
+      (operation.kind === "command" &&
         session &&
         !verifyCookieCsrf(session, req.headers, parsed.csrfToken));
     const outcome = isForged
@@ -219,28 +258,33 @@ export class RpcRoute<TView> implements Route {
   }
 }
 
+function sendInvalidJson(res: ServerResponse): void {
+  const issue = { path: [], code: "invalid_json", message: "Invalid JSON input" };
+  sendFailure(res, builtinFailure("invalidInput", { issues: [issue] }));
+}
+
 function parseForm(
   body: string,
-  operation: OperationDefinition | undefined,
+  operation: OperationDefinition,
 ): RpcInput {
   const params = new URLSearchParams(body);
   return {
     input: parseSearchParamsInput(
       params,
-      operation?.input.toIr(),
+      operation.input.toIr(),
       new Set([CSRF_FIELD]),
     ),
     csrfToken: params.get(CSRF_FIELD) ?? undefined,
   };
 }
 
-/** Returns `null` for malformed JSON. An empty body is an empty input. */
-function parseJson(body: string): RpcInput | null {
-  if (body.trim() === "") {
+/** Returns `null` for malformed JSON. Empty text is an empty input. */
+function parseJson(text: string): RpcInput | null {
+  if (text.trim() === "") {
     return { input: {} };
   }
   try {
-    return { input: JSON.parse(body) as unknown };
+    return { input: JSON.parse(text) as unknown };
   } catch {
     return null;
   }

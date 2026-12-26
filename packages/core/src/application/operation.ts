@@ -3,6 +3,8 @@ import type { DomainEvent } from "../domain/event";
 import type { Fail } from "../domain/failures";
 import type { Err, Ok } from "../domain/result";
 import type { Infer, Schema } from "../schema/t";
+import type { OperationMethod } from "../schema/type-ir";
+import { findFieldsUnfitForUrl } from "../schema/url-input";
 import {
   assertErrors,
   assertExamples,
@@ -199,7 +201,14 @@ export type QueryConfig<
   TOutputSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
   TUses extends QueryUsesConstraint<TUses>,
-> = OperationConfig<TAccess, TInputSchema, TOutputSchema, TErrors, TUses>;
+> = OperationConfig<TAccess, TInputSchema, TOutputSchema, TErrors, TUses> & {
+  /**
+   * How to call the query over HTTP. The default, `"GET"`, puts the input in the
+   * query string, so its fields must be plain values or arrays of them. Use
+   * `"POST"` for other input, and for input that is long or must not be logged.
+   */
+  readonly method?: OperationMethod;
+};
 
 export interface OperationDef<
   TKind extends "command" | "query",
@@ -210,6 +219,7 @@ export interface OperationDef<
   TUses = Record<string, Port<unknown, PortKind>>,
 > {
   readonly kind: TKind;
+  readonly method: OperationMethod;
   readonly access: TAccess;
   readonly input: Schema<TInput>;
   readonly output: Schema<TOutput>;
@@ -246,6 +256,7 @@ export type QueryDefinition<
 
 export type OperationDefinition = {
   readonly kind: "command" | "query";
+  readonly method: OperationMethod;
   readonly access: OperationAccess;
   readonly input: Schema<unknown>;
   readonly output: Schema<unknown>;
@@ -270,7 +281,7 @@ export function isOperation(value: unknown): value is OperationDefinition {
   );
 }
 
-type OperationConfigShape = Omit<OperationDefinition, "kind">;
+type OperationConfigShape = Omit<OperationDefinition, "kind" | "method">;
 
 export type AccessEvaluationResult =
   | { readonly allowed: true }
@@ -304,6 +315,7 @@ export function assertAccess(owner: string, access: unknown): void {
 
 function defineOperation<TConfig extends OperationConfigShape>(
   kind: "command" | "query",
+  method: OperationMethod,
   config: TConfig,
 ) {
   assertAccess(kind, config.access);
@@ -316,6 +328,7 @@ function defineOperation<TConfig extends OperationConfigShape>(
 
   return Object.freeze({
     kind,
+    method,
     access: config.access,
     input: config.input,
     output: config.output,
@@ -336,7 +349,7 @@ export function command<
 >(
   config: CommandConfig<TAccess, TInputSchema, TOutputSchema, TErrors, TUses>,
 ): CommandDefinition<TAccess, Infer<TInputSchema>, Infer<TOutputSchema>, TErrors, TUses> {
-  return defineOperation("command", config) as unknown as CommandDefinition<
+  return defineOperation("command", "POST", config) as unknown as CommandDefinition<
     TAccess,
     Infer<TInputSchema>,
     Infer<TOutputSchema>,
@@ -345,7 +358,7 @@ export function command<
   >;
 }
 
-/** Reads state through `readPort()`s only. */
+/** Reads state through `readPort()`s only. Called with `GET`, unless `method` is `"POST"`. */
 export function query<
   TAccess extends OperationAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
@@ -355,7 +368,19 @@ export function query<
 >(
   config: QueryConfig<TAccess, TInputSchema, TOutputSchema, TErrors, TUses>,
 ): QueryDefinition<TAccess, Infer<TInputSchema>, Infer<TOutputSchema>, TErrors, TUses> {
-  return defineOperation("query", config) as unknown as QueryDefinition<
+  const { method = "GET" } = config;
+  if (method !== "GET" && method !== "POST") {
+    throw new Error('query() requires method to be "GET" or "POST".');
+  }
+  const definition = defineOperation("query", method, config);
+  const unfitFields = method === "GET" ? findFieldsUnfitForUrl(config.input.toIr()) : [];
+  if (unfitFields.length > 0) {
+    throw new Error(
+      `query() cannot take ${unfitFields.map((name) => `"${name}"`).join(", ")} from a URL. ` +
+        'Use plain values or arrays of them, or set method: "POST".',
+    );
+  }
+  return definition as unknown as QueryDefinition<
     TAccess,
     Infer<TInputSchema>,
     Infer<TOutputSchema>,

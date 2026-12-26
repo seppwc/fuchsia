@@ -77,7 +77,7 @@ function renderOperation(entry: OperationSchemaEntry, indent: string): string {
   return `${renderKey(entry.name)}: ${renderBlock(members, indent)}`;
 }
 
-/** Renders the `Api` type that `createRpcClient<Api>()` takes. */
+/** Renders the `api` that `createRpcClient({ api })` takes, and its `Api` type. */
 export function renderRpcTypes({ operations }: SchemaDocument): string {
   const contexts = [...new Set(operations.map(({ context }) => context))];
   const members = contexts.map((context) => {
@@ -86,7 +86,17 @@ export function renderRpcTypes({ operations }: SchemaDocument): string {
       .map((operation) => renderOperation(operation, INDENT + INDENT));
     return `${renderKey(context)}: ${renderBlock(entries, INDENT)}`;
   });
-  return `${HEADER}\nexport type Api = ${renderBlock(members, "")};\n`;
+  const getOperations = operations
+    .filter(({ method }) => method === "GET")
+    .map(({ context, name }) => `${INDENT}${INDENT}${JSON.stringify(`${context}.${name}`)},\n`);
+  return `${HEADER}
+export type Api = ${renderBlock(members, "")};
+
+export const api: { readonly types?: Api; readonly getOperations: readonly string[] } = {
+  getOperations: [
+${getOperations.join("")}  ],
+};
+`;
 }
 
 export interface RpcTypesCommandResult {

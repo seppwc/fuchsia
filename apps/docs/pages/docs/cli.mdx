@@ -13,7 +13,7 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
-| `fuchsia rpc-types --out <file>` | Write the types for the [typed client](/docs/rpc-client) |
+| `fuchsia rpc-types --out <file>` | Describe the operations for the [typed client](/docs/rpc-client) |
 | `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
 
 A failed command exits with status `1`.
@@ -79,7 +79,7 @@ It does not check types. Run `fuchsia check` first.
 fuchsia rpc-types --out ../web/src/api.ts
 ```
 
-Loads the operations in `src/contexts/` and writes an `Api` type that describes them, for use with [`createRpcClient<Api>()`](/docs/rpc-client). The app does not have to be running. Run it again when operations change; the file is replaced.
+Loads the operations in `src/contexts/` and writes an `api` that describes them, for use with [`createRpcClient({ api })`](/docs/rpc-client). The app does not have to be running. Run it again when operations change; the file is replaced.
 
 ## Programmatic use
 

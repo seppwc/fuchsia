@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { ok } from "../domain/result";
+import { ok, type Ok } from "../domain/result";
 import { t } from "../schema/t";
 import { guard } from "./guard";
 import { command, evaluateOperationAccess, query } from "./operation";
@@ -283,5 +283,43 @@ describe("command and query operations", () => {
     ])("$label", ({ actor, expected }) => {
       expect(evaluateOperationAccess(customerGuard, actor)).toEqual(expected);
     });
+  });
+
+  it("calls queries with GET unless they say POST, and commands always with POST", () => {
+    const config = {
+      access: "public",
+      input: t.object({}),
+      output: t.object({}),
+      errors: {},
+      uses: {},
+      run: ({ ok }: { ok: (value: object) => Ok<object> }) => ok({}),
+      examples: [{ name: "runs", input: {}, expect: { output: {} } }],
+    } as const;
+
+    expect(query(config).method).toBe("GET");
+    expect(query({ ...config, method: "POST" }).method).toBe("POST");
+    expect(command(config).method).toBe("POST");
+    // @ts-expect-error only GET and POST are supported
+    expect(() => query({ ...config, method: "PUT" })).toThrow('"GET" or "POST"');
+  });
+
+  it.each([
+    ["an object", t.object({ inner: t.string() })],
+    ["null", t.nullable(t.string())],
+    ["a union", t.union([t.string(), t.int()])],
+    ["an array of objects", t.array(t.object({}))],
+  ])("requires POST for a query that takes %s", (_name, filter) => {
+    const config = {
+      access: "public",
+      input: t.object({ page: t.int(), filter }),
+      output: t.object({}),
+      errors: {},
+      uses: {},
+      run: ({ ok: succeed }: { ok: (value: object) => Ok<object> }) => succeed({}),
+      examples: [{ name: "runs", input: { page: 1, filter: "" }, expect: { output: {} } }],
+    } as const;
+
+    expect(() => query(config)).toThrow('cannot take "filter" from a URL');
+    expect(query({ ...config, method: "POST" }).method).toBe("POST");
   });
 });

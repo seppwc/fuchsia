@@ -15,4 +15,4 @@ Command-line interface for FuchsiaJS.
 - `fuchsia dev [--port <port>]` — Run `src/app.ts` with Node native type-stripping and restart on source changes. `--port` sets the `PORT` environment variable.
 - `fuchsia check` — Run compiler diagnostics (`@fuchsiajs/compiler`) and the examples of operations and template pages (`fuchsiajs`). Pages with a `view` are skipped with a warning.
 - `fuchsia build [--out <dir>]` — Compile the project to JavaScript in `dist/` or `<dir>`, and copy templates and `public/`.
-- `fuchsia rpc-types --out <file>` — Write the types of the operations, for `createRpcClient()` in [`@fuchsiajs/rpc-client`](../rpc-client/README.md).
+- `fuchsia rpc-types --out <file>` — Write an `api` that describes the operations, for `createRpcClient()` in [`@fuchsiajs/rpc-client`](../rpc-client/README.md).

@@ -31,6 +31,7 @@ export function buildSchemaDocument(
       context,
       name,
       kind: operation.kind,
+      method: operation.method,
       input: toTypeIr(operation.input),
       output: toTypeIr(operation.output),
       ...(errors ? { errors } : {}),

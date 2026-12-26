@@ -2,6 +2,7 @@ export {
   createRpcClient,
   RpcResponseError,
   type RpcApi,
+  type RpcApiDescription,
   type RpcClient,
   type RpcClientOptions,
   type RpcFailure,
