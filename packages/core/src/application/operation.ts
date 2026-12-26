@@ -10,6 +10,7 @@ import {
   assertExamples,
   assertHandler,
   assertSchema,
+  assertSunset,
   assertUses,
 } from "./definition-checks";
 import { isGuard, type GuardDefinition, type GuardAccess } from "./guard";
@@ -166,6 +167,11 @@ export interface OperationConfig<
   readonly output: TOutputSchema;
   readonly errors: TErrors;
   readonly uses: TUses;
+  /**
+   * The day you plan to remove the operation, such as `"2027-06-01"`. Clients are
+   * told, and it keeps working until you delete it.
+   */
+  readonly sunset?: string;
   run(
     ctx: OperationRunContext<
       Infer<TInputSchema>,
@@ -225,6 +231,7 @@ export interface OperationDef<
   readonly output: Schema<TOutput>;
   readonly errors: Readonly<TErrors>;
   readonly uses: Readonly<TUses>;
+  readonly sunset?: string;
   run(
     ctx: OperationRunContext<
       TInput,
@@ -262,6 +269,7 @@ export type OperationDefinition = {
   readonly output: Schema<unknown>;
   readonly errors: Readonly<Record<string, Schema<unknown>>>;
   readonly uses: Readonly<Record<string, Port<unknown, PortKind>>>;
+  readonly sunset?: string;
    
   run(ctx: any): Promise<unknown> | unknown;
   readonly examples: readonly OperationExample<
@@ -325,6 +333,7 @@ function defineOperation<TConfig extends OperationConfigShape>(
   assertUses(kind, config.uses, kind === "query" ? "read" : "write");
   assertHandler(kind, "run", config.run);
   assertExamples(kind, config.examples);
+  assertSunset(kind, config.sunset);
 
   return Object.freeze({
     kind,
@@ -334,6 +343,7 @@ function defineOperation<TConfig extends OperationConfigShape>(
     output: config.output,
     errors: Object.freeze({ ...config.errors }),
     uses: Object.freeze({ ...config.uses }),
+    ...(config.sunset === undefined ? {} : { sunset: config.sunset }),
     run: config.run,
     examples: Object.freeze([...config.examples]),
   });
