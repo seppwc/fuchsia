@@ -1,12 +1,11 @@
 import { policy } from "fuchsiajs";
 import { TicketOpened } from "../../tickets/events.ts";
-import { AgentNotifier } from "../ports/agent-notifier.ts";
+import { Notifier } from "../ports/notifier.ts";
 
 export const alertAgents = policy({
   on: TicketOpened,
-  uses: { agentNotifier: AgentNotifier },
+  uses: { notifier: Notifier },
   async run({ event, uses }) {
-    const { ticketId, subject } = event.payload;
-    await uses.agentNotifier.ticketOpened(ticketId, subject);
+    await uses.notifier.tellAgents(`New ticket: ${event.payload.subject}`);
   },
 });
