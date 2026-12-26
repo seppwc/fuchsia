@@ -111,7 +111,7 @@ describe("policy and PolicyDispatcher", () => {
     ];
 
     const dispatcher = new PolicyDispatcher({
-      policies: [sendOrderEmail, handleCancel],
+      policies: { "mail.sendOrderEmail": sendOrderEmail, "mail.handleCancel": handleCancel },
       adapters,
     });
 
@@ -157,7 +157,7 @@ describe("policy and PolicyDispatcher", () => {
     ];
 
     const dispatcher = new PolicyDispatcher({
-      policies: [onOrderPlaced],
+      policies: { "mail.onOrderPlaced": onOrderPlaced },
       adapters,
     });
 
@@ -230,7 +230,7 @@ describe("policy and PolicyDispatcher", () => {
       port: 0,
       contexts: {
         operations: { "orders.placeOrder": placeOrder },
-        policies: [failingPolicy, succeedingPolicy],
+        policies: { "mail.failing": failingPolicy, "mail.succeeding": succeedingPolicy },
       },
       adapters: [
         adapter(OrderRepository, {
@@ -294,7 +294,7 @@ describe("policy and PolicyDispatcher", () => {
     });
 
     const dispatcher = new PolicyDispatcher({
-      policies: [recordOnPlace],
+      policies: { "analytics.recordOnPlace": recordOnPlace },
       transaction: {
         async run(fn) {
           return await fn({ txId: "policy_tx_1" });
@@ -381,7 +381,7 @@ describe("policy and PolicyDispatcher", () => {
     ];
 
     const dispatcher = new PolicyDispatcher({
-      policies: [onOrderPlaced],
+      policies: { "mail.onOrderPlaced": onOrderPlaced },
       adapters,
     });
 
@@ -428,7 +428,7 @@ describe("policy and PolicyDispatcher", () => {
     });
 
     expect(
-      () => new PolicyDispatcher({ policies: [sendOrderEmail], adapters: [] }),
+      () => new PolicyDispatcher({ policies: { "mail.sendOrderEmail": sendOrderEmail }, adapters: [] }),
     ).toThrow(/Mailer/i);
   });
 

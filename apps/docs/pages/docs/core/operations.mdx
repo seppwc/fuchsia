@@ -231,7 +231,8 @@ const outcome = await executor.execute({
 | `adapters` | Exactly one adapter for every port in use |
 | `authenticate` | `(call) => actor \| null`; when set, `call.actor` is ignored |
 | `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
-| `eventDispatcher` | `{ dispatch(events) }`, such as a `PolicyDispatcher` |
+| `eventDispatcher` | `{ dispatch(events) }`, such as a `PolicyDispatcher`; runs after the commit |
+| `eventRecorder` | `{ record(events, tx) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction`. Unreleased |
 | `onError` | Called with thrown errors and the call |
 
 `execute()` does not reject for errors thrown by your handlers; it returns `{ ok: false, error: "internal" }`. Outcomes are the response bodies [above](#results-over-http); only `serve()` knows about status codes.

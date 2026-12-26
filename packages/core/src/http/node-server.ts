@@ -4,11 +4,14 @@ import type { Authenticate, EntryPointCall } from "../application/entry-point";
 import {
   OperationExecutor,
   type EventDispatcherPort,
+  type EventRecorderPort,
   type TransactionPort,
 } from "../application/operation-executor";
 import type { GuardAccess } from "../application/guard";
 import { builtinFailure } from "../application/outcome";
 import type { Renderer, TemplateRenderer } from "../application/page";
+import { OutboxRecorder, type OutboxStore } from "../application/outbox";
+import { OutboxRelay, type RelaySettings } from "../application/outbox-relay";
 import { PageExecutor } from "../application/page-executor";
 import { PolicyDispatcher } from "../application/policy-dispatcher";
 import type { PortAdapter, PortKind } from "../application/ports";
@@ -23,6 +26,12 @@ import { sendJson } from "./responses";
 import { PageRoute, PublicFileRoute, RpcRoute, SchemaRoute, type Route } from "./routes";
 import { SessionCommands, type SessionCommandNames } from "./session-commands";
 import type { SessionStore } from "./session-csrf";
+
+export interface OutboxOptions {
+  readonly store: OutboxStore;
+  /** `false` if another process runs an `OutboxRelay`. */
+  readonly relay?: RelaySettings | false;
+}
 
 export interface ServeOptions<TView = unknown> {
   /** The contexts directory, or contexts that are already loaded. */
@@ -44,6 +53,11 @@ export interface ServeOptions<TView = unknown> {
   readonly transaction?: TransactionPort;
   /** Replaces the dispatcher that runs policies. */
   readonly eventDispatcher?: EventDispatcherPort;
+  /**
+   * Stores events in the transaction of the command, and runs policies from there
+   * with retries. Requires a `transaction`.
+   */
+  readonly outbox?: OutboxOptions;
   /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
   readonly templateRenderer?: TemplateRenderer;
@@ -69,7 +83,7 @@ const DEFAULT_PORT = 3000;
 const DEFAULT_HOSTNAME = "127.0.0.1";
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
 const PAYLOAD_TOO_LARGE = 413;
-const NO_CONTEXTS: LoadedContexts = { operations: {}, pages: {}, policies: [] };
+const NO_CONTEXTS: LoadedContexts = { operations: {}, pages: {}, policies: {} };
 
 function isActor(value: unknown): value is Actor {
   return (
@@ -100,6 +114,50 @@ function createPolicyDispatcher(
   });
 }
 
+interface EventDelivery {
+  readonly eventDispatcher: EventDispatcherPort;
+  readonly eventRecorder?: EventRecorderPort;
+  readonly relay?: OutboxRelay;
+}
+
+function createEventDelivery(
+  policies: LoadedContexts["policies"],
+  options: Pick<
+    ServeOptions,
+    "adapters" | "transaction" | "onError" | "eventDispatcher" | "outbox"
+  >,
+): EventDelivery {
+  const { adapters, transaction, onError, eventDispatcher, outbox } = options;
+  if (!outbox) {
+    return { eventDispatcher: eventDispatcher ?? createPolicyDispatcher(policies, options) };
+  }
+  if (eventDispatcher) {
+    throw new Error("serve() accepts either outbox or eventDispatcher, not both.");
+  }
+  if (!transaction) {
+    throw new Error("serve() option outbox requires a transaction.");
+  }
+
+  const { store } = outbox;
+  const eventRecorder = new OutboxRecorder({ policies, store });
+  if (outbox.relay === false) {
+    return { eventRecorder, eventDispatcher: { dispatch: () => undefined } };
+  }
+  const relay = new OutboxRelay({
+    ...outbox.relay,
+    policies,
+    store,
+    adapters,
+    transaction,
+    onError: (error, delivery) =>
+      onError?.(error, {
+        name: delivery ? `policy:${delivery.event.type}` : "outbox",
+        input: delivery?.event,
+      }),
+  });
+  return { eventRecorder, eventDispatcher: { dispatch: () => relay.wake() }, relay };
+}
+
 function createSessionCommands(
   { session, sessionCommands }: Pick<ServeOptions, "session" | "sessionCommands">,
   operations: LoadedContexts["operations"],
@@ -119,8 +177,9 @@ interface RequestHandlers<TView> {
 }
 
 function createRequestHandlers<TView>(
-  { operations, pages, policies }: LoadedContexts,
+  { operations, pages }: LoadedContexts,
   options: ServeOptions<TView>,
+  { eventDispatcher, eventRecorder }: EventDelivery,
 ): RequestHandlers<TView> {
   const { adapters, session, transaction, onError } = options;
   const authenticate =
@@ -131,9 +190,8 @@ function createRequestHandlers<TView>(
     adapters,
     authenticate,
     transaction,
-    eventDispatcher:
-      options.eventDispatcher ??
-      createPolicyDispatcher(policies, { adapters, transaction, onError }),
+    eventDispatcher,
+    eventRecorder,
     onError,
   });
   const pageExecutor = new PageExecutor<TView>({
@@ -236,17 +294,27 @@ export async function serve<TView = unknown>(
     }
   }
 
-  const server = createHttpServer(createRequestHandlers(contexts, options), options.onError);
+  const eventDelivery = createEventDelivery(contexts.policies, options);
+  const server = createHttpServer(
+    createRequestHandlers(contexts, options, eventDelivery),
+    options.onError,
+  );
   const hostname = options.hostname ?? DEFAULT_HOSTNAME;
   const port = await listen(server, options.port ?? DEFAULT_PORT, hostname);
+  eventDelivery.relay?.start();
 
   return {
     port,
     url: `http://${hostname}:${port}`,
     server,
-    close: () =>
-      new Promise((resolveClose, rejectClose) => {
-        server.close((error) => (error ? rejectClose(error) : resolveClose()));
-      }),
+    async close() {
+      try {
+        await new Promise<void>((resolveClose, rejectClose) => {
+          server.close((error) => (error ? rejectClose(error) : resolveClose()));
+        });
+      } finally {
+        await eventDelivery.relay?.stop();
+      }
+    },
   };
 }

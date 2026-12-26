@@ -8,6 +8,7 @@ const PACKAGE_JSON_PATHS = [
   "packages/compiler/package.json",
   "packages/cli/package.json",
   "packages/rpc-client/package.json",
+  "packages/postgres/package.json",
 ];
 
 const VERSION_SOURCE_PATHS = [

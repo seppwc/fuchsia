@@ -25,12 +25,19 @@ export interface EventDispatcherPort {
   dispatch(events: readonly DomainEvent[]): Promise<void> | void;
 }
 
+/** Stores the events of a command in the same transaction as its aggregate. */
+export interface EventRecorderPort {
+  record(events: readonly DomainEvent[], tx: unknown): Promise<void>;
+}
+
 export interface OperationExecutorOptions {
   readonly operations: Readonly<Record<string, OperationDefinition>>;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   readonly authenticate?: Authenticate;
   readonly transaction?: TransactionPort;
   readonly eventDispatcher?: EventDispatcherPort;
+  /** Runs before the commit, so it needs a `transaction`. */
+  readonly eventRecorder?: EventRecorderPort;
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
@@ -53,9 +60,13 @@ export class OperationExecutor {
   private readonly adapters: AdapterRegistry;
   private readonly transaction?: TransactionPort;
   private readonly eventDispatcher?: EventDispatcherPort;
+  private readonly eventRecorder?: EventRecorderPort;
   private readonly onError?: (error: unknown, call: EntryPointCall) => void;
 
   constructor(options: OperationExecutorOptions) {
+    if (options.eventRecorder && !options.transaction) {
+      throw new Error("Recording events requires a transaction.");
+    }
     this.adapters = new AdapterRegistry(options.adapters);
     this.gate = new EntryPointGate({
       label: "Operation",
@@ -65,6 +76,7 @@ export class OperationExecutor {
     });
     this.transaction = options.transaction;
     this.eventDispatcher = options.eventDispatcher;
+    this.eventRecorder = options.eventRecorder;
     this.onError = options.onError;
   }
 
@@ -96,6 +108,9 @@ export class OperationExecutor {
       const outcome = toOutcome(definition, await definition.run({ ...context, uses }));
       if (!outcome.ok) {
         throw new CommandFailedError(outcome);
+      }
+      if (unitOfWork.events.length > 0) {
+        await this.eventRecorder?.record(unitOfWork.events, tx);
       }
       return outcome;
     };
