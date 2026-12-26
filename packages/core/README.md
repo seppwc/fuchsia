@@ -25,6 +25,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `policy({ on, uses, run })` — reactions to domain events after a command commits
 - `page(config)` — server-rendered pages using a `template` file path or a `view`
 - `OutboxRelay`, `OutboxRecorder`, `OutboxStore` — events that survive a crash, and policies that are retried _(unreleased)_
+- `IdempotencyStore` — lets clients repeat a command safely with an `Idempotency-Key` _(unreleased)_
 - `OperationExecutor`, `PageExecutor`, `PolicyDispatcher`, `UnitOfWork` — the pipeline without HTTP
 - `ContextLayout` — context folder layout, path parsing, and import boundary rules
 

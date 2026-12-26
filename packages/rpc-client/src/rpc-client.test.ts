@@ -60,6 +60,21 @@ describe("createRpcClient", () => {
     expect(request!.headers.get("authorization")).toBe("Bearer demo");
   });
 
+  it("sends the idempotency key of a call as a header, next to the other headers", async () => {
+    const requests: Request[] = [];
+    const client = createRpcClient({
+      api,
+      baseUrl: "https://api.example",
+      headers: { authorization: "Bearer demo" },
+      fetch: respondWith({ ok: true, data: { status: "issued" } }, requests),
+    });
+
+    await client.billing.issueInvoice({ invoiceId: "inv_1" }, { idempotencyKey: "key_1" });
+
+    expect(requests[0]!.headers.get("idempotency-key")).toBe("key_1");
+    expect(requests[0]!.headers.get("authorization")).toBe("Bearer demo");
+  });
+
   it("returns a declared error with its typed payload", async () => {
     const client = createRpcClient({
       api,

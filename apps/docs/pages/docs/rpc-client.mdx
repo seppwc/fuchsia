@@ -55,6 +55,21 @@ A call rejects only when there is no outcome:
 - `fetch` failed, for example because the server is down.
 - Something else answered, such as a proxy. That is an `RpcResponseError`, with the `status` of the response.
 
+## Repeating a command safely
+
+> **Unreleased.**
+
+If a call rejects, the command may still have run. Pass an idempotency key, and send the same one again:
+
+```ts
+const idempotencyKey = crypto.randomUUID();
+const issue = () => client.billing.issueInvoice({ invoiceId: "inv_1" }, { idempotencyKey });
+
+const result = await issue().catch(issue);
+```
+
+The app needs an [`idempotency` store](/docs/core/server#idempotency-keys).
+
 ## Options
 
 | Option | Description |

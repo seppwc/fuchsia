@@ -2,23 +2,29 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import type { PolicyDelivery } from "fuchsiajs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { postgresOutbox, postgresTransaction, type PostgresPool } from "./index";
+import {
+  postgresIdempotency,
+  postgresOutbox,
+  postgresTransaction,
+  type PostgresPool,
+} from "./index";
 
 const OUTBOX_SQL = readFileSync(new URL("../outbox.sql", import.meta.url), "utf8");
+const IDEMPOTENCY_SQL = readFileSync(new URL("../idempotency.sql", import.meta.url), "utf8");
 const LEASE_MS = 60_000;
 
-describe("PostgreSQL outbox and transaction", () => {
+describe("PostgreSQL adapters", () => {
   let database: PGlite;
   let pool: PostgresPool;
 
   beforeAll(async () => {
     database = new PGlite();
-    await database.exec(OUTBOX_SQL);
+    await database.exec(OUTBOX_SQL + IDEMPOTENCY_SQL);
     pool = poolOf(database);
   });
 
   afterEach(async () => {
-    await pool.query("TRUNCATE fuchsia_outbox");
+    await pool.query("TRUNCATE fuchsia_outbox, fuchsia_idempotency");
   });
 
   afterAll(() => database.close());
@@ -133,6 +139,36 @@ describe("PostgreSQL outbox and transaction", () => {
 
     await expect(command).rejects.toThrow("command failed");
     expect(released).toEqual([new Error("connection lost")]);
+  });
+
+  it("returns the receipt of a key after its transaction committed", async () => {
+    const { run } = postgresTransaction(pool);
+    const idempotency = postgresIdempotency();
+    const receipt = { inputHash: "abc", output: { orderId: "ord_1" } };
+
+    const first = await run(async (tx) => {
+      const reserved = await idempotency.reserve("key_1", tx);
+      await idempotency.save("key_1", receipt, tx);
+      return reserved;
+    });
+    const second = await run((tx) => idempotency.reserve("key_1", tx));
+
+    expect(first).toBeNull();
+    expect(second).toEqual(receipt);
+  });
+
+  it("frees a key when its transaction rolls back", async () => {
+    const { run } = postgresTransaction(pool);
+    const idempotency = postgresIdempotency();
+    const failed = run(async (tx) => {
+      await idempotency.reserve("key_1", tx);
+      throw new Error("command failed");
+    });
+    await expect(failed).rejects.toThrow("command failed");
+
+    const reserved = await run((tx) => idempotency.reserve("key_1", tx));
+
+    expect(reserved).toBeNull();
   });
 
   function delivery(id: string): PolicyDelivery {

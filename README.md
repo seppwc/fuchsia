@@ -117,7 +117,7 @@ export const issueInvoice = command({
 | [`fuchsiajs`](./packages/core/README.md) | Core runtime: schemas, domain primitives, operations, ports, pages, and the HTTP server |
 | [`@fuchsiajs/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
 | [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, and `rpc-types` |
-| [`@fuchsiajs/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, and an outbox for reliable events _(unreleased)_ |
+| [`@fuchsiajs/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, an outbox for reliable events, and idempotency keys _(unreleased)_ |
 | [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
 ## Documentation

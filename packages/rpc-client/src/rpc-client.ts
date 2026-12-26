@@ -57,11 +57,20 @@ export type RpcOutcome<Operation extends RpcOperationTypes> =
   | { readonly ok: true; readonly data: Operation["output"] }
   | RpcFailure<Operation["errors"]>;
 
+export interface RpcCallOptions {
+  /**
+   * Makes it safe to send a command again, for example after a timeout. Use a new
+   * random key for each thing the user does, and the same one when repeating it.
+   */
+  readonly idempotencyKey?: string;
+}
+
 /** Call an operation as `client.<context>.<operation>(input)`. */
 export type RpcClient<Api extends RpcApi> = {
   readonly [Context in keyof Api]: {
     readonly [Name in keyof Api[Context]]: (
       input: Api[Context][Name]["input"],
+      options?: RpcCallOptions,
     ) => Promise<RpcOutcome<Api[Context][Name]>>;
   };
 };
@@ -133,14 +142,18 @@ async function callOperation(
   options: RpcClientOptions<RpcApi>,
   operationName: string,
   input: unknown,
+  { idempotencyKey }: RpcCallOptions = {},
 ): Promise<RpcOutcome<RpcOperationTypes>> {
   const { api, baseUrl, headers, fetch = globalThis.fetch } = options;
+  const clientHeaders = typeof headers === "function" ? await headers() : headers;
   const response = await fetch(
     ...createRequest(
       `${baseUrl.replace(/\/+$/, "")}/rpc/${operationName}`,
       api.getOperations.includes(operationName) ? "GET" : "POST",
       input,
-      typeof headers === "function" ? await headers() : headers,
+      idempotencyKey === undefined
+        ? clientHeaders
+        : { ...clientHeaders, "idempotency-key": idempotencyKey },
     ),
   );
   const body: unknown = await response.json().catch(() => null);
@@ -171,7 +184,8 @@ export function createRpcClient<Api extends RpcApi>(
 ): RpcClient<Api> {
   return lazyObject((context) =>
     lazyObject(
-      (operation) => (input: unknown) => callOperation(options, `${context}.${operation}`, input),
+      (operation) => (input: unknown, callOptions?: RpcCallOptions) =>
+        callOperation(options, `${context}.${operation}`, input, callOptions),
     ),
   ) as RpcClient<Api>;
 }
