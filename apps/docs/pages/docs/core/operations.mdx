@@ -173,7 +173,7 @@ You must return the result of `ok()` or `fail`. A failed aggregate result can be
 4. Run the guard's `check`, if any (`401`, `403`, or `404`).
 5. Execute `run()`.
 6. Validate the output or error payload. For a command, steps 5 and 6 happen inside the transaction and a `UnitOfWork`.
-7. For a successful command, dispatch events from saved aggregates to [policies](/docs/core/policies), and wait for them.
+7. For a successful command, dispatch events from saved aggregates to [policies](/docs/core/policies), and wait for them. With an [outbox](/docs/core/policies#outbox), events are stored at the end of step 6 instead, and the response does not wait.
 
 Consequences to know about:
 
@@ -231,7 +231,8 @@ const outcome = await executor.execute({
 | `adapters` | Exactly one adapter for every port in use |
 | `authenticate` | `(call) => actor \| null`; when set, `call.actor` is ignored |
 | `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
-| `eventDispatcher` | `{ dispatch(events) }`, such as a `PolicyDispatcher` |
+| `eventDispatcher` | `{ dispatch(events) }`, such as a `PolicyDispatcher`; runs after the commit |
+| `eventRecorder` | `{ record(events, tx) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction`. Unreleased |
 | `onError` | Called with thrown errors and the call |
 
 `execute()` does not reject for errors thrown by your handlers; it returns `{ ok: false, error: "internal" }`. Outcomes are the response bodies [above](#results-over-http); only `serve()` knows about status codes.

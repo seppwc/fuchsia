@@ -8,10 +8,12 @@ You will add two files and change `app.ts`. Nothing in `domain/`, `ports/`, `acc
 
 ## 1. Start PostgreSQL
 
+> `@fuchsiajs/postgres` is **unreleased**.
+
 ```bash
 docker run -d --name support-desk-postgres \
   -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
-pnpm add pg
+pnpm add pg @fuchsiajs/postgres
 pnpm add -D @types/pg
 ```
 
@@ -40,40 +42,22 @@ The app does not create its own tables here, because several servers starting to
 
 ```ts filename="src/database/postgres.ts"
 import pg from "pg";
-import type { TransactionPort } from "fuchsiajs";
+import { postgresTransaction } from "@fuchsiajs/postgres";
 
 const connectionString =
   process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres";
 
 export const readPool = new pg.Pool({ connectionString });
-const transactionPool = new pg.Pool({ connectionString });
+export const transactionPool = new pg.Pool({ connectionString });
 
 for (const pool of [readPool, transactionPool]) {
   pool.on("error", (error) => console.error("Idle PostgreSQL connection failed", error));
 }
 
-export const postgresTransaction: TransactionPort = {
-  async run(fn) {
-    const client = await transactionPool.connect();
-    let connectionError: Error | undefined;
-    try {
-      await client.query("BEGIN");
-      const result = await fn(client);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK").catch((rollbackError: Error) => {
-        connectionError = rollbackError;
-      });
-      throw error;
-    } finally {
-      client.release(connectionError);
-    }
-  },
-};
+export const transaction = postgresTransaction(transactionPool);
 ```
 
-`fn` runs the command. It rejects when the command throws, returns `fail`, or hits a save conflict, so one `catch` covers every reason to roll back. If even `ROLLBACK` fails, the connection is broken, and passing the error to `release()` removes it from the pool.
+`postgresTransaction()` runs each command between `BEGIN` and `COMMIT`. It rolls back when the command throws, returns `fail`, or hits a save conflict.
 
 **Why two pools?** A repository's `get()` does not receive the transaction, so it needs a second connection while the command holds its first. With a single pool of 10, ten simultaneous commands could take every connection and then wait forever for an eleventh. With separate pools, reads always finish, so commands do too.
 
@@ -137,7 +121,7 @@ export const postgresTicketLookup = adapter(TicketLookup, {
 });
 ```
 
-- **`tx as PoolClient`:** FuchsiaJS works with any database, so it types the handle as `unknown`. The adapter and `postgresTransaction` are the two places that agree on what it is.
+- **`tx as PoolClient`:** FuchsiaJS works with any database, so it types the handle as `unknown`. `postgresTransaction()` passes a client of the pool you gave it.
 - **Is it safe to read outside the transaction?** Yes, because of the version. If the ticket changes between `get()` and `save()`, the `UPDATE` matches no row and the caller gets a `409`.
 - **`condition` is part of the SQL text**, so it must only ever be a constant from this file. Values go in `parameters`.
 
@@ -153,7 +137,7 @@ import {
   postgresTicketRepository,
 } from "./contexts/tickets/adapters/postgres-tickets.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
-import { postgresTransaction } from "./database/postgres.ts";
+import { transaction } from "./database/postgres.ts";
 
 const server = await serve({
   contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
@@ -163,7 +147,7 @@ const server = await serve({
     randomTicketIdGenerator,
     consoleAgentNotifier,
   ],
-  transaction: postgresTransaction,
+  transaction,
   authenticate,
   port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),

@@ -11,7 +11,7 @@ export {
 export type { OperationMethod, OperationSchemaEntry, SchemaDocument, TypeIr } from "./schema/type-ir";
 export { buildSchemaDocument } from "./application/schema-document";
 export { value, ValueValidationError } from "./domain/value";
-export { event, EventValidationError } from "./domain/event";
+export { event, EventValidationError, type DomainEvent } from "./domain/event";
 export { aggregate, AggregateValidationError } from "./domain/aggregate";
 export type { Fail } from "./domain/failures";
 export type { Result } from "./domain/result";
@@ -102,6 +102,7 @@ export type { BuiltinError, Failure, OperationOutcome, Success } from "./applica
 export {
   OperationExecutor,
   type EventDispatcherPort,
+  type EventRecorderPort,
   type OperationExecutorOptions,
   type TransactionPort,
 } from "./application/operation-executor";
@@ -116,6 +117,14 @@ export {
   PolicyDispatcher,
   type PolicyDispatcherOptions,
 } from "./application/policy-dispatcher";
+export type { PolicyDelivery, PolicyRecord } from "./application/policy-runner";
+export { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./application/outbox";
+export {
+  DeliveryAbandonedError,
+  OutboxRelay,
+  type OutboxRelayOptions,
+  type RelaySettings,
+} from "./application/outbox-relay";
 export {
   isPage,
   page,
@@ -151,6 +160,7 @@ export {
 export {
   serve,
   type FuchsiaServer,
+  type OutboxOptions,
   type ServeOptions,
 } from "./http/node-server";
 export type { SessionCommandNames } from "./http/session-commands";

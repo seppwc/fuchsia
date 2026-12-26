@@ -124,7 +124,7 @@ import {
   cachedTicketLookup,
   redisTicketCache,
 } from "./contexts/tickets/adapters/redis-ticket-cache.ts";
-import { postgresTransaction } from "./database/postgres.ts";
+import { transaction } from "./database/postgres.ts";
 
 const server = await serve({
   contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
@@ -135,7 +135,7 @@ const server = await serve({
     randomTicketIdGenerator,
     consoleAgentNotifier,
   ],
-  transaction: postgresTransaction,
+  transaction,
   authenticate,
   port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),

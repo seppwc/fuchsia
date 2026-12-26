@@ -40,7 +40,7 @@ export const consoleMailer = adapter(Mailer, {
 | --- | --- | --- |
 | `on` | Yes | The `event()` definition to subscribe to |
 | `uses` | Yes | Any kind of port; use `{}` for none |
-| `run({ event, uses })` | Yes | The handler; `event` is `{ type, payload }` |
+| `run({ event, uses, idempotencyKey })` | Yes | The handler; `event` is `{ type, payload }` |
 
 `serve()` registers every `policies/*.policy.ts` file it discovers. Their adapters go in the same `adapters` list as everything else.
 
@@ -48,18 +48,63 @@ export const consoleMailer = adapter(Mailer, {
 
 An event is dispatched when a command saves an aggregate with pending events, the transaction commits, and the command returns `ok`. Events are not dispatched if the command fails, throws, or hits a conflict.
 
+`idempotencyKey` _(unreleased)_ is unique for the event and the policy, and stays the same when the policy is tried again. Pass it to services that ignore repeated requests.
+
 ## Delivery guarantees
+
+By default, policies run in memory:
 
 - **The response waits.** Policies run one at a time, in order, before the HTTP response is sent. Queue slow work.
 - **Errors are isolated.** A throwing policy is reported to `onError`. The command still succeeds and other policies still run.
-- **Delivery is at most once.** Events are held in memory, with no retries. If the process stops after the commit, they are lost. For reliable delivery, store the `events` argument in an outbox inside your repository's `save()`.
+- **Delivery is at most once.** There are no retries. If the process stops after the commit, the events are lost.
+
+With an [outbox](#outbox), events survive a crash and policies are tried again.
+
+In both cases:
+
 - **Each policy gets its own transaction** when `transaction` is configured.
 - **A policy saves at most one aggregate.** Write one policy per aggregate.
 - **Policies do not chain.** Events from an aggregate saved inside a policy reach that repository's `save()`, but do not trigger other policies.
 
+## Outbox
+
+> **Unreleased.**
+
+`serve({ outbox: { store } })` stores the events of a command in its transaction, with one row for each policy that subscribes to them. An `OutboxRelay` then runs the policies:
+
+- **Delivery is at least once.** A policy that fails is tried again after 1 second, then 2, 4, and so on up to an hour. Other policies are not held up or repeated.
+- **Aggregates that a policy saves are saved once**, because the row is removed in the same transaction. For effects outside the database, use `idempotencyKey`.
+- **The response does not wait** for policies.
+- **After 15 attempts**, about 3 hours, the relay reports a `DeliveryAbandonedError` to `onError` and leaves the row for you to inspect.
+
+It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres` has both, and [Reliable Events](/docs/tutorials/outbox) shows how to set them up. For another database, implement `OutboxStore`:
+
+| Method | Must |
+| --- | --- |
+| `add(deliveries, tx)` | Store `{ id, policy, event }` for each delivery in `tx` |
+| `claim(leaseMs)` | Take the delivery that has been due the longest, add 1 to its `attempt`, and hide it from other relays for `leaseMs`. Return `null` if there is none |
+| `complete(delivery, tx)` | Remove it in `tx`, and return whether it was still there with the same `attempt` |
+| `retry(delivery, delayMs, reason)` | Make it due after `delayMs`, unless `attempt` has changed |
+| `abandon(delivery, reason)` | Never return it from `claim` again, unless `attempt` has changed |
+
+`new OutboxRelay(options)` runs policies without a server, for example in a separate process. `start()` begins, and `stop()` resolves once the policy that is running has finished.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `policies` | Required | Record of policies, as returned by [`loadContexts()`](/docs/core/server#loadcontexts) |
+| `store` | Required | The `OutboxStore` |
+| `transaction` | Required | The `TransactionPort` for policies |
+| `adapters` | `[]` | Exactly one adapter for each of their ports |
+| `pollIntervalMs` | `1000` | How often to look for deliveries from other processes |
+| `leaseMs` | `60000` | How long a policy may take before another relay may run it too |
+| `maxAttempts` | `15` | When to give up |
+| `onError` | None | Called with the error and the delivery for every failed attempt, or without a delivery if the store fails |
+
+A relay runs one policy at a time. Start more of them to handle more events.
+
 ## `PolicyDispatcher`
 
-`serve()` creates one automatically when there are policies. Construct it yourself to use with `OperationExecutor`:
+`serve()` creates one automatically when there is no outbox. Construct it yourself to use with `OperationExecutor`:
 
 ```ts
 import { PolicyDispatcher } from "fuchsiajs";
@@ -67,7 +112,7 @@ import { consoleMailer } from "../contexts/notifications/adapters/console-mailer
 import { sendReceipt } from "../contexts/notifications/policies/send-receipt.policy.ts";
 
 const eventDispatcher = new PolicyDispatcher({
-  policies: [sendReceipt],
+  policies: { "notifications.sendReceipt": sendReceipt },
   adapters: [consoleMailer],
   onError: (error, event) => console.error(event.type, error),
 });
@@ -75,7 +120,7 @@ const eventDispatcher = new PolicyDispatcher({
 
 | Option | Description |
 | --- | --- |
-| `policies` | The policy definitions |
+| `policies` | Record of policies, keyed by `<context>.<name>` |
 | `adapters` | Exactly one adapter for each of their ports; a missing or duplicate one throws in the constructor |
 | `transaction` | Optional `TransactionPort`, used once per policy run |
 | `onError` | Called with the error and the event |

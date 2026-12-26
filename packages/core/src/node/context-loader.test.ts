@@ -132,8 +132,10 @@ describe("loadContexts", () => {
 
     const loaded = await loadContexts(root);
 
-    expect(loaded.policies).toHaveLength(2);
-    expect(loaded.policies.map((p) => p.on.name)).toEqual(["OrderPlaced", "OrderPlaced"]);
+    expect(Object.keys(loaded.policies)).toEqual([
+      "inventory.notifyWarehouse",
+      "inventory.reserveStock",
+    ]);
   });
 
   it("resolves a page() template path relative to the page file", async () => {
