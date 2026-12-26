@@ -5,7 +5,7 @@ import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import { createDiagnostic, findDefinitions } from "./ast-helpers";
 import { getArrayElementType, validateExpressionType } from "./template/expression-types";
 import { extractPageDataType, findPageTemplate } from "./template/page-template";
-import { findPublicReferenceProblem } from "./template/public-reference";
+import { findPublicReferenceProblems } from "./template/public-reference";
 
 const RULE_NAME = "template-and-public";
 
@@ -87,13 +87,11 @@ function validateTemplateNodes(
 
     for (const attr of node.attributes) {
       if (attr.rawValue !== null && attr.parts !== null) {
-        const hasInterpolation = attr.parts.some((p) => p.kind === "interpolation");
-        const problem = findPublicReferenceProblem(
+        for (const problem of findPublicReferenceProblems(
+          attr.name,
           attr.rawValue,
-          hasInterpolation,
           ctx.projectRoot,
-        );
-        if (problem) {
+        )) {
           diagnostics.push(
             createDiagnostic(sourceFile, templateNode, RULE_NAME, problem.message, problem.fix),
           );

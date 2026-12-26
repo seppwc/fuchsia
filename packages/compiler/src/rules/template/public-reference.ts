@@ -5,15 +5,30 @@ const PUBLIC_PREFIX = "/public/";
 /** Matches the start of a URL that names its own host. */
 const OTHER_SITE_PATTERN = /^\s*(?:https?:)?\/\//i;
 
+const INTERPOLATION_START = "{{";
+const SRCSET_ATTRIBUTES = new Set(["srcset", "imagesrcset"]);
+/** A URL without its trailing commas, and then its descriptor, such as `2x`. */
+const SRCSET_CANDIDATE_PATTERN = /[\s,]*(\S*[^\s,])(?:,+|[^,]*)/g;
+const CSS_URL_PATTERN = /url\(\s*("|'|&quot;|&apos;|&#3[49];|)(.*?)\1\s*\)/gi;
+
 export interface PublicReferenceProblem {
   readonly message: string;
   readonly fix: string;
 }
 
-/** Checks that a local `/public/` URL in a template is static and names an existing file. */
-export function findPublicReferenceProblem(
+function readUrls(attributeName: string, value: string): string[] {
+  const name = attributeName.toLowerCase();
+  if (SRCSET_ATTRIBUTES.has(name)) {
+    return [...value.matchAll(SRCSET_CANDIDATE_PATTERN)].map(([, url]) => url!);
+  }
+  if (name === "style") {
+    return [...value.matchAll(CSS_URL_PATTERN)].map(([, , url]) => url!);
+  }
+  return [value];
+}
+
+function findProblem(
   rawUrl: string,
-  hasInterpolation: boolean,
   projectRoot: string,
 ): PublicReferenceProblem | null {
   const publicIndex = rawUrl.indexOf(PUBLIC_PREFIX);
@@ -21,7 +36,7 @@ export function findPublicReferenceProblem(
     return null;
   }
 
-  if (hasInterpolation) {
+  if (rawUrl.includes(INTERPOLATION_START)) {
     return {
       message: `Dynamic /public/ path "${rawUrl}" is not allowed in templates.`,
       fix: "Use a static /public/ file path without {{ ... }} interpolation.",
@@ -43,4 +58,15 @@ export function findPublicReferenceProblem(
     message: `Template references missing /public/ file "${rawUrl.slice(publicIndex)}".`,
     fix: `Create the file at "public/${pathPart}" or update the template path.`,
   };
+}
+
+/** Checks that the local `/public/` URLs in an attribute are static and name existing files. */
+export function findPublicReferenceProblems(
+  attributeName: string,
+  value: string,
+  projectRoot: string,
+): PublicReferenceProblem[] {
+  return readUrls(attributeName, value)
+    .map((url) => findProblem(url, projectRoot))
+    .filter((problem) => problem !== null);
 }

@@ -133,6 +133,43 @@ describe("template-and-public rules", () => {
     expect(diagnostics).toEqual([]);
   });
 
+  it.each([
+    ["srcset", '<img srcset="/public/small.png 1x, /public/gone.png 2x,/public/large.png 3x">'],
+    ["srcset without descriptors", '<img srcset="/public/small.png, /public/gone.png">'],
+    ["imagesrcset", '<link imagesrcset="/public/small.png 1x, /public/gone.png 2x">'],
+    ["srcset after another site", '<img srcset="//cdn.example/public/a.png 1x, /public/gone.png 2x">'],
+    ["style", '<p style="background: url(/public/small.png), url( \'/public/gone.png\' )"></p>'],
+    ["style with entities", '<p style="background: url(&quot;/public/small.png&quot;), url(&quot;/public/gone.png&quot;)"></p>'],
+    ["style after another site", '<p style="background: url(https://cdn.example/public/a.png), url(/public/gone.png)"></p>'],
+  ])("checks each /public/ file on its own (%s)", (_label, template) => {
+    const projectDir = createTempProject(tempDirs, {
+      "public/small.png": "",
+      "public/large.png": "",
+      "src/contexts/ordering/pages/page.html": template,
+      "src/contexts/ordering/pages/home.page.ts": `
+        import { page, t } from "fuchsiajs";
+        export const home = page({
+          access: "public",
+          input: t.object({}),
+          data: t.object({}),
+          errors: {},
+          uses: {},
+          template: "./page.html",
+          examples: [{ name: "ok", input: {}, expect: { contains: "public" } }],
+          async load({ ok }) {
+            return ok({});
+          },
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      'Template references missing /public/ file "/public/gone.png".',
+    ]);
+  });
+
   it("enforces shared template security rules during checkProject", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/pages/page.html":
