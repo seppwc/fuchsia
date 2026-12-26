@@ -77,4 +77,19 @@ describe("HtmlTemplateRenderer", () => {
       }),
     ).toThrow(TemplateError);
   });
+
+  it.each([
+    ['<form method="post"></form>', true],
+    ['<form METHOD="POST" action="/rpc/orders.place"></form>', true],
+    ['<form method="post" action="{{ url }}"></form>', false],
+    ['<form method="post" action="https://pay.example/checkout"></form>', false],
+    ['<form method="post" action="//pay.example/checkout"></form>', false],
+    ['<form action="/search"></form>', false],
+  ])("adds the CSRF token only to forms that post to this site (%s)", (template, expected) => {
+    const renderer = new HtmlTemplateRenderer();
+
+    const html = renderer.render(template, { url: "/\\evil.example" }, { csrfToken: "tok.1" });
+
+    expect(html.includes('<input type="hidden" name="_csrf" value="tok.1">')).toBe(expected);
+  });
 });

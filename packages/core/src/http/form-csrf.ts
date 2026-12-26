@@ -1,8 +1,12 @@
 import type { IncomingHttpHeaders } from "node:http";
 import type { OperationOutcome } from "../application/outcome";
 import { toLocalUrl } from "../url/local-url";
-import { httpStatusOf, UNPROCESSABLE_CONTENT } from "./responses";
-import type { SessionAuthReader } from "./session-csrf";
+import { httpStatusOf } from "./responses";
+import type { SessionStore } from "./session-csrf";
+
+const ERROR_PARAM = "error";
+/** Failures the visitor can correct in the form: invalid input, a conflict, or a declared error. */
+const CORRECTABLE_STATUSES: ReadonlySet<number> = new Set([400, 409, 422]);
 
 export function isFormUrlEncoded(contentType: string | undefined): boolean {
   if (!contentType) {
@@ -11,8 +15,19 @@ export function isFormUrlEncoded(contentType: string | undefined): boolean {
   return contentType.toLowerCase().split(";")[0]?.trim() === "application/x-www-form-urlencoded";
 }
 
+/** A token for the forms of a page, or `null` without a valid session. */
+export function issueCsrfToken(
+  session: SessionStore | undefined,
+  headers: IncomingHttpHeaders,
+): string | null {
+  const sessionToken = session?.readRawSessionToken(headers);
+  return session && sessionToken && session.readSession(headers) !== null
+    ? session.generateCsrfToken(sessionToken)
+    : null;
+}
+
 export function verifyCookieCsrf(
-  session: SessionAuthReader,
+  session: SessionStore,
   headers: IncomingHttpHeaders,
   formCsrfToken: string | undefined,
 ): boolean {
@@ -42,13 +57,15 @@ function resolveFormRedirectTarget(
   if (!refererHeader || !URL.canParse(refererHeader)) {
     return null;
   }
-  const { pathname, search } = new URL(refererHeader);
-  return toLocalUrl(`${pathname}${search}`);
+  const referer = new URL(refererHeader);
+  // Left by an earlier attempt, and no longer true.
+  referer.searchParams.delete(ERROR_PARAM);
+  return toLocalUrl(`${referer.pathname}${referer.search}`);
 }
 
 function appendErrorQuery(location: string, errorCode: string): string {
   const parsed = new URL(location, "http://localhost");
-  parsed.searchParams.set("error", errorCode);
+  parsed.searchParams.set(ERROR_PARAM, errorCode);
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
@@ -64,7 +81,7 @@ export function resolveFormRedirectLocation(
   if (outcome.ok) {
     return redirectTarget;
   }
-  return httpStatusOf(outcome) === UNPROCESSABLE_CONTENT
+  return CORRECTABLE_STATUSES.has(httpStatusOf(outcome))
     ? appendErrorQuery(redirectTarget, outcome.error)
     : null;
 }

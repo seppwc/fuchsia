@@ -23,6 +23,18 @@ import {
 } from "./operation";
 import type { Port, PortKind, ReadPort } from "./ports";
 
+/** The form field that carries the CSRF token. */
+export const CSRF_FIELD = "_csrf";
+
+/** What a page needs to render, besides its data. */
+export interface PageRenderContext {
+  /**
+   * Send it as the `_csrf` field of a form that posts to a command. It is `null`
+   * without a session, when it is not needed. Templates add it by themselves.
+   */
+  readonly csrfToken: string | null;
+}
+
 export interface TemplateLoader {
   /** Returns the contents of the file that a page's `template` refers to. */
   load(template: string | URL): Promise<string>;
@@ -30,7 +42,11 @@ export interface TemplateLoader {
 
 export interface TemplateRenderer {
   /** Receives the contents of the page's template file, not its path. */
-  render(template: string, data: unknown): Promise<string> | string;
+  render(
+    template: string,
+    data: unknown,
+    context: PageRenderContext,
+  ): Promise<string> | string;
 }
 
 export interface Renderer<View = unknown> {
@@ -87,7 +103,7 @@ export type PageRenderOption<TData, TView = unknown> =
       readonly template: string | URL;
       readonly view?: never;
     }
-  | { readonly template?: never; readonly view: (data: TData) => TView };
+  | { readonly template?: never; readonly view: (data: TData, context: PageRenderContext) => TView };
 
 export type PageConfig<
   TAccess extends OperationAccess,
@@ -138,7 +154,7 @@ export interface PageDef<
   readonly errors: Readonly<TErrors>;
   readonly uses: Readonly<TUses>;
   readonly template?: string | URL;
-  readonly view?: (data: TData) => TView;
+  readonly view?: (data: TData, context: PageRenderContext) => TView;
   load(
     ctx: PageLoadContext<
       TInput,
@@ -161,7 +177,7 @@ export type PageDefinition = {
   readonly uses: Readonly<Record<string, Port<unknown, PortKind>>>;
   readonly template?: string | URL;
    
-  readonly view?: (data: any) => unknown;
+  readonly view?: (data: any, context: PageRenderContext) => unknown;
    
   load(ctx: any): Promise<unknown> | unknown;
   readonly examples: readonly PageExample<

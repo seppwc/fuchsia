@@ -1,4 +1,9 @@
-import type { TemplateRenderer } from "../application/page";
+import {
+  CSRF_FIELD,
+  type PageRenderContext,
+  type TemplateRenderer,
+} from "../application/page";
+import { toLocalUrl } from "../url/local-url";
 import {
   FORBIDDEN_PROPERTY_NAMES,
   isUnsafeUrl,
@@ -116,15 +121,29 @@ function renderTextParts(
   return out;
 }
 
+/** Only for a form that posts to this site, because another one must not get the token. */
+function renderCsrfField(
+  formAttributes: ReadonlyMap<string, string>,
+  { csrfToken }: PageRenderContext,
+): string {
+  const isPost = formAttributes.get("method")?.trim().toLowerCase() === "post";
+  const isLocal = toLocalUrl(formAttributes.get("action") ?? "") !== null;
+  return csrfToken !== null && isPost && isLocal
+    ? `<input type="hidden" name="${CSRF_FIELD}" value="${escapeHtml(csrfToken)}">`
+    : "";
+}
+
 function renderElementInstance(
   node: Extract<TemplateNode, { kind: "element" }>,
   scope: Readonly<Record<string, unknown>>,
+  context: PageRenderContext,
 ): string {
   if (node.ifDirective && !evaluateExpression(node.ifDirective, scope)) {
     return "";
   }
 
   let attrs = "";
+  const attributeValues = new Map<string, string>();
   for (const attr of node.attributes) {
     if (attr.parts === null) {
       attrs += ` ${attr.name}`;
@@ -136,6 +155,7 @@ function renderElementInstance(
         `Unsafe URL scheme in "${attr.name}" is not allowed: "${renderedValue}".`,
       );
     }
+    attributeValues.set(attr.name.toLowerCase(), renderedValue);
     const quote = attr.quote || '"';
     attrs += ` ${attr.name}=${quote}${renderedValue}${quote}`;
   }
@@ -147,13 +167,16 @@ function renderElementInstance(
     return `<${node.tag}${attrs} />`;
   }
 
-  const childrenHtml = renderNodes(node.children, scope);
-  return `<${node.tag}${attrs}>${childrenHtml}</${node.tag}>`;
+  const childrenHtml = renderNodes(node.children, scope, context);
+  const csrfField =
+    node.tag.toLowerCase() === "form" ? renderCsrfField(attributeValues, context) : "";
+  return `<${node.tag}${attrs}>${csrfField}${childrenHtml}</${node.tag}>`;
 }
 
 function renderNodes(
   nodes: readonly TemplateNode[],
   scope: Readonly<Record<string, unknown>>,
+  context: PageRenderContext,
 ): string {
   let out = "";
   for (const node of nodes) {
@@ -181,11 +204,11 @@ function renderNodes(
               ...scope,
               [node.forDirective.itemName]: item,
             };
-            out += renderElementInstance(node, loopScope);
+            out += renderElementInstance(node, loopScope, context);
           }
           break;
         }
-        out += renderElementInstance(node, scope);
+        out += renderElementInstance(node, scope, context);
         break;
       }
     }
@@ -194,10 +217,14 @@ function renderNodes(
 }
 
 export class HtmlTemplateRenderer implements TemplateRenderer {
-  render(template: string, data: unknown): string {
+  render(
+    template: string,
+    data: unknown,
+    context: PageRenderContext = { csrfToken: null },
+  ): string {
     const ast = parseTemplate(template);
     const scope: Record<string, unknown> =
       typeof data === "object" && data !== null ? { ...(data as Record<string, unknown>) } : {};
-    return renderNodes(ast, scope);
+    return renderNodes(ast, scope, context);
   }
 }

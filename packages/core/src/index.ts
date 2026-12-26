@@ -124,6 +124,7 @@ export {
   type PageExample,
   type PageExampleExpect,
   type PageLoadContext,
+  type PageRenderContext,
   type PageRenderOption,
   type Renderer,
   type TemplateLoader,
@@ -151,13 +152,14 @@ export {
   type FuchsiaServer,
   type ServeOptions,
 } from "./http/node-server";
+export type { SessionCommandNames } from "./http/session-commands";
 export {
   createCookieSession,
   parseCookies,
   type CookieSameSite,
   type CookieSession,
   type CookieSessionOptions,
-  type SessionAuthReader,
+  type SessionStore,
 } from "./http/session-csrf";
 export {
   parseTemplate,
