@@ -15,7 +15,10 @@ import { afterEach, describe, expect, it } from "vitest";
 const CLI_PACKAGE_ROOT = resolve(__dirname, "../../..");
 const CORE_PACKAGE_ROOT = resolve(CLI_PACKAGE_ROOT, "../core");
 const BIN_PATH = resolve(CLI_PACKAGE_ROOT, "dist/bin.mjs");
-const MINIMAL_APP_FIXTURE = resolve(CLI_PACKAGE_ROOT, "test/fixtures/minimal-app");
+const MINIMAL_APP_FIXTURE = resolve(
+  CLI_PACKAGE_ROOT,
+  "test/fixtures/minimal-app",
+);
 
 describe("fuchsia dev and minimal-app fixture", () => {
   const tempDirs: string[] = [];
@@ -54,7 +57,10 @@ describe("fuchsia dev and minimal-app fixture", () => {
       name: "Fuchsia",
     });
 
-    expect(firstResponse).toEqual({ ok: true, data: { greeting: "Hello, Fuchsia" } });
+    expect(firstResponse).toEqual({
+      ok: true,
+      data: { greeting: "Hello, Fuchsia" },
+    });
 
     const opPath = join(
       projectDir,
@@ -71,7 +77,10 @@ describe("fuchsia dev and minimal-app fixture", () => {
       name: "Fuchsia",
     });
 
-    expect(reloadedResponse).toEqual({ ok: true, data: { greeting: "Hi, Fuchsia!" } });
+    expect(reloadedResponse).toEqual({
+      ok: true,
+      data: { greeting: "Hi, Fuchsia!" },
+    });
   }, 15_000);
 
   function createTempProjectFromFixture(dirs: string[]): string {

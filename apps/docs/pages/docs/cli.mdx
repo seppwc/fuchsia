@@ -90,12 +90,21 @@ If the request fails or the response is not a schema, nothing is written.
 
 ## Programmatic use
 
-Each command is also exported:
+> **Unreleased.** Replaces functions such as `runCheckCommand()`.
 
-| Function | Returns |
-| --- | --- |
-| `runNewCommand(args, projectRoot)` | `{ createdFiles }` |
-| `runRpcTypesCommand(projectRoot, { url, outFile, headers? })` _(unreleased)_ | A promise of `{ outFile, operationCount }` |
-| `runDevCommand(projectRoot, options?)` | A promise of `{ entryPath, stop() }`. Options: `entry`, `port`, `debounceMs`, `env` |
-| `runCheckCommand(projectRoot)` | A promise of `{ ok, diagnostics, examples, skippedPages }` |
-| `runBuildCommand(projectRoot, { outDir? })` | The [`buildProject()`](/docs/compiler#buildproject) result |
+The logic behind the commands is exported as classes, which return results instead of printing them:
+
+| Class | Command | Use |
+| --- | --- | --- |
+| `Scaffolder(projectRoot)` | `new` | `create(kind, target)` returns `{ createdFiles }` |
+| `DevServer(projectRoot, { port?, onReload? })` | `dev` | `start()`, and `stop()`, which returns a promise |
+| `ProjectChecker(projectRoot)` | `check` | `check()` returns a promise of `{ ok, diagnostics, examples, skippedPages }` |
+| `RpcClientGenerator({ url, headers? })` | `rpc-types` | `generate()` returns a promise of `{ source, operationCount }`, and writes no file |
+
+```ts
+import { ProjectChecker } from "@fuchsiajs/cli";
+
+const { ok, diagnostics } = await new ProjectChecker(process.cwd()).check();
+```
+
+For `build`, use [`buildProject()`](/docs/compiler#buildproject) from the compiler.
