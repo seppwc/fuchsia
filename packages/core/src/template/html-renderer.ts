@@ -4,16 +4,10 @@ import {
   type TemplateRenderer,
 } from "../application/pages/page";
 import { toLocalUrl } from "../url/local-url";
-import {
-  FORBIDDEN_PROPERTY_NAMES,
-  isUnsafeUrl,
-  parseTemplate,
-  TemplateError,
-  URL_ATTRIBUTES,
-  type ExprNode,
-  type TemplateNode,
-  type TextPart,
-} from "./template-ast";
+import { FORBIDDEN_PROPERTY_NAMES, isUnsafeUrl, URL_ATTRIBUTES } from "./template-security";
+import { parseTemplate } from "./html-parser";
+import { TemplateError } from "./template-error";
+import type { ExprNode, TemplateNode, TextPart } from "./template-ast";
 
 export { TemplateError };
 export type { TemplateRenderer };
