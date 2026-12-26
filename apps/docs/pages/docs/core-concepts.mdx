@@ -1,0 +1,200 @@
+# Core Concepts
+
+FuchsiaJS borrows its vocabulary from domain-driven design (DDD) and from ports and adapters. You do not need to know either. This page explains each idea in plain words, then shows how the pieces connect.
+
+The code comes from the [Support Desk tutorial](/docs/tutorials/support-desk), where customers open tickets and agents close them. It is shortened here, so read it rather than copy it.
+
+## The problem it solves
+
+You may have written a route handler that checks a token, validates the body, runs some SQL, applies a business rule, and sends an email. It works, but you cannot test the rule without a database, or change the email without risking the rule.
+
+FuchsiaJS splits that handler into parts with one job each. **Domain** just means the subject your app is about: tickets, invoices, bookings. The rules of that subject go in one place, away from databases and HTTP.
+
+## The vocabulary
+
+| Term | In plain words | Written with |
+| --- | --- | --- |
+| Bounded context | One area of the business, with its own folder and its own meaning for words | A folder in `src/contexts/` |
+| Aggregate | One thing the business cares about, and the only actions that may change it | `aggregate()` |
+| Value object | A small piece of data that checks itself, such as money or a date range | `value()` |
+| Domain event | A record that something happened, named in the past tense | `event()` |
+| Port | An interface to something outside your app | `repository()`, `readPort()`, `writePort()` |
+| Adapter | The code that implements a port | `adapter()` |
+| Repository | The port that loads and saves one kind of aggregate | `repository()` |
+| Operation | One thing a caller can ask for | `command()`, `query()` |
+| Guard | An access check that has to look at data, such as ownership | `guard()` |
+| Policy | "Whenever this event happens, do that" | `policy()` |
+
+### If you know Express
+
+| In Express | In FuchsiaJS |
+| --- | --- |
+| `app.post("/tickets", handler)` | An operation file. Its name becomes the URL |
+| Authentication middleware | `authenticate`, then the required `access` of each operation |
+| An ownership check in the handler | A guard |
+| Validating `req.body` | The `input` schema, checked before your code runs |
+| Importing `db` in the handler | A port in `uses`, and an adapter passed to `serve()` |
+| `res.status(422).json(...)` | `return fail.notOpen(...)`; the framework picks the status |
+| Tests with mocked modules | `examples`, with the stubs written as data |
+
+## Aggregate or value object?
+
+Ask whether you care **which one** it is.
+
+- Two tickets with the same subject are still different tickets. A ticket has an identity, so it is an **aggregate**, and its state needs an `id`.
+- Any 5 dollars is as good as any other 5 dollars. Money has no identity, so it is a **value object**.
+
+Aggregates can contain value objects. A value definition is also a schema, so you use it as a field, such as `total: Money`. Its rules are checked again whenever the aggregate is created, loaded, or changed.
+
+An aggregate changes only through its actions. An action receives the current state and returns the next one, or a failure:
+
+```ts
+// tickets/domain/ticket.ts
+close({ state, fail, emit }) {
+  if (state.status !== "open") return fail.notOpen({ ticketId: state.id });
+  emit(TicketClosed.create({ ticketId: state.id }));
+  return { ...state, status: "closed" };
+}
+```
+
+Nothing here mentions a database, so you can test the rule on its own.
+
+## How a repository reaches the database
+
+This is the connection to understand first, because every port works the same way.
+
+**1. The port says what is needed.** This declares that tickets can be loaded with `get` and stored with `save`. It contains no SQL.
+
+```ts
+// tickets/ports/ticket-repository.ts
+export const TicketRepository = repository(Ticket);
+```
+
+**2. The adapter says how.** The first argument names the port that it implements.
+
+```ts
+// tickets/adapters/sqlite-tickets.ts
+export const sqliteTicketRepository = adapter(TicketRepository, {
+  async get(id) {
+    const row = selectById.get(id);
+    return row ? toTicket(row) : null;
+  },
+  async save({ state, version }) {
+    // INSERT or UPDATE, and report a conflict if the version changed
+  },
+});
+```
+
+**3. `serve()` connects them.** If an operation needs a port that has no adapter, the app does not start.
+
+```ts
+// app.ts
+await serve({ contexts, adapters: [sqliteTicketRepository /* , ... */] });
+```
+
+**4. The operation uses the port.** It never imports the adapter.
+
+```ts
+// tickets/operations/close-ticket.op.ts
+uses: { ticketRepository: TicketRepository },
+async run({ input, uses, ok, fail }) {
+  const ticket = await uses.ticketRepository.get(input.ticketId);
+  if (!ticket) return fail.ticketNotFound({});
+
+  const closed = Ticket.close(ticket);
+  if (!closed.ok) return closed;
+
+  await uses.ticketRepository.save(closed.value);
+  return ok({ status: closed.value.state.status });
+},
+```
+
+The operation and the adapter both import the port, and neither imports the other:
+
+```text
+operation  ->  port  <-  adapter
+```
+
+That is why you can move from SQLite to PostgreSQL without touching the operation, and why its `examples` can replace the database with plain data:
+
+```ts
+given: { ticketRepository: { get: openTicket } },
+```
+
+## Which port do I need?
+
+A repository is a port too. It is the specialized one for aggregates.
+
+| I want to | Use | Example |
+| --- | --- | --- |
+| Load an aggregate to change it, or save one | `repository()` | `TicketRepository` |
+| Get something without changing anything | `readPort()` | A search, a clock, an ID generator |
+| Cause an effect outside the app | `writePort()` | Sending an email, charging a card |
+
+Queries, guards, and pages only look at things, so they may use only `readPort()`. Commands and policies may use all three.
+
+You will often have a repository and a read port for the same table. `TicketRepository.get()` returns a `Ticket` that you can close and save. `TicketLookup.listOpen()` returns plain data to show.
+
+An effect through a `writePort()` cannot be rolled back. If a command sends an email and then fails, the email is still sent. Send it from a policy instead, which runs only after the command has committed.
+
+## How contexts talk to each other
+
+The `tickets` context does not know that `notifications` exists. It announces what happened, and a policy in the other context reacts:
+
+```ts
+// notifications/policies/alert-agents.policy.ts
+export const alertAgents = policy({
+  on: TicketOpened,
+  uses: { agentNotifier: AgentNotifier },
+  async run({ event, uses }) {
+    const { ticketId, subject } = event.payload;
+    await uses.agentNotifier.ticketOpened(ticketId, subject);
+  },
+});
+```
+
+`TicketOpened` comes from `tickets/events.ts`, the only file that another context may import, and only from a policy. Everything else in `tickets` can change without breaking `notifications`.
+
+## One request from start to finish
+
+```text
+POST /rpc/tickets.openTicket
+  1. access          Who is calling, and do they have the role?      401, 403
+  2. input           Does the input match the schema?                400
+  3. guard           If there is one: is this caller allowed to?     401, 403, 404
+  4. run             Ticket.open() applies the rule                  422
+  5. save            The repository's adapter stores the ticket      409
+  6. policies        alertAgents hears TicketOpened
+  7. response        { "ok": true, "data": { "ticketId": "tkt_..." } }
+```
+
+A failure at steps 1 to 5 ends the request with the status on the right. A failing policy does not: the ticket is already saved, so the caller still gets a success, and the error goes to `onError`.
+
+## Where does my code go?
+
+| You are writing | Put it in |
+| --- | --- |
+| A rule that is true however the app is called | An aggregate action or value object in `domain/` |
+| "Only agents can do this" | `access: roles.any("agent")` |
+| "Only the owner can see this" | A guard in `access/` |
+| "The subject must be text" | The `input` schema of the operation |
+| SQL, an API call, or `randomUUID()` | An adapter in `adapters/` |
+| The steps that load, change, and save | A command in `operations/` |
+| "When X happens, also do Y" | A policy in `policies/` |
+
+## What `fuchsia check` cannot see
+
+`fuchsia check` finds most misplaced code, but some habits are yours to keep:
+
+- **I/O outside `domain/`:** a command that calls `fetch`, reads a file, or uses `Date.now()` directly passes the check. Go through a port anyway, or its examples cannot stub the call.
+- **Adapters:** examples replace them, so your SQL needs its own tests.
+- **A `readPort()` that writes:** the framework trusts the label.
+- **Conflicts:** the adapter has to compare `version` and report a mismatch. Otherwise the last save silently wins.
+- **Rollback:** without a [`transaction`](/docs/core/server#transactions), a save followed by a failure stays in the database. Save last.
+
+## Next steps
+
+- [Getting Started](/docs/getting-started): build one context with one command.
+- [Build a Support Desk](/docs/tutorials/support-desk): write the app that this page describes.
+- [Context Layout](/docs/core/layout): every folder, and what it may import.
+- [Guards & Ports](/docs/core/guards-and-ports): the full reference for ports, adapters, and repositories.
