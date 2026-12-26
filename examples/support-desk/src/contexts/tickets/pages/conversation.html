@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ ticket.subject }}</title>
+    <link rel="icon" href="/public/icon.svg">
+    <link rel="stylesheet" href="/public/support-desk.css">
+  </head>
+  <body>
+    <header class="bar">
+      <a class="home" if="isAgent" href="/tickets/queue">Support desk</a>
+      <a class="home" if="!isAgent" href="/tickets/mine">Support desk</a>
+      <form class="who" method="post" action="/rpc/accounts.signOut?redirect=/accounts/sign-in">
+        <span>{{ viewerName }}</span>
+        <button class="quiet">Sign out</button>
+      </form>
+    </header>
+    <main class="thread">
+      <a class="back" if="isAgent" href="/tickets/queue">Back to the queue</a>
+      <a class="back" if="!isAgent" href="/tickets/mine">Back to my tickets</a>
+      <div class="title">
+        <h1>{{ ticket.subject }}</h1>
+        <span class="status {{ ticket.status }}">{{ ticket.statusLabel }}</span>
+      </div>
+      <p class="problem" role="alert" if="error === 'ticketClosed'">This ticket was closed in the meantime, so nothing was changed.</p>
+      <p class="problem" role="alert" if="error === 'emptyMessage'">Write a message before you send it.</p>
+      <p class="problem" role="alert" if="error === 'conflict'">Someone else changed this ticket at the same time. Read the latest messages and try again.</p>
+      <p class="problem" role="alert" if="error && error !== 'ticketClosed' && error !== 'emptyMessage' && error !== 'conflict'">That did not work. Please try again.</p>
+      <ol class="messages">
+        <li class="{{ message.side }}" for="message in messages">
+          <p class="meta"><strong>{{ message.authorName }}</strong> <time>{{ message.sentAt }}</time></p>
+          <p class="body">{{ message.body }}</p>
+        </li>
+      </ol>
+      <p class="empty" if="ticket.status === 'closed' && !isAgent">This ticket is closed. <a href="/tickets/mine">Open a new one</a> if you still need help.</p>
+      <p class="empty" if="ticket.status === 'closed' && isAgent">This ticket is closed.</p>
+      <form if="ticket.status !== 'closed'" method="post" action="/rpc/tickets.replyToTicket?redirect=/tickets/conversation?ticketId={{ ticket.id }}">
+        <input type="hidden" name="ticketId" value="{{ ticket.id }}">
+        <label>Reply <textarea name="body" rows="4" maxlength="5000" required></textarea></label>
+        <button>Send reply</button>
+      </form>
+      <form class="close" if="isAgent && ticket.status !== 'closed'" method="post" action="/rpc/tickets.closeTicket?redirect=/tickets/queue&amp;errorRedirect=/tickets/conversation?ticketId={{ ticket.id }}">
+        <input type="hidden" name="ticketId" value="{{ ticket.id }}">
+        <button class="quiet">Close ticket</button>
+      </form>
+    </main>
+  </body>
+</html>
