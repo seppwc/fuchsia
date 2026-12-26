@@ -1,25 +1,17 @@
 export const CLI_VERSION = "0.1.0";
 
+export type {
+  CliCommand,
+  CommandContext,
+  TextOutput,
+} from "./command-line/cli-command";
+export { BuildCommand } from "./commands/build/build-command";
+export { CheckCommand } from "./commands/check/check-command";
+export { DevCommand } from "./commands/dev/dev-command";
+export { NewCommand } from "./commands/new/new-command";
 export {
-  runBuildCommand,
-  type BuildCommandOptions,
-  type BuildCommandResult,
-} from "./commands/build/build";
-export { runCheckCommand, type CheckCommandResult } from "./commands/check/check";
-export {
-  runRpcTypesCommand,
-  type RpcTypesCommandOptions,
-  type RpcTypesCommandResult,
-} from "./commands/rpc-types/rpc-types";
-export { renderRpcTypes } from "./commands/rpc-types/rpc-types-renderer";
-export {
-  runDevCommand,
-  type DevCommandOptions,
-  type DevHandle,
-} from "./commands/dev/dev";
-export {
-  runNewCommand,
   SCAFFOLD_KINDS,
   type ScaffoldKind,
-  type ScaffoldResult,
-} from "./commands/new/new";
+} from "./commands/new/templates/scaffold-templates";
+export { RpcTypesCommand } from "./commands/rpc-types/rpc-types-command";
+export { renderRpcTypes } from "./commands/rpc-types/rpc-types-renderer";

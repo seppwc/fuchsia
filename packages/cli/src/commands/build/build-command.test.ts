@@ -1,14 +1,25 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runBuildCommand } from "./build";
+import { runCommand } from "../../testing/run-command";
+import { BuildCommand } from "./build-command";
 
 const CLI_PACKAGE_ROOT = resolve(__dirname, "../../..");
 const CORE_PACKAGE_ROOT = resolve(CLI_PACKAGE_ROOT, "../core");
 const BIN_PATH = resolve(CLI_PACKAGE_ROOT, "dist/bin.mjs");
-const MINIMAL_APP_FIXTURE = resolve(CLI_PACKAGE_ROOT, "test/fixtures/minimal-app");
+const MINIMAL_APP_FIXTURE = resolve(
+  CLI_PACKAGE_ROOT,
+  "test/fixtures/minimal-app",
+);
 
 describe("fuchsia build", () => {
   const tempDirs: string[] = [];
@@ -19,14 +30,17 @@ describe("fuchsia build", () => {
     }
   });
 
-  it("emits runnable dist/ output via runBuildCommand", () => {
+  it("emits runnable dist/ output", async () => {
     const projectDir = createTempProject(tempDirs);
 
-    const result = runBuildCommand(projectDir);
+    const { exitCode } = await runCommand(new BuildCommand(), [], projectDir);
 
-    expect(existsSync(join(result.outDir, "app.js"))).toBe(true);
+    expect(exitCode).toBe(0);
+    expect(existsSync(join(projectDir, "dist/app.js"))).toBe(true);
     expect(
-      existsSync(join(result.outDir, "contexts/greeting/operations/say-hello.op.js")),
+      existsSync(
+        join(projectDir, "dist/contexts/greeting/operations/say-hello.op.js"),
+      ),
     ).toBe(true);
   });
 

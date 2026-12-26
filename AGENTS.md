@@ -84,9 +84,8 @@ src/commands/app-template.ts
 ✅ GOOD: one folder per command, shared code named for its purpose
 src/command-line/options.ts
 src/commands/build/build-command.ts
-src/commands/build/build.ts
+src/commands/build/build-command.test.ts
 src/commands/new/new-command.ts
-src/commands/new/new.ts
 src/commands/new/templates/app-template.ts
 ```
 

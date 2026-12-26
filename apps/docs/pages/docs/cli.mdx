@@ -90,12 +90,22 @@ If the request fails or the response is not a schema, nothing is written.
 
 ## Programmatic use
 
-Each command is also exported:
+> **Unreleased.** Replaces functions such as `runCheckCommand()`.
 
-| Function | Returns |
-| --- | --- |
-| `runNewCommand(args, projectRoot)` | `{ createdFiles }` |
-| `runRpcTypesCommand(projectRoot, { url, outFile, headers? })` _(unreleased)_ | A promise of `{ outFile, operationCount }` |
-| `runDevCommand(projectRoot, options?)` | A promise of `{ entryPath, stop() }`. Options: `entry`, `port`, `debounceMs`, `env` |
-| `runCheckCommand(projectRoot)` | A promise of `{ ok, diagnostics, examples, skippedPages }` |
-| `runBuildCommand(projectRoot, { outDir? })` | The [`buildProject()`](/docs/compiler#buildproject) result |
+Each command is also exported as a class: `NewCommand`, `DevCommand`, `CheckCommand`, `BuildCommand`, and `RpcTypesCommand`. `run(args, context)` takes the arguments after the command name, and returns a promise of the exit code:
+
+```ts
+import { CheckCommand } from "@fuchsiajs/cli";
+
+const exitCode = await new CheckCommand().run([], {
+  projectRoot: process.cwd(),
+  stdout: process.stdout,
+  stderr: process.stderr,
+});
+```
+
+- `stdout` and `stderr` can be any object with a `write(text)` method, for example to collect the output.
+- Invalid arguments reject the promise, with a message for the user.
+- `DevCommand` resolves when the process gets `SIGINT` or `SIGTERM`.
+
+For structured results, use [`checkProject()` and `buildProject()`](/docs/compiler) from the compiler and [`runExamples()`](/docs/testing/examples#running-examples).
