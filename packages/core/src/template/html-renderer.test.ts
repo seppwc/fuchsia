@@ -42,6 +42,18 @@ describe("HtmlTemplateRenderer", () => {
     expect(emptyHtml).toContain("<p>No orders yet.</p>");
   });
 
+  it.each(["https://cdn.example.com", "//cdn.example.com"])(
+    "allows interpolation in a /public/ path of another site (%s)",
+    (origin) => {
+      const html = new HtmlTemplateRenderer().render(
+        `<img src="${origin}/public/{{ file }}">`,
+        { file: "logo.png" },
+      );
+
+      expect(html).toBe(`<img src="${origin}/public/logo.png">`);
+    },
+  );
+
   it.each([
     ["inline script tag", "<script>alert(1)</script>"],
     ["script tag with interpolation", "<script>const x = '{{ name }}';</script>"],
@@ -50,6 +62,7 @@ describe("HtmlTemplateRenderer", () => {
     ["entity-encoded javascript: href", '<a href="javascript&#58;alert(1)">Link</a>'],
     ["dynamic /public/ src", '<img src="/public/{{ file }}">'],
     ["dynamic /public/ href", '<link rel="stylesheet" href="/public/{{ theme }}.css">'],
+    ["dynamic /public/ in a style", '<p style="background:url(/public/{{ file }})"></p>'],
     ["function call expression", "<p>{{ fn() }}</p>"],
     ["prototype property access", "<p>{{ user.__proto__ }}</p>"],
   ])(
