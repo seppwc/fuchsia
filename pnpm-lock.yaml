@@ -134,6 +134,9 @@ importers:
       '@fuchsiajs/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
+      '@fuchsiajs/rpc-client':
+        specifier: workspace:*
+        version: link:../rpc-client
       '@fuchsiajs/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config

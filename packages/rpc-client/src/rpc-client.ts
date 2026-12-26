@@ -9,7 +9,7 @@ export interface RpcOperationTypes {
 /** Operations by context and name. */
 export type RpcApi = Readonly<Record<string, Readonly<Record<string, RpcOperationTypes>>>>;
 
-/** The `api` that `fuchsia rpc-types` writes. */
+/** Describes the operations of an app. `fuchsia rpc-types` writes it. */
 export interface RpcApiDescription<Api extends RpcApi> {
   /** Only for type inference. It is never set. */
   readonly types?: Api;
@@ -176,7 +176,8 @@ function lazyObject(createProperty: (name: string) => unknown): object {
 }
 
 /**
- * Calls the operations of a FuchsiaJS app. `api` comes from `fuchsia rpc-types`.
+ * Calls the operations of a FuchsiaJS app. The `createClient()` that
+ * `fuchsia rpc-types` writes calls this with the right `api`.
  * A failure is returned, not thrown. A call rejects only if there is no outcome.
  */
 export function createRpcClient<Api extends RpcApi>(

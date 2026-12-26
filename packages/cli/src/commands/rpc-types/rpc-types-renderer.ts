@@ -19,9 +19,18 @@ function renderBlock(members: readonly string[], indent: string): string {
     : `{\n${members.map((member) => `${indent}${INDENT}${member};\n`).join("")}${indent}}`;
 }
 
-function renderField(name: string, field: TypeIr, direction: Direction, indent: string): string {
+function renderField(
+  name: string,
+  field: TypeIr,
+  direction: Direction,
+  indent: string,
+): string {
   const isOptional = field.kind === "optional";
-  const type = renderType(isOptional ? field.inner : field, direction, indent + INDENT);
+  const type = renderType(
+    isOptional ? field.inner : field,
+    direction,
+    indent + INDENT,
+  );
   return `${renderKey(name)}${isOptional ? "?" : ""}: ${type}`;
 }
 
@@ -48,7 +57,9 @@ function renderType(ir: TypeIr, direction: Direction, indent: string): string {
     case "array":
       return `Array<${renderType(ir.element, direction, indent)}>`;
     case "union":
-      return ir.options.map((option) => renderType(option, direction, indent)).join(" | ");
+      return ir.options
+        .map((option) => renderType(option, direction, indent))
+        .join(" | ");
     case "nullable":
       return `${renderType(ir.inner, direction, indent)} | null`;
     case "optional":
@@ -72,7 +83,7 @@ function renderOperation(entry: OperationSchemaEntry, indent: string): string {
     : `/** @deprecated Will be removed on ${entry.sunset}. */\n${indent}${operation}`;
 }
 
-/** Renders the `api` that `createRpcClient({ api })` takes, and its `Api` type. */
+/** Renders the `Api` type, and a `createClient()` that calls its operations. */
 export function renderRpcTypes({ operations }: SchemaDocument): string {
   const contexts = [...new Set(operations.map(({ context }) => context))];
   const members = contexts.map((context) => {
@@ -83,13 +94,27 @@ export function renderRpcTypes({ operations }: SchemaDocument): string {
   });
   const getOperations = operations
     .filter(({ method }) => method === "GET")
-    .map(({ context, name }) => `${INDENT}${INDENT}${JSON.stringify(`${context}.${name}`)},\n`);
+    .map(
+      ({ context, name }) =>
+        `${INDENT}${INDENT}${JSON.stringify(`${context}.${name}`)},\n`,
+    );
   return `${HEADER}
+import {
+  createRpcClient,
+  type RpcApiDescription,
+  type RpcClient,
+  type RpcClientOptions,
+} from "@fuchsiajs/rpc-client";
+
 export type Api = ${renderBlock(members, "")};
 
-export const api: { readonly types?: Api; readonly getOperations: readonly string[] } = {
+const api: RpcApiDescription<Api> = {
   getOperations: [
 ${getOperations.join("")}  ],
 };
+
+export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcClient<Api> {
+  return createRpcClient({ ...options, api });
+}
 `;
 }

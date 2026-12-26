@@ -6,7 +6,11 @@ export {
   type BuildCommandResult,
 } from "./commands/build/build";
 export { runCheckCommand, type CheckCommandResult } from "./commands/check/check";
-export { runRpcTypesCommand, type RpcTypesCommandResult } from "./commands/rpc-types/rpc-types";
+export {
+  runRpcTypesCommand,
+  type RpcTypesCommandOptions,
+  type RpcTypesCommandResult,
+} from "./commands/rpc-types/rpc-types";
 export { renderRpcTypes } from "./commands/rpc-types/rpc-types-renderer";
 export {
   runDevCommand,

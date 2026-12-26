@@ -1,23 +1,30 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { buildSchemaDocument, loadContexts } from "fuchsiajs";
+import { dirname, resolve } from "node:path";
 import { renderRpcTypes } from "./rpc-types-renderer";
+import { requestSchemaDocument } from "./schema-request";
+
+export interface RpcTypesCommandOptions {
+  /** The schema endpoint of a running app, such as `http://127.0.0.1:3000/schema`. */
+  readonly url: string;
+  /** Relative to `projectRoot`. */
+  readonly outFile: string;
+  /** Sent with the request, for a schema that is not public. */
+  readonly headers?: Readonly<Record<string, string>>;
+}
 
 export interface RpcTypesCommandResult {
   readonly outFile: string;
   readonly operationCount: number;
 }
 
-/** Runs `fuchsia rpc-types`. `outFile` is relative to `projectRoot`. */
+/** Runs `fuchsia rpc-types`. */
 export async function runRpcTypesCommand(
   projectRoot: string,
-  outFile: string,
+  { url, outFile, headers = {} }: RpcTypesCommandOptions,
 ): Promise<RpcTypesCommandResult> {
-  const root = resolve(projectRoot);
-  const { operations } = await loadContexts(join(root, "src/contexts"));
-  const schemaDocument = buildSchemaDocument(operations);
+  const schemaDocument = await requestSchemaDocument(url, headers);
 
-  const target = resolve(root, outFile);
+  const target = resolve(projectRoot, outFile);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, renderRpcTypes(schemaDocument), "utf8");
   return { outFile: target, operationCount: schemaDocument.operations.length };
