@@ -302,4 +302,24 @@ describe("command and query operations", () => {
     // @ts-expect-error only GET and POST are supported
     expect(() => query({ ...config, method: "PUT" })).toThrow('"GET" or "POST"');
   });
+
+  it.each([
+    ["an object", t.object({ inner: t.string() })],
+    ["null", t.nullable(t.string())],
+    ["a union", t.union([t.string(), t.int()])],
+    ["an array of objects", t.array(t.object({}))],
+  ])("requires POST for a query that takes %s", (_name, filter) => {
+    const config = {
+      access: "public",
+      input: t.object({ page: t.int(), filter }),
+      output: t.object({}),
+      errors: {},
+      uses: {},
+      run: ({ ok: succeed }: { ok: (value: object) => Ok<object> }) => succeed({}),
+      examples: [{ name: "runs", input: { page: 1, filter: "" }, expect: { output: {} } }],
+    } as const;
+
+    expect(() => query(config)).toThrow('cannot take "filter" from a URL');
+    expect(query({ ...config, method: "POST" }).method).toBe("POST");
+  });
 });

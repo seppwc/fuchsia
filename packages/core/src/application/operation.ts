@@ -4,6 +4,7 @@ import type { Fail } from "../domain/failures";
 import type { Err, Ok } from "../domain/result";
 import type { Infer, Schema } from "../schema/t";
 import type { OperationMethod } from "../schema/type-ir";
+import { findFieldsUnfitForUrl } from "../schema/url-input";
 import {
   assertErrors,
   assertExamples,
@@ -203,7 +204,8 @@ export type QueryConfig<
 > = OperationConfig<TAccess, TInputSchema, TOutputSchema, TErrors, TUses> & {
   /**
    * How to call the query over HTTP. The default, `"GET"`, puts the input in the
-   * URL. Use `"POST"` for input that is long, or that must not end up in logs.
+   * query string, so its fields must be plain values or arrays of them. Use
+   * `"POST"` for other input, and for input that is long or must not be logged.
    */
   readonly method?: OperationMethod;
 };
@@ -370,7 +372,15 @@ export function query<
   if (method !== "GET" && method !== "POST") {
     throw new Error('query() requires method to be "GET" or "POST".');
   }
-  return defineOperation("query", method, config) as unknown as QueryDefinition<
+  const definition = defineOperation("query", method, config);
+  const unfitFields = method === "GET" ? findFieldsUnfitForUrl(config.input.toIr()) : [];
+  if (unfitFields.length > 0) {
+    throw new Error(
+      `query() cannot take ${unfitFields.map((name) => `"${name}"`).join(", ")} from a URL. ` +
+        'Use plain values or arrays of them, or set method: "POST".',
+    );
+  }
+  return definition as unknown as QueryDefinition<
     TAccess,
     Infer<TInputSchema>,
     Infer<TOutputSchema>,

@@ -54,3 +54,13 @@ export function parseSearchParamsInput(
 
   return result;
 }
+
+/** Fills in required arrays that are missing, because a URL cannot show an empty array. */
+export function withEmptyArrays(
+  input: Record<string, unknown>,
+  inputIr: TypeIr,
+): Record<string, unknown> {
+  const fields = inputIr.kind === "object" ? inputIr.fields : {};
+  const arrayNames = Object.keys(fields).filter((name) => fields[name]?.kind === "array");
+  return { ...Object.fromEntries(arrayNames.map((name) => [name, []])), ...input };
+}

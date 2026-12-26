@@ -4,12 +4,12 @@ import { createRpcClient, RpcResponseError, type RpcApiDescription } from "./ind
 type Api = {
   billing: {
     issueInvoice: {
-      input: { invoiceId: string };
+      input: { invoiceId: string; lines?: number[]; note?: string };
       output: { status: string };
       errors: { alreadyIssued: { invoiceId: string } };
     };
     getInvoice: {
-      input: { invoiceId: string };
+      input: { invoiceId: string; lines?: number[]; note?: string };
       output: { status: string };
       errors: {};
     };
@@ -38,7 +38,7 @@ describe("createRpcClient", () => {
     expect(await requests[0]!.json()).toEqual({ invoiceId: "inv_1" });
   });
 
-  it("calls the operations in getOperations with GET, and the input in the URL", async () => {
+  it("calls the operations in getOperations with GET, and the input in the query string", async () => {
     const requests: Request[] = [];
     const client = createRpcClient({
       api,
@@ -47,12 +47,16 @@ describe("createRpcClient", () => {
       fetch: respondWith({ ok: true, data: { status: "issued" } }, requests),
     });
 
-    await client.billing.getInvoice({ invoiceId: "a&b=ü" });
+    await client.billing.getInvoice({ invoiceId: "a&b=ü", lines: [1, 2], note: undefined });
 
     const [request] = requests;
     const url = new URL(request!.url);
     expect([request!.method, url.pathname]).toEqual(["GET", "/rpc/billing.getInvoice"]);
-    expect(url.searchParams.get("input")).toBe('{"invoiceId":"a&b=ü"}');
+    expect([...url.searchParams]).toEqual([
+      ["invoiceId", "a&b=ü"],
+      ["lines", "1"],
+      ["lines", "2"],
+    ]);
     expect(request!.headers.get("authorization")).toBe("Bearer demo");
   });
 

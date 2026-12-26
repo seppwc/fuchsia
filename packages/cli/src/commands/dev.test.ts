@@ -87,9 +87,9 @@ describe("fuchsia dev and minimal-app fixture", () => {
 async function callRpc(
   baseUrl: string,
   operation: string,
-  input: Record<string, unknown>,
+  input: Record<string, string>,
 ): Promise<unknown> {
-  const query = new URLSearchParams({ input: JSON.stringify(input) });
+  const query = new URLSearchParams(input);
   const response = await fetch(`${baseUrl}/rpc/${operation}?${query}`);
   return response.json();
 }

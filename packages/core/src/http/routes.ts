@@ -16,7 +16,7 @@ import {
   verifyCookieCsrf,
 } from "./form-csrf";
 import { servePublicFile } from "./public-files";
-import { parseSearchParamsInput } from "./query-input";
+import { parseSearchParamsInput, withEmptyArrays } from "./query-input";
 import { readRequestBody } from "./request-body";
 import { httpStatusOf, sendHtml, sendJson, sendRedirect } from "./responses";
 import type { SessionCommands } from "./session-commands";
@@ -24,7 +24,6 @@ import type { SessionStore } from "./session-csrf";
 
 const RPC_PREFIX = "/rpc/";
 const PUBLIC_PREFIX = "/public/";
-const INPUT_PARAM = "input";
 const METHOD_NOT_ALLOWED = 405;
 const ALLOW_HEADER: Readonly<Record<OperationMethod, string>> = { GET: "GET, HEAD", POST: "POST" };
 /** For responses that can differ for each visitor. */
@@ -149,8 +148,8 @@ interface RpcInput {
 }
 
 /**
- * `/rpc/<context>.<operation>`. A `GET` has its input as JSON in the `input`
- * parameter, and a `POST` has it in a JSON or form body.
+ * `/rpc/<context>.<operation>`. A `GET` has its input in the query string, and
+ * a `POST` has it in a JSON or form body.
  */
 export class RpcRoute<TView> implements Route {
   private readonly operations: ReadonlyMap<string, OperationDefinition>;
@@ -191,7 +190,7 @@ export class RpcRoute<TView> implements Route {
           return;
         }
         return method === "GET"
-          ? this.respondToGet(name, url, req, res)
+          ? this.respondToGet(name, operation, url, req, res)
           : this.respondToPost(name, operation, url, req, res);
       },
     };
@@ -199,18 +198,17 @@ export class RpcRoute<TView> implements Route {
 
   private async respondToGet(
     name: string,
+    operation: OperationDefinition,
     url: URL,
     req: IncomingMessage,
     res: ServerResponse,
   ): Promise<void> {
-    const parsed = parseJson(url.searchParams.get(INPUT_PARAM) ?? "");
-    if (!parsed) {
-      sendInvalidJson(res);
-      return;
-    }
     const outcome = await this.executor.execute({
       name,
-      input: parsed.input,
+      input: withEmptyArrays(
+        parseSearchParamsInput(url.searchParams, operation.input.toIr()),
+        operation.input.toIr(),
+      ),
       headers: req.headers,
     });
     sendJson(res, httpStatusOf(outcome), outcome, NOT_CACHED);

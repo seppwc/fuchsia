@@ -97,16 +97,36 @@ function isOutcome(body: unknown): body is RpcOutcome<RpcOperationTypes> {
   );
 }
 
+/** Arrays become repeated keys, and fields that are not set are left out. */
+function toSearch(input: unknown): string {
+  const params = new URLSearchParams();
+  for (const [name, field] of Object.entries(input ?? {})) {
+    for (const value of Array.isArray(field) ? field : [field]) {
+      if (value !== undefined) {
+        params.append(name, value instanceof Date ? value.toISOString() : String(value));
+      }
+    }
+  }
+  return params.size === 0 ? "" : `?${params}`;
+}
+
 function createRequest(
   url: string,
   method: "GET" | "POST",
   input: unknown,
   headers: RequestHeaders | undefined,
 ): [url: string, init: RequestInit] {
-  const json = JSON.stringify(input);
-  return method === "GET"
-    ? [`${url}?${new URLSearchParams({ input: json })}`, { method, headers }]
-    : [url, { method, headers: { "content-type": "application/json", ...headers }, body: json }];
+  if (method === "GET") {
+    return [url + toSearch(input), { method, headers }];
+  }
+  return [
+    url,
+    {
+      method,
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(input),
+    },
+  ];
 }
 
 async function callOperation(

@@ -121,8 +121,9 @@ Every field except `method` is required. Use `{}` when there are no `errors` or 
 
 ### Queries over HTTP
 
-Queries are called with `GET`, which puts the input in the URL. Set `method: "POST"` when that does not fit:
+Queries are called with `GET`, which puts the input in the query string: `/rpc/ordering.search?text=pen&page=2`. Set `method: "POST"` when that does not fit:
 
+- The input has a nested object, a `t.nullable()`, or a `t.union()`. A URL cannot show these clearly, so `query()` throws an error unless you use `POST`.
 - The input can be long. Node.js limits a request's URL and headers to 16 KB together.
 - The input is private. URLs end up in access logs and in the browser history.
 
