@@ -13,10 +13,14 @@ export type TypeIr =
   | { readonly kind: "nullable"; readonly inner: TypeIr }
   | { readonly kind: "optional"; readonly inner: TypeIr };
 
+/** The HTTP method that calls an operation. */
+export type OperationMethod = "GET" | "POST";
+
 export interface OperationSchemaEntry {
   readonly context: string;
   readonly name: string;
   readonly kind: "command" | "query";
+  readonly method: OperationMethod;
   readonly input: TypeIr;
   readonly output: TypeIr;
   readonly errors?: Readonly<Record<string, TypeIr>>;

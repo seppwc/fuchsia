@@ -8,7 +8,7 @@ export {
   type ValidationIssue,
   type ValidationResult,
 } from "./schema/t";
-export type { OperationSchemaEntry, SchemaDocument, TypeIr } from "./schema/type-ir";
+export type { OperationMethod, OperationSchemaEntry, SchemaDocument, TypeIr } from "./schema/type-ir";
 export { buildSchemaDocument } from "./application/schema-document";
 export { value, ValueValidationError } from "./domain/value";
 export { event, EventValidationError } from "./domain/event";

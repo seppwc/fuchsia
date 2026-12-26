@@ -93,6 +93,7 @@ describe("t schema DSL", () => {
           context: "ordering",
           name: "placeOrder",
           kind: "command",
+          method: "POST",
           input: toTypeIr(InputSchema),
           output: toTypeIr(t.object({ ok: t.boolean() })),
         },
@@ -106,6 +107,7 @@ describe("t schema DSL", () => {
           context: "ordering",
           name: "placeOrder",
           kind: "command",
+          method: "POST",
           input: {
             kind: "object",
             fields: {
