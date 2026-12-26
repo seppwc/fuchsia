@@ -37,6 +37,15 @@ if (outcome.ok) {
 
 `billing.issueInvoice` is called as `client.billing.issueInvoice(input)`.
 
+Queries are called the same way. The client puts their input in the query string, unless they set `method: "POST"`:
+
+```ts
+// GET /rpc/billing.listInvoices?status=draft&status=issued&page=2
+const invoices = await client.billing.listInvoices({ status: ["draft", "issued"], page: 2 });
+```
+
+A query string cannot show an empty array. If an array field is optional, `[]` arrives as if the field was not set.
+
 ## Outcomes
 
 A call resolves to the [response body](/docs/core/operations#results-over-http): `{ ok: true, data }`, or `{ ok: false, error, data }`. `error` is one of the errors the operation declares, or one the server reports itself, such as `"unauthenticated"`. Checking it narrows the type of `data`.
