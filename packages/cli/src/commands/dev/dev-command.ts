@@ -1,10 +1,10 @@
-import { runDevCommand, type DevHandle } from "../commands/dev";
+import { runDevCommand, type DevHandle } from "./dev";
 import {
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
-} from "./cli-command";
-import { parsePort } from "./options";
+} from "../../command-line/cli-command";
+import { parsePort } from "../../command-line/options";
 
 function stopOnSignal(handle: DevHandle): Promise<void> {
   return new Promise((resolvePromise) => {

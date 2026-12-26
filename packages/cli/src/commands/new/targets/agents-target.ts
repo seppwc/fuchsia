@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { AGENTS_GUIDE } from "../scaffold-templates";
+import { AGENTS_GUIDE } from "../templates/scaffold-templates";
 import { createFiles, type ScaffoldResult } from "./create-files";
 import type { NewTarget } from "./new-target";
 

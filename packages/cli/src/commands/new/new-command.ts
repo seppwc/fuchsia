@@ -1,9 +1,9 @@
-import { runNewCommand, SCAFFOLD_KINDS } from "../commands/new";
+import { runNewCommand, SCAFFOLD_KINDS } from "./new";
 import {
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
-} from "./cli-command";
+} from "../../command-line/cli-command";
 
 export class NewCommand implements CliCommand {
   readonly names = ["new"];

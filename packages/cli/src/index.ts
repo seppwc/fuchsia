@@ -4,18 +4,18 @@ export {
   runBuildCommand,
   type BuildCommandOptions,
   type BuildCommandResult,
-} from "./commands/build";
-export { runCheckCommand, type CheckCommandResult } from "./commands/check";
-export { runRpcTypesCommand, type RpcTypesCommandResult } from "./commands/rpc-types";
-export { renderRpcTypes } from "./commands/rpc-types-renderer";
+} from "./commands/build/build";
+export { runCheckCommand, type CheckCommandResult } from "./commands/check/check";
+export { runRpcTypesCommand, type RpcTypesCommandResult } from "./commands/rpc-types/rpc-types";
+export { renderRpcTypes } from "./commands/rpc-types/rpc-types-renderer";
 export {
   runDevCommand,
   type DevCommandOptions,
   type DevHandle,
-} from "./commands/dev";
+} from "./commands/dev/dev";
 export {
   runNewCommand,
   SCAFFOLD_KINDS,
   type ScaffoldKind,
   type ScaffoldResult,
-} from "./commands/new";
+} from "./commands/new/new";

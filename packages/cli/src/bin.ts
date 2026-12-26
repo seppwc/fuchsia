@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 
-import { BuildCommand } from "./cli/build-command";
-import { CheckCommand } from "./cli/check-command";
-import { EXIT_FAILURE } from "./cli/cli-command";
-import { CommandLine } from "./cli/command-line";
-import { DevCommand } from "./cli/dev-command";
-import { NewCommand } from "./cli/new-command";
-import { RpcTypesCommand } from "./cli/rpc-types-command";
-import { VersionCommand } from "./cli/version-command";
+import { BuildCommand } from "./commands/build/build-command";
+import { CheckCommand } from "./commands/check/check-command";
+import { EXIT_FAILURE } from "./command-line/cli-command";
+import { CommandLine } from "./command-line/command-line";
+import { DevCommand } from "./commands/dev/dev-command";
+import { NewCommand } from "./commands/new/new-command";
+import { RpcTypesCommand } from "./commands/rpc-types/rpc-types-command";
+import { VersionCommand } from "./commands/version/version-command";
 import { CLI_VERSION } from "./index";
 
 /** The help lists the commands in this order. */

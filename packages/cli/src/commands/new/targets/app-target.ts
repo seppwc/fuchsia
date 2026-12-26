@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { renderApp } from "../app-template";
-import { AGENTS_GUIDE } from "../scaffold-templates";
+import { renderApp } from "../templates/app-template";
+import { AGENTS_GUIDE } from "../templates/scaffold-templates";
 import { createFiles, type ScaffoldResult } from "./create-files";
 import {
   assertKebabCase,
