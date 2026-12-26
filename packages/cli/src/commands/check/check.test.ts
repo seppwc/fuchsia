@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCheckCommand } from "./check";
 
-const CLI_PACKAGE_ROOT = resolve(__dirname, "../..");
+const CLI_PACKAGE_ROOT = resolve(__dirname, "../../..");
 const CORE_PACKAGE_ROOT = resolve(CLI_PACKAGE_ROOT, "../core");
 const MINIMAL_APP_FIXTURE = resolve(CLI_PACKAGE_ROOT, "test/fixtures/minimal-app");
 

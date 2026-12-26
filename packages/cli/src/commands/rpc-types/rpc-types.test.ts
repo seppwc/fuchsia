@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { runRpcTypesCommand } from "./rpc-types";
 import { renderRpcTypes } from "./rpc-types-renderer";
 
-const MINIMAL_APP = join(__dirname, "../../test/fixtures/minimal-app");
+const MINIMAL_APP = join(__dirname, "../../../test/fixtures/minimal-app");
 
 describe("fuchsia rpc-types", () => {
   const tempDirs: string[] = [];

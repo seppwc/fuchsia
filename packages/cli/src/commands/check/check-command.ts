@@ -1,10 +1,10 @@
-import { runCheckCommand, type CheckCommandResult } from "../commands/check";
+import { runCheckCommand, type CheckCommandResult } from "./check";
 import {
   EXIT_FAILURE,
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
-} from "./cli-command";
+} from "../../command-line/cli-command";
 
 function renderProblems({
   diagnostics,
