@@ -116,7 +116,8 @@ export const issueInvoice = command({
 | --- | --- |
 | [`fuchsiajs`](./packages/core/README.md) | Core runtime: schemas, domain primitives, operations, ports, pages, and the HTTP server |
 | [`@fuchsiajs/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
-| [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, and `build` |
+| [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, and `rpc-types` |
+| [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
 ## Documentation
 
@@ -127,6 +128,7 @@ export const issueInvoice = command({
 - [Testing](./apps/docs/pages/docs/testing/index.mdx)
 - [Compiler](./apps/docs/pages/docs/compiler.mdx)
 - [CLI](./apps/docs/pages/docs/cli.mdx)
+- [Typed Client](./apps/docs/pages/docs/rpc-client.mdx)
 
 To read them as a site, run `pnpm --filter docs dev` in a local checkout after `pnpm install`.
 

@@ -25,6 +25,13 @@ export interface IntSchema extends Schema<number> {
   min(minValue: number): IntSchema;
 }
 
+export interface StringSchema extends Schema<string> {
+  /** The least number of characters, as counted by `String.length`. */
+  min(minLength: number): StringSchema;
+  /** The greatest number of characters, as counted by `String.length`. */
+  max(maxLength: number): StringSchema;
+}
+
 export type Infer<S> = S extends Schema<infer T> ? T : never;
 
 type OptionalKeys<Fields extends Record<string, Schema<unknown>>> = {
@@ -78,6 +85,38 @@ function createIntSchema(minValue?: number): IntSchema {
   };
 }
 
+interface LengthLimits {
+  readonly min?: number;
+  readonly max?: number;
+}
+
+function createStringSchema(limits: LengthLimits = {}): StringSchema {
+  const { min = 0, max = Infinity } = limits;
+  return {
+    min(minLength: number): StringSchema {
+      return createStringSchema({ ...limits, min: Math.max(min, minLength) });
+    },
+    max(maxLength: number): StringSchema {
+      return createStringSchema({ ...limits, max: Math.min(max, maxLength) });
+    },
+    parse(input: unknown): ValidationResult<string> {
+      if (typeof input !== "string") {
+        return failIssue("invalid_type", "Expected string");
+      }
+      if (input.length < min) {
+        return failIssue("too_small", `Expected at least ${min} character(s)`);
+      }
+      if (input.length > max) {
+        return failIssue("too_big", `Expected at most ${max} character(s)`);
+      }
+      return { ok: true, value: input };
+    },
+    toIr(): TypeIr {
+      return { kind: "string", ...limits };
+    },
+  };
+}
+
 export function isSchema(value: unknown): value is Schema<unknown> {
   return (
     typeof value === "object" &&
@@ -90,18 +129,8 @@ export function isSchema(value: unknown): value is Schema<unknown> {
 }
 
 export const t = {
-  string(): Schema<string> {
-    return {
-      parse(input: unknown): ValidationResult<string> {
-        if (typeof input !== "string") {
-          return failIssue("invalid_type", "Expected string");
-        }
-        return { ok: true, value: input };
-      },
-      toIr(): TypeIr {
-        return { kind: "string" };
-      },
-    };
+  string(): StringSchema {
+    return createStringSchema();
   },
 
   int(): IntSchema {
@@ -260,6 +289,40 @@ export const t = {
       },
       toIr(): TypeIr {
         return { kind: "array", element: element.toIr() };
+      },
+    };
+  },
+
+  /** Tries the options in order, and returns the value of the first that accepts the input. */
+  union<const Options extends readonly [Schema<unknown>, Schema<unknown>, ...Schema<unknown>[]]>(
+    options: Options,
+  ): Schema<Infer<Options[number]>> {
+    return {
+      parse(input: unknown): ValidationResult<Infer<Options[number]>> {
+        for (const option of options) {
+          const result = option.parse(input);
+          if (result.ok) {
+            return result as ValidationResult<Infer<Options[number]>>;
+          }
+        }
+        return failIssue("invalid_union", "Expected a value that matches one of the options");
+      },
+      toIr(): TypeIr {
+        return { kind: "union", options: options.map((option) => option.toIr()) };
+      },
+    };
+  },
+
+  nullable<S extends Schema<unknown>>(inner: S): Schema<Infer<S> | null> {
+    return {
+      parse(input: unknown): ValidationResult<Infer<S> | null> {
+        if (input === null) {
+          return { ok: true, value: null };
+        }
+        return inner.parse(input) as ValidationResult<Infer<S>>;
+      },
+      toIr(): TypeIr {
+        return { kind: "nullable", inner: inner.toIr() };
       },
     };
   },

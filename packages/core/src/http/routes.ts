@@ -1,13 +1,17 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ContextLayout } from "../application/layout";
-import type { OperationDefinition } from "../application/operation";
+import type { Authenticate } from "../application/entry-point";
+import { assertRoleAccess, type GuardAccess } from "../application/guard";
+import { evaluateOperationAccess, type OperationDefinition } from "../application/operation";
 import type { OperationExecutor } from "../application/operation-executor";
 import { builtinFailure, type Failure } from "../application/outcome";
-import type { PageDefinition } from "../application/page";
+import { CSRF_FIELD, type PageDefinition } from "../application/page";
 import type { PageExecutor } from "../application/page-executor";
 import type { SchemaDocument } from "../schema/type-ir";
+import type { FailureResponder } from "./failure-responder";
 import {
   isFormUrlEncoded,
+  issueCsrfToken,
   resolveFormRedirectLocation,
   verifyCookieCsrf,
 } from "./form-csrf";
@@ -15,11 +19,13 @@ import { servePublicFile } from "./public-files";
 import { parseSearchParamsInput } from "./query-input";
 import { readRequestBody } from "./request-body";
 import { httpStatusOf, sendHtml, sendJson, sendRedirect } from "./responses";
-import type { SessionAuthReader } from "./session-csrf";
+import type { SessionCommands } from "./session-commands";
+import type { SessionStore } from "./session-csrf";
 
 const RPC_PREFIX = "/rpc/";
 const PUBLIC_PREFIX = "/public/";
-const CSRF_FIELD = "_csrf";
+/** A page with a CSRF token belongs to one session. */
+const NOT_CACHED = { "cache-control": "no-store" };
 
 export interface RouteMatch {
   /** Identifies the request to `onError`. */
@@ -35,17 +41,37 @@ function sendFailure(res: ServerResponse, failure: Failure): void {
   sendJson(res, httpStatusOf(failure), failure);
 }
 
+export interface SchemaRouteOptions {
+  readonly access: GuardAccess;
+  readonly authenticate?: Authenticate;
+}
+
+/** `GET /schema`, for the callers that `access` allows. */
 export class SchemaRoute implements Route {
-  constructor(private readonly schemaDocument: SchemaDocument) {}
+  constructor(
+    private readonly schemaDocument: SchemaDocument,
+    private readonly options: SchemaRouteOptions,
+  ) {
+    assertRoleAccess("serve() option schema", options.access);
+  }
 
   match(method: string, url: URL): RouteMatch | null {
     if (method !== "GET" || url.pathname !== "/schema") {
       return null;
     }
-    return {
-      name: "schema",
-      respond: (_req, res) => sendJson(res, 200, this.schemaDocument),
-    };
+    return { name: "schema", respond: (req, res) => this.respond(req, res) };
+  }
+
+  private async respond(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const { access, authenticate } = this.options;
+    const actor =
+      (await authenticate?.({ name: "schema", input: undefined, headers: req.headers })) ?? null;
+    const evaluation = evaluateOperationAccess(access, actor);
+    if (!evaluation.allowed) {
+      sendFailure(res, builtinFailure(evaluation.reason));
+      return;
+    }
+    sendJson(res, 200, this.schemaDocument);
   }
 }
 
@@ -71,6 +97,10 @@ export class PageRoute<TView> implements Route {
   constructor(
     pages: Readonly<Record<string, PageDefinition>>,
     private readonly executor: PageExecutor<TView>,
+    private readonly options: {
+      readonly failureResponder: FailureResponder<TView>;
+      readonly session?: SessionStore;
+    },
   ) {
     this.pages = new Map(Object.entries(pages));
   }
@@ -90,19 +120,21 @@ export class PageRoute<TView> implements Route {
     return {
       name,
       respond: async (req, res) => {
-        const outcome = await this.executor.execute({
-          name,
-          input: parseSearchParamsInput(
-            url.searchParams,
-            definition.input.toIr(),
-          ),
-          headers: req.headers,
-        });
-        if (outcome.ok) {
-          sendHtml(res, outcome.html);
-        } else {
-          sendFailure(res, outcome);
+        const { failureResponder, session } = this.options;
+        const csrfToken = issueCsrfToken(session, req.headers);
+        const outcome = await this.executor.execute(
+          {
+            name,
+            input: parseSearchParamsInput(url.searchParams, definition.input.toIr()),
+            headers: req.headers,
+          },
+          { csrfToken },
+        );
+        if (!outcome.ok) {
+          await failureResponder.send(req, res, httpStatusOf(outcome), outcome);
+          return;
         }
+        sendHtml(res, 200, outcome.html, csrfToken === null ? {} : NOT_CACHED);
       },
     };
   }
@@ -114,7 +146,7 @@ interface RpcInput {
 }
 
 /** `POST /rpc/<context>.<operation>`, with a JSON or form body. */
-export class RpcRoute implements Route {
+export class RpcRoute<TView> implements Route {
   private readonly operations: ReadonlyMap<string, OperationDefinition>;
 
   constructor(
@@ -122,7 +154,9 @@ export class RpcRoute implements Route {
     private readonly executor: OperationExecutor,
     private readonly options: {
       readonly maxBodyBytes: number;
-      readonly session?: SessionAuthReader;
+      readonly failureResponder: FailureResponder<TView>;
+      readonly session?: SessionStore;
+      readonly sessionCommands?: SessionCommands;
     },
   ) {
     this.operations = new Map(Object.entries(operations));
@@ -156,29 +190,32 @@ export class RpcRoute implements Route {
       return;
     }
 
-    const { session } = this.options;
-    if (
-      operation?.kind === "command" &&
-      session &&
-      !verifyCookieCsrf(session, req.headers, parsed.csrfToken)
-    ) {
-      sendFailure(res, builtinFailure("forbidden"));
+    const { failureResponder, session, sessionCommands } = this.options;
+    const isForged =
+      sessionCommands?.isForgedSignIn(name, req.headers) ||
+      (operation?.kind === "command" &&
+        session &&
+        !verifyCookieCsrf(session, req.headers, parsed.csrfToken));
+    const outcome = isForged
+      ? builtinFailure("forbidden")
+      : await this.executor.execute({ name, input: parsed.input, headers: req.headers });
+
+    const sessionCookie = sessionCommands?.cookieAfter(name, outcome);
+    if (sessionCookie) {
+      res.setHeader("set-cookie", sessionCookie);
+    }
+    if (!isForm) {
+      sendJson(res, httpStatusOf(outcome), outcome);
       return;
     }
-
-    const outcome = await this.executor.execute({
-      name,
-      input: parsed.input,
-      headers: req.headers,
-    });
-    const redirectLocation = isForm
-      ? resolveFormRedirectLocation(url, req.headers.referer, outcome)
-      : null;
+    const redirectLocation = resolveFormRedirectLocation(url, req.headers.referer, outcome);
     if (redirectLocation) {
       sendRedirect(res, redirectLocation);
-      return;
+    } else if (outcome.ok) {
+      sendJson(res, 200, outcome);
+    } else {
+      await failureResponder.send(req, res, httpStatusOf(outcome), outcome);
     }
-    sendJson(res, httpStatusOf(outcome), outcome);
   }
 }
 

@@ -1,7 +1,7 @@
-import type { ServerResponse } from "node:http";
+import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import type { BuiltinError, Failure } from "../application/outcome";
 
-export const UNPROCESSABLE_CONTENT = 422;
+const UNPROCESSABLE_CONTENT = 422;
 
 const STATUS_BY_BUILTIN_ERROR: Readonly<Record<BuiltinError, number>> = {
   invalidInput: 400,
@@ -28,16 +28,23 @@ function send(
   status: number,
   contentType: string,
   body: string,
+  headers: OutgoingHttpHeaders = {},
 ): void {
   res.writeHead(status, {
+    ...headers,
     "content-type": `${contentType}; charset=utf-8`,
     "content-length": Buffer.byteLength(body),
   });
   res.end(body);
 }
 
-export function sendHtml(res: ServerResponse, html: string): void {
-  send(res, 200, "text/html", html);
+export function sendHtml(
+  res: ServerResponse,
+  status: number,
+  html: string,
+  headers?: OutgoingHttpHeaders,
+): void {
+  send(res, status, "text/html", html, headers);
 }
 
 export function sendJson(

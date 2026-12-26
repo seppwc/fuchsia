@@ -6,8 +6,8 @@ Core runtime and framework primitives for FuchsiaJS.
 
 ### Schema (`t`)
 
-- `t.string()`, `t.int()` (with `.min(n)`), `t.boolean()`, `t.date()`, `t.id(entity)`, `t.enum(values)`
-- `t.object(fields)`, `t.array(element)`, `t.optional(inner)`
+- `t.string()` (with `.min(n)` and `.max(n)`), `t.int()` (with `.min(n)`), `t.boolean()`, `t.date()`, `t.id(entity)`, `t.enum(values)`
+- `t.object(fields)`, `t.array(element)`, `t.union(options)`, `t.nullable(inner)`, `t.optional(inner)`
 - `.parse(input)` returns a `ValidationResult` without throwing, and `.toIr()` returns a serializable `TypeIr`
 
 ### Domain
@@ -29,9 +29,10 @@ Core runtime and framework primitives for FuchsiaJS.
 
 ### HTTP
 
-- `serve(options)` — `node:http` server for `POST /rpc/<context>.<operation>`, `GET /<context>/<page>`, `GET /public/*`, and `GET /schema`
+- `serve(options)` — `node:http` server for `POST /rpc/<context>.<operation>`, `GET /<context>/<page>`, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
 - `loadContexts(directory)` — discovers operations, pages, and policies
-- `createCookieSession(options)` — signed cookie sessions and CSRF tokens
+- `createCookieSession(options)` — signed cookie sessions and CSRF tokens; `sessionCommands` names the commands that sign in and out
+- `buildSchemaDocument(operations)` — the document served at `GET /schema`
 
 ### Testing
 

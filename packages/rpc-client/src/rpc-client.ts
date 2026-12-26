@@ -1,0 +1,131 @@
+/** The types of one operation, as `fuchsia rpc-types` writes them. */
+export interface RpcOperationTypes {
+  readonly input: unknown;
+  readonly output: unknown;
+  /** Payloads by error name. */
+  readonly errors: Readonly<Record<string, unknown>>;
+}
+
+/** Operations by context and name. */
+export type RpcApi = Readonly<Record<string, Readonly<Record<string, RpcOperationTypes>>>>;
+
+interface ValidationIssue {
+  readonly path: readonly (string | number)[];
+  readonly code: string;
+  readonly message: string;
+}
+
+/** Failures that every operation can have, because the server reports them itself. */
+type BuiltinFailure =
+  | {
+      readonly ok: false;
+      readonly error: "invalidInput";
+      readonly data: { readonly issues: readonly ValidationIssue[] };
+    }
+  | {
+      readonly ok: false;
+      readonly error:
+        | "unauthenticated"
+        | "forbidden"
+        | "notFound"
+        | "conflict"
+        | "internal"
+        | "payloadTooLarge";
+      readonly data?: undefined;
+    };
+
+export type RpcFailure<Errors> =
+  | BuiltinFailure
+  | {
+      [Name in keyof Errors]: {
+        readonly ok: false;
+        readonly error: Name;
+        readonly data: Errors[Name];
+      };
+    }[keyof Errors];
+
+export type RpcOutcome<Operation extends RpcOperationTypes> =
+  | { readonly ok: true; readonly data: Operation["output"] }
+  | RpcFailure<Operation["errors"]>;
+
+/** Call an operation as `client.<context>.<operation>(input)`. */
+export type RpcClient<Api extends RpcApi> = {
+  readonly [Context in keyof Api]: {
+    readonly [Name in keyof Api[Context]]: (
+      input: Api[Context][Name]["input"],
+    ) => Promise<RpcOutcome<Api[Context][Name]>>;
+  };
+};
+
+type RequestHeaders = Readonly<Record<string, string>>;
+
+export interface RpcClientOptions {
+  /** Where the app is served, such as `https://api.example.com`. */
+  readonly baseUrl: string;
+  /** Sent with every call. Use a function for values that change, such as a token. */
+  readonly headers?: RequestHeaders | (() => RequestHeaders | Promise<RequestHeaders>);
+  /** Replaces the global `fetch`, for example to send cookies to another origin. */
+  readonly fetch?: typeof globalThis.fetch;
+}
+
+/** Thrown when something other than a FuchsiaJS app answers, such as a proxy. */
+export class RpcResponseError extends Error {
+  readonly status: number;
+
+  constructor(operationName: string, status: number) {
+    super(`"${operationName}" got a response with status ${status} that is not an RPC outcome.`);
+    this.name = "RpcResponseError";
+    this.status = status;
+  }
+}
+
+function isOutcome(body: unknown): body is RpcOutcome<RpcOperationTypes> {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    typeof (body as { ok?: unknown }).ok === "boolean"
+  );
+}
+
+async function callOperation(
+  options: RpcClientOptions,
+  operationName: string,
+  input: unknown,
+): Promise<RpcOutcome<RpcOperationTypes>> {
+  const { baseUrl, headers, fetch = globalThis.fetch } = options;
+  const extraHeaders = typeof headers === "function" ? await headers() : headers;
+  const response = await fetch(`${baseUrl.replace(/\/+$/, "")}/rpc/${operationName}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...extraHeaders },
+    body: JSON.stringify(input),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (!isOutcome(body)) {
+    throw new RpcResponseError(operationName, response.status);
+  }
+  return body;
+}
+
+/** An object that creates its properties when they are read. */
+function lazyObject(createProperty: (name: string) => unknown): object {
+  return new Proxy(
+    {},
+    {
+      // Without "then", awaiting the object does not mistake it for a promise.
+      get: (_target, name) =>
+        typeof name === "string" && name !== "then" ? createProperty(name) : undefined,
+    },
+  );
+}
+
+/**
+ * Calls the operations of a FuchsiaJS app. `Api` comes from `fuchsia rpc-types`.
+ * A failure is returned, not thrown. A call rejects only if there is no outcome.
+ */
+export function createRpcClient<Api extends RpcApi>(options: RpcClientOptions): RpcClient<Api> {
+  return lazyObject((context) =>
+    lazyObject(
+      (operation) => (input: unknown) => callOperation(options, `${context}.${operation}`, input),
+    ),
+  ) as RpcClient<Api>;
+}

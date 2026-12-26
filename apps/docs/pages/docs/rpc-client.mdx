@@ -1,0 +1,67 @@
+# Typed Client (`@fuchsiajs/rpc-client`)
+
+Call the operations of a FuchsiaJS app from other TypeScript code, such as a web front end or another service. It has no dependencies, and runs wherever `fetch` does.
+
+## 1. Generate the types
+
+In the app, run:
+
+```bash
+pnpm exec fuchsia rpc-types --out ../web/src/api.ts
+```
+
+The file contains one type, `Api`, and no code. Run the command again when operations change.
+
+## 2. Create a client
+
+```bash
+pnpm add @fuchsiajs/rpc-client
+```
+
+```ts
+import { createRpcClient } from "@fuchsiajs/rpc-client";
+import type { Api } from "./api.ts";
+
+const client = createRpcClient<Api>({ baseUrl: "http://127.0.0.1:3000" });
+
+const outcome = await client.billing.issueInvoice({ invoiceId: "inv_1" });
+
+if (outcome.ok) {
+  console.log(outcome.data.status);
+} else if (outcome.error === "alreadyIssued") {
+  console.log(`${outcome.data.invoiceId} was issued before`);
+} else {
+  console.log(outcome.error);
+}
+```
+
+`billing.issueInvoice` is called as `client.billing.issueInvoice(input)`.
+
+## Outcomes
+
+A call resolves to the [response body](/docs/core/operations#results-over-http): `{ ok: true, data }`, or `{ ok: false, error, data }`. `error` is one of the errors the operation declares, or one the server reports itself, such as `"unauthenticated"`. Checking it narrows the type of `data`.
+
+A call rejects only when there is no outcome:
+
+- `fetch` failed, for example because the server is down.
+- Something else answered, such as a proxy. That is an `RpcResponseError`, with the `status` of the response.
+
+## Options
+
+| Option | Description |
+| --- | --- |
+| `baseUrl` | Where the app is served |
+| `headers` | Headers for every call: an object, or a function that returns one or a promise of one |
+| `fetch` | Replaces the global `fetch` |
+
+With a [cookie session](/docs/core/server#csrf-protection), commands need an `x-csrf-token` header. Pass it with `headers`.
+
+## Types
+
+| Schema | In `Api` |
+| --- | --- |
+| `t.id()` | `string`, without the brand |
+| `t.date()` | `Date \| string` in an input, and `string` in an output or error, because JSON has no dates |
+| Others | The type the schema infers |
+
+The client does not validate responses. It trusts that `Api` matches the running app.

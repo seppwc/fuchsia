@@ -75,6 +75,17 @@ describe("serve pages and /public/*", () => {
     expect(res.status).toBe(401);
   });
 
+  it("answers HEAD like GET, without a body", async () => {
+    const server = await startPageServer();
+
+    const res = await fetch(`${server.url}/site/hello?name=Ada`, { method: "HEAD" });
+    const body = await res.text();
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(body).toBe("");
+  });
+
   it.each([
     {
       path: "/public/styles.css",

@@ -16,8 +16,18 @@ concurrency:
 
 jobs:
   ci:
-    name: Build, Test, and Lint
+    name: Build, Test, and Lint (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported version, which needs a flag to run TypeScript, and the current one.
+        include:
+          - node: "22.6"
+            node-options: --experimental-strip-types --disable-warning=ExperimentalWarning
+          - node: "24"
+    env:
+      NODE_OPTIONS: ${{ matrix.node-options }}
     permissions:
       contents: read
     steps:
@@ -27,7 +37,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version: ${{ matrix.node }}
           cache: pnpm
 
       - name: Install dependencies

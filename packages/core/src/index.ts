@@ -8,7 +8,8 @@ export {
   type ValidationIssue,
   type ValidationResult,
 } from "./schema/t";
-export type { SchemaDocument, TypeIr } from "./schema/type-ir";
+export type { OperationSchemaEntry, SchemaDocument, TypeIr } from "./schema/type-ir";
+export { buildSchemaDocument } from "./application/schema-document";
 export { value, ValueValidationError } from "./domain/value";
 export { event, EventValidationError } from "./domain/event";
 export { aggregate, AggregateValidationError } from "./domain/aggregate";
@@ -124,6 +125,7 @@ export {
   type PageExample,
   type PageExampleExpect,
   type PageLoadContext,
+  type PageRenderContext,
   type PageRenderOption,
   type Renderer,
   type TemplateLoader,
@@ -151,13 +153,14 @@ export {
   type FuchsiaServer,
   type ServeOptions,
 } from "./http/node-server";
+export type { SessionCommandNames } from "./http/session-commands";
 export {
   createCookieSession,
   parseCookies,
   type CookieSameSite,
   type CookieSession,
   type CookieSessionOptions,
-  type SessionAuthReader,
+  type SessionStore,
 } from "./http/session-csrf";
 export {
   parseTemplate,
