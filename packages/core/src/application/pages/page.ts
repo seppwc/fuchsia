@@ -1,27 +1,25 @@
-import type { Fail } from "../domain/failures";
-import type { Ok } from "../domain/result";
-import type { Infer, Schema } from "../schema/t";
+import type { Fail } from "../../domain/failures";
+import type { Ok } from "../../domain/result";
+import type { Infer, Schema } from "../../schema/t";
 import {
   assertErrors,
   assertExamples,
   assertHandler,
   assertSchema,
   assertUses,
-} from "./definition-checks";
+} from "../definition-checks";
 import {
   assertAccess,
-  type Actor,
   type ActorOf,
-  type BoundUses,
-  type BuiltinExampleError,
-  type ExampleGiven,
   type GuardInputOf,
   type OperationAccess,
-  type OperationResult,
-  type QueryUsesConstraint,
   type ResourceOf,
-} from "./operation";
-import type { Port, PortKind, ReadPort } from "./ports";
+} from "../access/access";
+import type { Actor } from "../access/roles";
+import type { BoundUses, QueryUsesConstraint } from "../ports/uses";
+import type { BuiltinExampleError, ExampleGiven } from "../examples";
+import type { OperationResult } from "../outcome";
+import type { Port, PortKind, ReadPort } from "../ports/ports";
 
 /** The form field that carries the CSRF token. */
 export const CSRF_FIELD = "_csrf";

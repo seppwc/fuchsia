@@ -1,10 +1,10 @@
 import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ContextLayout } from "../application/layout";
-import { isOperation, type OperationDefinition } from "../application/operation";
-import { isPage, type PageDefinition } from "../application/page";
-import { isPolicy, type PolicyDefinition } from "../application/policy";
+import { ContextLayout } from "../layout/layout";
+import { isOperation, type OperationDefinition } from "../application/operations/operation";
+import { isPage, type PageDefinition } from "../application/pages/page";
+import { isPolicy, type PolicyDefinition } from "../application/policies/policy";
 import { resolveTemplatePath } from "./template-file";
 
 /** Everything is keyed by `<context>.<name>`, in camelCase. */

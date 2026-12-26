@@ -1,10 +1,10 @@
-import type { DomainEvent } from "../domain/event";
+import type { DomainEvent } from "../../domain/event";
 import {
   EntryPointGate,
   type Admission,
   type Authenticate,
   type EntryPointCall,
-} from "./entry-point";
+} from "../entry-point";
 import { executeOnce, findKeyProblem, type IdempotencyStore } from "./idempotency";
 import type { OperationDefinition } from "./operation";
 import {
@@ -13,23 +13,12 @@ import {
   type Failure,
   type OperationOutcome,
   type Success,
-} from "./outcome";
-import { AdapterRegistry, type PortAdapter, type PortKind } from "./ports";
-import { RepositoryConflictError, UnitOfWork } from "./unit-of-work";
-
-export interface TransactionPort {
-  /** Commit when `fn` resolves. Roll back and rethrow when it rejects. */
-  run<T>(fn: (tx: unknown) => Promise<T>): Promise<T>;
-}
-
-export interface EventDispatcherPort {
-  dispatch(events: readonly DomainEvent[]): Promise<void> | void;
-}
-
-/** Stores the events of a command in the same transaction as its aggregate. */
-export interface EventRecorderPort {
-  record(events: readonly DomainEvent[], tx: unknown): Promise<void>;
-}
+} from "../outcome";
+import { AdapterRegistry } from "../ports/adapter-registry";
+import type { PortAdapter, PortKind } from "../ports/ports";
+import type { EventDispatcherPort, EventRecorderPort } from "../events/event-ports";
+import type { TransactionPort } from "../transaction";
+import { RepositoryConflictError, UnitOfWork } from "../unit-of-work";
 
 export interface OperationExecutorOptions {
   readonly operations: Readonly<Record<string, OperationDefinition>>;

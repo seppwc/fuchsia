@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { aggregate } from "../domain/aggregate";
-import { event } from "../domain/event";
-import { serve } from "../http/node-server";
-import { t } from "../schema/t";
+import { aggregate } from "../../domain/aggregate";
+import { event } from "../../domain/event";
+import { serve } from "../../http/node-server";
+import { t } from "../../schema/t";
 import type { CommandReceipt, IdempotencyStore } from "./idempotency";
 import { command, query } from "./operation";
-import { OperationExecutor, type TransactionPort } from "./operation-executor";
-import { adapter } from "./ports";
-import { repository } from "./repository";
+import { OperationExecutor } from "./operation-executor";
+import type { TransactionPort } from "../transaction";
+import { adapter } from "../ports/ports";
+import { repository } from "../ports/repository";
 
 const OrderPlaced = event("OrderPlaced", t.object({ orderId: t.string() }));
 

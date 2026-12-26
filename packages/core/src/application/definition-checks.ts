@@ -1,6 +1,6 @@
 import { isSchema } from "../schema/t";
 import { BUILTIN_ERRORS } from "./outcome";
-import { isPort, type PortKind } from "./ports";
+import { isPort, type PortKind } from "./ports/ports";
 
 const BUILTIN_ERROR_NAMES = new Set<string>(BUILTIN_ERRORS);
 

@@ -1,7 +1,7 @@
-import type { DomainEvent, EventDefinition } from "../domain/event";
-import type { BoundUses, CommandUsesConstraint } from "./operation";
-import { assertHandler, assertUses } from "./definition-checks";
-import type { Port, PortKind } from "./ports";
+import type { DomainEvent, EventDefinition } from "../../domain/event";
+import type { BoundUses, CommandUsesConstraint } from "../ports/uses";
+import { assertHandler, assertUses } from "../definition-checks";
+import type { Port, PortKind } from "../ports/ports";
 
 export interface PolicyRunContext<
   TEventName extends string = string,

@@ -1,11 +1,12 @@
 import { createFail, type ErrorSchemas, type Fail } from "../domain/failures";
 import { ok } from "../domain/result";
 import type { Schema } from "../schema/t";
-import { guardDeny, isGuard, isGuardDeny } from "./guard";
-import { evaluateOperationAccess, type OperationAccess } from "./operation";
+import { guardDeny, isGuard, isGuardDeny } from "./access/guard";
+import { evaluateOperationAccess, type OperationAccess } from "./access/access";
 import { builtinFailure, type Failure } from "./outcome";
-import type { AdapterRegistry, PortUses } from "./ports";
-import type { Actor } from "./roles";
+import type { AdapterRegistry } from "./ports/adapter-registry";
+import type { PortUses } from "./ports/ports";
+import type { Actor } from "./access/roles";
 
 /** A request for an operation or a page. */
 export interface EntryPointCall {
