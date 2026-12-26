@@ -1,0 +1,186 @@
+# Write Your Own Outbox
+
+Use an [outbox](/docs/tutorials/outbox) with a database that has no package for it. This tutorial writes one for SQLite, and continues from [Build a Support Desk](/docs/tutorials/support-desk).
+
+> The `outbox` option is **unreleased**.
+
+An outbox has two halves. FuchsiaJS brings the relay, which decides when to run a policy, when to try again, and when to give up. You write the `OutboxStore`, which only stores rows. It has five methods:
+
+| Method | When it is called |
+| --- | --- |
+| `add` | A command is about to commit |
+| `claim` | The relay is ready for more work |
+| `complete` | A policy succeeded, and is about to commit |
+| `retry` | A policy failed |
+| `abandon` | A policy failed for the last time |
+
+**The store must use the same database as your aggregates.** The outbox works because the ticket and its event are committed together. With tickets in SQLite and events in Redis, a crash between the two could lose an event again.
+
+You will add two files and change `app.ts`.
+
+## 1. Add a transaction
+
+The support desk has none yet, and the outbox needs one:
+
+```ts filename="src/database/sqlite-transaction.ts"
+import type { TransactionPort } from "fuchsiajs";
+import { database } from "./sqlite.ts";
+
+let lastTransaction: Promise<unknown> = Promise.resolve();
+
+async function runInTransaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
+  database.exec("BEGIN IMMEDIATE");
+  try {
+    const result = await fn(database);
+    database.exec("COMMIT");
+    return result;
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export const sqliteTransaction: TransactionPort = {
+  run(fn) {
+    const result = lastTransaction.then(() => runInTransaction(fn));
+    lastTransaction = result.catch(() => undefined);
+    return result;
+  },
+};
+```
+
+**Why wait for the last transaction?** The app has one connection, and a connection can have one transaction at a time. Without the queue, a second command could start in the middle of the first, and its `BEGIN` would fail.
+
+The ticket repository does not change. It uses the same connection, so its writes are part of whichever transaction is open.
+
+## 2. Write the store
+
+```ts filename="src/database/sqlite-outbox.ts"
+import type { OutboxStore } from "fuchsiajs";
+import { sqliteTransaction } from "./sqlite-transaction.ts";
+import { database } from "./sqlite.ts";
+
+database.exec(`
+  CREATE TABLE IF NOT EXISTS outbox (
+    id TEXT PRIMARY KEY,
+    policy TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    attempt INTEGER NOT NULL DEFAULT 0,
+    available_at INTEGER NOT NULL,
+    last_error TEXT,
+    abandoned_at INTEGER
+  )
+`);
+
+const insert = database.prepare(
+  "INSERT INTO outbox (id, policy, event_type, payload, available_at) VALUES (?, ?, ?, ?, ?)",
+);
+const claimNext = database.prepare(`
+  UPDATE outbox SET attempt = attempt + 1, available_at = ?
+  WHERE id = (
+    SELECT id FROM outbox
+    WHERE abandoned_at IS NULL AND available_at <= ?
+    ORDER BY available_at, rowid
+    LIMIT 1
+  )
+  RETURNING id, policy, event_type, payload, attempt
+`);
+const remove = database.prepare(
+  "DELETE FROM outbox WHERE id = ? AND attempt = ? AND abandoned_at IS NULL",
+);
+const postpone = database.prepare(
+  `UPDATE outbox SET available_at = ?, last_error = ?
+   WHERE id = ? AND attempt = ? AND abandoned_at IS NULL`,
+);
+const giveUp = database.prepare(
+  `UPDATE outbox SET abandoned_at = ?, last_error = ?
+   WHERE id = ? AND attempt = ? AND abandoned_at IS NULL`,
+);
+
+export const sqliteOutbox: OutboxStore = {
+  async add(deliveries) {
+    for (const { id, policy, event } of deliveries) {
+      insert.run(id, policy, event.type, JSON.stringify(event.payload), Date.now());
+    }
+  },
+  async claim(leaseMs) {
+    const now = Date.now();
+    const row = await sqliteTransaction.run(async () => claimNext.get(now + leaseMs, now));
+    if (!row) return null;
+    return {
+      id: String(row.id),
+      policy: String(row.policy),
+      event: { type: String(row.event_type), payload: JSON.parse(String(row.payload)) },
+      attempt: Number(row.attempt),
+    };
+  },
+  async complete({ id, attempt }) {
+    return Number(remove.run(id, attempt).changes) === 1;
+  },
+  async retry({ id, attempt }, delayMs, reason) {
+    await sqliteTransaction.run(async () =>
+      postpone.run(Date.now() + delayMs, reason, id, attempt),
+    );
+  },
+  async abandon({ id, attempt }, reason) {
+    await sqliteTransaction.run(async () => giveUp.run(Date.now(), reason, id, attempt));
+  },
+};
+```
+
+- **`claim` does not remove the row.** It hides it by moving `available_at` into the future. If the app crashes while the policy runs, the row becomes due again by itself.
+- **`attempt` says which claim is the latest.** If a policy takes longer than its lease, the delivery can be claimed again. The first run then has an old `attempt`, so its `complete`, `retry`, and `abandon` change nothing. `complete` returns `false`, and the relay rolls that policy back.
+- **`add` and `complete` are called inside a transaction**, and the others are not. `claim`, `retry`, and `abandon` start their own, so that they never become part of a command that rolls back.
+
+**Using a database server?** `add` and `complete` receive the transaction as their last argument, `tx`. Run their queries on it, and the queries of the other methods outside it. This store can ignore `tx` only because it has a single connection. `claim` must also give two relays different rows when they ask at once. The [PostgreSQL store](https://github.com/seppwc/fuchsia/blob/main/packages/postgres/src/outbox.ts) does that with `FOR UPDATE SKIP LOCKED`.
+
+## 3. Turn it on
+
+```ts filename="src/app.ts"
+import { fileURLToPath } from "node:url";
+import { serve } from "fuchsiajs";
+import { authenticate } from "./authenticate.ts";
+import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import {
+  sqliteTicketLookup,
+  sqliteTicketRepository,
+} from "./contexts/tickets/adapters/sqlite-tickets.ts";
+import { sqliteOutbox } from "./database/sqlite-outbox.ts";
+import { sqliteTransaction } from "./database/sqlite-transaction.ts";
+
+const server = await serve({
+  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+  adapters: [
+    sqliteTicketRepository,
+    sqliteTicketLookup,
+    randomTicketIdGenerator,
+    consoleAgentNotifier,
+  ],
+  transaction: sqliteTransaction,
+  outbox: { store: sqliteOutbox },
+  authenticate,
+  port: Number(process.env.PORT ?? 3000),
+  onError: (error, call) => console.error(call.name, error),
+});
+
+console.log(`Listening on ${server.url}`);
+
+process.once("SIGTERM", () => void server.close());
+```
+
+## 4. Try it
+
+Make the alert fail, by throwing an error in `consoleAgentNotifier`. Run `pnpm exec fuchsia dev` and [open a ticket](/docs/tutorials/support-desk#9-try-it). The request succeeds, and the terminal shows the error of each attempt. Now remove the error. The app restarts, and the alert arrives.
+
+## Limits of this version
+
+- **Commands wait while a policy runs**, because they share one connection and a policy runs in a transaction. That is fine for quick policies. If yours call slow services, use a database server.
+- **Queries can see a change shortly before it is committed**, for the same reason.
+- **It works for one process.** The queue is in memory, so do not run the relay in another process.
+
+## Next steps
+
+- [Outbox reference](/docs/core/policies#outbox): the exact contract of each method, and the settings of the relay.
+- [Expect duplicates](/docs/tutorials/outbox#expect-duplicates): why a policy can run twice, and what to do about it.

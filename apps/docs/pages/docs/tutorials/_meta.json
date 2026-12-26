@@ -6,6 +6,7 @@
   "mongodb": "MongoDB",
   "redis": "Redis Cache",
   "outbox": "Reliable Events (Outbox)",
+  "custom-outbox": "Write Your Own Outbox",
   "aws-sns-sqs": "AWS SNS & SQS",
   "gcp-pubsub": "GCP Pub/Sub"
 }

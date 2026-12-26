@@ -27,6 +27,7 @@ describe("apps in the documentation", () => {
     ["mongodb", [...SUPPORT_DESK, "tutorials/mongodb"]],
     ["redis", [...POSTGRES, "tutorials/redis"]],
     ["outbox", OUTBOX],
+    ["custom-outbox", [...SUPPORT_DESK, "tutorials/custom-outbox"]],
     ["aws-sns-sqs", [...OUTBOX, "tutorials/aws-sns-sqs"]],
     ["gcp-pubsub", [...OUTBOX, "tutorials/gcp-pubsub"]],
   ])("%s passes fuchsia check", async (name, pages) => {
