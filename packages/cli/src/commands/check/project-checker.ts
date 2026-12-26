@@ -1,0 +1,89 @@
+import { join, resolve } from "node:path";
+import { checkProject, type Diagnostic } from "@fuchsiajs/compiler";
+import {
+  loadContexts,
+  runExamples,
+  type LoadedContexts,
+  type RunExamplesResult,
+} from "fuchsiajs";
+
+export interface ProjectCheckResult {
+  readonly ok: boolean;
+  readonly diagnostics: readonly Diagnostic[];
+  readonly examples: RunExamplesResult;
+  /** View pages. Their renderer is only known to the app's `serve()` call. */
+  readonly skippedPages: readonly string[];
+}
+
+const NO_EXAMPLES: RunExamplesResult = {
+  ok: true,
+  total: 0,
+  passed: 0,
+  failed: 0,
+  failures: [],
+  uncoveredErrors: [],
+};
+
+/** Runs the compiler rules on a project and, if there are no diagnostics, its examples. */
+export class ProjectChecker {
+  private readonly root: string;
+
+  constructor(projectRoot: string) {
+    this.root = resolve(projectRoot);
+  }
+
+  async check(): Promise<ProjectCheckResult> {
+    const diagnostics = checkProject(this.root);
+    if (diagnostics.length > 0) {
+      return {
+        ok: false,
+        diagnostics,
+        examples: NO_EXAMPLES,
+        skippedPages: [],
+      };
+    }
+
+    const contexts = await loadContexts(join(this.root, "src/contexts"));
+    const examples = await this.runAllExamples(contexts);
+    return {
+      ok: examples.ok,
+      diagnostics,
+      examples,
+      skippedPages: this.findViewPages(contexts),
+    };
+  }
+
+  private async runAllExamples({
+    operations,
+    pages,
+  }: LoadedContexts): Promise<RunExamplesResult> {
+    const templatePages = Object.entries(pages).filter(
+      ([, page]) => page.template !== undefined,
+    );
+    // Run separately, because a page can have the same name as an operation.
+    return this.combineResults(
+      await runExamples(operations),
+      await runExamples(Object.fromEntries(templatePages)),
+    );
+  }
+
+  private findViewPages({ pages }: LoadedContexts): string[] {
+    return Object.entries(pages)
+      .filter(([, page]) => page.template === undefined)
+      .map(([pageName]) => pageName);
+  }
+
+  private combineResults(
+    first: RunExamplesResult,
+    second: RunExamplesResult,
+  ): RunExamplesResult {
+    return {
+      ok: first.ok && second.ok,
+      total: first.total + second.total,
+      passed: first.passed + second.passed,
+      failed: first.failed + second.failed,
+      failures: [...first.failures, ...second.failures],
+      uncoveredErrors: [...first.uncoveredErrors, ...second.uncoveredErrors],
+    };
+  }
+}

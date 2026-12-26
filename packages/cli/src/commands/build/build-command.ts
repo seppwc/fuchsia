@@ -1,5 +1,5 @@
 import { relative } from "node:path";
-import { runBuildCommand } from "./build";
+import { buildProject, type BuildProjectResult } from "@fuchsiajs/compiler";
 import {
   EXIT_SUCCESS,
   type CliCommand,
@@ -16,14 +16,19 @@ export class BuildCommand implements CliCommand {
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
     const outDir = parseOut(args);
-    const result = runBuildCommand(
+    const result = buildProject({
       projectRoot,
-      outDir !== undefined ? { outDir } : {},
-    );
-    const outLabel = relative(projectRoot, result.outDir) || "dist";
-    stdout.write(
-      `Built ${result.emittedFiles.length} file(s), ${result.copiedAssets.length} asset(s), ${result.copiedTemplates.length} template(s) -> ${outLabel}\n`,
-    );
+      ...(outDir !== undefined ? { outDir } : {}),
+    });
+    stdout.write(this.renderSummary(result, projectRoot));
     return EXIT_SUCCESS;
+  }
+
+  private renderSummary(
+    { outDir, emittedFiles, copiedAssets, copiedTemplates }: BuildProjectResult,
+    projectRoot: string,
+  ): string {
+    const outLabel = relative(projectRoot, outDir) || "dist";
+    return `Built ${emittedFiles.length} file(s), ${copiedAssets.length} asset(s), ${copiedTemplates.length} template(s) -> ${outLabel}\n`;
   }
 }

@@ -17,7 +17,8 @@ import {
   type GuardAccess,
 } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
-import { runRpcTypesCommand } from "./rpc-types";
+import { runCommand, type CommandRun } from "../../testing/run-command";
+import { RpcTypesCommand } from "./rpc-types-command";
 import { renderRpcTypes } from "./rpc-types-renderer";
 
 const MINIMAL_APP = join(__dirname, "../../../test/fixtures/minimal-app");
@@ -139,29 +140,37 @@ export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcCl
     linkRpcClient(projectDir);
     const { url } = await startApp("public");
 
-    const result = await runRpcTypesCommand(projectDir, {
-      url: `${url}/schema`,
-      outFile: "web/api.ts",
-    });
-    const { createClient } = (await import(result.outFile)) as GeneratedModule;
+    const { stdout } = await runRpcTypes(
+      ["--url", `${url}/schema`, "--out", "web/api.ts"],
+      projectDir,
+    );
+    const { createClient } = (await import(
+      join(projectDir, "web/api.ts")
+    )) as GeneratedModule;
     const outcome = await createClient({ baseUrl: url }).greeting.sayHello({
       name: "Ada",
     });
 
-    expect(result.operationCount).toBe(1);
+    expect(stdout).toBe("Wrote a client for 1 operation(s) -> web/api.ts\n");
     expect(outcome).toEqual({ ok: true, data: { greeting: "Hello, Ada" } });
   });
 
   it("sends the headers, for a schema that is not public", async () => {
     const { url } = await startApp(roles.any("developer"));
 
-    const result = await runRpcTypesCommand(createTempDir(), {
-      url: `${url}/schema`,
-      outFile: "api.ts",
-      headers: { "x-role": "developer" },
-    });
+    const { exitCode } = await runRpcTypes(
+      [
+        "--url",
+        `${url}/schema`,
+        "--out",
+        "api.ts",
+        "--header",
+        "x-role: developer",
+      ],
+      createTempDir(),
+    );
 
-    expect(result.operationCount).toBe(1);
+    expect(exitCode).toBe(0);
   });
 
   it.each([
@@ -182,10 +191,10 @@ export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcCl
       const projectDir = createTempDir();
       const { url } = await startApp(access);
 
-      const command = runRpcTypesCommand(projectDir, {
-        url: url + path,
-        outFile: "api.ts",
-      });
+      const command = runRpcTypes(
+        ["--url", url + path, "--out", "api.ts"],
+        projectDir,
+      );
 
       await expect(command).rejects.toThrow(message);
       expect(existsSync(join(projectDir, "api.ts"))).toBe(false);
@@ -196,13 +205,20 @@ export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcCl
     const { url } = await startApp("public");
     await servers.pop()?.close();
 
-    const command = runRpcTypesCommand(createTempDir(), {
-      url,
-      outFile: "api.ts",
-    });
+    const command = runRpcTypes(
+      ["--url", url, "--out", "api.ts"],
+      createTempDir(),
+    );
 
     await expect(command).rejects.toThrow(`Could not request "${url}"`);
   });
+
+  function runRpcTypes(
+    args: readonly string[],
+    projectDir: string,
+  ): Promise<CommandRun> {
+    return runCommand(new RpcTypesCommand(), args, projectDir);
+  }
 
   function createTempDir(): string {
     const dir = mkdtempSync(join(tmpdir(), "fuchsia-rpc-types-"));

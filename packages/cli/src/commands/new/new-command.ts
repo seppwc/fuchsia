@@ -1,9 +1,10 @@
-import { runNewCommand, SCAFFOLD_KINDS } from "./new";
 import {
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
+import { Scaffolder } from "./scaffolder";
+import { SCAFFOLD_KINDS } from "./templates/scaffold-templates";
 
 export class NewCommand implements CliCommand {
   readonly names = ["new"];
@@ -15,10 +16,13 @@ export class NewCommand implements CliCommand {
   ];
 
   async run(
-    args: readonly string[],
+    [kind = "", ...targetArgs]: readonly string[],
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
-    const { createdFiles } = runNewCommand(args, projectRoot);
+    const { createdFiles } = new Scaffolder(projectRoot).create(
+      kind,
+      ...targetArgs,
+    );
     for (const file of createdFiles) {
       stdout.write(`created ${file}\n`);
     }

@@ -1,11 +1,12 @@
-import { relative } from "node:path";
-import { runRpcTypesCommand } from "./rpc-types";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, relative, resolve } from "node:path";
 import {
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
 import { parseHeaders, parseOut, parseUrl } from "../../command-line/options";
+import { RpcClientGenerator } from "./rpc-client-generator";
 
 const USAGE =
   'rpc-types --url <schema-url> --out <file> [--header "<name>: <value>"]';
@@ -23,14 +24,22 @@ export class RpcTypesCommand implements CliCommand {
     if (url === undefined || outFile === undefined) {
       throw new Error(`Usage: fuchsia ${USAGE}`);
     }
-    const result = await runRpcTypesCommand(projectRoot, {
+
+    const generator = new RpcClientGenerator({
       url,
-      outFile,
       headers: parseHeaders(args),
     });
+    const { source, operationCount } = await generator.generate();
+    const outPath = resolve(projectRoot, outFile);
+    this.writeFile(outPath, source);
     stdout.write(
-      `Wrote a client for ${result.operationCount} operation(s) -> ${relative(projectRoot, result.outFile)}\n`,
+      `Wrote a client for ${operationCount} operation(s) -> ${relative(projectRoot, outPath)}\n`,
     );
     return EXIT_SUCCESS;
+  }
+
+  private writeFile(path: string, content: string): void {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content, "utf8");
   }
 }
