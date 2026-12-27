@@ -44,12 +44,38 @@ const FEATURES: readonly Feature[] = [
     from: "emit(TicketOpened.create({ ... }))",
     to: "policy({ on: TicketOpened, ... })",
   },
+];
+
+const MCP_CONFIG = `{
+  "mcpServers": {
+    "fuchsia": {
+      "command": "pnpm",
+      "args": ["exec", "fuchsia", "mcp"]
+    }
+  }
+}`;
+
+interface AgentTool {
+  name: string;
+  description: string;
+}
+
+const AGENT_TOOLS: readonly AgentTool[] = [
   {
-    title: "Coding agents get the same rules",
-    description:
-      "Every error names the rule, the line, and a fix, so an agent can correct itself as you would.",
-    from: "fuchsia new agents",
-    to: "AGENTS.md",
+    name: "fuchsia_check",
+    description: "Finds what is wrong, and suggests a fix for each broken rule.",
+  },
+  {
+    name: "fuchsia_schema",
+    description: "Lists every operation with its input, output, and errors.",
+  },
+  {
+    name: "fuchsia_new",
+    description: "Creates files in the right folder.",
+  },
+  {
+    name: "fuchsia_guide",
+    description: "Explains where code goes and how to add a feature.",
   },
 ];
 
@@ -107,6 +133,33 @@ export function Landing() {
                 <span aria-label="becomes">→</span>
                 <code>{to}</code>
               </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className={`${styles.section} ${styles.example}`}>
+        <div className={styles.exampleText}>
+          <h2>Your coding agent can check its own work</h2>
+          <p>
+            FuchsiaJS has a built-in MCP server. Your agent sees which rule it broke, on which line,
+            and how to fix it, so it can correct itself before you review the code.
+          </p>
+          <pre className={styles.commands} tabIndex={0}>
+            <code>{MCP_CONFIG}</code>
+          </pre>
+          <p>
+            Add this to your agent&apos;s configuration, or{" "}
+            <Link href="/docs/coding-agents">read how to connect one</Link>.
+          </p>
+        </div>
+        <dl className={styles.tools}>
+          {AGENT_TOOLS.map(({ name, description }) => (
+            <div key={name}>
+              <dt>
+                <code>{name}</code>
+              </dt>
+              <dd>{description}</dd>
             </div>
           ))}
         </dl>

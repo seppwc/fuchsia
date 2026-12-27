@@ -5,10 +5,15 @@ import { CheckCommand } from "./commands/check/check-command";
 import { EXIT_FAILURE } from "./command-line/cli-command";
 import { CommandLine } from "./command-line/command-line";
 import { DevCommand } from "./commands/dev/dev-command";
+import { CliProcess } from "./commands/mcp/cli-process";
+import { McpCommand } from "./commands/mcp/mcp-command";
 import { NewCommand } from "./commands/new/new-command";
 import { RpcTypesCommand } from "./commands/rpc-types/rpc-types-command";
+import { SchemaCommand } from "./commands/schema/schema-command";
 import { VersionCommand } from "./commands/version/version-command";
 import { CLI_VERSION } from "./index";
+
+const [, binPath = ""] = process.argv;
 
 /** The help lists the commands in this order. */
 const commandLine = new CommandLine(CLI_VERSION, [
@@ -16,7 +21,9 @@ const commandLine = new CommandLine(CLI_VERSION, [
   new DevCommand(),
   new CheckCommand(),
   new BuildCommand(),
+  new SchemaCommand(),
   new RpcTypesCommand(),
+  new McpCommand(CLI_VERSION, process.stdin, new CliProcess(binPath)),
   new VersionCommand(CLI_VERSION),
 ]);
 

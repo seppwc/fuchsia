@@ -41,3 +41,4 @@ AI coding agents struggle when a framework offers five ways to structure a featu
 - **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `access/`, `operations/`, `pages/`, `policies/`, `adapters/`) and deterministic `/rpc/<context>.<operation>` routing eliminate structural guesswork.
 - **Actionable compiler diagnostics:** Every `@fuchsiajs/compiler` diagnostic includes its `rule`, location, `message`, and a concrete `fix` instruction so an agent can repair boundary or purity violations in one pass.
 - **Single-command verification (`fuchsia check`):** Co-located `examples` run in-memory against `given` stubs without spinning up HTTP servers or databases, closing the write-check-fix loop.
+- **An MCP server (`fuchsia mcp`, unreleased):** Agents get the check, the list of operations, and scaffolding as tools with structured results. See [Coding Agents](/docs/coding-agents).

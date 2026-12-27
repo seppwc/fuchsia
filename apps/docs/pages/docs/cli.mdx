@@ -13,7 +13,9 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check [--json]` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
+| `fuchsia schema` | Print the operations of the project as JSON _(unreleased)_ |
 | `fuchsia rpc-types --url <schema-url> --out <file>` | Generate a [typed client](/docs/rpc-client) for a running app _(unreleased)_ |
+| `fuchsia mcp` | Serve the project to a [coding agent](/docs/coding-agents) _(unreleased)_ |
 | `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
 
 A failed command exits with status `1`. So does one with an option it does not have, such as `fuchsia dev --prot 4000` _(unreleased; earlier versions ignore the option)_.
@@ -109,6 +111,14 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
 
 It does not check types. Run `fuchsia check` first.
 
+## `fuchsia schema`
+
+> **Unreleased.**
+
+Loads `src/contexts/` and prints the [schema](/docs/core/server#schema) of its operations as JSON: their context, kind, HTTP method, input, output, and errors. The app does not have to run.
+
+What your modules print while they are loaded goes to standard error.
+
 ## `fuchsia rpc-types`
 
 > **Unreleased.**
@@ -123,6 +133,12 @@ Requests the [schema](/docs/core/server#schema) of a running app, and writes a [
 - `--header "<name>: <value>"` adds a header to the request, for a schema that is not public. Repeat it for more headers.
 
 If the request fails or the response is not a schema, nothing is written.
+
+## `fuchsia mcp`
+
+> **Unreleased.**
+
+A [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output, for the project in the current directory. You do not run it yourself: a coding agent starts it. [Coding Agents](/docs/coding-agents) shows how to connect one, and lists the tools.
 
 ## Programmatic use
 

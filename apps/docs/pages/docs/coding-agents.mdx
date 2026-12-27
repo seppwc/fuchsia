@@ -1,0 +1,38 @@
+# Coding Agents
+
+A coding agent can check its own work in a FuchsiaJS project. The rules are enforced by a command, every diagnostic suggests a fix, and the examples run without a server or a database.
+
+`fuchsia mcp` gives an agent these checks as tools, through the [Model Context Protocol](https://modelcontextprotocol.io).
+
+> `fuchsia mcp` is **unreleased**.
+
+## Connect an agent
+
+The project needs `@fuchsiajs/cli`, which [`fuchsia new app`](/docs/cli#fuchsia-new) adds for you. Most agents read a configuration like this one. Claude Code reads it from `.mcp.json` in the project root:
+
+```json filename=".mcp.json"
+{
+  "mcpServers": {
+    "fuchsia": { "command": "pnpm", "args": ["exec", "fuchsia", "mcp"] }
+  }
+}
+```
+
+The server works on the project in the directory that it is started in, so start the agent in the project root. In a monorepo, name the app: `["--dir", "apps/api", "exec", "fuchsia", "mcp"]`.
+
+## Tools
+
+| Tool | What the agent gets |
+| --- | --- |
+| `fuchsia_check` | The result of [`fuchsia check --json`](/docs/cli#--json): diagnostics with a `fix`, and the examples that failed |
+| `fuchsia_schema` | Every operation with its input, output, and errors, as [`fuchsia schema`](/docs/cli#fuchsia-schema) prints them |
+| `fuchsia_new` | A new context or definition in the right folder. Takes a `kind`, such as `command`, and a `name`, such as `billing/issue-invoice` |
+| `fuchsia_guide` | The conventions: where code goes, what it may import, and how to add a feature |
+
+- `fuchsia_check` and `fuchsia_schema` run in a new process each time, so they always see the current files. They are stopped after two minutes.
+- They run the code of your operation, page, and policy modules, as `fuchsia check` does.
+- `fuchsia_new` is the only tool that writes files. It never overwrites one.
+
+## Without MCP
+
+An agent that can use a terminal can run the same commands. `fuchsia new agents` writes an `AGENTS.md` with the conventions, which most agents read on their own. The two work well together: the guide tells the agent to check after every change, and the tools give it structured results.
