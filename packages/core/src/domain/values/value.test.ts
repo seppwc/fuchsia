@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { t, type Id } from "../../schema/t";
+import { t, type Id, type Infer } from "../../schema/t";
+import { aggregate } from "../aggregates/aggregate";
 import { EventValidationError, event } from "../events/event";
 import { ValueValidationError, value } from "./value";
 
@@ -88,31 +89,95 @@ describe("value()", () => {
     });
   });
 
-  it("attaches pure methods without classes", () => {
-    const MoneySchema = t.object({
-      amount: t.int(),
-      currency: t.string(),
-    });
-    const Money = value("Money", MoneySchema, {
-      add(
-        left: { readonly amount: number; readonly currency: string },
-        right: { readonly amount: number; readonly currency: string },
-      ) {
-        return Money.create({
-          amount: left.amount + right.amount,
-          currency: left.currency,
-        });
+  it("returns a new value from a method and leaves the original unchanged", () => {
+    const Money = createMoney();
+    const price = Money.create({ amount: 500, currency: "USD" });
+
+    const total = price.add({ amount: 250, currency: "USD" }).add(price);
+
+    expect(total).toEqual({ amount: 1250, currency: "USD" });
+    expect(price.amount).toBe(500);
+    expect(Object.isFrozen(total)).toBe(true);
+    expectTypeOf(total).toEqualTypeOf(price);
+  });
+
+  it("returns whatever a method returns that is not a new value", () => {
+    const price = createMoney().create({ amount: 500, currency: "USD" });
+
+    const isFree = price.isFree();
+
+    expect(isFree).toBe(false);
+    expectTypeOf(isFree).toEqualTypeOf<boolean>();
+  });
+
+  it("checks refinements on the values that methods create", () => {
+    const Money = createMoney().refine((money) => money.amount <= 600, "over the limit");
+    const price = Money.create({ amount: 500, currency: "USD" });
+
+    expect(() => price.add(price)).toThrow("Invalid Money: over the limit");
+  });
+
+  it("gives nested values their methods, from plain data", () => {
+    const Money = createMoney();
+    const Cart = aggregate("Cart", {
+      state: t.object({ id: t.string(), total: Money, extras: t.array(Money) }),
+      errors: {},
+      actions: {
+        addExtra({ state }, price: Infer<typeof Money>) {
+          return { ...state, total: state.total.add(price), extras: [...state.extras, price] };
+        },
+        clear({ state }) {
+          return { ...state, total: { amount: 0, currency: "USD" }, extras: [] };
+        },
       },
     });
-    const a = Money.create({ amount: 500, currency: "USD" });
-    const b = Money.create({ amount: 250, currency: "USD" });
+    const cart = Cart.create({
+      id: "c1",
+      total: { amount: 100, currency: "USD" },
+      extras: [{ amount: 100, currency: "USD" }],
+    });
 
-    const sum = Money.add(a, b);
+    cart.addExtra(Money.create({ amount: 50, currency: "USD" }));
 
-    expect(sum).toEqual({ amount: 750, currency: "USD" });
-    expect(Object.isFrozen(sum)).toBe(true);
-    expect(JSON.parse(JSON.stringify(a))).toEqual({ amount: 500, currency: "USD" });
+    expect(cart.state.total).toEqual({ amount: 150, currency: "USD" });
+    expect(cart.state.extras.map((extra) => extra.add(extra).amount)).toEqual([200, 100]);
+    cart.clear();
+    expect(cart.state.total.isFree()).toBe(true);
   });
+
+  it("stores only the data of a value", () => {
+    const price = createMoney().create({ amount: 500, currency: "USD" });
+
+    expect(JSON.stringify(price)).toBe('{"amount":500,"currency":"USD"}');
+    expect(Object.keys(price)).toEqual(["amount", "currency"]);
+  });
+
+  it.each([
+    { methodName: "then", message: 'cannot define reserved method "then"' },
+    { methodName: "toJSON", message: 'cannot define reserved method "toJSON"' },
+    { methodName: "amount", message: 'both a field and a method named "amount"' },
+  ])("throws when a method is named $methodName", ({ methodName, message }) => {
+    expect(() =>
+      value("Money", t.object({ amount: t.int() }), { [methodName]: () => true }),
+    ).toThrow(message);
+  });
+
+  it("throws when a value that is not an object has methods", () => {
+    expect(() =>
+      // @ts-expect-error a string cannot carry methods
+      value("Email", t.string(), { domain: () => "example.com" }),
+    ).toThrow("needs a t.object() schema");
+  });
+
+  function createMoney() {
+    const MoneySchema = t.object({ amount: t.int(), currency: t.string() });
+    return value("Money", MoneySchema, {
+      add({ value: money, create }, other: Infer<typeof MoneySchema>) {
+        return create({ ...money, amount: money.amount + other.amount });
+      },
+      isFree: ({ value: money }) => money.amount === 0,
+    });
+  }
 });
 
 describe("event()", () => {

@@ -16,27 +16,37 @@ export type SaveResult = void | SaveConflictResult;
 export type AggregateId<State> = State extends { readonly id: infer StateId } ? StateId : string;
 
 /** What a repository adapter implements. */
-export interface RepositoryMethods<State, Name extends string = string> {
-  get(id: AggregateId<State>): Promise<AggregateInstance<State, Name> | null>;
+export interface RepositoryMethods<
+  State,
+  Name extends string = string,
+  Instance extends AggregateInstance<State, Name> = AggregateInstance<State, Name>,
+> {
+  get(id: AggregateId<State>): Promise<Instance | null>;
   save(
-    aggregate: AggregateInstance<State, Name>,
+    aggregate: Instance,
     tx: unknown,
     events: readonly DomainEvent[],
   ): Promise<SaveResult> | SaveResult;
 }
 
 /** What commands and policies call. */
-export interface CommandRepositoryMethods<State, Name extends string = string> {
-  get(id: AggregateId<State>): Promise<AggregateInstance<State, Name> | null>;
-  save(aggregate: AggregateInstance<State, Name>): Promise<void>;
+export interface CommandRepositoryMethods<
+  State,
+  Name extends string = string,
+  Instance extends AggregateInstance<State, Name> = AggregateInstance<State, Name>,
+> {
+  get(id: AggregateId<State>): Promise<Instance | null>;
+  save(aggregate: Instance): Promise<void>;
 }
 
 export interface RepositoryAggregateLike<
   Name extends string = string,
   State = unknown,
+  Instance extends AggregateInstance<State, Name> = AggregateInstance<State, Name>,
 > {
   readonly name: Name;
   readonly state: Schema<State>;
+  rehydrate(input: unknown, version: number): Instance;
   owns(instance: unknown): boolean;
   drainEvents(instance: AggregateInstance<State, Name>): readonly DomainEvent[];
 }
@@ -118,9 +128,16 @@ function createRepositoryInstance<TMethods, TBoundMethods>(
  * Declares the port that loads and saves one aggregate. It only has `get` and
  * `save`; declare every other lookup as a `readPort()`.
  */
-export function repository<Name extends string, State>(
-  aggregateDef: RepositoryAggregateLike<Name, State>,
-): RepositoryPort<RepositoryMethods<State, Name>, CommandRepositoryMethods<State, Name>> {
+export function repository<
+  Name extends string,
+  State,
+  Instance extends AggregateInstance<State, Name> = AggregateInstance<State, Name>,
+>(
+  aggregateDef: RepositoryAggregateLike<Name, State, Instance>,
+): RepositoryPort<
+  RepositoryMethods<State, Name, Instance>,
+  CommandRepositoryMethods<State, Name, Instance>
+> {
   if (
     typeof aggregateDef !== "object" ||
     aggregateDef === null ||
@@ -131,8 +148,8 @@ export function repository<Name extends string, State>(
   }
 
   return createRepositoryInstance<
-    RepositoryMethods<State, Name>,
-    CommandRepositoryMethods<State, Name>
+    RepositoryMethods<State, Name, Instance>,
+    CommandRepositoryMethods<State, Name, Instance>
   >(
     aggregateDef.name,
     Symbol(`repository:${aggregateDef.name}`),

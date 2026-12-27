@@ -12,6 +12,7 @@ export {
   type RuleContext,
 } from "./program";
 export {
+  actionResultRule,
   checkProject,
   contextBoundaryRule,
   contextLayoutRule,

@@ -34,6 +34,18 @@ export interface StringSchema extends Schema<string> {
 
 export type Infer<S> = S extends Schema<infer T> ? T : never;
 
+/**
+ * `T` without the methods of the value objects in it. Whatever parses its input
+ * accepts this, so callers can pass literals instead of creating each value.
+ */
+export type PlainData<T> = T extends string | number | boolean | null | undefined | Date
+  ? T
+  : T extends readonly unknown[]
+    ? { [K in keyof T]: PlainData<T[K]> }
+    : T extends object
+      ? { [K in keyof T as T[K] extends (...args: never[]) => unknown ? never : K]: PlainData<T[K]> }
+      : T;
+
 type OptionalKeys<Fields extends Record<string, Schema<unknown>>> = {
   [K in keyof Fields]: Fields[K] extends OptionalSchema<unknown> ? K : never;
 }[keyof Fields];

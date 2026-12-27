@@ -1,4 +1,4 @@
-import type { Infer, Schema } from "../../schema/t";
+import type { Infer, PlainData, Schema } from "../../schema/t";
 import type { DomainEvent } from "../events/event";
 import type { ErrorSchemas, Fail } from "../results/failures";
 import type { Err, Ok } from "../results/result";
@@ -11,12 +11,14 @@ export interface AggregateState {
 }
 
 /**
- * Only `create()`, `rehydrate()`, and actions produce instances. A copied or
- * hand-written object is rejected by actions and by `save()`.
+ * What every aggregate instance has besides its actions. Only `create()` and
+ * `rehydrate()` produce instances, so `save()` rejects a copied or hand-written
+ * object.
  */
 export interface AggregateInstance<State, Name extends string = string> {
   /** Exists only in types. */
   readonly __aggregate: Name;
+  /** The current state. It is frozen, and an action replaces it. */
   readonly state: Readonly<State>;
   readonly version: number;
 }
@@ -37,28 +39,31 @@ export type AggregateActionFn<
 > = (
   ctx: ActionContext<State, Errors>,
   ...args: Args
-) => State | Err<Extract<keyof Errors, string>, unknown>;
+) => PlainData<State> | Err<Extract<keyof Errors, string>, unknown>;
 
 export type BoundAction<
   State,
   Errors extends ErrorSchemas,
   Fn,
-  Name extends string = string,
 > = Fn extends (ctx: ActionContext<State, Errors>, ...args: infer Args) => infer R
-  ? (
-      instance: AggregateInstance<State, Name>,
-      ...args: Args
-    ) => Ok<AggregateInstance<State, Name>> | Extract<R, Err<string, unknown>>
+  ? (...args: Args) => Ok<void> | Extract<R, Err<string, unknown>>
   : never;
 
 export type BoundActions<
   State,
   Errors extends ErrorSchemas,
   Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
-  Name extends string = string,
 > = {
-  readonly [K in keyof Actions]: BoundAction<State, Errors, Actions[K], Name>;
+  readonly [K in keyof Actions]: BoundAction<State, Errors, Actions[K]>;
 };
+
+/** An aggregate with its actions as methods, which are the only way to change its state. */
+export type AggregateWithActions<
+  Name extends string,
+  State,
+  Errors extends ErrorSchemas,
+  Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
+> = AggregateInstance<State, Name> & BoundActions<State, Errors, Actions>;
 
 export interface AggregateConfig<
   StateSchema extends Schema<AggregateState>,
@@ -69,24 +74,27 @@ export interface AggregateConfig<
   readonly state: StateSchema;
   /** Error name to payload schema; `{}` for none. */
   readonly errors: Errors;
-  /** Checked on every new instance. A broken invariant throws. */
+  /** Checked on every new instance and after every action. A broken invariant throws. */
   readonly invariants?: readonly AggregateInvariant<Infer<StateSchema>>[];
   /** Each returns the next state, or `fail.<errorName>(payload)`. */
   readonly actions: Actions;
 }
 
-export type AggregateDefinition<
+export interface AggregateDefinition<
   Name extends string,
   State,
   Errors extends ErrorSchemas,
   Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
-> = {
+> {
   readonly name: Name;
   readonly state: Schema<State>;
   readonly errors: AggregateErrors<Errors>;
-  create(input: State): AggregateInstance<State, Name>;
-  rehydrate(input: unknown, version: number): AggregateInstance<State, Name>;
+  create(input: PlainData<State>): AggregateWithActions<Name, State, Errors, Actions>;
+  rehydrate(
+    input: unknown,
+    version: number,
+  ): AggregateWithActions<Name, State, Errors, Actions>;
   /** Whether this aggregate produced the instance. */
   owns(instance: unknown): boolean;
   drainEvents(instance: AggregateInstance<State, Name>): readonly DomainEvent[];
-} & BoundActions<State, Errors, Actions, Name>;
+}

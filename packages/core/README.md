@@ -12,9 +12,9 @@ Core runtime and framework primitives for FuchsiaJS.
 
 ### Domain
 
-- `value(name, schema, methods?)` — immutable values with `create`, `parse`, `refine`, and optional static methods
+- `value(name, schema, methods?)` — immutable values with `create`, `parse`, `refine`, and optional methods, called as `price.add(tax)`
 - `event(name, schema)` — typed domain events with `create` and `parse`
-- `aggregate(name, { state, errors, invariants?, actions })` — immutable aggregates, whose state has an `id`, with `create`, `rehydrate`, and actions returning a `Result`
+- `aggregate(name, { state, errors, invariants?, actions })` — aggregates, whose state has an `id`, with `create` and `rehydrate`. Only actions, called as `order.place()`, change the state of an instance, and they return a `Result`
 
 ### Application & Ports
 

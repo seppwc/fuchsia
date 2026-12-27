@@ -101,11 +101,11 @@ async run({ input, uses, ok, fail }) {
   const ticket = await uses.ticketRepository.get(input.ticketId);
   if (!ticket) return fail.ticketNotFound({});
 
-  const closed = Ticket.close(ticket);
-  if (!closed.ok) return closed;
+  const result = ticket.close();
+  if (!result.ok) return result;
 
-  await uses.ticketRepository.save(closed.value);
-  return ok({ status: closed.value.state.status });
+  await uses.ticketRepository.save(ticket);
+  return ok({ status: ticket.state.status });
 },
 ```
 
@@ -162,7 +162,7 @@ POST /rpc/tickets.openTicket
   1. access          Who is calling, and do they have the role?      401, 403
   2. input           Does the input match the schema?                400
   3. guard           If there is one: is this caller allowed to?     401, 403, 404
-  4. run             Ticket.open() applies the rule                  422
+  4. run             ticket.open() applies the rule                  422
   5. save            The repository's adapter stores the ticket      409
   6. policies        alertStaff hears TicketOpened
   7. response        { "ok": true, "data": { "ticketId": "tkt_..." } }

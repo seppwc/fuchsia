@@ -1,6 +1,6 @@
 import type { Fail } from "../../domain/results/failures";
 import type { Ok } from "../../domain/results/result";
-import type { Infer, Schema } from "../../schema/t";
+import type { Infer, PlainData, Schema } from "../../schema/t";
 import {
   assertErrors,
   assertExamples,
@@ -56,7 +56,7 @@ export type PageExampleExpect<
   TErrors extends Record<string, Schema<unknown>>,
 > =
   | { readonly contains: string }
-  | { readonly data: TData }
+  | { readonly data: PlainData<TData> }
   | {
       readonly error: Extract<keyof TErrors, string> | BuiltinExampleError;
       readonly data?: unknown;
@@ -70,7 +70,7 @@ export interface PageExample<
   TAccess = OperationAccess,
 > {
   readonly name: string;
-  readonly input: TInput;
+  readonly input: PlainData<TInput>;
   readonly actor?: Actor | null;
   readonly given?: ExampleGiven<TUses, TAccess>;
   readonly expect: PageExampleExpect<TData, TErrors>;
@@ -88,7 +88,7 @@ export interface PageLoadContext<
   readonly actor: TActor;
   readonly resource: TResource;
   readonly uses: TUses;
-  readonly ok: (value: TData) => Ok<TData>;
+  readonly ok: (value: PlainData<TData>) => Ok<TData>;
   readonly fail: Fail<TErrors>;
 }
 

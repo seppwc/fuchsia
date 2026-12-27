@@ -184,11 +184,11 @@ export const openTicket = command({
       subject: input.subject,
       status: "new",
     });
-    const opened = Ticket.open(ticket);
-    if (!opened.ok) return opened;
+    const result = ticket.open();
+    if (!result.ok) return result;
 
-    await uses.ticketRepository.save(opened.value);
-    return ok({ ticketId: opened.value.state.id });
+    await uses.ticketRepository.save(ticket);
+    return ok({ ticketId: ticket.state.id });
   },
   examples: [
     {
@@ -244,11 +244,11 @@ export const closeTicket = command({
     const ticket = await uses.ticketRepository.get(input.ticketId);
     if (!ticket) return fail.ticketNotFound({});
 
-    const closed = Ticket.close(ticket);
-    if (!closed.ok) return closed;
+    const result = ticket.close();
+    if (!result.ok) return result;
 
-    await uses.ticketRepository.save(closed.value);
-    return ok({ status: closed.value.state.status });
+    await uses.ticketRepository.save(ticket);
+    return ok({ status: ticket.state.status });
   },
   examples: [
     {

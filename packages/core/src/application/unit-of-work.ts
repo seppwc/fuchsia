@@ -124,7 +124,7 @@ export class UnitOfWork {
     }
     if (!repoPort.aggregate.owns(instance)) {
       throw new Error(
-        `save() requires an instance from ${name}.create(), ${name}.rehydrate(), or a ${name} action.`,
+        `save() requires an instance from ${name}.create() or ${name}.rehydrate().`,
       );
     }
     if (this.saveStarted) {

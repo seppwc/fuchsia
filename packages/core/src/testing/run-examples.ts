@@ -13,7 +13,7 @@ import {
 } from "../application/pages/page";
 import { PageExecutor, type PageOutcome } from "../application/pages/page-executor";
 import type { Port, PortAdapter, PortKind, PortUses } from "../application/ports/ports";
-import { isRepository } from "../application/ports/repository";
+import { isRepository, type RepositoryAggregateLike } from "../application/ports/repository";
 import type { Schema } from "../schema/t";
 import { fileTemplateLoader } from "../node/template-file";
 import { HtmlTemplateRenderer } from "../template/html-renderer";
@@ -133,6 +133,24 @@ function failOnUnstubbedCalls(fake: FakePort, useName: string): FakePort {
   });
 }
 
+/**
+ * Returns a new instance on each call, as a database does, so that an action in
+ * one example does not change the instance that another example is given.
+ */
+function loadFreshInstances(
+  stubbedGet: FakePort[string],
+  aggregateDef: RepositoryAggregateLike,
+): FakePort[string] {
+  return async (...args) => {
+    const loaded = await stubbedGet(...args);
+    if (!aggregateDef.owns(loaded)) {
+      return loaded;
+    }
+    const { state, version } = loaded as AggregateInstance<unknown>;
+    return aggregateDef.rehydrate(state, version);
+  };
+}
+
 /** Stands in for the adapters of one example and records what is saved. */
 class ExampleAdapters {
   recordedSave: RecordedSave | null = null;
@@ -181,7 +199,11 @@ class ExampleAdapters {
       this.recordedSave = { state: instance.state, events };
       return result;
     };
-    return { ...fake, save };
+    return {
+      ...fake,
+      ...(fake.get ? { get: loadFreshInstances(fake.get, targetPort.aggregate) } : {}),
+      save,
+    };
   }
 }
 
