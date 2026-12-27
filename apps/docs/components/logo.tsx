@@ -105,6 +105,13 @@ export function Logo({ className, style }: LogoProps) {
   );
 }
 
+/**
+ * Leaves 40 units free above the cube for the top piece to move into, and as
+ * much below to keep the cube centred. The motion stays inside the view box, so
+ * it does not depend on how a browser paints overflow under a CSS filter.
+ */
+const SPLIT_VIEW_BOX = "6 -40 170 254";
+
 /** The cube symbol without the wordmark. Decorative, so it is hidden from screen readers. */
 export function FuchsiaCubeMark({
   gradientId,
@@ -177,7 +184,7 @@ export function FuchsiaCubeMark({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="6 0 170 174"
+      viewBox={splitTop ? SPLIT_VIEW_BOX : "6 0 170 174"}
       fill="none"
       className={className}
       aria-hidden="true"
