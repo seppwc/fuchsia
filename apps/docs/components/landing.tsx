@@ -91,6 +91,7 @@ export function Landing() {
               gradientId="fuchsia-headline-shade"
               className={styles.headlineMark}
               outlined
+              splitTop
             />
           </span>{" "}
           <span className={styles.headlineHighlight}>architecture</span> like you check your types
