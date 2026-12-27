@@ -162,7 +162,7 @@ POST /rpc/tickets.openTicket
   1. access          Who is calling, and do they have the role?      401, 403
   2. input           Does the input match the schema?                400
   3. guard           If there is one: is this caller allowed to?     401, 403, 404
-  4. run             Ticket.open() applies the rule                  422
+  4. run             ticket.open() applies the rule                  422
   5. save            The repository's adapter stores the ticket      409
   6. policies        alertStaff hears TicketOpened
   7. response        { "ok": true, "data": { "ticketId": "tkt_..." } }
