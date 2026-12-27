@@ -12,7 +12,7 @@ const TicketStateSchema = t.object({
   id: t.id("ticket"),
   requesterId: t.string(),
   subject: t.string(),
-  /** An "open" ticket waits for an agent, and an "answered" one for the customer. */
+  /** An "open" ticket waits for the staff, and an "answered" one for the customer. */
   status: t.enum(["new", "open", "answered", "closed"]),
   messages: t.array(MessageSchema),
 });

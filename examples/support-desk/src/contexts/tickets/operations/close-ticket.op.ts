@@ -4,7 +4,7 @@ import { Ticket } from "../domain/ticket.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";
 
 const ticketId = "tkt_1" as Id<"ticket">;
-const agent = { id: "agt_sam", role: "agent" };
+const staff = { id: "stf_sam", role: "staff" };
 const ticket = Ticket.rehydrate(
   {
     id: ticketId,
@@ -17,7 +17,7 @@ const ticket = Ticket.rehydrate(
 );
 
 export const closeTicket = command({
-  access: roles.any("agent"),
+  access: roles.any("staff"),
   input: t.object({ ticketId: t.id("ticket") }),
   output: t.object({ status: t.string() }),
   errors: {
@@ -38,14 +38,14 @@ export const closeTicket = command({
   examples: [
     {
       name: "closes a ticket",
-      actor: agent,
+      actor: staff,
       input: { ticketId },
       given: { ticketRepository: { get: ticket } },
       expect: { output: { status: "closed" }, saved: { ...ticket.state, status: "closed" } },
     },
     {
       name: "rejects a ticket that is already closed",
-      actor: agent,
+      actor: staff,
       input: { ticketId },
       given: {
         ticketRepository: { get: Ticket.rehydrate({ ...ticket.state, status: "closed" }, 2) },
@@ -54,13 +54,13 @@ export const closeTicket = command({
     },
     {
       name: "reports an unknown ticket",
-      actor: agent,
+      actor: staff,
       input: { ticketId },
       given: { ticketRepository: { get: null } },
       expect: { error: "ticketNotFound" },
     },
     {
-      name: "is limited to agents",
+      name: "is limited to staff",
       actor: { id: "cus_ada", role: "customer" },
       input: { ticketId },
       expect: { error: "forbidden" },
