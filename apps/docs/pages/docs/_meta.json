@@ -13,5 +13,6 @@
   "testing": "Testing",
   "compiler": "Compiler",
   "cli": "CLI",
+  "coding-agents": "Coding Agents",
   "rpc-client": "Typed Client"
 }

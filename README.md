@@ -11,6 +11,7 @@ A Node.js backend framework with strict boundaries, explicit capabilities, and c
 - **Required access and examples:** every operation states who may call it, and has examples that run as tests.
 - **No route tables:** `billing/operations/issue-invoice.op.ts` is served at `POST /rpc/billing.issueInvoice`.
 - **Checked architecture:** `fuchsia check` enforces these rules, and every diagnostic includes a suggested `fix`.
+- **Ready for coding agents:** `fuchsia mcp` lets an agent check its work, list your operations, and scaffold files through the Model Context Protocol _(unreleased)_.
 
 ## Example
 
@@ -116,7 +117,7 @@ export const issueInvoice = command({
 | --- | --- |
 | [`fuchsiajs`](./packages/core/README.md) | Core runtime: schemas, domain primitives, operations, ports, pages, and the HTTP server |
 | [`@fuchsiajs/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
-| [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, and `rpc-types` |
+| [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, `schema`, `rpc-types`, and `mcp` |
 | [`@fuchsiajs/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, an outbox for reliable events, and idempotency keys _(unreleased)_ |
 | [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
@@ -130,6 +131,7 @@ export const issueInvoice = command({
 - [Testing](./apps/docs/pages/docs/testing/index.mdx)
 - [Compiler](./apps/docs/pages/docs/compiler.mdx)
 - [CLI](./apps/docs/pages/docs/cli.mdx)
+- [Coding Agents](./apps/docs/pages/docs/coding-agents.mdx)
 - [Typed Client](./apps/docs/pages/docs/rpc-client.mdx)
 
 The [Support Desk example](./examples/support-desk/README.md) is a complete app with pages, sign-in, and a database that you can run from a local checkout.

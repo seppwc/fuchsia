@@ -28,7 +28,7 @@ Backend codebases drift when any file can import any table, call any external AP
 - **Convention-driven RPC routing:** Every `command()` maps automatically to `POST /rpc/<context>.<operation>`, and every `query()` to `GET`, with a uniform JSON envelope—no manual route tables or REST verb guesswork.
 - **Explicit capability ports:** Commands declare the exact `writePort()`, `readPort()`, or `repository()` methods they need. Queries, guards, and pages are limited to `readPort()`.
 - **Transactions and concurrency:** Each `command()` runs inside the transaction you configure, repository saves receive its `tx`, and version conflicts become HTTP `409`.
-- **Built for AI and human teams:** Fixed context folders, `fix` hints on every compiler diagnostic, and co-located `examples` give coding agents a tight, reliable feedback loop.
+- **Built for AI and human teams:** Fixed context folders, `fix` hints on every compiler diagnostic, and co-located `examples` give coding agents a tight, reliable feedback loop. They can use it directly through an [MCP server](/docs/coding-agents).
 
 ## Documentation
 
@@ -40,4 +40,5 @@ Backend codebases drift when any file can import any table, call any external AP
 - [Testing (`/docs/testing`)](/docs/testing) — Co-located `examples` and in-memory execution with `runExamples`.
 - [Compiler (`/docs/compiler`)](/docs/compiler) — Static `checkProject` rules and diagnostic output.
 - [CLI (`/docs/cli`)](/docs/cli) — Scaffolding, restart on change, checks, and builds with `fuchsia`.
+- [Coding Agents (`/docs/coding-agents`)](/docs/coding-agents) — Connect an agent with `fuchsia mcp`.
 - [Typed Client (`/docs/rpc-client`)](/docs/rpc-client) — Call your operations from other TypeScript code.
