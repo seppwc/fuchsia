@@ -80,7 +80,7 @@ That is all. The repository and the policies do not change. `serve()` stores the
 Make the alert fail, by throwing an error in `consoleStaffNotifier`. Start the app, open a ticket, and look at the table:
 
 ```bash
-pnpm exec fuchsia dev
+npx fuchsia dev
 docker exec support-desk-postgres psql -U postgres \
   -c 'SELECT policy, attempt, available_at, last_error FROM fuchsia_outbox'
 ```

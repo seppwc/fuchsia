@@ -17,7 +17,7 @@ app -> outbox -> policy -> topic -> subscription -> worker
 docker run -d --name support-desk-pubsub -p 8085:8085 \
   gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
   gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=support-desk
-pnpm add @google-cloud/pubsub
+npm install @google-cloud/pubsub
 
 export PUBSUB_EMULATOR_HOST=127.0.0.1:8085
 export GOOGLE_CLOUD_PROJECT=support-desk
@@ -196,7 +196,7 @@ console.log("Waiting for messages");
 Run each in its own terminal, with the variables set:
 
 ```bash
-pnpm exec fuchsia dev
+npx fuchsia dev
 node src/worker.ts
 ```
 
