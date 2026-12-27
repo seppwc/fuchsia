@@ -60,18 +60,20 @@
 }
 
 .headlineMark :global(.fuchsia-cube-top-tile) {
+  transform-box: fill-box;
+  transform-origin: center;
   animation: snap-tile var(--snap-timing);
 }
 
-/* The tile pulls back, shoots in, and stops dead. */
+/* The tile shrinks back, shoots out to fill its cell, and stops dead. It never leaves the cell. */
 @keyframes snap-tile {
   0% {
-    transform: translate(20px, -34px) rotate(12deg);
+    transform: scale(0.62);
     animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
   }
 
   48% {
-    transform: translate(30px, -54px) rotate(20deg);
+    transform: scale(0.4);
     animation-timing-function: cubic-bezier(0.7, 0, 1, 0.6);
   }
 
