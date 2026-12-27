@@ -599,6 +599,68 @@ Things to try:
 - Read it as `Bearer other-customer`. The guard answers `404`.
 - Restart the server and read it as `Bearer customer`. It is still there, in `support-desk.db`.
 
+## 10. Call it from another project
+
+> `fuchsia rpc-types --url` is **unreleased**.
+
+`curl` does not know your operations, but TypeScript can. Let agents read the [schema](/docs/core/server#schema) of the app, by adding two lines to `src/app.ts`:
+
+```ts
+import { roles } from "./contexts/tickets/access/roles.ts";
+
+const server = await serve({
+  // ...
+  schema: { access: roles.any("agent") },
+});
+```
+
+Leave the server running, and create a second project next to it. Generate a client there:
+
+```bash
+mkdir ../ticket-cleanup && cd ../ticket-cleanup
+pnpm init
+pnpm pkg set type=module
+pnpm add @fuchsiajs/rpc-client
+pnpm add -D @fuchsiajs/cli
+pnpm exec fuchsia rpc-types --url http://127.0.0.1:3000/schema --out api.ts \
+  --header 'authorization: Bearer agent'
+# Wrote a client for 4 operation(s) -> api.ts
+```
+
+Then write `main.ts`, which closes every open ticket:
+
+```ts
+import { createClient } from "./api.ts";
+
+const client = createClient({
+  baseUrl: "http://127.0.0.1:3000",
+  headers: { authorization: "Bearer agent" },
+});
+
+const listed = await client.tickets.listOpenTickets({});
+if (!listed.ok) throw new Error(listed.error);
+
+for (const { ticketId, subject } of listed.data.tickets) {
+  const closed = await client.tickets.closeTicket({ ticketId });
+  if (closed.ok) {
+    console.log(`Closed ${ticketId}: ${subject}`);
+  } else if (closed.error === "notOpen") {
+    console.log(`Someone else closed ${ticketId} first`);
+  } else {
+    throw new Error(closed.error);
+  }
+}
+```
+
+Open another ticket with `curl` as in step 9, and run it:
+
+```bash
+node main.ts
+# Closed tkt_...: Cannot log in
+```
+
+**Why generate it?** Your editor now completes `tickets.closeTicket`, and knows that it can fail with `notOpen`. If you rename an operation and generate the client again, TypeScript shows every call to change. [Typed Client](/docs/rpc-client) describes the options.
+
 ## Next steps
 
 - [Support Desk example](https://github.com/seppwc/fuchsia/tree/main/examples/support-desk): where this can go, with pages, sign-in, and conversations.
