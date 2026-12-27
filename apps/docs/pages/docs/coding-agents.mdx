@@ -13,12 +13,12 @@ The project needs `@fuchsiajs/cli`, which [`fuchsia new app`](/docs/cli#fuchsia-
 ```json filename=".mcp.json"
 {
   "mcpServers": {
-    "fuchsia": { "command": "pnpm", "args": ["exec", "fuchsia", "mcp"] }
+    "fuchsia": { "command": "npx", "args": ["fuchsia", "mcp"] }
   }
 }
 ```
 
-The server works on the project in the directory that it is started in, so start the agent in the project root. In a monorepo, name the app: `["--dir", "apps/api", "exec", "fuchsia", "mcp"]`.
+The server works on the project in the directory that it is started in, so start the agent in the project root. In a monorepo, name the app: `["-w", "apps/api", "fuchsia", "mcp"]`. In a pnpm monorepo, use the command `pnpm` with `["--dir", "apps/api", "exec", "fuchsia", "mcp"]`.
 
 ## Tools
 

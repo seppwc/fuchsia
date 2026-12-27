@@ -8,7 +8,7 @@ Cache ticket lookups in Redis, and clear an entry when its ticket closes. This w
 
 ```bash
 docker run -d --name support-desk-redis -p 6379:6379 redis:8
-pnpm add redis
+npm install redis
 ```
 
 ```ts filename="src/database/redis.ts"
