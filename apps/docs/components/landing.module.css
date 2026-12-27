@@ -43,7 +43,10 @@
   white-space: nowrap;
 }
 
-/* The negative margin lets the cube rise above its line without adding to the line height. */
+/*
+ * The negative margins let the cube rise above its line without adding to the
+ * line height. They include the free space of 0.447em above and below the cube.
+ */
 .headlineMark {
   /* Shared, so that the cube jolts at the moment the piece lands. */
   --snap-timing: 1400ms 400ms backwards;
@@ -51,9 +54,8 @@
   display: inline-block;
   width: 1.9em;
   height: auto;
-  margin: -1.2em 0 0 0.3em;
+  margin: -1.647em 0 -0.447em 0.3em;
   vertical-align: -0.22em;
-  overflow: visible;
   transform: rotate(14deg);
   filter: drop-shadow(0 0.12em 0.2em rgb(107 10 85 / 0.3));
   animation: take-impact var(--snap-timing);
