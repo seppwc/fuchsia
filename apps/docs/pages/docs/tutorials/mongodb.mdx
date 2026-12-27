@@ -123,7 +123,7 @@ docker exec support-desk-mongo mongosh support-desk --quiet --eval \
 import { fileURLToPath } from "node:url";
 import { serve } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
-import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
   mongoTicketLookup,
   mongoTicketRepository,
@@ -137,7 +137,7 @@ const server = await serve({
     mongoTicketRepository,
     mongoTicketLookup,
     randomTicketIdGenerator,
-    consoleAgentNotifier,
+    consoleStaffNotifier,
   ],
   transaction: mongoTransaction,
   authenticate,

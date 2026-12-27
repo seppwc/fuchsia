@@ -141,7 +141,7 @@ export const sqliteOutbox: OutboxStore = {
 import { fileURLToPath } from "node:url";
 import { serve } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
-import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
 import {
   sqliteTicketLookup,
@@ -156,7 +156,7 @@ const server = await serve({
     sqliteTicketRepository,
     sqliteTicketLookup,
     randomTicketIdGenerator,
-    consoleAgentNotifier,
+    consoleStaffNotifier,
   ],
   transaction: sqliteTransaction,
   outbox: { store: sqliteOutbox },
@@ -172,7 +172,7 @@ process.once("SIGTERM", () => void server.close());
 
 ## 4. Try it
 
-Make the alert fail, by throwing an error in `consoleAgentNotifier`. Run `pnpm exec fuchsia dev` and [open a ticket](/docs/tutorials/support-desk#9-try-it). The request succeeds, and the terminal shows the error of each attempt. Now remove the error. The app restarts, and the alert arrives.
+Make the alert fail, by throwing an error in `consoleStaffNotifier`. Run `pnpm exec fuchsia dev` and [open a ticket](/docs/tutorials/support-desk#9-try-it). The request succeeds, and the terminal shows the error of each attempt. Now remove the error. The app restarts, and the alert arrives.
 
 ## Limits of this version
 

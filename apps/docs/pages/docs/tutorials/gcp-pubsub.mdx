@@ -124,7 +124,7 @@ import { postgresOutbox } from "@fuchsiajs/postgres";
 import { serve } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
 import { pubSubEventPublisher } from "./contexts/integration/adapters/pubsub-event-publisher.ts";
-import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
   postgresTicketLookup,
   postgresTicketRepository,
@@ -138,7 +138,7 @@ const server = await serve({
     postgresTicketRepository,
     postgresTicketLookup,
     randomTicketIdGenerator,
-    consoleAgentNotifier,
+    consoleStaffNotifier,
     pubSubEventPublisher("support-desk-events"),
   ],
   transaction,

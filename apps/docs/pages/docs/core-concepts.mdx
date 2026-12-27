@@ -2,7 +2,7 @@
 
 FuchsiaJS borrows its vocabulary from domain-driven design (DDD) and from ports and adapters. You do not need to know either. This page explains each idea in plain words, then shows how the pieces connect.
 
-The code comes from the [Support Desk tutorial](/docs/tutorials/support-desk), where customers open tickets and agents close them. It is shortened here, so read it rather than copy it.
+The code comes from the [Support Desk tutorial](/docs/tutorials/support-desk), where customers open tickets and support staff close them. It is shortened here, so read it rather than copy it.
 
 ## The problem it solves
 
@@ -142,13 +142,13 @@ An effect through a `writePort()` cannot be rolled back. If a command sends an e
 The `tickets` context does not know that `notifications` exists. It announces what happened, and a policy in the other context reacts:
 
 ```ts
-// notifications/policies/alert-agents.policy.ts
-export const alertAgents = policy({
+// notifications/policies/alert-staff.policy.ts
+export const alertStaff = policy({
   on: TicketOpened,
-  uses: { agentNotifier: AgentNotifier },
+  uses: { staffNotifier: StaffNotifier },
   async run({ event, uses }) {
     const { ticketId, subject } = event.payload;
-    await uses.agentNotifier.ticketOpened(ticketId, subject);
+    await uses.staffNotifier.ticketOpened(ticketId, subject);
   },
 });
 ```
@@ -164,7 +164,7 @@ POST /rpc/tickets.openTicket
   3. guard           If there is one: is this caller allowed to?     401, 403, 404
   4. run             Ticket.open() applies the rule                  422
   5. save            The repository's adapter stores the ticket      409
-  6. policies        alertAgents hears TicketOpened
+  6. policies        alertStaff hears TicketOpened
   7. response        { "ok": true, "data": { "ticketId": "tkt_..." } }
 ```
 
@@ -177,7 +177,7 @@ By default, step 6 happens in memory: a policy that fails is not tried again, an
 | You are writing | Put it in |
 | --- | --- |
 | A rule that is true however the app is called | An aggregate action or value object in `domain/` |
-| "Only agents can do this" | `access: roles.any("agent")` |
+| "Only staff can do this" | `access: roles.any("staff")` |
 | "Only the owner can see this" | A guard in `access/` |
 | "The subject must be text" | The `input` schema of the operation |
 | SQL, an API call, or `randomUUID()` | An adapter in `adapters/` |

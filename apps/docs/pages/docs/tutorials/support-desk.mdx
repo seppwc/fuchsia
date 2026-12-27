@@ -1,15 +1,15 @@
 # Build a Support Desk
 
-Customers open tickets, and support agents close them. The app is small, but it uses every main part of FuchsiaJS: an aggregate, ports, roles, a guard, commands, queries, and a policy that connects two contexts. [Core Concepts](/docs/core-concepts) explains these terms.
+Customers open tickets, and support staff close them. The app is small, but it uses every main part of FuchsiaJS: an aggregate, ports, roles, a guard, commands, queries, and a policy that connects two contexts. [Core Concepts](/docs/core-concepts) explains these terms.
 
 You will build:
 
 | Request | Who | What it does |
 | --- | --- | --- |
-| `POST /rpc/tickets.openTicket` | Customers | Opens a ticket and alerts the agents |
-| `GET /rpc/tickets.getTicket` | Its owner, or any agent | Shows one ticket |
-| `GET /rpc/tickets.listOpenTickets` | Agents | Lists the work to do |
-| `POST /rpc/tickets.closeTicket` | Agents | Closes a ticket, once |
+| `POST /rpc/tickets.openTicket` | Customers | Opens a ticket and alerts the staff |
+| `GET /rpc/tickets.getTicket` | Its owner, or any staff member | Shows one ticket |
+| `GET /rpc/tickets.listOpenTickets` | Staff | Lists the work to do |
+| `POST /rpc/tickets.closeTicket` | Staff | Closes a ticket, once |
 
 ## 1. Set up
 
@@ -122,7 +122,7 @@ export const TicketIdGenerator = readPort<{
 ```ts filename="src/contexts/tickets/access/roles.ts"
 import { defineRoles } from "fuchsiajs";
 
-export const roles = defineRoles("customer", "agent");
+export const roles = defineRoles("customer", "staff");
 ```
 
 A role is enough for most operations. Viewing a ticket also depends on whose ticket it is, and that takes a guard:
@@ -133,13 +133,13 @@ import { TicketLookup } from "../ports/ticket-lookup.ts";
 import { roles } from "./roles.ts";
 
 export const canViewTicket = guard({
-  access: roles.any("customer", "agent"),
+  access: roles.any("customer", "staff"),
   input: t.object({ ticketId: t.id("ticket") }),
   uses: { ticketLookup: TicketLookup.pick("findById") },
   async check({ actor, input, uses, deny }) {
     const ticket = await uses.ticketLookup.findById(input.ticketId);
     if (!ticket) return deny.notFound();
-    if (actor.role !== "agent" && ticket.requesterId !== actor.id) {
+    if (actor.role !== "staff" && ticket.requesterId !== actor.id) {
       return deny.notFound();
     }
     return ticket;
@@ -225,14 +225,14 @@ import { Ticket } from "../domain/ticket.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";
 
 const ticketId = "tkt_1" as Id<"ticket">;
-const agent = { id: "agt_1", role: "agent" };
+const staff = { id: "stf_1", role: "staff" };
 const openTicket = Ticket.rehydrate(
   { id: ticketId, requesterId: "cus_1", subject: "Cannot log in", status: "open" },
   1,
 );
 
 export const closeTicket = command({
-  access: roles.any("agent"),
+  access: roles.any("staff"),
   input: t.object({ ticketId: t.id("ticket") }),
   output: t.object({ status: t.string() }),
   errors: {
@@ -253,7 +253,7 @@ export const closeTicket = command({
   examples: [
     {
       name: "closes an open ticket",
-      actor: agent,
+      actor: staff,
       input: { ticketId },
       given: { ticketRepository: { get: openTicket } },
       expect: {
@@ -264,7 +264,7 @@ export const closeTicket = command({
     },
     {
       name: "rejects a ticket that is already closed",
-      actor: agent,
+      actor: staff,
       input: { ticketId },
       given: {
         ticketRepository: {
@@ -275,13 +275,13 @@ export const closeTicket = command({
     },
     {
       name: "reports an unknown ticket",
-      actor: agent,
+      actor: staff,
       input: { ticketId },
       given: { ticketRepository: { get: null } },
       expect: { error: "ticketNotFound" },
     },
     {
-      name: "is limited to agents",
+      name: "is limited to staff",
       actor: { id: "cus_1", role: "customer" },
       input: { ticketId },
       expect: { error: "forbidden" },
@@ -340,7 +340,7 @@ import { TicketLookup } from "../ports/ticket-lookup.ts";
 const ticketId = "tkt_1" as Id<"ticket">;
 
 export const listOpenTickets = query({
-  access: roles.any("agent"),
+  access: roles.any("staff"),
   input: t.object({}),
   output: t.object({
     tickets: t.array(t.object({ ticketId: t.id("ticket"), subject: t.string() })),
@@ -355,8 +355,8 @@ export const listOpenTickets = query({
   },
   examples: [
     {
-      name: "lists open tickets for agents",
-      actor: { id: "agt_1", role: "agent" },
+      name: "lists open tickets for staff",
+      actor: { id: "stf_1", role: "staff" },
       input: {},
       given: {
         ticketLookup: {
@@ -380,25 +380,25 @@ export const listOpenTickets = query({
 
 `notifications` subscribes to the event. The `tickets` context does not know that it exists:
 
-```ts filename="src/contexts/notifications/ports/agent-notifier.ts"
+```ts filename="src/contexts/notifications/ports/staff-notifier.ts"
 import { writePort } from "fuchsiajs";
 
-export const AgentNotifier = writePort<{
+export const StaffNotifier = writePort<{
   ticketOpened(ticketId: string, subject: string): Promise<void>;
-}>("AgentNotifier");
+}>("StaffNotifier");
 ```
 
-```ts filename="src/contexts/notifications/policies/alert-agents.policy.ts"
+```ts filename="src/contexts/notifications/policies/alert-staff.policy.ts"
 import { policy } from "fuchsiajs";
 import { TicketOpened } from "../../tickets/events.ts";
-import { AgentNotifier } from "../ports/agent-notifier.ts";
+import { StaffNotifier } from "../ports/staff-notifier.ts";
 
-export const alertAgents = policy({
+export const alertStaff = policy({
   on: TicketOpened,
-  uses: { agentNotifier: AgentNotifier },
+  uses: { staffNotifier: StaffNotifier },
   async run({ event, uses }) {
     const { ticketId, subject } = event.payload;
-    await uses.agentNotifier.ticketOpened(ticketId, subject);
+    await uses.staffNotifier.ticketOpened(ticketId, subject);
   },
 });
 ```
@@ -486,7 +486,7 @@ export const sqliteTicketLookup = adapter(TicketLookup, {
 });
 ```
 
-**Why the `version` column?** Suppose two agents close the same ticket at the same moment. Both load version 1, and both are allowed to close it. The first `UPDATE` changes the row to version 2. The second still asks for version 1, changes nothing, and gets a `409`. Without the version, the second would silently overwrite the first. You are unlikely to see this with SQLite in a single process, because its calls block each other, but it is common once the database is a server.
+**Why the `version` column?** Suppose two staff members close the same ticket at the same moment. Both load version 1, and both are allowed to close it. The first `UPDATE` changes the row to version 2. The second still asks for version 1, changes nothing, and gets a `409`. Without the version, the second would silently overwrite the first. You are unlikely to see this with SQLite in a single process, because its calls block each other, but it is common once the database is a server.
 
 **Why `rehydrate`?** It validates every row, so bad data fails where it is read instead of somewhere later.
 
@@ -504,11 +504,11 @@ export const randomTicketIdGenerator = adapter(TicketIdGenerator, {
 });
 ```
 
-```ts filename="src/contexts/notifications/adapters/console-agent-notifier.ts"
+```ts filename="src/contexts/notifications/adapters/console-staff-notifier.ts"
 import { adapter } from "fuchsiajs";
-import { AgentNotifier } from "../ports/agent-notifier.ts";
+import { StaffNotifier } from "../ports/staff-notifier.ts";
 
-export const consoleAgentNotifier = adapter(AgentNotifier, {
+export const consoleStaffNotifier = adapter(StaffNotifier, {
   async ticketOpened(ticketId, subject) {
     console.log(`New ticket ${ticketId}: ${subject}`);
   },
@@ -526,7 +526,7 @@ import type { Actor, EntryPointCall } from "fuchsiajs";
 const actorsByAuthorization = new Map<unknown, Actor>([
   ["Bearer customer", { id: "cus_1", role: "customer" }],
   ["Bearer other-customer", { id: "cus_2", role: "customer" }],
-  ["Bearer agent", { id: "agt_1", role: "agent" }],
+  ["Bearer staff", { id: "stf_1", role: "staff" }],
 ]);
 
 export function authenticate({ headers }: EntryPointCall): Actor | null {
@@ -538,7 +538,7 @@ export function authenticate({ headers }: EntryPointCall): Actor | null {
 import { fileURLToPath } from "node:url";
 import { serve } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
-import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
 import {
   sqliteTicketLookup,
@@ -551,7 +551,7 @@ const server = await serve({
     sqliteTicketRepository,
     sqliteTicketLookup,
     randomTicketIdGenerator,
-    consoleAgentNotifier,
+    consoleStaffNotifier,
   ],
   authenticate,
   port: Number(process.env.PORT ?? 3000),
@@ -578,15 +578,15 @@ curl -X POST http://127.0.0.1:3000/rpc/tickets.openTicket \
 # {"ok":true,"data":{"ticketId":"tkt_..."}}
 ```
 
-The server terminal prints `New ticket tkt_...: Cannot log in`, which is the policy at work. Now act as an agent, using the ID you received:
+The server terminal prints `New ticket tkt_...: Cannot log in`, which is the policy at work. Now act as a staff member, using the ID you received:
 
 ```bash
 curl http://127.0.0.1:3000/rpc/tickets.listOpenTickets \
-  -H 'authorization: Bearer agent'
+  -H 'authorization: Bearer staff'
 # {"ok":true,"data":{"tickets":[{"ticketId":"tkt_...","subject":"Cannot log in"}]}}
 
 curl -X POST http://127.0.0.1:3000/rpc/tickets.closeTicket \
-  -H 'authorization: Bearer agent' \
+  -H 'authorization: Bearer staff' \
   -H 'content-type: application/json' \
   -d '{"ticketId":"tkt_..."}'
 # {"ok":true,"data":{"status":"closed"}}
@@ -603,14 +603,14 @@ Things to try:
 
 > `fuchsia rpc-types --url` is **unreleased**.
 
-`curl` does not know your operations, but TypeScript can. Let agents read the [schema](/docs/core/server#schema) of the app, by adding two lines to `src/app.ts`:
+`curl` does not know your operations, but TypeScript can. Let staff read the [schema](/docs/core/server#schema) of the app, by adding two lines to `src/app.ts`:
 
 ```ts
 import { roles } from "./contexts/tickets/access/roles.ts";
 
 const server = await serve({
   // ...
-  schema: { access: roles.any("agent") },
+  schema: { access: roles.any("staff") },
 });
 ```
 
@@ -623,7 +623,7 @@ pnpm pkg set type=module
 pnpm add @fuchsiajs/rpc-client
 pnpm add -D @fuchsiajs/cli
 pnpm exec fuchsia rpc-types --url http://127.0.0.1:3000/schema --out api.ts \
-  --header 'authorization: Bearer agent'
+  --header 'authorization: Bearer staff'
 # Wrote a client for 4 operation(s) -> api.ts
 ```
 
@@ -634,7 +634,7 @@ import { createClient } from "./api.ts";
 
 const client = createClient({
   baseUrl: "http://127.0.0.1:3000",
-  headers: { authorization: "Bearer agent" },
+  headers: { authorization: "Bearer staff" },
 });
 
 const listed = await client.tickets.listOpenTickets({});
