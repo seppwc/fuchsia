@@ -24,6 +24,25 @@ describe("CommandArguments", () => {
     expect(() => CommandArguments.parse(args, flags)).toThrow(message);
   });
 
+  it("reads a switch without taking the argument after it as its value", () => {
+    const args = CommandArguments.parse(["--json", "app"], [], ["--json"]);
+
+    expect(args.hasSwitch("--json")).toBe(true);
+    expect(args.positionals).toEqual(["app"]);
+  });
+
+  it("does not have a switch that was not typed", () => {
+    const args = CommandArguments.parse(["app"], [], ["--json"]);
+
+    expect(args.hasSwitch("--json")).toBe(false);
+  });
+
+  it("names the switches when it rejects an option", () => {
+    expect(() =>
+      CommandArguments.parse(["--jsn"], ["--out"], ["--json"]),
+    ).toThrow('Unknown option "--jsn". Expected one of: --out, --json.');
+  });
+
   it('skips the "--" that a package manager passes on', () => {
     const args = CommandArguments.parse(["--", "--port", "4000"], ["--port"]);
 

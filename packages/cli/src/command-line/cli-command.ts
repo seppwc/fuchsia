@@ -22,6 +22,8 @@ export interface CliCommand {
   readonly usage: readonly string[];
   /** The options it accepts, such as `["--port", "-p"]`. Each takes a value. */
   readonly options: readonly string[];
+  /** The options it accepts that take no value, such as `["--json"]`. */
+  readonly switches?: readonly string[];
   /** Resolves to the exit code. Throws an error with a message for the user. */
   run(args: CommandArguments, context: CommandContext): Promise<number>;
 }

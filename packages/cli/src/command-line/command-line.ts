@@ -28,7 +28,10 @@ export class CommandLine {
       context.stdout.write(this.renderHelp());
       return EXIT_FAILURE;
     }
-    return command.run(CommandArguments.parse(args, command.options), context);
+    return command.run(
+      CommandArguments.parse(args, command.options, command.switches),
+      context,
+    );
   }
 
   private renderHelp(): string {
