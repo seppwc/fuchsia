@@ -43,6 +43,10 @@
   text-wrap: balance;
 }
 
+.headlineHighlight {
+  color: var(--accent);
+}
+
 .page h2 {
   font-size: clamp(1.6rem, 3.5vw, 2.1rem);
   font-weight: 700;
