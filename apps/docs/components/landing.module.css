@@ -45,8 +45,8 @@
 
 /* The negative margin lets the cube rise above its line without adding to the line height. */
 .headlineMark {
-  /* Shared, so that the cube jolts at the moment the tile lands. */
-  --snap-timing: 1100ms 400ms backwards;
+  /* Shared, so that the cube jolts at the moment the piece lands. */
+  --snap-timing: 1400ms 400ms backwards;
 
   display: inline-block;
   width: 1.9em;
@@ -59,21 +59,24 @@
   animation: take-impact var(--snap-timing);
 }
 
-.headlineMark :global(.fuchsia-cube-top-tile) {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: snap-tile var(--snap-timing);
+.headlineMark :global(.fuchsia-cube-top-piece) {
+  animation: snap-piece var(--snap-timing);
 }
 
-/* The tile shrinks back, shoots out to fill its cell, and stops dead. It never leaves the cell. */
-@keyframes snap-tile {
+/* The piece slides out of the logo, hangs for a moment, shoots back in, and stops dead. */
+@keyframes snap-piece {
   0% {
-    transform: scale(0.62);
-    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
   }
 
-  48% {
-    transform: scale(0.4);
+  38% {
+    transform: translateY(-26px);
+    animation-timing-function: ease-in-out;
+  }
+
+  51% {
+    transform: translateY(-30px);
     animation-timing-function: cubic-bezier(0.7, 0, 1, 0.6);
   }
 
@@ -83,7 +86,7 @@
   }
 }
 
-/* The cube is knocked away from the tile, springs back past its place, and settles. */
+/* The cube is knocked away from the piece, springs back past its place, and settles. */
 @keyframes take-impact {
   0%,
   60% {
@@ -113,7 +116,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .headlineMark,
-  .headlineMark :global(.fuchsia-cube-top-tile) {
+  .headlineMark :global(.fuchsia-cube-top-piece) {
     animation: none;
   }
 }

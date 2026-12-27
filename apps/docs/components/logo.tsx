@@ -110,34 +110,20 @@ export function FuchsiaCubeMark({
   gradientId,
   className,
   outlined = false,
+  splitTop = false,
 }: {
   gradientId: string;
   className?: string;
   /** Draws the white hexagon of the full logo behind the cube. */
   outlined?: boolean;
+  /**
+   * Draws the top tile and the border around it as a piece of its own, with the
+   * class `fuchsia-cube-top-piece`, so that it can move apart from the rest.
+   */
+  splitTop?: boolean;
 }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="6 0 170 174"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient
-          id={gradientId}
-          x1="0"
-          y1="12"
-          x2="0"
-          y2="162"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0" stopColor="#fff" stopOpacity=".22" />
-          <stop offset=".45" stopColor="#fff" stopOpacity="0" />
-          <stop offset="1" stopColor="#6B0A55" stopOpacity=".3" />
-        </linearGradient>
-      </defs>
+  const artwork = (
+    <>
       {outlined && (
         <path
           fill="#fff"
@@ -146,7 +132,6 @@ export function FuchsiaCubeMark({
       )}
       <g strokeWidth=".8" strokeLinejoin="round">
         <path
-          className="fuchsia-cube-top-tile"
           fill="#FF7BEF"
           stroke="#FF7BEF"
           d="M90.125 12l34.063 18.75L90.125 49.5 56.0625 30.75 90.125 12z"
@@ -186,6 +171,53 @@ export function FuchsiaCubeMark({
         fill={`url(#${gradientId})`}
         d="M90.125 12L158.25 49.5V124.5L90.125 162 22 124.5V49.5z"
       />
+    </>
+  );
+
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="6 0 170 174"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient
+          id={gradientId}
+          x1="0"
+          y1="12"
+          x2="0"
+          y2="162"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0" stopColor="#fff" stopOpacity=".22" />
+          <stop offset=".45" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#6B0A55" stopOpacity=".3" />
+        </linearGradient>
+        {splitTop && (
+          <>
+            {/* The cut follows the lower edges of the top tile, out past the border. */}
+            <clipPath id={`${gradientId}-top`}>
+              <path d="M-40 -22.1L90.125 49.5L220.25 -22.1z" />
+            </clipPath>
+            {/* Overlaps the top piece a little, so that no seam shows when they meet. */}
+            <clipPath id={`${gradientId}-body`}>
+              <path d="M-40 -22.7L90.125 48.9L220.25 -22.7V220H-40z" />
+            </clipPath>
+          </>
+        )}
+      </defs>
+      {splitTop ? (
+        <>
+          <g clipPath={`url(#${gradientId}-body)`}>{artwork}</g>
+          <g className="fuchsia-cube-top-piece">
+            <g clipPath={`url(#${gradientId}-top)`}>{artwork}</g>
+          </g>
+        </>
+      ) : (
+        artwork
+      )}
     </svg>
   );
 }
