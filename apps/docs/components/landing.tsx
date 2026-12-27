@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import screenshot from "../../../examples/support-desk/screenshot.png";
 import { HeroEditor } from "./hero-editor";
-import { Logo } from "./logo";
+import { FuchsiaCubeMark } from "./logo";
 import styles from "./landing.module.css";
 import { MistakeChecker } from "./mistake-checker";
 
@@ -83,10 +83,17 @@ export function Landing() {
   return (
     <main className={styles.page}>
       <header className={styles.hero}>
-        <Logo className={styles.logo} style={{ height: "auto" }} />
         <h1>
-          Check your <span className={styles.headlineHighlight}>architecture</span> like you check
-          your types
+          Check{" "}
+          <span className={styles.markedWord}>
+            your
+            <FuchsiaCubeMark
+              gradientId="fuchsia-headline-shade"
+              className={styles.headlineMark}
+              outlined
+            />
+          </span>{" "}
+          <span className={styles.headlineHighlight}>architecture</span> like you check your types
         </h1>
         <p className={styles.lead}>
           FuchsiaJS is a Node.js framework for TypeScript backends. Business rules, database code,
