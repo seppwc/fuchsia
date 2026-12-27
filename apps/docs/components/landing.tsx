@@ -84,7 +84,10 @@ export function Landing() {
     <main className={styles.page}>
       <header className={styles.hero}>
         <Logo className={styles.logo} style={{ height: "auto" }} />
-        <h1>Check your architecture like you check your types</h1>
+        <h1>
+          Check your <span className={styles.headlineHighlight}>architecture</span> like you check
+          your types
+        </h1>
         <p className={styles.lead}>
           FuchsiaJS is a Node.js framework for TypeScript backends. Business rules, database code,
           and access control each have their own place, and one command tells you when something is
