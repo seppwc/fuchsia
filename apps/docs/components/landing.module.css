@@ -281,6 +281,28 @@
   }
 }
 
+/* Tools for coding agents */
+
+.tools {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+
+.tools > div {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tools dt {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.tools dd {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
 /* Example app */
 
 .example {
