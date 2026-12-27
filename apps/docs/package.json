@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "WATCHPACK_POLLING=true next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test package-managers/*.test.js"
   },
   "dependencies": {
     "next": "^13.5.11",

@@ -9,15 +9,15 @@ Call the operations of a FuchsiaJS app from other TypeScript code, such as a web
 In the app, [turn on `/schema`](/docs/core/server#schema) and start it. In the project that calls it, run:
 
 ```bash
-pnpm add @fuchsiajs/rpc-client
-pnpm add -D @fuchsiajs/cli
-pnpm exec fuchsia rpc-types --url http://127.0.0.1:3000/schema --out src/api.ts
+npm install @fuchsiajs/rpc-client
+npm install -D @fuchsiajs/cli
+npx fuchsia rpc-types --url http://127.0.0.1:3000/schema --out src/api.ts
 ```
 
 If the schema is not public, pass credentials that your [`authenticate`](/docs/core/server) accepts:
 
 ```bash
-pnpm exec fuchsia rpc-types --url https://api.example.com/schema --out src/api.ts --header "authorization: Bearer $TOKEN"
+npx fuchsia rpc-types --url https://api.example.com/schema --out src/api.ts --header "authorization: Bearer $TOKEN"
 ```
 
 The file exports the `Api` type and a `createClient()`. Run the command again when operations change. An operation with a [`sunset`](/docs/core/operations#changing-an-operation) _(unreleased)_ is marked as `@deprecated`.

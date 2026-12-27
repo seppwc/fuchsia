@@ -13,8 +13,8 @@ You will add two files and change `app.ts`. Nothing in `domain/`, `ports/`, `acc
 ```bash
 docker run -d --name support-desk-postgres \
   -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
-pnpm add pg @fuchsiajs/postgres
-pnpm add -D @types/pg
+npm install pg @fuchsiajs/postgres
+npm install -D @types/pg
 ```
 
 Create the table:
@@ -160,7 +160,7 @@ You can now delete `src/database/sqlite.ts` and `sqlite-tickets.ts`.
 
 ## 5. Try it
 
-Run `pnpm exec fuchsia check` and `pnpm exec fuchsia dev`, then repeat the [requests from the first tutorial](/docs/tutorials/support-desk#9-try-it). The responses are the same.
+Run `npx fuchsia check` and `npx fuchsia dev`, then repeat the [requests from the first tutorial](/docs/tutorials/support-desk#9-try-it). The responses are the same.
 
 To see the version at work, open a ticket and close it twice at the same moment:
 

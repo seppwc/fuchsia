@@ -3,11 +3,11 @@
 Build a sign-in form, a page for members, and a sign-out button, without any client-side JavaScript. This tutorial stands on its own, so start with a new app:
 
 ```bash
-pnpm dlx @fuchsiajs/cli new app members
+npx @fuchsiajs/cli new app members
 cd members
-pnpm install
-pnpm exec fuchsia new context accounts
-pnpm exec fuchsia new context site
+npm install
+npx fuchsia new context accounts
+npx fuchsia new context site
 ```
 
 ## 1. Say who can sign in
@@ -282,8 +282,8 @@ console.log(`Listening on ${server.url}`);
 ## 5. Try it
 
 ```bash
-pnpm exec fuchsia check
-pnpm exec fuchsia dev
+npx fuchsia check
+npx fuchsia dev
 ```
 
 1. Open `http://127.0.0.1:3000/accounts/home`. The error page asks you to sign in.

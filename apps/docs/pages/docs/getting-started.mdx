@@ -9,13 +9,13 @@ New to terms such as aggregate, port, and adapter? Read [Core Concepts](/docs/co
 - **Node.js `>=22.18`** runs TypeScript files directly. On `22.6`–`22.17`, set `NODE_OPTIONS=--experimental-strip-types`.
 - **ES modules**: `"type": "module"` in `package.json`.
 
-To start from a working app instead of an empty folder, run `pnpm dlx @fuchsiajs/cli new app billing-service`, then `pnpm install` in it, and continue at [step 3](#3-scaffold-a-context-and-a-command).
+To start from a working app instead of an empty folder, run `npx @fuchsiajs/cli new app billing-service`, then `npm install` in it, and continue at [step 3](#3-scaffold-a-context-and-a-command).
 
 ## 1. Install
 
 ```bash
-pnpm add fuchsiajs
-pnpm add -D @fuchsiajs/cli @fuchsiajs/compiler typescript @types/node
+npm install fuchsiajs
+npm install -D @fuchsiajs/cli @fuchsiajs/compiler typescript @types/node
 ```
 
 ## 2. Configure TypeScript
@@ -46,9 +46,9 @@ Node strips types but does not rewrite import paths, so relative imports need th
 Names must be kebab-case (`/^[a-z][a-z0-9-]*$/`).
 
 ```bash
-pnpm exec fuchsia new agents
-pnpm exec fuchsia new context billing
-pnpm exec fuchsia new command billing/issue-invoice
+npx fuchsia new agents
+npx fuchsia new context billing
+npx fuchsia new command billing/issue-invoice
 ```
 
 ```text
@@ -214,10 +214,10 @@ console.log(`Listening on ${server.url}`);
 ## 8. Check, run, and call it
 
 ```bash
-pnpm exec fuchsia check
+npx fuchsia check
 # Check passed: 3/3 examples passed
 
-pnpm exec fuchsia dev --port 3000
+npx fuchsia dev --port 3000
 ```
 
 ```bash

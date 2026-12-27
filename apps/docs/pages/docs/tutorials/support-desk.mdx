@@ -16,8 +16,8 @@ You will build:
 Follow steps 1 and 2 of [Getting Started](/docs/getting-started#1-install) to install the packages and create `tsconfig.json`, then create two contexts:
 
 ```bash
-pnpm exec fuchsia new context tickets
-pnpm exec fuchsia new context notifications
+npx fuchsia new context tickets
+npx fuchsia new context notifications
 ```
 
 **Why two?** Tickets have rules about who can close what. Notifications are about reaching people. They change for different reasons, so neither should depend on how the other works inside.
@@ -408,7 +408,7 @@ export const alertStaff = policy({
 Stop here and run the check. There is no database and no server yet, but the examples already prove the behavior:
 
 ```bash
-pnpm exec fuchsia check
+npx fuchsia check
 ```
 
 It passes with one warning: no example expects `notNew`. `openTicket` always starts from a new ticket, so that error cannot happen there.
@@ -564,8 +564,8 @@ console.log(`Listening on ${server.url}`);
 ## 9. Try it
 
 ```bash
-pnpm exec fuchsia check
-pnpm exec fuchsia dev
+npx fuchsia check
+npx fuchsia dev
 ```
 
 In another terminal, open a ticket as a customer:
@@ -618,11 +618,11 @@ Leave the server running, and create a second project next to it. Generate a cli
 
 ```bash
 mkdir ../ticket-cleanup && cd ../ticket-cleanup
-pnpm init
-pnpm pkg set type=module
-pnpm add @fuchsiajs/rpc-client
-pnpm add -D @fuchsiajs/cli
-pnpm exec fuchsia rpc-types --url http://127.0.0.1:3000/schema --out api.ts \
+npm init -y
+npm pkg set type=module
+npm install @fuchsiajs/rpc-client
+npm install -D @fuchsiajs/cli
+npx fuchsia rpc-types --url http://127.0.0.1:3000/schema --out api.ts \
   --header 'authorization: Bearer staff'
 # Wrote a client for 4 operation(s) -> api.ts
 ```

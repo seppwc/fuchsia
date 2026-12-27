@@ -49,8 +49,8 @@ const FEATURES: readonly Feature[] = [
 const MCP_CONFIG = `{
   "mcpServers": {
     "fuchsia": {
-      "command": "pnpm",
-      "args": ["exec", "fuchsia", "mcp"]
+      "command": "npx",
+      "args": ["fuchsia", "mcp"]
     }
   }
 }`;

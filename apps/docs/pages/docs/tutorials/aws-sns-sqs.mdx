@@ -17,7 +17,7 @@ app -> outbox -> policy -> SNS topic -> SQS queue -> worker
 
 ```bash
 docker run -d --name support-desk-aws -p 5000:5000 motoserver/moto:latest
-pnpm add @aws-sdk/client-sns @aws-sdk/client-sqs
+npm install @aws-sdk/client-sns @aws-sdk/client-sqs
 
 export AWS_ENDPOINT_URL=http://127.0.0.1:5000
 export AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test
@@ -260,7 +260,7 @@ while (true) {
 Run each in its own terminal, with the variables set:
 
 ```bash
-pnpm exec fuchsia dev
+npx fuchsia dev
 node src/worker.ts
 ```
 
