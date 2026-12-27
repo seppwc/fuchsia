@@ -5,18 +5,30 @@ import {
   type CommandContext,
 } from "../../command-line/cli-command";
 import type { CommandArguments } from "../../command-line/command-arguments";
+import { divertStdout } from "./divert-stdout";
 import { ProjectChecker, type ProjectCheckResult } from "./project-checker";
+
+const JSON_SWITCH = "--json";
+const JSON_INDENT = 2;
 
 export class CheckCommand implements CliCommand {
   readonly names = ["check"];
-  readonly usage = ["check"];
+  readonly usage = [`check [${JSON_SWITCH}]`];
   readonly options = [];
+  readonly switches = [JSON_SWITCH];
 
   async run(
-    _args: CommandArguments,
+    args: CommandArguments,
     { projectRoot, stdout, stderr }: CommandContext,
   ): Promise<number> {
-    const result = await new ProjectChecker(projectRoot).check();
+    const checker = new ProjectChecker(projectRoot);
+    if (args.hasSwitch(JSON_SWITCH)) {
+      const result = await divertStdout(() => checker.check());
+      stdout.write(`${JSON.stringify(result, null, JSON_INDENT)}\n`);
+      return result.ok ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
+
+    const result = await checker.check();
     stderr.write(this.renderProblems(result));
     if (!result.ok) {
       return EXIT_FAILURE;

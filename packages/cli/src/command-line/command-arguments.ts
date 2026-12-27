@@ -11,15 +11,22 @@ export class CommandArguments {
   private constructor(
     readonly positionals: readonly string[],
     private readonly options: readonly OptionArgument[],
+    private readonly switches: readonly string[],
   ) {}
 
-  /** `flags` are the options that the command accepts. Each of them takes a value. */
+  /**
+   * `flags` are the options that the command accepts with a value, and
+   * `acceptedSwitches` those without one.
+   */
   static parse(
     args: readonly string[],
     flags: readonly string[],
+    acceptedSwitches: readonly string[] = [],
   ): CommandArguments {
+    const accepted = [...flags, ...acceptedSwitches];
     const positionals: string[] = [];
     const options: OptionArgument[] = [];
+    const switches: string[] = [];
     // Package managers can pass on the "--" of `pnpm dev -- --port 4000`.
     const remaining = args.filter((arg) => arg !== "--");
     for (let index = 0; index < remaining.length; index++) {
@@ -28,17 +35,25 @@ export class CommandArguments {
         positionals.push(arg);
         continue;
       }
+      if (acceptedSwitches.includes(arg)) {
+        switches.push(arg);
+        continue;
+      }
       if (!flags.includes(arg)) {
         const hint =
-          flags.length === 0
+          accepted.length === 0
             ? "This command has no options."
-            : `Expected one of: ${flags.join(", ")}.`;
+            : `Expected one of: ${accepted.join(", ")}.`;
         throw new Error(`Unknown option "${arg}". ${hint}`);
       }
       index++;
       options.push({ flag: arg, value: remaining[index] });
     }
-    return new CommandArguments(positionals, options);
+    return new CommandArguments(positionals, options, switches);
+  }
+
+  hasSwitch(name: string): boolean {
+    return this.switches.includes(name);
   }
 
   port(...flags: readonly string[]): number | undefined {

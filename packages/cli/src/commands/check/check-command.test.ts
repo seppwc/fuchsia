@@ -1,4 +1,6 @@
+import { spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -13,13 +15,14 @@ import { runCommand } from "../../testing/run-command";
 import { CheckCommand } from "./check-command";
 
 const CLI_PACKAGE_ROOT = resolve(__dirname, "../../..");
+const BIN_PATH = resolve(CLI_PACKAGE_ROOT, "dist/bin.mjs");
 const CORE_PACKAGE_ROOT = resolve(CLI_PACKAGE_ROOT, "../core");
 const MINIMAL_APP_FIXTURE = resolve(
   CLI_PACKAGE_ROOT,
   "test/fixtures/minimal-app",
 );
 
-describe("fuchsia check page examples", () => {
+describe("fuchsia check", () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -62,6 +65,89 @@ describe("fuchsia check page examples", () => {
     expect(stderr).toContain(
       'warning: skipped the examples of "greeting.sayHello"',
     );
+  });
+
+  it("prints a failed example as JSON", async () => {
+    const projectDir = createProjectWithPage(
+      'template: "./home.html"',
+      "Goodbye",
+    );
+
+    const { exitCode, stdout, stderr } = await runCommand(
+      new CheckCommand(),
+      ["--json"],
+      projectDir,
+    );
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toBe("");
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: false,
+      diagnostics: [],
+      examples: {
+        total: 2,
+        passed: 1,
+        failures: [
+          { operationName: "greeting.sayHello", exampleName: "shows title" },
+        ],
+      },
+    });
+  });
+
+  it("prints a diagnostic and its fix as JSON", async () => {
+    const projectDir = createProjectWithPage(
+      'template: "./home.html"',
+      "Hello",
+    );
+    writeFileSync(
+      join(projectDir, "src/contexts/greeting/domain.ts"),
+      "export const title: string = 1;\n",
+      "utf8",
+    );
+
+    const { exitCode, stdout } = await runCommand(
+      new CheckCommand(),
+      ["--json"],
+      projectDir,
+    );
+
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: false,
+      diagnostics: expect.arrayContaining([
+        expect.objectContaining({
+          rule: "typescript",
+          line: 1,
+          column: 14,
+          fix: "Fix the TypeScript type or syntax error reported by the compiler.",
+        }),
+      ]),
+    });
+  });
+
+  it("keeps what the project prints out of the JSON", () => {
+    const projectDir = createProjectWithPage(
+      "view: (values) => values.title",
+      "Hello",
+    );
+    const pagePath = join(
+      projectDir,
+      "src/contexts/greeting/pages/say-hello.page.ts",
+    );
+    appendFileSync(pagePath, '\nconsole.log("page loaded");\n', "utf8");
+
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [BIN_PATH, "check", "--json"],
+      { cwd: projectDir, encoding: "utf8" },
+    );
+
+    expect(status).toBe(0);
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: true,
+      skippedPages: ["greeting.sayHello"],
+    });
+    expect(stderr).toContain("page loaded");
   });
 
   function createProjectWithPage(

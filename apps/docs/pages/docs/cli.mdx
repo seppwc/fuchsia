@@ -11,7 +11,7 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `port`, `guard`, `command`, `query`, `page`, or `policy` |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
-| `fuchsia check` | Run diagnostics and examples |
+| `fuchsia check [--json]` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
 | `fuchsia rpc-types --url <schema-url> --out <file>` | Generate a [typed client](/docs/rpc-client) for a running app _(unreleased)_ |
 | `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
@@ -60,6 +60,42 @@ Problems are printed with a suggested fix:
 ```
 
 Loading contexts executes your operation, page, and policy modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
+
+### `--json`
+
+> **Unreleased.**
+
+`fuchsia check --json` prints the result to standard output as one JSON object, for scripts and coding agents:
+
+```json
+{
+  "ok": false,
+  "diagnostics": [
+    {
+      "file": "/app/src/contexts/ordering/domain/order.ts",
+      "line": 12,
+      "column": 20,
+      "rule": "no-domain-io",
+      "message": "Domain modules must not call Date.now(); inject time as an input.",
+      "fix": "Pass the current timestamp as a parameter from the operation or a clock port."
+    }
+  ],
+  "examples": {
+    "ok": true,
+    "total": 0,
+    "passed": 0,
+    "failed": 0,
+    "failures": [],
+    "uncoveredErrors": []
+  },
+  "skippedPages": []
+}
+```
+
+- The exit status is the same as without `--json`. Use the outer `ok`: `examples.ok` is also `true` when diagnostics kept the examples from running.
+- `line` and `column` are left out if a diagnostic is about a whole file.
+- What your modules print while they are checked goes to standard error.
+- If a module throws while it is loaded, there is no JSON, only the message of the error on standard error.
 
 ## `fuchsia build`
 

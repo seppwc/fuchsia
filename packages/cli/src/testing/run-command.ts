@@ -16,7 +16,7 @@ export async function runCommand(
   let stdout = "";
   let stderr = "";
   const exitCode = await command.run(
-    CommandArguments.parse(args, command.options),
+    CommandArguments.parse(args, command.options, command.switches),
     {
       projectRoot,
       stdout: { write: (text) => (stdout += text) },
