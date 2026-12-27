@@ -5,7 +5,7 @@ import { NameLookup } from "../ports/name-lookup.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 import { TicketRow, toTicketRow } from "../domain/ticket-view.ts";
 
-const agent = { id: "agt_sam", role: "agent" };
+const staff = { id: "stf_sam", role: "staff" };
 const ticket: TicketState = {
   id: "tkt_1" as Id<"ticket">,
   requesterId: "cus_ada",
@@ -22,7 +22,7 @@ const ticket: TicketState = {
 };
 
 export const queue = page({
-  access: roles.any("agent"),
+  access: roles.any("staff"),
   input: t.object({}),
   data: t.object({
     viewerName: t.string(),
@@ -50,7 +50,7 @@ export const queue = page({
   examples: [
     {
       name: "lists the tickets that need a reply",
-      actor: agent,
+      actor: staff,
       input: {},
       given: {
         nameLookup: { nameOf: "Sam" },
@@ -60,13 +60,13 @@ export const queue = page({
     },
     {
       name: "says when there is nothing to do",
-      actor: agent,
+      actor: staff,
       input: {},
       given: { nameLookup: { nameOf: "Sam" }, ticketLookup: { listByStatus: [] } },
       expect: { contains: "Nobody is waiting." },
     },
     {
-      name: "is for agents",
+      name: "is for staff",
       actor: { id: "cus_ada", role: "customer" },
       input: {},
       expect: { error: "forbidden" },

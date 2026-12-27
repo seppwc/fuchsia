@@ -9,16 +9,16 @@
   </head>
   <body>
     <header class="bar">
-      <a class="home" if="isAgent" href="/tickets/queue">Support desk</a>
-      <a class="home" if="!isAgent" href="/tickets/mine">Support desk</a>
+      <a class="home" if="isStaff" href="/tickets/queue">Support desk</a>
+      <a class="home" if="!isStaff" href="/tickets/mine">Support desk</a>
       <form class="who" method="post" action="/rpc/accounts.signOut?redirect=/accounts/sign-in">
         <span>{{ viewerName }}</span>
         <button class="quiet">Sign out</button>
       </form>
     </header>
     <main class="thread">
-      <a class="back" if="isAgent" href="/tickets/queue">Back to the queue</a>
-      <a class="back" if="!isAgent" href="/tickets/mine">Back to my tickets</a>
+      <a class="back" if="isStaff" href="/tickets/queue">Back to the queue</a>
+      <a class="back" if="!isStaff" href="/tickets/mine">Back to my tickets</a>
       <div class="title">
         <h1>{{ ticket.subject }}</h1>
         <span class="status {{ ticket.status }}">{{ ticket.statusLabel }}</span>
@@ -33,14 +33,14 @@
           <p class="body">{{ message.body }}</p>
         </li>
       </ol>
-      <p class="empty" if="ticket.status === 'closed' && !isAgent">This ticket is closed. <a href="/tickets/mine">Open a new one</a> if you still need help.</p>
-      <p class="empty" if="ticket.status === 'closed' && isAgent">This ticket is closed.</p>
+      <p class="empty" if="ticket.status === 'closed' && !isStaff">This ticket is closed. <a href="/tickets/mine">Open a new one</a> if you still need help.</p>
+      <p class="empty" if="ticket.status === 'closed' && isStaff">This ticket is closed.</p>
       <form if="ticket.status !== 'closed'" method="post" action="/rpc/tickets.replyToTicket?redirect=/tickets/conversation?ticketId={{ ticket.id }}">
         <input type="hidden" name="ticketId" value="{{ ticket.id }}">
         <label>Reply <textarea name="body" rows="4" maxlength="5000" required></textarea></label>
         <button>Send reply</button>
       </form>
-      <form class="close" if="isAgent && ticket.status !== 'closed'" method="post" action="/rpc/tickets.closeTicket?redirect=/tickets/queue&amp;errorRedirect=/tickets/conversation?ticketId={{ ticket.id }}">
+      <form class="close" if="isStaff && ticket.status !== 'closed'" method="post" action="/rpc/tickets.closeTicket?redirect=/tickets/queue&amp;errorRedirect=/tickets/conversation?ticketId={{ ticket.id }}">
         <input type="hidden" name="ticketId" value="{{ ticket.id }}">
         <button class="quiet">Close ticket</button>
       </form>

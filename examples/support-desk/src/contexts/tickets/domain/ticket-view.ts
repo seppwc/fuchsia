@@ -29,7 +29,7 @@ export const TicketRow = t.object({
 
 export const MessageView = t.object({
   authorName: t.string(),
-  side: t.enum(["customer", "agent"]),
+  side: t.enum(["customer", "staff"]),
   body: t.string(),
   sentAt: t.string(),
 });
@@ -50,7 +50,7 @@ export function toTicketRow(ticket: TicketState): Infer<typeof TicketRow> {
 export function toMessageViews(ticket: TicketState): Infer<typeof MessageView>[] {
   return ticket.messages.map(({ authorId, authorName, body, sentAt }: Message) => ({
     authorName,
-    side: authorId === ticket.requesterId ? "customer" : "agent",
+    side: authorId === ticket.requesterId ? "customer" : "staff",
     body,
     sentAt: TIME_FORMAT.format(sentAt),
   }));

@@ -2,5 +2,5 @@
 export const demoPeople = [
   { id: "cus_ada", name: "Ada", role: "customer" },
   { id: "cus_ben", name: "Ben", role: "customer" },
-  { id: "agt_sam", name: "Sam", role: "agent" },
+  { id: "stf_sam", name: "Sam", role: "staff" },
 ] as const;

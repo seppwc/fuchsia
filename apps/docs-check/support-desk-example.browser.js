@@ -26,24 +26,24 @@ describe("examples/support-desk in a browser", () => {
 
   it("takes a ticket from a question to an answer, and closes it", async () => {
     const customer = await signIn("Ada");
-    const agent = await signIn("Sam");
+    const staff = await signIn("Sam");
 
     await customer.getByLabel("Subject").fill("Dark <mode>?");
     await customer.getByLabel("What happened?").fill("My eyes hurt.");
     await customer.getByRole("button", { name: "Open ticket" }).click();
-    await agent.reload();
-    await agent.getByRole("link", { name: "Dark <mode>?" }).click();
-    await agent.getByLabel("Reply").fill("Coming next week.");
-    await agent.getByRole("button", { name: "Send reply" }).click();
+    await staff.reload();
+    await staff.getByRole("link", { name: "Dark <mode>?" }).click();
+    await staff.getByLabel("Reply").fill("Coming next week.");
+    await staff.getByRole("button", { name: "Send reply" }).click();
     await customer.reload();
     await customer.getByRole("link", { name: "Dark <mode>? Answered" }).click();
     const messages = await customer.locator(".messages .body").allTextContents();
-    await agent.getByRole("button", { name: "Close ticket" }).click();
+    await staff.getByRole("button", { name: "Close ticket" }).click();
     await customer.getByLabel("Reply").fill("Thanks!");
     await customer.getByRole("button", { name: "Send reply" }).click();
 
     expect(messages).toEqual(["My eyes hurt.", "Coming next week."]);
-    expect(new URL(agent.url()).pathname).toBe("/tickets/queue");
+    expect(new URL(staff.url()).pathname).toBe("/tickets/queue");
     expect(await customer.getByRole("alert").textContent()).toContain("closed in the meantime");
     expect(app.output()).toContain("[to cus_ada] New answer: Dark <mode>?");
   });

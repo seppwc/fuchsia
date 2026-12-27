@@ -67,7 +67,7 @@ export const mine = page({
     },
     {
       name: "is for customers",
-      actor: { id: "agt_sam", role: "agent" },
+      actor: { id: "stf_sam", role: "staff" },
       input: {},
       expect: { error: "forbidden" },
     },

@@ -2,7 +2,7 @@
   "name": "support-desk",
   "version": "0.0.1",
   "private": true,
-  "description": "A support desk that customers and agents use in the browser",
+  "description": "A support desk that customers and staff use in the browser",
   "type": "module",
   "engines": {
     "node": ">=22.18"

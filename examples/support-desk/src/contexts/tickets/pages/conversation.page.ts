@@ -5,7 +5,7 @@ import { NameLookup } from "../ports/name-lookup.ts";
 import { MessageView, TicketRow, toMessageViews, toTicketRow } from "../domain/ticket-view.ts";
 
 const customer = { id: "cus_ada", role: "customer" };
-const agent = { id: "agt_sam", role: "agent" };
+const staff = { id: "stf_sam", role: "staff" };
 const ticket: TicketState = {
   id: "tkt_1" as Id<"ticket">,
   requesterId: "cus_ada",
@@ -27,7 +27,7 @@ export const conversation = page({
   input: t.object({ ticketId: t.id("ticket"), error: t.optional(t.string()) }),
   data: t.object({
     viewerName: t.string(),
-    isAgent: t.boolean(),
+    isStaff: t.boolean(),
     ticket: TicketRow,
     messages: t.array(MessageView),
     error: t.optional(t.string()),
@@ -37,7 +37,7 @@ export const conversation = page({
   async load({ input, actor, resource, uses, ok }) {
     return ok({
       viewerName: await uses.nameLookup.nameOf(actor.id),
-      isAgent: resource.isAgent,
+      isStaff: resource.isStaff,
       ticket: toTicketRow(resource.ticket),
       messages: toMessageViews(resource.ticket),
       error: input.error,
@@ -53,8 +53,8 @@ export const conversation = page({
       expect: { contains: "Help!" },
     },
     {
-      name: "lets agents close the ticket",
-      actor: agent,
+      name: "lets staff close the ticket",
+      actor: staff,
       input: { ticketId: ticket.id },
       given: { nameLookup: { nameOf: "Sam" }, ticketLookup: { findById: ticket } },
       expect: { contains: "Close ticket" },

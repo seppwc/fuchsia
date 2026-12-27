@@ -46,8 +46,8 @@ export const replyToTicket = command({
   },
   examples: [
     {
-      name: "answers the customer when an agent replies",
-      actor: { id: "agt_sam", role: "agent" },
+      name: "answers the customer when the staff reply",
+      actor: { id: "stf_sam", role: "staff" },
       input: { ticketId, body: "Try again now." },
       given: {
         clock: { now: sentAt },
@@ -62,7 +62,7 @@ export const replyToTicket = command({
           status: "answered",
           messages: [
             ...ticket.state.messages,
-            { authorId: "agt_sam", authorName: "Sam", body: "Try again now.", sentAt },
+            { authorId: "stf_sam", authorName: "Sam", body: "Try again now.", sentAt },
           ],
         },
         events: [
@@ -71,7 +71,7 @@ export const replyToTicket = command({
       },
     },
     {
-      name: "waits for an agent again when the customer replies",
+      name: "waits for the staff again when the customer replies",
       actor: { id: "cus_ada", role: "customer" },
       input: { ticketId, body: "Still broken." },
       given: {
@@ -125,7 +125,7 @@ export const replyToTicket = command({
     },
     {
       name: "reports a ticket that is gone",
-      actor: { id: "agt_sam", role: "agent" },
+      actor: { id: "stf_sam", role: "staff" },
       input: { ticketId, body: "Try again now." },
       given: { ticketLookup: { findById: ticket.state }, ticketRepository: { get: null } },
       expect: { error: "ticketNotFound" },

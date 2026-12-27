@@ -282,7 +282,7 @@ time {
   border-radius: 8px;
 }
 
-.messages .agent {
+.messages .staff {
   justify-self: end;
   border-color: var(--accent);
 }

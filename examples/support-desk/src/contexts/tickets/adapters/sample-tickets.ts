@@ -17,7 +17,7 @@ export function createSampleTickets(): readonly TicketState[] {
       status: "open",
       messages: [
         message("cus_ada", "Ada", 190, "I see two payments of $29 for December. Is that right?"),
-        message("agt_sam", "Sam", 150, "Thanks for telling us. Do both have the same date?"),
+        message("stf_sam", "Sam", 150, "Thanks for telling us. Do both have the same date?"),
         message("cus_ada", "Ada", 45, "Yes, both are from December 3."),
       ],
     },
@@ -42,7 +42,7 @@ export function createSampleTickets(): readonly TicketState[] {
       status: "answered",
       messages: [
         message("cus_ben", "Ben", 1500, "How do I invite someone to our account?"),
-        message("agt_sam", "Sam", 1440, "Open Settings, then Team, and choose Invite."),
+        message("stf_sam", "Sam", 1440, "Open Settings, then Team, and choose Invite."),
       ],
     },
     {
@@ -52,7 +52,7 @@ export function createSampleTickets(): readonly TicketState[] {
       status: "closed",
       messages: [
         message("cus_ada", "Ada", 4400, "I asked for a reset twice and got nothing."),
-        message("agt_sam", "Sam", 4350, "It was held by our mail provider. I have sent it again."),
+        message("stf_sam", "Sam", 4350, "It was held by our mail provider. I have sent it again."),
         message("cus_ada", "Ada", 4320, "Got it, thank you!"),
       ],
     },

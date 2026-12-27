@@ -1,8 +1,8 @@
 # Support Desk
 
-Customers open tickets, and support agents answer them, all in the browser.
+Customers open tickets, and support staff answer them, all in the browser.
 
-![A conversation between a customer and an agent](./screenshot.png)
+![A conversation between a customer and a staff member](./screenshot.png)
 
 ## Run it
 
@@ -19,7 +19,7 @@ Open <http://127.0.0.1:3000/accounts/sign-in>, and pick who you want to be. A fe
 
 ## Try this
 
-1. Sign in as **Sam**, the agent. The queue shows who has waited longest.
+1. Sign in as **Sam**, from the support staff. The queue shows who has waited longest.
 2. Open "Charged twice in December" and reply. The ticket moves to "Waiting for the customer", and the terminal prints the message that Ada would get.
 3. In a private window, sign in as **Ada**, and open the same ticket. Leave it open.
 4. As Sam, close the ticket. Then send a reply as Ada: the page explains that the ticket was closed.
@@ -35,7 +35,7 @@ Tickets are saved in `desk.db`. Delete that file to start again.
 | Customers only seeing their own tickets | `src/contexts/tickets/access/can-view-ticket.ts` |
 | A form that posts to a command, and explains what went wrong | `src/contexts/tickets/pages/conversation.html` |
 | One context reacting to another | `src/contexts/notifications/policies/` |
-| Two agents changing a ticket at the same time | `src/contexts/tickets/adapters/sqlite-tickets.ts` |
+| Two staff members changing a ticket at the same time | `src/contexts/tickets/adapters/sqlite-tickets.ts` |
 | Cookies, the error page, and all adapters | `src/app.ts` |
 
 `pnpm check` type-checks the app, enforces the architecture rules, and runs the examples in every operation and page.
