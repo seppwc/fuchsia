@@ -162,7 +162,7 @@ The action context contains:
 
 ### Using an aggregate
 
-Call actions as methods of the instance. A successful action changes the instance, and a failed one leaves it as it was. Either way it returns a `Result`, so check `ok` before you save.
+Call actions as methods of the instance. A successful action changes the instance, and a failed one leaves it as it was. Either way it returns a `Result`, so check `ok` before you save. [`fuchsia check`](/docs/compiler#checked-action-result) reports results that you ignore.
 
 ```ts
 import type { Id } from "fuchsiajs";

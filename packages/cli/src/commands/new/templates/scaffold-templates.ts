@@ -239,6 +239,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
   changing anything (lookups, clocks, ID generators), and \`writePort()\` to cause an effect.
 - \`run()\` and \`load()\` only coordinate: no loops, arithmetic, or branches except
   \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
+- Check the result of every action that can fail before you save. A failed action changes nothing.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
 - A command saves one aggregate. Update others from a policy.
 - A policy can run more than once for the same event. Pass the \`idempotencyKey\` that its \`run()\`
