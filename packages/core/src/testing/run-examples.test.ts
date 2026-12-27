@@ -304,6 +304,43 @@ describe("runExamples", () => {
     expect(result.failures).toEqual([]);
   });
 
+  it("gives each example its own copy of a shared aggregate", async () => {
+    const counter = Counter.rehydrate({ id: "c1", total: 0 }, 1);
+    const expected = {
+      output: {},
+      saved: { id: "c1", total: 1 },
+      events: [CounterRaised.create({ id: "c1" })],
+    };
+    const raiseStored = command({
+      access: "public",
+      input: t.object({}),
+      output: t.object({}),
+      errors: { missing: t.object({}) },
+      uses: { counters: Counters },
+      async run({ uses, ok, fail }) {
+        const stored = await uses.counters.get("c1");
+        if (!stored) return fail.missing({});
+        stored.raise();
+        await uses.counters.save(stored);
+        return ok({});
+      },
+      examples: [
+        { name: "fixed", input: {}, given: { counters: { get: counter } }, expect: expected },
+        {
+          name: "function",
+          input: {},
+          given: { counters: { get: async () => counter } },
+          expect: expected,
+        },
+      ],
+    });
+
+    const result = await runExamples({ "counting.raiseStored": raiseStored });
+
+    expect(result.failures).toEqual([]);
+    expect(counter.state.total).toBe(0);
+  });
+
   it.each([
     {
       problem: "the saved state differs",
@@ -375,10 +412,9 @@ describe("runExamples", () => {
       errors: {},
       uses: { counters: Counters },
       async run({ uses, ok }) {
-        const raised = Counter.raise(Counter.create({ id: "c1", total: 0 }));
-        if (raised.ok) {
-          await uses.counters.save(raised.value);
-        }
+        const counter = Counter.create({ id: "c1", total: 0 });
+        counter.raise();
+        await uses.counters.save(counter);
         return ok({});
       },
       examples: [{ name: "raises", input: {}, expect: expected }],

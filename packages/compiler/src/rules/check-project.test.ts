@@ -14,6 +14,7 @@ const ORDER_SOURCE = `
     actions: {
       place: ({ state, fail }) =>
         state.placed ? fail.alreadyPlaced({}) : { ...state, placed: true },
+      touch: ({ state }) => state,
     },
   });
 `;
@@ -422,6 +423,70 @@ describe("checkProject", () => {
     expect(opDiagnostics[0]!.message).toContain("examples");
   });
 
+  it.each([
+    { name: "dropped", body: "order.place();" },
+    { name: "voided", body: "void order.place();" },
+    { name: "kept in a variable that nothing reads", body: "const result = order.place();" },
+  ])("rejects an action result that is $name", ({ body }) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
+      "src/contexts/ordering/operations/place-order.op.ts": placeOrderSource(body),
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        rule: "checked-action-result",
+        line: 12,
+        message: "The result of order.place() is ignored, but the action can fail.",
+      }),
+    ]);
+  });
+
+  it("allows ignoring the result of an action that cannot fail", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
+      "src/contexts/ordering/operations/place-order.op.ts": placeOrderSource("order.touch();"),
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("rejects an ignored action result in a policy, and allows one that is handled", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
+      "src/contexts/ordering/ports/order-repository.ts": `
+        import { repository } from "fuchsiajs";
+        import { Order } from "../domain/order";
+        export const OrderRepository = repository(Order);
+      `,
+      "src/contexts/ordering/events.ts": `
+        import { event, t } from "fuchsiajs";
+        export const Paid = event("Paid", t.object({ orderId: t.string() }));
+      `,
+      "src/contexts/ordering/policies/ignore-failure.policy.ts": placeOnPaidSource(
+        "ignoreFailure",
+        "order?.place();",
+      ),
+      "src/contexts/ordering/policies/handle-failure.policy.ts": placeOnPaidSource(
+        "handleFailure",
+        "if (!order?.place().ok) return;",
+      ),
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        rule: "checked-action-result",
+        file: join(projectDir, "src/contexts/ordering/policies/ignore-failure.policy.ts"),
+      }),
+    ]);
+  });
+
   it("allows an if that returns the failed result of an aggregate action", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
@@ -436,9 +501,10 @@ describe("checkProject", () => {
           uses: {},
           examples: [{ name: "ok", input: { id: "1" }, expect: { output: { id: "1" } } }],
           run({ input, ok }) {
-            const placed = Order.place(Order.create({ id: input.id, placed: false }));
+            const order = Order.create({ id: input.id, placed: false });
+            const placed = order.place();
             if (!placed.ok) return placed;
-            return ok({ id: placed.value.state.id });
+            return ok({ id: order.state.id });
           },
         });
       `,
@@ -628,6 +694,43 @@ describe("checkProject", () => {
     expect(diagnostics.map((d) => d.message)).toEqual([expect.stringContaining(expectedMessage)]);
   });
 });
+
+function placeOrderSource(body: string): string {
+  return `
+    import { command, t } from "fuchsiajs";
+    import { Order } from "../domain/order";
+    export const placeOrder = command({
+      access: "public",
+      input: t.object({ id: t.string() }),
+      output: t.object({ id: t.string() }),
+      errors: Order.errors.pick("alreadyPlaced"),
+      uses: {},
+      run({ input, ok }) {
+        const order = Order.create({ id: input.id, placed: false });
+        ${body}
+        return ok({ id: order.state.id });
+      },
+      examples: [{ name: "ok", input: { id: "1" }, expect: { output: { id: "1" } } }],
+    });
+  `;
+}
+
+function placeOnPaidSource(policyName: string, body: string): string {
+  return `
+    import { policy } from "fuchsiajs";
+    import { Paid } from "../events";
+    import { OrderRepository } from "../ports/order-repository";
+    export const ${policyName} = policy({
+      on: Paid,
+      uses: { orders: OrderRepository },
+      async run({ event, uses }) {
+        const order = await uses.orders.get(event.payload.orderId);
+        ${body}
+        if (order) await uses.orders.save(order);
+      },
+    });
+  `;
+}
 
 function createTempProject(
   tempDirs: string[],

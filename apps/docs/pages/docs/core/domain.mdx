@@ -4,7 +4,7 @@ Files in `domain/` hold business rules only. `fuchsia check` rejects I/O, clocks
 
 ## Value objects
 
-`value(name, schema, methods?)` returns a definition that validates and deep-freezes plain data.
+`value(name, schema, methods?)` defines immutable data that checks itself, with methods.
 
 ```ts filename="src/contexts/ordering/domain/money.ts"
 import { t, value, type Infer } from "fuchsiajs";
@@ -14,15 +14,16 @@ const MoneySchema = t.object({
   currency: t.enum(["USD", "EUR"]),
 });
 
-type MoneyData = Readonly<Infer<typeof MoneySchema>>;
+type MoneyData = Infer<typeof MoneySchema>;
 
 export const Money = value("Money", MoneySchema, {
-  add(left: MoneyData, right: MoneyData): MoneyData {
-    if (left.currency !== right.currency) {
+  add({ value: money, create }, other: MoneyData) {
+    if (money.currency !== other.currency) {
       throw new Error("Cannot add different currencies.");
     }
-    return { ...left, amountCents: left.amountCents + right.amountCents };
+    return create({ ...money, amountCents: money.amountCents + other.amountCents });
   },
+  isFree: ({ value: money }) => money.amountCents === 0,
 }).refine(
   (money) => money.amountCents <= 1_000_000,
   "Amount exceeds the order limit.",
@@ -34,7 +35,11 @@ export const Money = value("Money", MoneySchema, {
 import { Money } from "../contexts/ordering/domain/money.ts";
 
 const price = Money.create({ amountCents: 500, currency: "USD" });
-const total = Money.create(Money.add(price, price));
+const total = price.add(price);
+
+total.amountCents; // 1000
+total.isFree(); // false
+price.amountCents; // 500
 
 Money.parse({ amountCents: -1, currency: "USD" }); // { ok: false, issues: [...] }
 ```
@@ -46,13 +51,20 @@ Money.parse({ amountCents: -1, currency: "USD" }); // { ok: false, issues: [...]
 | `refine(predicate, message, path?)` | Returns a **new** definition with an extra rule; the original is unchanged |
 | `toIr()` | Returns the `TypeIr` of the underlying schema |
 | `name`, `schema` | The arguments you passed |
-| Your `methods` | Attached to the definition as static helpers |
 
-- Values are plain data: methods live on `Money`, not on the value.
-- Annotate method parameters; they are not inferred from the schema.
-- Methods return whatever you return. Pass the result through `create()` to validate it.
-- Methods cannot be named `name`, `schema`, `parse`, `create`, `refine`, or `toIr`.
-- A value definition is a schema, so `t.object({ total: Money })` works.
+Methods are called on the value, as `price.add(price)`. The first parameter of a method is its context, and the caller passes the rest:
+
+- `value`: the frozen data.
+- `create(input)`: validates the input and returns a new value, with its methods.
+
+Keep in mind:
+
+- A value never changes. A method that needs a different one returns `create({ ...value, ... })`.
+- Methods may return anything else too, such as a boolean.
+- A value definition is a schema, so `t.object({ total: Money })` works, and the parsed `total` has the methods.
+- Wherever data is validated, such as `create()`, `ok()`, and `examples`, you can pass plain data instead of a value. Port stubs in `given` are not validated, so use `Money.create()` there.
+- Spreading a value, as in `{ ...price }`, copies only its data. Pass the copy through `Money.create()` before you call a method on it.
+- Only values with a `t.object()` schema can have methods. A method cannot share its name with a field, or be named `then` or `toJSON`.
 
 ## Events
 
@@ -140,36 +152,36 @@ export const Order = aggregate("Order", {
 | `state` | Yes | Schema for the state, which must have an `id` |
 | `errors` | Yes | Map of error name to payload schema; use `{}` for none |
 | `actions` | Yes | Functions that take a context, then any arguments |
-| `invariants` | No | Rules checked on every new instance |
+| `invariants` | No | Rules checked on every new instance and after every action |
 
 The action context contains:
 
-- `state`: the current frozen state.
+- `state`: the current frozen state. Return the next state instead of editing it.
 - `fail`: builds a typed failure, as `fail.notDraft(payload)`. You must `return` it.
 - `emit(event)`: records an event. Events are kept only if the action succeeds.
 
 ### Using an aggregate
 
-Call actions on the definition and pass the instance first. An action returns a `Result` and never mutates the instance.
+Call actions as methods of the instance. A successful action changes the instance, and a failed one leaves it as it was. Either way it returns a `Result`, so check `ok` before you save. [`fuchsia check`](/docs/compiler#checked-action-result) reports results that you ignore.
 
 ```ts
 import type { Id } from "fuchsiajs";
 import { Order } from "../contexts/ordering/domain/order.ts";
 
-const draft = Order.create({
+const order = Order.create({
   id: "ord_1" as Id<"order">,
   customerId: "cus_1",
   status: "draft",
   total: { amountCents: 500, currency: "USD" },
 });
 
-const placed = Order.place(draft);
-if (placed.ok) {
-  placed.value.state.status; // "placed"
-  placed.value.version; // 0
+const result = order.place();
+if (result.ok) {
+  order.state.status; // "placed"
+  order.version; // 0
 } else {
-  placed.error; // "notDraft"
-  placed.data; // { orderId }
+  result.error; // "notDraft"
+  result.data; // { orderId }
 }
 ```
 
@@ -177,19 +189,27 @@ if (placed.ok) {
 | --- | --- |
 | `create(state)` | New instance at `version: 0`. Emits no events, so use an action to emit a "created" event |
 | `rehydrate(state, version)` | Restores a stored instance; `version` must be a non-negative integer |
-| `<action>(instance, ...args)` | Runs an action |
 | `errors` | The error schemas, plus `errors.pick(...names)` for reuse in an operation |
 | `owns(value)` | Whether this aggregate produced the instance |
 | `drainEvents(instance)` | Returns the pending events and clears them |
 
-- Only `create()`, `rehydrate()`, and actions produce instances. Actions and `save()` reject anything else, such as `{ ...order, state }`, so state cannot change without an action.
-- An instance is `{ state, version }`. Actions keep the same `version`; the [repository adapter](/docs/core/guards-and-ports#repositories) increments it on save.
-- Pending events carry over when you chain actions. `save()` drains them, so you rarely call `drainEvents()` outside tests.
-- Actions cannot reuse a member name such as `create`, `state`, or `errors`, and errors cannot be named `pick`.
+An instance has:
+
+| Member | Behavior |
+| --- | --- |
+| `state` | The current state. It is read-only |
+| `version` | The version it was loaded with, or `0` if it is new |
+| `<action>(...args)` | Runs an action. Returns `{ ok: true }` or the failure |
+
+- Only actions change the state. Assigning to it throws, and `save()` rejects anything that `create()` or `rehydrate()` did not produce, such as `{ ...order, state }`.
+- Nothing is stored until you pass the instance to its repository's `save()`.
+- Actions keep the same `version`; the [repository adapter](/docs/core/guards-and-ports#repositories) increments it on save.
+- Pending events add up when you call several actions. `save()` drains them, so you rarely call `drainEvents()` outside tests.
+- Actions cannot be named `state`, `version`, or `then`, and errors cannot be named `pick`.
 
 ### Invariants
 
-Invariants run in `create()`, `rehydrate()`, and after every successful action. A broken invariant **throws** `AggregateValidationError`, which becomes a `500` in an operation. Use an action error for anything a caller can cause.
+Invariants run in `create()`, `rehydrate()`, and after every successful action. A broken invariant **throws** `AggregateValidationError` and leaves the instance unchanged, which becomes a `500` in an operation. Use an action error for anything a caller can cause.
 
 ## `Result`
 

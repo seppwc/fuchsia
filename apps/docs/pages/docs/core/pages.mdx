@@ -5,6 +5,7 @@
 ```ts filename="src/contexts/ordering/pages/order-detail.page.ts"
 import { page, t, type Id } from "fuchsiajs";
 import { canViewOrder } from "../access/can-view-order.ts";
+import { Money } from "../domain/money.ts";
 
 const orderId = "ord_1" as Id<"order">;
 
@@ -28,7 +29,7 @@ export const orderDetail = page({
             id: orderId,
             customerId: "cus_1",
             status: "placed",
-            total: { amountCents: 500, currency: "USD" },
+            total: Money.create({ amountCents: 500, currency: "USD" }),
           },
         },
       },

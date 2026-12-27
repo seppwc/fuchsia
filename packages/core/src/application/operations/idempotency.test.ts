@@ -35,9 +35,9 @@ const placeOrder = command({
   uses: { orders: OrderRepository },
   async run({ input, uses, ok, fail }) {
     if (input.id === "sold_out") return fail.soldOut({});
-    const placed = Order.place(Order.create({ id: input.id }));
-    if (!placed.ok) throw new Error("Unexpected failure");
-    await uses.orders.save(placed.value);
+    const order = Order.create({ id: input.id });
+    order.place();
+    await uses.orders.save(order);
     return ok({ id: input.id, placedAt: PLACED_AT });
   },
   examples: [{ name: "sold out", input: { id: "sold_out" }, expect: { error: "soldOut" } }],

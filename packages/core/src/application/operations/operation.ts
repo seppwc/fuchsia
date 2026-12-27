@@ -2,7 +2,7 @@ import type { AggregateInstance } from "../../domain/aggregates/aggregate-types"
 import type { DomainEvent } from "../../domain/events/event";
 import type { Fail } from "../../domain/results/failures";
 import type { Ok } from "../../domain/results/result";
-import type { Infer, Schema } from "../../schema/t";
+import type { Infer, PlainData, Schema } from "../../schema/t";
 import type { OperationMethod } from "../../schema/type-ir";
 import { findFieldsUnfitForUrl } from "../../schema/url-input";
 import {
@@ -30,7 +30,7 @@ import type { BoundUses, CommandUsesConstraint, QueryUsesConstraint } from "../p
 type SavedStateOf<TMethods> = unknown extends TMethods
   ? unknown
   : TMethods extends { save(aggregate: AggregateInstance<infer State>): Promise<void> }
-    ? State
+    ? PlainData<State>
     : never;
 
 /** The state types that the repositories in `uses` can save. */
@@ -44,7 +44,7 @@ export type ExampleExpect<
   TUses = unknown,
 > =
   | {
-      readonly output: TOutput;
+      readonly output: PlainData<TOutput>;
       /**
        * The aggregate state the command saved, or `null` if it saved nothing.
        * Required when `uses` has a repository that can save.
@@ -66,7 +66,7 @@ export interface OperationExample<
   TAccess = OperationAccess,
 > {
   readonly name: string;
-  readonly input: TInput;
+  readonly input: PlainData<TInput>;
   readonly actor?: Actor | null;
   readonly given?: ExampleGiven<TUses, TAccess>;
   readonly expect: ExampleExpect<TOutput, TErrors, TUses>;
@@ -84,7 +84,7 @@ export interface OperationRunContext<
   readonly actor: TActor;
   readonly resource: TResource;
   readonly uses: TUses;
-  readonly ok: (value: TOutput) => Ok<TOutput>;
+  readonly ok: (value: PlainData<TOutput>) => Ok<TOutput>;
   readonly fail: Fail<TErrors>;
 }
 
@@ -252,7 +252,7 @@ function defineOperation<TConfig extends OperationConfigShape>(
   });
 }
 
-/** Changes state. Load an aggregate, call one of its actions, and save it. */
+/** Changes state. Load an aggregate, change it with its actions, and save it. */
 export function command<
   TAccess extends OperationAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,

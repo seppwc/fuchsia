@@ -3,7 +3,6 @@ import { t } from "../../schema/t";
 import { aggregate } from "./aggregate";
 import { AggregateValidationError } from "./invariants";
 import { event } from "../events/event";
-import { isOk } from "../results/result";
 
 describe("aggregate()", () => {
   it("creates a frozen version 0 aggregate", () => {
@@ -77,7 +76,7 @@ describe("aggregate()", () => {
     },
   );
 
-  it("executes actions returning { ok: true, value } and queues emitted events", () => {
+  it("changes the state of the instance and queues emitted events", () => {
     const OrderPlaced = event("OrderPlaced", t.object({ orderId: t.string() }));
     const Order = aggregate("Order", {
       state: t.object({
@@ -95,27 +94,50 @@ describe("aggregate()", () => {
     });
     const draft = Order.create({ id: "ord_1", status: "draft", total: 0 });
 
-    const result = Order.place(draft, 2500);
+    const result = draft.place(2500);
 
-    expect(result).toEqual({
-      ok: true,
-      value: {
-        state: { id: "ord_1", status: "placed", total: 2500 },
-        version: 0,
-      },
-    });
-    expect(draft.state.status).toBe("draft");
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(draft).toEqual({ state: { id: "ord_1", status: "placed", total: 2500 }, version: 0 });
+    expect(Order.drainEvents(draft)).toEqual([
+      { type: "OrderPlaced", payload: { orderId: "ord_1" } },
+    ]);
     expect(Order.drainEvents(draft)).toEqual([]);
-    expect(isOk(result)).toBe(true);
-    if (isOk(result)) {
-      expect(Order.drainEvents(result.value)).toEqual([
-        { type: "OrderPlaced", payload: { orderId: "ord_1" } },
-      ]);
-      expect(Order.drainEvents(result.value)).toEqual([]);
-    }
   });
 
-  it("returns { ok: false, error, data } via fail.<errorName>() without mutating prior handle", () => {
+  it("changes only the instance that the action is called on", () => {
+    const Counter = createCounter();
+    const first = Counter.create({ id: "c1", total: 0 });
+    const second = Counter.create({ id: "c2", total: 0 });
+
+    first.raise();
+    first.raise();
+
+    expect(first.state.total).toBe(2);
+    expect(second.state.total).toBe(0);
+  });
+
+  it("keeps the events of consecutive actions in order", () => {
+    const Counter = createCounter();
+    const counter = Counter.create({ id: "c1", total: 0 });
+
+    counter.raise();
+    counter.raise();
+
+    expect(Counter.drainEvents(counter).map(({ payload }) => payload)).toEqual([
+      { total: 1 },
+      { total: 2 },
+    ]);
+  });
+
+  it("rejects changes to the state that bypass an action", () => {
+    const counter = createCounter().create({ id: "c1", total: 0 });
+
+    expect(() => Object.assign(counter, { state: { id: "c1", total: 9 } })).toThrow(TypeError);
+    expect(() => Object.assign(counter.state, { total: 9 })).toThrow(TypeError);
+    expect(counter.state.total).toBe(0);
+  });
+
+  it("returns { ok: false, error, data } via fail.<errorName>() without changing the instance", () => {
     const OrderPlaced = event("OrderPlaced", t.object({ orderId: t.string() }));
     const Order = aggregate("Order", {
       state: t.object({
@@ -137,7 +159,7 @@ describe("aggregate()", () => {
     });
     const placed = Order.rehydrate({ id: "ord_1", status: "placed" }, 2);
 
-    const result = Order.place(placed);
+    const result = placed.place();
 
     expect(result).toEqual({
       ok: false,
@@ -193,7 +215,8 @@ describe("aggregate()", () => {
     });
     const draft = Order.create({ id: "ord_1", status: "draft", items: [] });
 
-    expect(() => Order.forcePlace(draft)).toThrow("Invalid Order: placed order must have items");
+    expect(() => draft.forcePlace()).toThrow("Invalid Order: placed order must have items");
+    expect(draft.state.status).toBe("draft");
   });
 
   it("narrows error schemas via errors.pick()", () => {
@@ -235,35 +258,36 @@ describe("aggregate()", () => {
     });
   });
 
-  it("rejects an instance of another aggregate", () => {
-    const Order = createTouchableOrder();
-    const Customer = aggregate("Customer", {
-      state: t.object({ id: t.string() }),
-      errors: {},
-      actions: {},
-    });
-    const customer = Customer.create({ id: "cust_1" });
-
-    // @ts-expect-error Customer instance cannot be passed to Order.touch
-    expect(() => Order.touch(customer)).toThrow(/requires an instance from Order\.create\(\)/);
+  it.each(["state", "version", "then"])("throws when an action is named %s", (actionName) => {
+    expect(() =>
+      aggregate("Order", {
+        state: t.object({ id: t.string() }),
+        errors: {},
+        actions: { [actionName]: ({ state }: { state: { id: string } }) => state },
+      }),
+    ).toThrow(`Aggregate "Order" cannot define reserved action "${actionName}"`);
   });
 
-  it("rejects a copy of an instance with edited state", () => {
-    const Order = createTouchableOrder();
-    const order = Order.create({ id: "ord_1" });
+  it("does not own a copy of an instance with edited state", () => {
+    const Counter = createCounter();
+    const counter = Counter.create({ id: "c1", total: 0 });
 
-    const forged = { ...order, state: { id: "ord_2" } };
+    const forged = { ...counter, state: { id: "c1", total: 9 } };
 
-    expect(() => Order.touch(forged)).toThrow(/requires an instance from Order\.create\(\)/);
+    expect(Counter.owns(counter)).toBe(true);
+    expect(Counter.owns(forged)).toBe(false);
   });
 
-  function createTouchableOrder() {
-    return aggregate("Order", {
-      state: t.object({ id: t.string() }),
+  function createCounter() {
+    const CounterRaised = event("CounterRaised", t.object({ total: t.int() }));
+    return aggregate("Counter", {
+      state: t.object({ id: t.string(), total: t.int() }),
       errors: {},
       actions: {
-        touch({ state }) {
-          return state;
+        raise({ state, emit }) {
+          const total = state.total + 1;
+          emit(CounterRaised.create({ total }));
+          return { ...state, total };
         },
       },
     });

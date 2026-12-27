@@ -5,6 +5,7 @@ import {
   type Diagnostic,
   type RuleContext,
 } from "../program";
+import { actionResultRule } from "./action-result";
 import { contextBoundaryRule } from "./context-boundary";
 import { contextLayoutRule } from "./context-layout";
 import { domainPurityRule } from "./domain-purity";
@@ -14,6 +15,7 @@ import { portUsageRule } from "./port-usage";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
 
+export { actionResultRule } from "./action-result";
 export { contextBoundaryRule } from "./context-boundary";
 export { contextLayoutRule } from "./context-layout";
 export { domainPurityRule } from "./domain-purity";
@@ -35,6 +37,7 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   domainPurityRule,
   portDeclarationRule,
   portUsageRule,
+  actionResultRule,
   thinRunRule,
   operationRulesRule,
   templateAndPublicRule,

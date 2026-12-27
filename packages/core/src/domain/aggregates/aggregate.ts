@@ -1,36 +1,28 @@
-import type { Infer, Schema } from "../../schema/t";
+import type { Infer, PlainData, Schema } from "../../schema/t";
 import type { DomainEvent } from "../events/event";
 import { deepFreeze } from "../freeze";
 import { createFail, type ErrorSchemas, type Fail } from "../results/failures";
-import { isErr, ok } from "../results/result";
+import { isErr, ok, type Result } from "../results/result";
 import type {
   AggregateActionFn,
   AggregateConfig,
   AggregateDefinition,
-  AggregateInstance,
   AggregateState,
-  BoundActions,
+  AggregateWithActions,
 } from "./aggregate-types";
 import { createPickableErrors, PICK } from "./declared-errors";
 import { AggregateValidationError, checkInvariants } from "./invariants";
-import { carryEvents, drainEvents } from "./pending-events";
+import { drainEvents, recordEvents } from "./pending-events";
 
-const RESERVED_AGGREGATE_KEYS = new Set([
-  "name",
-  "state",
-  "errors",
-  "create",
-  "rehydrate",
-  "owns",
-  "drainEvents",
-]);
+/** `then` would make `await repository.get(id)` treat the aggregate as a promise. */
+const RESERVED_INSTANCE_KEYS = new Set(["state", "version", "then"]);
 
 function assertNoReservedNames(
   aggregateName: string,
   config: { readonly actions: object; readonly errors: object },
 ): void {
   for (const key of Object.keys(config.actions)) {
-    if (RESERVED_AGGREGATE_KEYS.has(key)) {
+    if (RESERVED_INSTANCE_KEYS.has(key)) {
       throw new Error(`Aggregate "${aggregateName}" cannot define reserved action "${key}"`);
     }
   }
@@ -41,7 +33,8 @@ function assertNoReservedNames(
 
 /**
  * Defines a consistency boundary: state, the errors it can report, and the
- * only actions that may change it. Call actions as `Order.place(order)`.
+ * only actions that may change it. Call actions on an instance, as
+ * `order.place()`, and commit the change with `save(order)`.
  */
 export function aggregate<
   const Name extends string,
@@ -53,14 +46,14 @@ export function aggregate<
   config: AggregateConfig<StateSchema, Errors, Actions>,
 ): AggregateDefinition<Name, Infer<StateSchema>, Errors, Actions> {
   type State = Infer<StateSchema>;
-  type Instance = AggregateInstance<State, Name>;
+  type Instance = AggregateWithActions<Name, State, Errors, Actions>;
 
   assertNoReservedNames(name, config);
 
-  const ownInstances = new WeakSet<object>();
+  const stateByInstance = new WeakMap<object, Readonly<State>>();
   const fail: Fail<Errors> = createFail<Errors>(config.errors);
 
-  function buildInstance(input: unknown, version: number): Instance {
+  function validateState(input: unknown): Readonly<State> {
     const parsed = config.state.parse(input);
     if (!parsed.ok) {
       throw new AggregateValidationError(name, parsed.issues);
@@ -70,57 +63,62 @@ export function aggregate<
     if (issues.length > 0) {
       throw new AggregateValidationError(name, issues);
     }
-    const instance = Object.freeze({ state, version }) as Instance;
-    ownInstances.add(instance);
-    return instance;
+    return state;
   }
 
   function owns(instance: unknown): boolean {
-    return typeof instance === "object" && instance !== null && ownInstances.has(instance);
+    return typeof instance === "object" && instance !== null && stateByInstance.has(instance);
   }
 
-  function bindAction(actionName: string, action: AggregateActionFn<State, Errors>) {
-    return (instance: Instance, ...args: unknown[]) => {
-      if (!owns(instance)) {
-        throw new Error(
-          `${name}.${actionName}() requires an instance from ${name}.create(), ${name}.rehydrate(), or another ${name} action.`,
-        );
-      }
-
-      const emitted: DomainEvent[] = [];
-      const outcome = action(
-        {
-          state: instance.state,
-          fail,
-          emit: (domainEvent) => {
-            emitted.push(deepFreeze(domainEvent));
-          },
+  function runAction(
+    instance: object,
+    action: AggregateActionFn<State, Errors>,
+    args: unknown[],
+  ): Result<void> {
+    const emitted: DomainEvent[] = [];
+    const outcome = action(
+      {
+        state: stateByInstance.get(instance) as Readonly<State>,
+        fail,
+        emit: (domainEvent) => {
+          emitted.push(deepFreeze(domainEvent));
         },
-        ...args,
-      );
-      if (isErr(outcome)) {
-        return outcome;
-      }
+      },
+      ...args,
+    );
+    if (isErr(outcome)) {
+      return outcome;
+    }
 
-      const nextInstance = buildInstance(outcome, instance.version);
-      carryEvents(instance, nextInstance, emitted);
-      return ok(nextInstance);
-    };
+    stateByInstance.set(instance, validateState(outcome));
+    recordEvents(instance, emitted);
+    return ok(undefined);
   }
 
-  const boundActions = Object.fromEntries(
-    Object.entries(config.actions).map(([actionName, action]) => [
-      actionName,
-      bindAction(actionName, action as AggregateActionFn<State, Errors>),
-    ]),
-  ) as BoundActions<State, Errors, Actions, Name>;
+  function buildInstance(input: unknown, version: number): Instance {
+    const initialState = validateState(input);
+    const instance = {
+      get state() {
+        return stateByInstance.get(instance) as Readonly<State>;
+      },
+      version,
+    };
+    for (const [actionName, action] of Object.entries(config.actions)) {
+      // Not enumerable, so that logging or comparing an instance shows only its data.
+      Object.defineProperty(instance, actionName, {
+        value: (...args: unknown[]) =>
+          runAction(instance, action as AggregateActionFn<State, Errors>, args),
+      });
+    }
+    stateByInstance.set(instance, initialState);
+    return Object.freeze(instance) as unknown as Instance;
+  }
 
   return {
-    ...boundActions,
     name,
     state: config.state as unknown as Schema<State>,
     errors: createPickableErrors(name, config.errors),
-    create: (input: State) => buildInstance(input, 0),
+    create: (input: PlainData<State>) => buildInstance(input, 0),
     rehydrate(input: unknown, version: number) {
       if (!Number.isInteger(version) || version < 0) {
         throw new AggregateValidationError(name, [

@@ -43,9 +43,9 @@ const placeOrder = command({
   errors: { rejected: t.object({}) },
   uses: { orders: OrderRepository },
   async run({ input, uses, ok, fail }) {
-    const placed = Order.place(Order.create({ id: input.id }));
-    if (!placed.ok) throw new Error("Unexpected failure");
-    await uses.orders.save(placed.value);
+    const order = Order.create({ id: input.id });
+    order.place();
+    await uses.orders.save(order);
     if (input.reject) return fail.rejected({});
     return ok({ id: input.id });
   },

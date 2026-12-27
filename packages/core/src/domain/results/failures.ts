@@ -1,4 +1,4 @@
-import type { Infer, Schema, ValidationIssue } from "../../schema/t";
+import type { Infer, PlainData, Schema, ValidationIssue } from "../../schema/t";
 import { err, type Err } from "./result";
 
 export type ErrorSchemas = Record<string, Schema<unknown>>;
@@ -6,7 +6,7 @@ export type ErrorSchemas = Record<string, Schema<unknown>>;
 /** Builds declared errors: `return fail.<errorName>(payload)`. */
 export type Fail<Errors extends ErrorSchemas> = {
   readonly [K in Extract<keyof Errors, string>]: (
-    data: Infer<Errors[K]>,
+    data: PlainData<Infer<Errors[K]>>,
   ) => Err<K, Infer<Errors[K]>>;
 };
 

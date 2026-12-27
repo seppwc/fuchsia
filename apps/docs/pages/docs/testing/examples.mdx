@@ -34,11 +34,11 @@ export const cancelOrder = command({
     const order = await uses.orderRepository.get(input.orderId);
     if (!order) return fail.orderNotFound({ orderId: input.orderId });
 
-    const cancelled = Order.cancel(order, input.reason);
-    if (!cancelled.ok) return cancelled;
+    const result = order.cancel(input.reason);
+    if (!result.ok) return result;
 
-    await uses.orderRepository.save(cancelled.value);
-    return ok({ status: cancelled.value.state.status });
+    await uses.orderRepository.save(order);
+    return ok({ status: order.state.status });
   },
   examples: [
     {
@@ -104,6 +104,8 @@ export const cancelOrder = command({
 Keys match the names in `uses`, including the guard's `uses`. Each method is either a function or a fixed return value, so `get: null` and `get: async () => null` are equivalent.
 
 Calling a method you did not stub fails the example and names the method. The exception is a repository's `save`, which succeeds and is recorded. Stub it only to return a conflict.
+
+A repository's `get` returns a new copy of the instance you give it, so examples can share one. An action in one example does not affect the others.
 
 If a guard and its operation use the same key for different ports, one stub feeds both. Give them different names.
 

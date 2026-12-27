@@ -8,12 +8,8 @@ export function drainEvents(instance: object): readonly DomainEvent[] {
   return events;
 }
 
-/** Moves the undrained events of `previous` to `next`, followed by `emitted`. */
-export function carryEvents(
-  previous: object,
-  next: object,
-  emitted: readonly DomainEvent[],
-): void {
-  const pendingEvents = [...(pendingEventsByInstance.get(previous) ?? []), ...emitted];
-  pendingEventsByInstance.set(next, Object.freeze(pendingEvents));
+/** Adds `emitted` after the events of `instance` that are not drained yet. */
+export function recordEvents(instance: object, emitted: readonly DomainEvent[]): void {
+  const pendingEvents = [...(pendingEventsByInstance.get(instance) ?? []), ...emitted];
+  pendingEventsByInstance.set(instance, Object.freeze(pendingEvents));
 }
