@@ -30,8 +30,8 @@ export const placeOrder = command({
       total: input.total,
     });
 
-    const placed = order.place();
-    if (!placed.ok) return placed;
+    const result = order.place();
+    if (!result.ok) return result;
 
     await uses.orderRepository.save(order);
     return ok({ orderId: order.state.id });
@@ -187,7 +187,10 @@ export const getStatus = query({
 | `ok(value)` | Builds the success result |
 | `fail` | Builds a declared error, as `fail.<name>(payload)` |
 
-You must return the result of `ok()` or `fail`. A failed aggregate result can be returned directly if its error is declared, as `place-order` does with `errors.pick()`.
+`run()` must return a [`Result`](/docs/core/domain#result). **Wrap data, pass results through:**
+
+- `ok()` and `fail` turn plain data into a result, as in `return ok({ orderId })`.
+- An aggregate action already returns a result, so return its failure as it is: `if (!result.ok) return result`. Declare its errors, as `place-order` does with `errors.pick()`.
 
 `fuchsia check` also keeps `run()` [thin](/docs/compiler#thin-run). The only branches it accepts are `if (...) return fail.<name>(...)` and `if (!result.ok) return result`.
 

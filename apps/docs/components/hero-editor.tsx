@@ -175,8 +175,8 @@ export const reserveSeat = command({
   async run({ input, actor, uses, ok, fail }) {
     const venue = await uses.venueRepository.get(input.venueId);
     if (!venue) return fail.venueNotFound({});
-    const reserved = venue.reserve(input.seat, actor.id);
-    if (!reserved.ok) return reserved;
+    const result = venue.reserve(input.seat, actor.id);
+    if (!result.ok) return result;
     await uses.venueRepository.save(venue);
     return ok({ remaining: venue.state.seatsLeft });
   },

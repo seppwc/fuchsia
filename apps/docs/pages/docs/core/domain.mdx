@@ -163,13 +163,13 @@ const order = Order.create({
   total: { amountCents: 500, currency: "USD" },
 });
 
-const placed = order.place();
-if (placed.ok) {
+const result = order.place();
+if (result.ok) {
   order.state.status; // "placed"
   order.version; // 0
 } else {
-  placed.error; // "notDraft"
-  placed.data; // { orderId }
+  result.error; // "notDraft"
+  result.data; // { orderId }
 }
 ```
 

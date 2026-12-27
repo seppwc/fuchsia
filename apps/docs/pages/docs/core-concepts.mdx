@@ -101,8 +101,8 @@ async run({ input, uses, ok, fail }) {
   const ticket = await uses.ticketRepository.get(input.ticketId);
   if (!ticket) return fail.ticketNotFound({});
 
-  const closed = ticket.close();
-  if (!closed.ok) return closed;
+  const result = ticket.close();
+  if (!result.ok) return result;
 
   await uses.ticketRepository.save(ticket);
   return ok({ status: ticket.state.status });

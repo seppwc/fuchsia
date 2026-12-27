@@ -155,8 +155,8 @@ export const issueInvoice = command({
     const invoice = await uses.invoiceRepository.get(input.invoiceId);
     if (!invoice) return fail.invoiceNotFound({});
 
-    const issued = invoice.issue();
-    if (!issued.ok) return issued;
+    const result = invoice.issue();
+    if (!result.ok) return result;
 
     await uses.invoiceRepository.save(invoice);
     return ok({ status: invoice.state.status });

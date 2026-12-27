@@ -29,8 +29,8 @@ export const closeTicket = command({
     const found = await uses.ticketRepository.get(input.ticketId);
     if (!found) return fail.ticketNotFound({});
 
-    const closed = found.close();
-    if (!closed.ok) return closed;
+    const result = found.close();
+    if (!result.ok) return result;
 
     await uses.ticketRepository.save(found);
     return ok({ status: found.state.status });

@@ -35,13 +35,13 @@ export const openTicket = command({
       status: "new",
       messages: [],
     });
-    const opened = ticket.open({
+    const result = ticket.open({
       authorId: actor.id,
       authorName: await uses.nameLookup.nameOf(actor.id),
       body: input.body,
       sentAt: uses.clock.now(),
     });
-    if (!opened.ok) return opened;
+    if (!result.ok) return result;
 
     await uses.ticketRepository.save(ticket);
     return ok({ ticketId: ticket.state.id });
