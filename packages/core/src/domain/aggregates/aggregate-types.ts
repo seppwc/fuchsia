@@ -1,4 +1,4 @@
-import type { Infer, Schema } from "../../schema/t";
+import type { Infer, PlainData, Schema } from "../../schema/t";
 import type { DomainEvent } from "../events/event";
 import type { ErrorSchemas, Fail } from "../results/failures";
 import type { Err, Ok } from "../results/result";
@@ -39,7 +39,7 @@ export type AggregateActionFn<
 > = (
   ctx: ActionContext<State, Errors>,
   ...args: Args
-) => State | Err<Extract<keyof Errors, string>, unknown>;
+) => PlainData<State> | Err<Extract<keyof Errors, string>, unknown>;
 
 export type BoundAction<
   State,
@@ -89,7 +89,7 @@ export interface AggregateDefinition<
   readonly name: Name;
   readonly state: Schema<State>;
   readonly errors: AggregateErrors<Errors>;
-  create(input: State): AggregateWithActions<Name, State, Errors, Actions>;
+  create(input: PlainData<State>): AggregateWithActions<Name, State, Errors, Actions>;
   rehydrate(
     input: unknown,
     version: number,

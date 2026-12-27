@@ -4,6 +4,7 @@ export {
   t,
   type Id,
   type Infer,
+  type PlainData,
   type Schema,
   type ValidationIssue,
   type ValidationResult,

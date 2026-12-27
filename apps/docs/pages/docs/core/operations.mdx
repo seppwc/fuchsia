@@ -65,6 +65,7 @@ export const placeOrder = command({
 ```ts filename="src/contexts/ordering/operations/get-order.op.ts"
 import { query, t, type Id } from "fuchsiajs";
 import { canViewOrder } from "../access/can-view-order.ts";
+import { Money } from "../domain/money.ts";
 
 const orderId = "ord_1" as Id<"order">;
 
@@ -87,7 +88,7 @@ export const getOrder = query({
             id: orderId,
             customerId: "cus_1",
             status: "placed",
-            total: { amountCents: 500, currency: "USD" },
+            total: Money.create({ amountCents: 500, currency: "USD" }),
           },
         },
       },

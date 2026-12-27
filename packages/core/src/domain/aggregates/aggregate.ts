@@ -1,4 +1,4 @@
-import type { Infer, Schema } from "../../schema/t";
+import type { Infer, PlainData, Schema } from "../../schema/t";
 import type { DomainEvent } from "../events/event";
 import { deepFreeze } from "../freeze";
 import { createFail, type ErrorSchemas, type Fail } from "../results/failures";
@@ -118,7 +118,7 @@ export function aggregate<
     name,
     state: config.state as unknown as Schema<State>,
     errors: createPickableErrors(name, config.errors),
-    create: (input: State) => buildInstance(input, 0),
+    create: (input: PlainData<State>) => buildInstance(input, 0),
     rehydrate(input: unknown, version: number) {
       if (!Number.isInteger(version) || version < 0) {
         throw new AggregateValidationError(name, [

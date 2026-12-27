@@ -1,4 +1,10 @@
-import type { Infer, Schema, ValidationIssue, ValidationResult } from "../../schema/t";
+import type {
+  Infer,
+  PlainData,
+  Schema,
+  ValidationIssue,
+  ValidationResult,
+} from "../../schema/t";
 import type { TypeIr } from "../../schema/type-ir";
 import { deepFreeze } from "../freeze";
 
@@ -23,7 +29,7 @@ export interface DomainEvent<Name extends string = string, Payload = unknown> {
 export interface EventDefinition<Name extends string, T> {
   readonly name: Name;
   readonly schema: Schema<T>;
-  create(payload: T): DomainEvent<Name, Readonly<T>>;
+  create(payload: PlainData<T>): DomainEvent<Name, Readonly<T>>;
   parse(input: unknown): ValidationResult<DomainEvent<Name, Readonly<T>>>;
   toIr(): TypeIr;
 }
@@ -49,7 +55,7 @@ export function event<const Name extends string, S extends Schema<unknown>>(
     };
   }
 
-  function create(payload: Payload): DomainEvent<Name, Readonly<Payload>> {
+  function create(payload: PlainData<Payload>): DomainEvent<Name, Readonly<Payload>> {
     const result = parse(payload);
     if (!result.ok) {
       throw new EventValidationError(name, result.issues);
