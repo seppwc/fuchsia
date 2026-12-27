@@ -16,9 +16,9 @@ describe("the Build a Support Desk tutorial", () => {
 
     const opened = await firstRun.post("openTicket", "customer", { subject: "Cannot log in" });
     const { ticketId } = opened.body.data;
-    const listed = await firstRun.get("listOpenTickets", "agent");
-    const closed = await firstRun.post("closeTicket", "agent", { ticketId });
-    const closedAgain = await firstRun.post("closeTicket", "agent", { ticketId });
+    const listed = await firstRun.get("listOpenTickets", "staff");
+    const closed = await firstRun.post("closeTicket", "staff", { ticketId });
+    const closedAgain = await firstRun.post("closeTicket", "staff", { ticketId });
     await firstRun.stop();
     const secondRun = await startTutorial(appDir, databaseFile);
     const reread = await secondRun.get(`getTicket?ticketId=${ticketId}`, "customer");
@@ -30,7 +30,7 @@ describe("the Build a Support Desk tutorial", () => {
     expect(reread.body.data).toEqual({ subject: "Cannot log in", status: "closed" });
   });
 
-  it("hides a ticket from other customers, and lets only agents close it", async () => {
+  it("hides a ticket from other customers, and lets only staff close it", async () => {
     const appDir = createDocumentedApp("support-desk-access", ["tutorials/support-desk"]);
     const app = await startTutorial(appDir, createDatabase());
     const opened = await app.post("openTicket", "customer", { subject: "Cannot log in" });

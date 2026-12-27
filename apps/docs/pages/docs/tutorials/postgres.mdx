@@ -131,7 +131,7 @@ export const postgresTicketLookup = adapter(TicketLookup, {
 import { fileURLToPath } from "node:url";
 import { serve } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
-import { consoleAgentNotifier } from "./contexts/notifications/adapters/console-agent-notifier.ts";
+import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
   postgresTicketLookup,
   postgresTicketRepository,
@@ -145,7 +145,7 @@ const server = await serve({
     postgresTicketRepository,
     postgresTicketLookup,
     randomTicketIdGenerator,
-    consoleAgentNotifier,
+    consoleStaffNotifier,
   ],
   transaction,
   authenticate,
@@ -168,7 +168,7 @@ To see the version at work, open a ticket and close it twice at the same moment:
 TICKET_ID=tkt_...
 for attempt in 1 2; do
   curl -s -X POST http://127.0.0.1:3000/rpc/tickets.closeTicket \
-    -H 'authorization: Bearer agent' \
+    -H 'authorization: Bearer staff' \
     -H 'content-type: application/json' \
     -d "{\"ticketId\":\"$TICKET_ID\"}" &
 done; wait

@@ -5,7 +5,7 @@ import { createDocumentedApp } from "./documented-app.js";
 import { createDatabaseFile, startApp } from "./running-app.js";
 
 const PAGES = ["tutorials/support-desk", "tutorials/custom-outbox"];
-const NOTIFIER = "src/contexts/notifications/adapters/console-agent-notifier.ts";
+const NOTIFIER = "src/contexts/notifications/adapters/console-staff-notifier.ts";
 const DELIVERY = { timeout: 10_000 };
 
 describe("the Write Your Own Outbox tutorial", () => {
