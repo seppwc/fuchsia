@@ -23,18 +23,18 @@ export const placeOrder = command({
     orderRepository: OrderRepository.pick("save"),
   },
   async run({ input, actor, uses, ok }) {
-    const draft = Order.create({
+    const order = Order.create({
       id: uses.orderIdGenerator.next(),
       customerId: actor.id,
       status: "draft",
       total: input.total,
     });
 
-    const placed = Order.place(draft);
+    const placed = order.place();
     if (!placed.ok) return placed;
 
-    await uses.orderRepository.save(placed.value);
-    return ok({ orderId: placed.value.state.id });
+    await uses.orderRepository.save(order);
+    return ok({ orderId: order.state.id });
   },
   examples: [
     {

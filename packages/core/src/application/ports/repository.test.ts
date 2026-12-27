@@ -234,7 +234,7 @@ describe("repository and UnitOfWork", () => {
       customerEmail: "b@example.com",
       status: "pending",
     });
-    const placed = Order.place(draft);
+    const placed = draft.place();
     if (!placed.ok) {
       throw new Error("Expected Order.place to succeed");
     }
@@ -249,12 +249,12 @@ describe("repository and UnitOfWork", () => {
       },
     });
 
-    await boundRepo.save(placed.value);
+    await boundRepo.save(draft);
 
     expect(savedEvents).toEqual([
       { type: "OrderPlaced", payload: { orderId: "ord_2" } },
     ]);
-    expect(Order.drainEvents(placed.value)).toEqual([]);
+    expect(Order.drainEvents(draft)).toEqual([]);
     expect(uow.events).toEqual([
       { type: "OrderPlaced", payload: { orderId: "ord_2" } },
     ]);
@@ -273,7 +273,7 @@ describe("repository and UnitOfWork", () => {
       customerEmail: "c@example.com",
       status: "pending",
     });
-    const placed = Order.place(draft);
+    const placed = draft.place();
     if (!placed.ok) {
       throw new Error("Expected Order.place to succeed");
     }
@@ -290,9 +290,9 @@ describe("repository and UnitOfWork", () => {
 
     uow.rollback();
 
-    await expect(boundRepo.save(placed.value)).rejects.toThrow(/conflict/i);
+    await expect(boundRepo.save(draft)).rejects.toThrow(/conflict/i);
     expect(rawSaveCalled).toBe(false);
-    expect(Order.drainEvents(placed.value)).toHaveLength(1);
+    expect(Order.drainEvents(draft)).toHaveLength(1);
   });
 
   it("throws when repository implementation is missing save() in UnitOfWork", () => {
@@ -322,6 +322,35 @@ describe("repository and UnitOfWork", () => {
 
     await expect(orders.save(forged)).rejects.toThrow(/requires an instance from Order\.create\(\)/);
     expect(savedState).toBeUndefined();
+  });
+
+  it("saves the changes that actions made to a loaded aggregate", async () => {
+    let savedState: unknown;
+    const stored = { id: "ord_7", customerEmail: "g@example.com", status: "pending" };
+    const orders = new UnitOfWork(undefined).bindRepository(repository(Order), {
+      get: async () => Order.rehydrate(stored, 1),
+      save: async ({ state }) => {
+        savedState = state;
+      },
+    });
+
+    const order = await orders.get("ord_7");
+    order?.place();
+    if (order) await orders.save(order);
+
+    expect(savedState).toEqual({ ...stored, status: "placed" });
+  });
+
+  it("does not accept an instance of another aggregate", () => {
+    const Customer = aggregate("Customer", {
+      state: Order.state,
+      errors: {},
+      actions: {},
+    });
+    const Orders = repository(Order);
+    type SavedOrder = Parameters<InferPortMethods<typeof Orders>["save"]>[0];
+
+    expectTypeOf<ReturnType<typeof Customer.create>>().not.toMatchTypeOf<SavedOrder>();
   });
 
   it("rejects a second save in the same transaction", async () => {
@@ -354,12 +383,12 @@ describe("repository and UnitOfWork", () => {
           customerEmail: input.customerEmail,
           status: "pending",
         });
-        const placed = Order.place(draft);
+        const placed = draft.place();
         if (!placed.ok) {
           return fail.alreadyPlaced(placed.data);
         }
-        await uses.orders.save(placed.value);
-        return ok({ id: placed.value.state.id });
+        await uses.orders.save(draft);
+        return ok({ id: draft.state.id });
       },
       examples: [
         {

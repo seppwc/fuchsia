@@ -73,11 +73,11 @@ export const issueInvoice = command({
     const invoice = await uses.invoiceRepository.get(input.invoiceId);
     if (!invoice) return fail.invoiceNotFound({});
 
-    const issued = Invoice.issue(invoice);
+    const issued = invoice.issue();
     if (!issued.ok) return issued;
 
-    await uses.invoiceRepository.save(issued.value);
-    return ok({ status: issued.value.state.status });
+    await uses.invoiceRepository.save(invoice);
+    return ok({ status: invoice.state.status });
   },
   examples: [
     {

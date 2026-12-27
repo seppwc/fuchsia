@@ -286,11 +286,11 @@ describe("policy and PolicyDispatcher", () => {
       uses: { analytics: AnalyticsRepo },
       async run({ event: domainEvent, uses }) {
         const current = Analytics.create({ id: domainEvent.payload.orderId, count: 0 });
-        const updated = Analytics.record(current);
+        const updated = current.record();
         if (!updated.ok) {
           throw new Error("Unexpected failure");
         }
-        await uses.analytics.save(updated.value);
+        await uses.analytics.save(current);
       },
     });
 
@@ -353,11 +353,11 @@ describe("policy and PolicyDispatcher", () => {
       uses: { orders: OrderRepository },
       async run({ input, uses, fail }) {
         const order = Order.create({ id: input.id, email: input.email, status: "pending" });
-        const placed = Order.place(order);
+        const placed = order.place();
         if (!placed.ok) {
           throw new Error("Unexpected failure");
         }
-        await uses.orders.save(placed.value);
+        await uses.orders.save(order);
         return fail.rejected({ id: input.id });
       },
       examples: [
@@ -442,11 +442,11 @@ describe("policy and PolicyDispatcher", () => {
       uses: { orders: OrderRepository },
       async run({ input, uses, ok }) {
         const order = Order.create({ id: input.id, email: input.email, status: "pending" });
-        const placed = Order.place(order);
+        const placed = order.place();
         if (!placed.ok) {
           throw new Error("Unexpected failure");
         }
-        await uses.orders.save(placed.value);
+        await uses.orders.save(order);
         onSaved?.();
         return ok({ id: input.id });
       },

@@ -436,9 +436,10 @@ describe("checkProject", () => {
           uses: {},
           examples: [{ name: "ok", input: { id: "1" }, expect: { output: { id: "1" } } }],
           run({ input, ok }) {
-            const placed = Order.place(Order.create({ id: input.id, placed: false }));
+            const order = Order.create({ id: input.id, placed: false });
+            const placed = order.place();
             if (!placed.ok) return placed;
-            return ok({ id: placed.value.state.id });
+            return ok({ id: order.state.id });
           },
         });
       `,

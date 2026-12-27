@@ -33,7 +33,7 @@ export const replyToTicket = command({
     const found = await uses.ticketRepository.get(input.ticketId);
     if (!found) return fail.ticketNotFound({});
 
-    const replied = Ticket.reply(found, {
+    const replied = found.reply({
       authorId: actor.id,
       authorName: await uses.nameLookup.nameOf(actor.id),
       body: input.body,
@@ -41,8 +41,8 @@ export const replyToTicket = command({
     });
     if (!replied.ok) return replied;
 
-    await uses.ticketRepository.save(replied.value);
-    return ok({ status: replied.value.state.status });
+    await uses.ticketRepository.save(found);
+    return ok({ status: found.state.status });
   },
   examples: [
     {

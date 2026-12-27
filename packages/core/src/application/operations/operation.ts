@@ -252,7 +252,7 @@ function defineOperation<TConfig extends OperationConfigShape>(
   });
 }
 
-/** Changes state. Load an aggregate, call one of its actions, and save it. */
+/** Changes state. Load an aggregate, change it with its actions, and save it. */
 export function command<
   TAccess extends OperationAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
