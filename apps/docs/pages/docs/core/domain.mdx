@@ -293,7 +293,7 @@ Keep in mind:
 
 - A method returns `{ ok: true, value }` with the new aggregate, or the failure. In a command, write `if (!started.ok) return started;` and save `started.value`.
 - A broken invariant of the aggregate still throws. Use an error for anything a caller can cause.
-- Let each method create one kind of aggregate. A repository saves one kind, and [`thin-run`](/docs/compiler#thin-run) does not let a command choose between two.
+- Each method creates one kind of aggregate, which [`single-create`](/docs/compiler#rules) checks. A repository saves one kind, so a second would be lost.
 - Pass times and generated IDs in as arguments, as everywhere in `domain/`.
 - `PaymentFactory.errors.pick(...names)` reuses its errors in an operation.
 - Methods cannot be named `name` or `errors`.
