@@ -28,12 +28,12 @@ describe("checkProject", () => {
     }
   });
 
-  it("allows ports importing domain and policies importing another context's events.ts", () => {
+  it("allows ports importing domain and subscribers importing another context's events.ts", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
       "src/contexts/ordering/events.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
       "src/contexts/ordering/ports/order-repo.ts": `import type { Order } from "../domain/order";\nexport type OrderRepo = { find(id: string): Promise<Order | null> };\n`,
-      "src/contexts/inventory/policies/on-order-placed.policy.ts": `import { orderPlaced } from "../../ordering/events";\nexport const policy = orderPlaced;\n`,
+      "src/contexts/inventory/subscribers/on-order-placed.subscriber.ts": `import { orderPlaced } from "../../ordering/events";\nexport const subscriber = orderPlaced;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -79,10 +79,10 @@ describe("checkProject", () => {
     expect(boundaryDiagnostics[0]!.fix.length).toBeGreaterThan(0);
   });
 
-  it("rejects cross-context policy importing another context's domain", () => {
+  it("rejects cross-context subscriber importing another context's domain", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
-      "src/contexts/inventory/policies/bad-cross-domain.policy.ts": `import type { Order } from "../../ordering/domain/order";\nexport type BadOrder = Order;\n`,
+      "src/contexts/inventory/subscribers/bad-cross-domain.subscriber.ts": `import type { Order } from "../../ordering/domain/order";\nexport type BadOrder = Order;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -90,7 +90,7 @@ describe("checkProject", () => {
     const boundaryDiagnostics = diagnostics.filter((d) => d.rule === "context-boundary");
     expect(boundaryDiagnostics).toHaveLength(1);
     expect(boundaryDiagnostics[0]).toMatchObject({
-      file: join(projectDir, "src/contexts/inventory/policies/bad-cross-domain.policy.ts"),
+      file: join(projectDir, "src/contexts/inventory/subscribers/bad-cross-domain.subscriber.ts"),
       line: 1,
       rule: "context-boundary",
     });
@@ -455,7 +455,7 @@ describe("checkProject", () => {
     expect(diagnostics).toEqual([]);
   });
 
-  it("rejects an ignored action result in a policy, and allows one that is handled", () => {
+  it("rejects an ignored action result in a subscriber, and allows one that is handled", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
       "src/contexts/ordering/ports/order-repository.ts": `
@@ -467,11 +467,11 @@ describe("checkProject", () => {
         import { event, t } from "fuchsiajs";
         export const Paid = event("Paid", t.object({ orderId: t.string() }));
       `,
-      "src/contexts/ordering/policies/ignore-failure.policy.ts": placeOnPaidSource(
+      "src/contexts/ordering/subscribers/ignore-failure.subscriber.ts": placeOnPaidSource(
         "ignoreFailure",
         "order?.place();",
       ),
-      "src/contexts/ordering/policies/handle-failure.policy.ts": placeOnPaidSource(
+      "src/contexts/ordering/subscribers/handle-failure.subscriber.ts": placeOnPaidSource(
         "handleFailure",
         "if (!order?.place().ok) return;",
       ),
@@ -482,7 +482,7 @@ describe("checkProject", () => {
     expect(diagnostics).toEqual([
       expect.objectContaining({
         rule: "checked-action-result",
-        file: join(projectDir, "src/contexts/ordering/policies/ignore-failure.policy.ts"),
+        file: join(projectDir, "src/contexts/ordering/subscribers/ignore-failure.subscriber.ts"),
       }),
     ]);
   });
@@ -715,12 +715,12 @@ function placeOrderSource(body: string): string {
   `;
 }
 
-function placeOnPaidSource(policyName: string, body: string): string {
+function placeOnPaidSource(subscriberName: string, body: string): string {
   return `
-    import { policy } from "fuchsiajs";
+    import { subscriber } from "fuchsiajs";
     import { Paid } from "../events";
     import { OrderRepository } from "../ports/order-repository";
-    export const ${policyName} = policy({
+    export const ${subscriberName} = subscriber({
       on: Paid,
       uses: { orders: OrderRepository },
       async run({ event, uses }) {

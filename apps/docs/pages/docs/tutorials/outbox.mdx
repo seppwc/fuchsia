@@ -8,7 +8,7 @@ This is known as the *transactional outbox* pattern. It is not a feature of Post
 
 ## The problem
 
-Policies normally run in memory, right after the commit:
+Subscribers normally run in memory, right after the commit:
 
 ```text
 1. COMMIT the ticket
@@ -16,13 +16,13 @@ Policies normally run in memory, right after the commit:
 3. send the response
 ```
 
-A failed policy is not tried again either. Swapping the steps does not help: if the event went out first and the commit failed, staff would be alerted about a ticket that does not exist.
+A failed subscriber is not tried again either. Swapping the steps does not help: if the event went out first and the commit failed, staff would be alerted about a ticket that does not exist.
 
-The **outbox** solves this by writing the event to a table *in the same transaction* as the ticket. Either both are stored or neither is. A **relay** then runs the policies from that table, and retries until they succeed.
+The **outbox** solves this by writing the event to a table *in the same transaction* as the ticket. Either both are stored or neither is. A **relay** then runs the subscribers from that table, and retries until they succeed.
 
 ```text
 command:  BEGIN -> save ticket -> save events in outbox -> COMMIT
-relay:    read outbox -> BEGIN -> run policy -> remove from outbox -> COMMIT
+relay:    read outbox -> BEGIN -> run subscriber -> remove from outbox -> COMMIT
 ```
 
 ## 1. Create the table
@@ -63,11 +63,11 @@ export const supportDesk = app({
 });
 ```
 
-That is all. The repository and the policies do not change. `serve()` now stores the events of each command, and runs a relay next to the HTTP server. If you followed the [Redis tutorial](/docs/tutorials/redis), keep its adapters in the list.
+That is all. The repository and the subscribers do not change. `serve()` now stores the events of each command, and runs a relay next to the HTTP server. If you followed the [Redis tutorial](/docs/tutorials/redis), keep its adapters in the list.
 
 - **Several app servers can share the table.** Each relay takes a different row.
-- **Responses no longer wait for policies**, so a slow email service does not slow down customers. The other side of that is a short delay: with the Redis cache, a closed ticket can show as open for a moment.
-- **`server.close()`**, in `server.ts`, lets a policy that is running finish. Whatever is left is handled after the next start.
+- **Responses no longer wait for subscribers**, so a slow email service does not slow down customers. The other side of that is a short delay: with the Redis cache, a closed ticket can show as open for a moment.
+- **`server.close()`**, in `server.ts`, lets a subscriber that is running finish. Whatever is left is handled after the next start.
 
 ## 3. Try it
 
@@ -76,14 +76,14 @@ Make the alert fail, by throwing an error in `consoleStaffNotifier`. Start the a
 ```bash
 npx fuchsia dev
 docker exec support-desk-postgres psql -U postgres \
-  -c 'SELECT policy, attempt, available_at, last_error FROM fuchsia_outbox'
+  -c 'SELECT subscriber, attempt, available_at, last_error FROM fuchsia_outbox'
 ```
 
 The event is waiting for its next attempt. Now remove the error. The app restarts, the alert arrives, and the row is gone.
 
-## When a policy keeps failing
+## When a subscriber keeps failing
 
-Each policy has its own row, so a policy that fails does not repeat or hold up the others. The relay waits 1 second before the second attempt, then 2, 4, 8, and so on, up to an hour. After 15 attempts, which take about 3 hours, it gives up: it reports a `DeliveryAbandonedError` to `onError`, and keeps the row with `abandoned_at` set.
+Each subscriber has its own row, so a subscriber that fails does not repeat or hold up the others. The relay waits 1 second before the second attempt, then 2, 4, 8, and so on, up to an hour. After 15 attempts, which take about 3 hours, it gives up: it reports a `DeliveryAbandonedError` to `onError`, and keeps the row with `abandoned_at` set.
 
 Set an alarm on that error. Once the cause is fixed, make the relay try again:
 
@@ -92,16 +92,16 @@ UPDATE fuchsia_outbox SET abandoned_at = NULL, attempt = 0, available_at = now()
 WHERE abandoned_at IS NOT NULL;
 ```
 
-A row remembers its policy by name, such as `notifications.alertStaff`. If you rename or remove a policy, first let its rows drain.
+A row remembers its subscriber by name, such as `notifications.alertStaff`. If you rename or remove a subscriber, first let its rows drain.
 
 ## Expect duplicates
 
-**A policy that saves an aggregate** takes effect once, because its row is removed in the same transaction.
+**A subscriber that saves an aggregate** takes effect once, because its row is removed in the same transaction.
 
-**A policy that calls another service** can do so twice: the process can stop after the call, but before the commit. This is called *at-least-once* delivery, and no outbox or message broker can avoid it when the effect is outside the database. So every policy receives an `idempotencyKey`, which is unique for the event and the policy, and the same on every attempt. Many email and payment APIs accept such a key, and ignore a request they have already handled:
+**A subscriber that calls another service** can do so twice: the process can stop after the call, but before the commit. This is called *at-least-once* delivery, and no outbox or message broker can avoid it when the effect is outside the database. So every subscriber receives an `idempotencyKey`, which is unique for the event and the subscriber, and the same on every attempt. Many email and payment APIs accept such a key, and ignore a request they have already handled:
 
 ```ts
-import { event, policy, t, writePort } from "fuchsiajs";
+import { event, subscriber, t, writePort } from "fuchsiajs";
 
 const InvoiceIssued = event("InvoiceIssued", t.object({ invoiceId: t.string() }));
 
@@ -109,7 +109,7 @@ const Payments = writePort<{
   charge(invoiceId: string, idempotencyKey: string): Promise<void>;
 }>("Payments");
 
-export const chargeCustomer = policy({
+export const chargeCustomer = subscriber({
   on: InvoiceIssued,
   uses: { payments: Payments },
   run: ({ event: { payload }, idempotencyKey, uses }) =>
@@ -117,11 +117,11 @@ export const chargeCustomer = policy({
 });
 ```
 
-A policy that takes longer than a minute can also run twice at the same time, because the relay assumes that its process has crashed. Raise `leaseMs` if you have one: `outbox: { store, relay: { leaseMs: 300_000 } }`.
+A subscriber that takes longer than a minute can also run twice at the same time, because the relay assumes that its process has crashed. Raise `leaseMs` if you have one: `outbox: { store, relay: { leaseMs: 300_000 } }`.
 
 ## Run the relay in its own process
 
-This keeps heavy policies away from the servers that answer requests. Set `outbox: { store, relay: false }` in `app.ts`, and start a relay elsewhere:
+This keeps heavy subscribers away from the servers that answer requests. Set `outbox: { store, relay: false }` in `app.ts`, and start a relay elsewhere:
 
 ```ts filename="src/relay.ts"
 import { fileURLToPath } from "node:url";
@@ -130,14 +130,14 @@ import { loadContexts, OutboxRelay } from "fuchsiajs";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { transaction, transactionPool } from "./database/postgres.ts";
 
-const { policies } = await loadContexts(fileURLToPath(new URL("./contexts", import.meta.url)));
+const { subscribers } = await loadContexts(fileURLToPath(new URL("./contexts", import.meta.url)));
 
 const relay = new OutboxRelay({
-  policies,
+  subscribers,
   adapters: [consoleStaffNotifier],
   store: postgresOutbox(transactionPool),
   transaction,
-  onError: (error, delivery) => console.error(delivery?.policy ?? "outbox", error),
+  onError: (error, delivery) => console.error(delivery?.subscriber ?? "outbox", error),
 });
 relay.start();
 
@@ -149,7 +149,7 @@ process.once("SIGTERM", async () => {
 
 ## Use another database
 
-The relay does not know about PostgreSQL. It works with any object that implements `OutboxStore`, which has five methods. [Write Your Own Outbox](/docs/tutorials/custom-outbox) builds one for SQLite, and the [reference](/docs/core/policies#outbox) lists what each method must do.
+The relay does not know about PostgreSQL. It works with any object that implements `OutboxStore`, which has five methods. [Write Your Own Outbox](/docs/tutorials/custom-outbox) builds one for SQLite, and the [reference](/docs/core/subscribers#outbox) lists what each method must do.
 
 ## Next steps
 

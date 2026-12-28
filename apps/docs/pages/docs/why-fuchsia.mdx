@@ -8,7 +8,7 @@ FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so bo
 
 | Risk | Typical Backend Failure | FuchsiaJS Guardrail |
 | --- | --- | --- |
-| Leaked module internals | Services query another module's tables directly | `context-boundary` allows cross-context imports only from `events.ts` inside `policies/`. |
+| Leaked module internals | Services query another module's tables directly | `context-boundary` allows cross-context imports only from `events.ts` inside `subscribers/`. |
 | Hidden side effects in domain | Entities call `fetch`, `Date.now()`, `Math.random()`, or `node:fs` | `no-domain-io` blocks I/O, clocks, network APIs, and randomness in `domain/`. |
 | Mutations inside read paths | A read endpoint writes to storage through a shared service | `read-port-only` limits `query()`, `guard()`, and `page()` `uses` to `readPort()`. |
 | Split-brain writes | One handler saves two aggregates without atomicity | `single-save` limits each `command()` to one repository `.save()`, in the compiler and at run time. |
@@ -20,7 +20,7 @@ FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so bo
 
 ### 1. Fixed Context Layout
 
-Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `access/`, `operations/`, `pages/`, `policies/`, and `adapters/`. Cross-context communication flows through `events.ts` and post-commit policies rather than direct imports.
+Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `access/`, `operations/`, `pages/`, `subscribers/`, and `adapters/`. Cross-context communication flows through `events.ts` and post-commit subscribers rather than direct imports.
 
 ### 2. Least-Privilege Ports
 
@@ -32,13 +32,13 @@ Each `command()` runs inside a `UnitOfWork`, and inside a database transaction w
 
 ### 4. Events That Survive a Crash _(Unreleased)_
 
-A handler that saves to the database and then calls another service can stop in between, and the call is lost. With an [outbox](/docs/core/policies#outbox), a command's events are stored in its own transaction, and each policy is tried again until it succeeds or reaches its retry limit. [Idempotency keys](/docs/core/server#idempotency-keys) do the same for callers: a command that is sent again with the same key after a timeout changes nothing more.
+A handler that saves to the database and then calls another service can stop in between, and the call is lost. With an [outbox](/docs/core/subscribers#outbox), a command's events are stored in its own transaction, and each subscriber is tried again until it succeeds or reaches its retry limit. [Idempotency keys](/docs/core/server#idempotency-keys) do the same for callers: a command that is sent again with the same key after a timeout changes nothing more.
 
 ## Why AI Agents Write FuchsiaJS Reliably
 
 AI coding agents struggle when a framework offers five ways to structure a feature, hides dependencies in ambient context, or requires heavy test-harness setup to verify a change. FuchsiaJS removes those failure points:
 
-- **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `access/`, `operations/`, `pages/`, `policies/`, `adapters/`) and deterministic `/rpc/<context>.<operation>` routing eliminate structural guesswork.
+- **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `access/`, `operations/`, `pages/`, `subscribers/`, `adapters/`) and deterministic `/rpc/<context>.<operation>` routing eliminate structural guesswork.
 - **Actionable compiler diagnostics:** Every `@fuchsiajs/compiler` diagnostic includes its `rule`, location, `message`, and a concrete `fix` instruction so an agent can repair boundary or purity violations in one pass.
 - **Single-command verification (`fuchsia check`):** Co-located `examples` run in-memory against `given` stubs without spinning up HTTP servers or databases, closing the write-check-fix loop.
 - **An MCP server (`fuchsia mcp`, unreleased):** Agents get the check, the list of operations, and scaffolding as tools with structured results. See [Coding Agents](/docs/coding-agents).

@@ -5,7 +5,7 @@ export const CONTEXT_FOLDERS = Object.freeze([
   "operations",
   "pages",
   "adapters",
-  "policies",
+  "subscribers",
 ] as const);
 
 export type ContextFolder = (typeof CONTEXT_FOLDERS)[number];
@@ -24,10 +24,10 @@ export interface ParsedPagePath {
   readonly slug: string;
 }
 
-export interface ParsedPolicyPath {
+export interface ParsedSubscriberPath {
   readonly context: string;
-  readonly policy: string;
-  readonly policyName: string;
+  readonly subscriber: string;
+  readonly subscriberName: string;
   readonly slug: string;
 }
 
@@ -43,7 +43,7 @@ export interface ParsedContextLocation {
 export type ContextFile =
   | {
       readonly kind: "entry";
-      readonly entry: "operation" | "page" | "policy";
+      readonly entry: "operation" | "page" | "subscriber";
       /** `<context>.<exportName>`. */
       readonly name: string;
       /** The one value the file must export: its file name in camelCase. */
@@ -58,8 +58,8 @@ const OPERATION_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/operations\/([a-z][a-z0-9-]*)\.op\.(?:ts|mts|js|mjs)$/;
 const PAGE_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/pages\/([a-z][a-z0-9-]*)\.page\.(?:ts|mts|js|mjs)$/;
-const POLICY_PATH_PATTERN =
-  /(?:^|\/)([a-z][a-z0-9-]*)\/policies\/([a-z][a-z0-9-]*)\.policy\.(?:ts|mts|js|mjs)$/;
+const SUBSCRIBER_PATH_PATTERN =
+  /(?:^|\/)([a-z][a-z0-9-]*)\/subscribers\/([a-z][a-z0-9-]*)\.subscriber\.(?:ts|mts|js|mjs)$/;
 
 const CONTEXT_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const MODULE_FILE_PATTERN = /\.[cm]?[jt]sx?$/;
@@ -82,7 +82,7 @@ const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[
   access: Object.freeze(["domain", "ports", "access"] as const),
   operations: Object.freeze(["domain", "ports", "access", "events"] as const),
   pages: Object.freeze(["domain", "ports", "access", "pages"] as const),
-  policies: Object.freeze(["domain", "ports", "events"] as const),
+  subscribers: Object.freeze(["domain", "ports", "events"] as const),
   adapters: Object.freeze(["domain", "ports", "adapters"] as const),
 });
 
@@ -94,7 +94,7 @@ const CROSS_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer
     access: Object.freeze([] as const),
     operations: Object.freeze([] as const),
     pages: Object.freeze([] as const),
-    policies: Object.freeze(["events"] as const),
+    subscribers: Object.freeze(["events"] as const),
     adapters: Object.freeze([] as const),
   });
 
@@ -133,7 +133,7 @@ function misplaced(reason: string): ContextFile {
 }
 
 function classifyEntry(
-  entry: "operation" | "page" | "policy",
+  entry: "operation" | "page" | "subscriber",
   name: string | undefined,
   expectedPath: string,
 ): ContextFile {
@@ -221,11 +221,11 @@ export const ContextLayout = Object.freeze({
           ContextLayout.parsePagePath(normalized)?.pageName,
           "pages/<name>.page.ts",
         );
-      case "policies":
+      case "subscribers":
         return classifyEntry(
-          "policy",
-          ContextLayout.parsePolicyPath(normalized)?.policyName,
-          "policies/<name>.policy.ts",
+          "subscriber",
+          ContextLayout.parseSubscriberPath(normalized)?.subscriberName,
+          "subscribers/<name>.subscriber.ts",
         );
       default:
         return CONTEXT_FOLDER_SET.has(layer)
@@ -280,21 +280,21 @@ export const ContextLayout = Object.freeze({
     });
   },
 
-  parsePolicyPath(filePath: string): ParsedPolicyPath | null {
+  parseSubscriberPath(filePath: string): ParsedSubscriberPath | null {
     const normalized = normalizePath(filePath);
-    const match = POLICY_PATH_PATTERN.exec(normalized);
+    const match = SUBSCRIBER_PATH_PATTERN.exec(normalized);
     if (!match) {
       return null;
     }
 
     const context = kebabToCamel(match[1]!);
     const slug = match[2]!;
-    const policy = kebabToCamel(slug);
+    const subscriber = kebabToCamel(slug);
 
     return Object.freeze({
       context,
-      policy,
-      policyName: `${context}.${policy}`,
+      subscriber,
+      subscriberName: `${context}.${subscriber}`,
       slug,
     });
   },

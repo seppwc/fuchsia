@@ -76,7 +76,7 @@ export const redisTicketCache = adapter(TicketCache, {
 - **Why not cache a missing ticket?** It could be created a moment later, and would stay invisible until the entry expired.
 - **Why leave `listOpen()` alone?** It changes with every ticket, so its cache would rarely be right.
 
-## 3. Clear entries with a policy
+## 3. Clear entries with a subscriber
 
 A closed ticket must not keep showing as open. Declare the ability to clear an entry, and use it when a ticket closes:
 
@@ -88,21 +88,21 @@ export const TicketCache = writePort<{
 }>("TicketCache");
 ```
 
-```ts filename="src/contexts/tickets/policies/evict-closed-ticket.policy.ts"
-import { policy } from "fuchsiajs";
+```ts filename="src/contexts/tickets/subscribers/evict-closed-ticket.subscriber.ts"
+import { subscriber } from "fuchsiajs";
 import { TicketClosed } from "../events.ts";
 import { TicketCache } from "../ports/ticket-cache.ts";
 
-export const evictClosedTicket = policy({
+export const evictClosedTicket = subscriber({
   on: TicketClosed,
   uses: { ticketCache: TicketCache },
   run: ({ event, uses }) => uses.ticketCache.evict(event.payload.ticketId),
 });
 ```
 
-**Why a policy, and not inside `save()`?** `save()` runs before the commit. If it cleared the entry, another request could read the old row and cache it again before the change became visible. A policy runs after the commit, and before the response is sent, so a staff member who closes a ticket and reloads it sees it closed. With an [outbox](/docs/tutorials/outbox) _(unreleased)_, the response does not wait for policies, so they may see the old status for a moment.
+**Why a subscriber, and not inside `save()`?** `save()` runs before the commit. If it cleared the entry, another request could read the old row and cache it again before the change became visible. A subscriber runs after the commit, and before the response is sent, so a staff member who closes a ticket and reloads it sees it closed. With an [outbox](/docs/tutorials/outbox) _(unreleased)_, the response does not wait for subscribers, so they may see the old status for a moment.
 
-**Why have an expiry too?** Two small gaps remain. The process could stop between the commit and the policy, or a slow reader could store an old ticket just after it was cleared. The expiry limits both to 60 seconds.
+**Why have an expiry too?** Two small gaps remain. The process could stop between the commit and the subscriber, or a slow reader could store an old ticket just after it was cleared. The expiry limits both to 60 seconds.
 
 That is acceptable for display, but not for decisions. Commands always load through `TicketRepository`, which is not cached, so an old entry can never cause a wrong write.
 
@@ -157,5 +157,5 @@ If Redis is down, `getTicket` waits for it to come back. To fall back to the dat
 
 ## Next steps
 
-- [Reliable Events](/docs/tutorials/outbox): make sure that policies run even after a crash.
-- [Policies](/docs/core/policies): delivery guarantees in detail.
+- [Reliable Events](/docs/tutorials/outbox): make sure that subscribers run even after a crash.
+- [Subscribers](/docs/core/subscribers): delivery guarantees in detail.

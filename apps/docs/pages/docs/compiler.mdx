@@ -34,8 +34,8 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` | `domainPurityRule` |
 | `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
-| `single-save` | At most one repository `.save()` call in the `run()` of a command or policy | `portUsageRule` |
-| `checked-action-result` | The `run()` of a command or policy uses the result of [every action that can fail](#checked-action-result). Unreleased | `actionResultRule` |
+| `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber | `portUsageRule` |
+| `checked-action-result` | The `run()` of a command or subscriber uses the result of [every action that can fail](#checked-action-result). Unreleased | `actionResultRule` |
 | `thin-run` | `run()` and `load()` only coordinate | `thinRunRule` |
 | `operation-rules` | Operations and pages declare `access` and `examples`, do not call operations, and do not read `actor.role` | `operationRulesRule` |
 | `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
@@ -45,8 +45,8 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 The other rules read definitions from source, so a definition they cannot read is an error:
 
 - `src/contexts/` must exist, and every module in it must belong to a layer.
-- Operation, page, and policy files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
-- `command()`, `query()`, `page()`, `policy()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, or `check` written inline.
+- Operation, page, and subscriber files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
+- `command()`, `query()`, `page()`, `subscriber()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, or `check` written inline.
 
 ### `no-domain-io`
 
@@ -85,7 +85,7 @@ if (!result.ok) return result;
 await uses.orderRepository.save(order);
 ```
 
-A policy has no caller to return a failure to. Use `if (!result.ok) return;` when the failure is expected, such as an order that was already placed, or throw to report it. Actions that never return `fail` need no check.
+A subscriber has no caller to return a failure to. Use `if (!result.ok) return;` when the failure is expected, such as an order that was already placed, or throw to report it. Actions that never return `fail` need no check.
 
 ### `thin-run`
 

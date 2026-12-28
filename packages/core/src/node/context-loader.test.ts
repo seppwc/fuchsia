@@ -105,14 +105,14 @@ describe("loadContexts", () => {
     );
   });
 
-  it("loads policies from context policies directories", async () => {
+  it("loads subscribers from the subscribers directory of a context", async () => {
     const root = await createTempDir();
-    const policiesDir = join(root, "inventory", "policies");
-    await mkdir(policiesDir, { recursive: true });
+    const subscribersDir = join(root, "inventory", "subscribers");
+    await mkdir(subscribersDir, { recursive: true });
     await writeFile(
-      join(policiesDir, "reserve-stock.policy.mjs"),
+      join(subscribersDir, "reserve-stock.subscriber.mjs"),
       `export const reserveStock = {
-  kind: "policy",
+  kind: "subscriber",
   on: { name: "OrderPlaced", create: (p) => ({ type: "OrderPlaced", payload: p }), parse: (v) => ({ ok: true, value: v }) },
   uses: {},
   run: () => {},
@@ -120,9 +120,9 @@ describe("loadContexts", () => {
       "utf8",
     );
     await writeFile(
-      join(policiesDir, "notify-warehouse.policy.mjs"),
+      join(subscribersDir, "notify-warehouse.subscriber.mjs"),
       `export const notifyWarehouse = {
-  kind: "policy",
+  kind: "subscriber",
   on: { name: "OrderPlaced", create: (p) => ({ type: "OrderPlaced", payload: p }), parse: (v) => ({ ok: true, value: v }) },
   uses: {},
   run: () => {},
@@ -132,7 +132,7 @@ describe("loadContexts", () => {
 
     const loaded = await loadContexts(root);
 
-    expect(Object.keys(loaded.policies)).toEqual([
+    expect(Object.keys(loaded.subscribers)).toEqual([
       "inventory.notifyWarehouse",
       "inventory.reserveStock",
     ]);

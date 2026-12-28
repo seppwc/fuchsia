@@ -6,7 +6,7 @@ function toError(error: unknown): Error {
 }
 
 /**
- * Runs each command and policy in a transaction. The `tx` that a repository's
+ * Runs each command and subscriber in a transaction. The `tx` that a repository's
  * `save()` receives is a client of `pool`. Give reads that happen during a
  * transaction another pool, or commands can wait for each other forever.
  */

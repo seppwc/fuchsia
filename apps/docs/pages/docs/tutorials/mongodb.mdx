@@ -36,7 +36,7 @@ export const mongoTransaction: TransactionPort = {
 
 `withTransaction()` commits when `fn` resolves, and aborts when it rejects.
 
-It also **runs `fn` again** when MongoDB reports a temporary error, such as two transactions writing the same document. That is safe for loading and saving, because everything from the first try was undone. It is not safe for effects outside the database: a command that sent an email in `run()` could send two. Put such effects in a [policy](/docs/core/policies), which runs after the commit.
+It also **runs `fn` again** when MongoDB reports a temporary error, such as two transactions writing the same document. That is safe for loading and saving, because everything from the first try was undone. It is not safe for effects outside the database: a command that sent an email in `run()` could send two. Put such effects in a [subscriber](/docs/core/subscribers), which runs after the commit.
 
 ## 3. Write the adapter
 

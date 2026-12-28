@@ -93,7 +93,7 @@ export {
   type ParsedContextLocation,
   type ParsedOperationPath,
   type ParsedPagePath,
-  type ParsedPolicyPath,
+  type ParsedSubscriberPath,
 } from "./layout/layout";
 export type { Authenticate, EntryPointCall } from "./application/entry-point";
 export type { BuiltinError, Failure, OperationOutcome, Success } from "./application/outcome";
@@ -104,17 +104,17 @@ export {
 export type { EventDispatcherPort, EventRecorderPort } from "./application/events/event-ports";
 export type { TransactionPort } from "./application/transaction";
 export {
-  isPolicy,
-  policy,
-  type PolicyConfig,
-  type PolicyDefinition,
-  type PolicyRunContext,
-} from "./application/policies/policy";
+  isSubscriber,
+  subscriber,
+  type SubscriberConfig,
+  type SubscriberDefinition,
+  type SubscriberRunContext,
+} from "./application/subscribers/subscriber";
 export {
-  PolicyDispatcher,
-  type PolicyDispatcherOptions,
-} from "./application/policies/policy-dispatcher";
-export type { PolicyDelivery, PolicyRecord } from "./application/policies/policy-runner";
+  SubscriberDispatcher,
+  type SubscriberDispatcherOptions,
+} from "./application/subscribers/subscriber-dispatcher";
+export type { SubscriberDelivery, SubscriberRecord } from "./application/subscribers/subscriber-runner";
 export type { CommandReceipt, IdempotencyStore } from "./application/operations/idempotency";
 export { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./application/events/outbox";
 export {

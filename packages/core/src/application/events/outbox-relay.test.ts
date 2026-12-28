@@ -9,8 +9,8 @@ import { OperationExecutor } from "../operations/operation-executor";
 import type { TransactionPort } from "../transaction";
 import type { ClaimedDelivery, OutboxStore } from "./outbox";
 import { DeliveryAbandonedError, OutboxRelay } from "./outbox-relay";
-import { policy } from "../policies/policy";
-import type { PolicyDelivery } from "../policies/policy-runner";
+import { subscriber } from "../subscribers/subscriber";
+import type { SubscriberDelivery } from "../subscribers/subscriber-runner";
 import { adapter } from "../ports/ports";
 import { repository } from "../ports/repository";
 
@@ -66,15 +66,15 @@ describe("outbox", () => {
     for (const cleanUp of cleanups.splice(0)) await cleanUp();
   });
 
-  it("runs a policy from the outbox, with the event as it was emitted", async () => {
+  it("runs a subscriber from the outbox, with the event as it was emitted", async () => {
     const received: unknown[] = [];
     const store = new InMemoryOutbox();
-    const receive = policy({
+    const receive = subscriber({
       on: OrderPlaced,
       uses: {},
       run: ({ event: { payload } }) => void received.push(payload),
     });
-    const { post } = await startApp({ store, policies: { "mail.receive": receive } });
+    const { post } = await startApp({ store, subscribers: { "mail.receive": receive } });
 
     await post({ id: "ord_1" });
 
@@ -82,30 +82,30 @@ describe("outbox", () => {
     await vi.waitFor(() => expect(store.entries).toEqual([]));
   });
 
-  it("does not wait for policies before it responds", async () => {
-    let finishPolicy = () => {};
-    const slow = policy({
+  it("does not wait for subscribers before it responds", async () => {
+    let finishSubscriber = () => {};
+    const slow = subscriber({
       on: OrderPlaced,
       uses: {},
-      run: () => new Promise<void>((resolve) => (finishPolicy = resolve)),
+      run: () => new Promise<void>((resolve) => (finishSubscriber = resolve)),
     });
-    const { post } = await startApp({ policies: { "mail.slow": slow } });
+    const { post } = await startApp({ subscribers: { "mail.slow": slow } });
 
     const response = await post({ id: "ord_1" });
-    finishPolicy();
+    finishSubscriber();
 
     expect(response.status).toBe(200);
   });
 
-  it("repeats only the policy that failed, with the same idempotency key", async () => {
+  it("repeats only the subscriber that failed, with the same idempotency key", async () => {
     const calls: string[] = [];
     const keys: string[] = [];
-    const working = policy({
+    const working = subscriber({
       on: OrderPlaced,
       uses: {},
       run: () => void calls.push("working"),
     });
-    const failingOnce = policy({
+    const failingOnce = subscriber({
       on: OrderPlaced,
       uses: {},
       run({ idempotencyKey }) {
@@ -116,7 +116,7 @@ describe("outbox", () => {
     });
     const { post } = await startApp({
       store: new InMemoryOutbox({ retryImmediately: true }),
-      policies: { "mail.failingOnce": failingOnce, "mail.working": working },
+      subscribers: { "mail.failingOnce": failingOnce, "mail.working": working },
       outbox: { relay: { pollIntervalMs: 5 } },
     });
 
@@ -128,10 +128,10 @@ describe("outbox", () => {
 
   it("stores nothing when the command fails after it saved", async () => {
     const store = new InMemoryOutbox();
-    const ignore = policy({ on: OrderPlaced, uses: {}, run: () => undefined });
+    const ignore = subscriber({ on: OrderPlaced, uses: {}, run: () => undefined });
     const { post } = await startApp({
       store,
-      policies: { "mail.ignore": ignore },
+      subscribers: { "mail.ignore": ignore },
       outbox: { relay: false },
     });
 
@@ -146,8 +146,8 @@ describe("outbox", () => {
     store.add = async () => {
       throw new Error("disk full");
     };
-    const ignore = policy({ on: OrderPlaced, uses: {}, run: () => undefined });
-    const { post } = await startApp({ store, policies: { "mail.ignore": ignore } });
+    const ignore = subscriber({ on: OrderPlaced, uses: {}, run: () => undefined });
+    const { post } = await startApp({ store, subscribers: { "mail.ignore": ignore } });
 
     const response = await post({ id: "ord_1" });
 
@@ -156,22 +156,22 @@ describe("outbox", () => {
 
   it("stores events for a relay in another process when `relay` is false", async () => {
     const store = new InMemoryOutbox();
-    const ignore = policy({ on: OrderPlaced, uses: {}, run: () => undefined });
+    const ignore = subscriber({ on: OrderPlaced, uses: {}, run: () => undefined });
     const { post } = await startApp({
       store,
-      policies: { "mail.ignore": ignore },
+      subscribers: { "mail.ignore": ignore },
       outbox: { relay: false },
     });
 
     await post({ id: "ord_1" });
 
-    expect(store.entries.map(({ delivery }) => delivery.policy)).toEqual(["mail.ignore"]);
+    expect(store.entries.map(({ delivery }) => delivery.subscriber)).toEqual(["mail.ignore"]);
   });
 
   it("waits longer after each failed attempt, up to an hour, and then gives up", async () => {
     const store = new InMemoryOutbox({ retryImmediately: true });
     const reported: unknown[] = [];
-    const failing = policy({
+    const failing = subscriber({
       on: OrderPlaced,
       uses: {},
       run() {
@@ -180,7 +180,7 @@ describe("outbox", () => {
     });
     await store.add([orderPlacedFor("mail.failing")]);
 
-    startRelay({ store, policies: { "mail.failing": failing }, reported });
+    startRelay({ store, subscribers: { "mail.failing": failing }, reported });
     await vi.waitFor(() => expect(store.abandoned).toEqual(["Error: mail server is gone"]));
 
     expect(store.retryDelays.map((delay) => delay / 1000)).toEqual([
@@ -190,31 +190,31 @@ describe("outbox", () => {
     expect(reported.at(-1)).toBeInstanceOf(DeliveryAbandonedError);
   });
 
-  it("gives up without running the policy when the last attempt never finished", async () => {
+  it("gives up without running the subscriber when the last attempt never finished", async () => {
     const store = new InMemoryOutbox();
     let runs = 0;
-    const crashing = policy({ on: OrderPlaced, uses: {}, run: () => void (runs += 1) });
+    const crashing = subscriber({ on: OrderPlaced, uses: {}, run: () => void (runs += 1) });
     await store.add([orderPlacedFor("mail.crashing")]);
     store.entries[0]!.attempt = 15;
 
-    startRelay({ store, policies: { "mail.crashing": crashing } });
+    startRelay({ store, subscribers: { "mail.crashing": crashing } });
 
     await vi.waitFor(() => expect(store.abandoned).toEqual(["Error: The last attempt did not finish."]));
     expect(runs).toBe(0);
   });
 
-  it("rolls the policy back when another relay has taken over", async () => {
+  it("rolls the subscriber back when another relay has taken over", async () => {
     const store = new InMemoryOutbox();
     const reported: unknown[] = [];
     const rolledBack: unknown[] = [];
-    const slow = policy({ on: OrderPlaced, uses: {}, run: () => undefined });
+    const slow = subscriber({ on: OrderPlaced, uses: {}, run: () => undefined });
     store.complete = async () => false;
     await store.add([orderPlacedFor("mail.slow")]);
 
     startRelay({
       store,
       reported,
-      policies: { "mail.slow": slow },
+      subscribers: { "mail.slow": slow },
       transaction: {
         run: (fn) =>
           fn(undefined).catch((error) => {
@@ -229,17 +229,17 @@ describe("outbox", () => {
   });
 
   it.each([
-    { policyName: "mail.renamed", payload: {}, reason: /Policy "mail.renamed" does not exist/ },
-    { policyName: "mail.known", payload: {}, reason: /no longer matches its schema/ },
-  ])("retries a delivery that fails with $reason", async ({ policyName, payload, reason }) => {
+    { subscriberName: "mail.renamed", payload: {}, reason: /Subscriber "mail.renamed" does not exist/ },
+    { subscriberName: "mail.known", payload: {}, reason: /no longer matches its schema/ },
+  ])("retries a delivery that fails with $reason", async ({ subscriberName, payload, reason }) => {
     const store = new InMemoryOutbox();
     const reported: unknown[] = [];
-    const known = policy({ on: OrderPlaced, uses: {}, run: () => undefined });
+    const known = subscriber({ on: OrderPlaced, uses: {}, run: () => undefined });
     await store.add([
-      { id: "evt_1", policy: policyName, event: { type: "OrderPlaced", payload } },
+      { id: "evt_1", subscriber: subscriberName, event: { type: "OrderPlaced", payload } },
     ]);
 
-    startRelay({ store, policies: { "mail.known": known }, reported });
+    startRelay({ store, subscribers: { "mail.known": known }, reported });
 
     await vi.waitFor(() => expect(store.retryDelays).toEqual([1000]));
     expect(String(reported[0])).toMatch(reason);
@@ -249,7 +249,7 @@ describe("outbox", () => {
     const store = new InMemoryOutbox();
     const reported: unknown[] = [];
     let runs = 0;
-    const count = policy({ on: OrderPlaced, uses: {}, run: () => void (runs += 1) });
+    const count = subscriber({ on: OrderPlaced, uses: {}, run: () => void (runs += 1) });
     await store.add([orderPlacedFor("mail.count")]);
     const claim = store.claim.bind(store);
     store.claim = async () => {
@@ -257,26 +257,26 @@ describe("outbox", () => {
       throw new Error("database restarted");
     };
 
-    startRelay({ store, policies: { "mail.count": count }, reported, pollIntervalMs: 5 });
+    startRelay({ store, subscribers: { "mail.count": count }, reported, pollIntervalMs: 5 });
 
     await vi.waitFor(() => expect(runs).toBe(1));
     expect(reported).toEqual([new Error("database restarted")]);
   });
 
-  it("finishes the policy that is running before it stops", async () => {
+  it("finishes the subscriber that is running before it stops", async () => {
     const store = new InMemoryOutbox();
-    let finishPolicy: (() => void) | undefined;
-    const slow = policy({
+    let finishSubscriber: (() => void) | undefined;
+    const slow = subscriber({
       on: OrderPlaced,
       uses: {},
-      run: () => new Promise<void>((resolve) => (finishPolicy = resolve)),
+      run: () => new Promise<void>((resolve) => (finishSubscriber = resolve)),
     });
     await store.add([orderPlacedFor("mail.slow")]);
-    const relay = startRelay({ store, policies: { "mail.slow": slow } });
-    await vi.waitFor(() => expect(finishPolicy).toBeDefined());
+    const relay = startRelay({ store, subscribers: { "mail.slow": slow } });
+    await vi.waitFor(() => expect(finishSubscriber).toBeDefined());
 
     const stopped = relay.stop();
-    finishPolicy?.();
+    finishSubscriber?.();
     await stopped;
 
     expect(store.entries).toEqual([]);
@@ -294,7 +294,7 @@ describe("outbox", () => {
     expect(
       () =>
         new OutboxRelay({
-          policies: {},
+          subscribers: {},
           store: new InMemoryOutbox(),
           transaction: directTransaction,
           maxAttempts: 0,
@@ -304,11 +304,11 @@ describe("outbox", () => {
 
   const directTransaction: TransactionPort = { run: (fn) => fn(undefined) };
 
-  type Policies = NonNullable<Exclude<AppOptions["contexts"], URL>["policies"]>;
+  type Subscribers = NonNullable<Exclude<AppOptions["contexts"], URL>["subscribers"]>;
 
-  function orderPlacedFor(policyName: string): PolicyDelivery {
+  function orderPlacedFor(subscriberName: string): SubscriberDelivery {
     const payload = { orderId: "ord_1", placedAt: PLACED_AT };
-    return { id: "evt_1", policy: policyName, event: OrderPlaced.create(payload) };
+    return { id: "evt_1", subscriber: subscriberName, event: OrderPlaced.create(payload) };
   }
 
   function startRelay({
@@ -316,7 +316,7 @@ describe("outbox", () => {
     ...options
   }: {
     readonly store: OutboxStore;
-    readonly policies: Policies;
+    readonly subscribers: Subscribers;
     readonly reported?: unknown[];
     readonly transaction?: TransactionPort;
     readonly pollIntervalMs?: number;
@@ -333,15 +333,15 @@ describe("outbox", () => {
 
   async function startApp({
     store = new InMemoryOutbox(),
-    policies,
+    subscribers,
     outbox,
   }: {
     readonly store?: OutboxStore;
-    readonly policies: Policies;
+    readonly subscribers: Subscribers;
     readonly outbox?: Omit<NonNullable<AppOptions["outbox"]>, "store">;
   }) {
     const server = await serve(app({
-      contexts: { operations: { "orders.placeOrder": placeOrder }, policies },
+      contexts: { operations: { "orders.placeOrder": placeOrder }, subscribers },
       adapters: [orderRepository],
       transaction: directTransaction,
       outbox: { store, ...outbox },
@@ -358,7 +358,7 @@ describe("outbox", () => {
 });
 
 interface Entry {
-  readonly delivery: PolicyDelivery;
+  readonly delivery: SubscriberDelivery;
   attempt: number;
   due: boolean;
 }
@@ -373,8 +373,8 @@ class InMemoryOutbox implements OutboxStore {
     this.retryImmediately = retryImmediately;
   }
 
-  async add(deliveries: readonly PolicyDelivery[]): Promise<void> {
-    for (const delivery of JSON.parse(JSON.stringify(deliveries)) as PolicyDelivery[]) {
+  async add(deliveries: readonly SubscriberDelivery[]): Promise<void> {
+    for (const delivery of JSON.parse(JSON.stringify(deliveries)) as SubscriberDelivery[]) {
       this.entries.push({ delivery, attempt: 0, due: true });
     }
   }

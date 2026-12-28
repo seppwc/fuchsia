@@ -63,9 +63,9 @@ There are three ways to declare one, depending on what you need:
 
 | Function | Use it to | Example | Allowed in `uses` of |
 | --- | --- | --- | --- |
-| `repository(Aggregate)` | Load and save an aggregate | `OrderRepository` | Commands, policies |
-| `readPort<Methods>(name)` | Get something without changing anything | `OrderLookup`, a clock, an ID generator | Commands, queries, guards, pages, policies |
-| `writePort<Methods>(name)` | Cause an effect outside | `Mailer`, a payment service | Commands, policies |
+| `repository(Aggregate)` | Load and save an aggregate | `OrderRepository` | Commands, subscribers |
+| `readPort<Methods>(name)` | Get something without changing anything | `OrderLookup`, a clock, an ID generator | Commands, queries, guards, pages, subscribers |
+| `writePort<Methods>(name)` | Cause an effect outside | `Mailer`, a payment service | Commands, subscribers |
 
 Pass the methods of a `readPort()` or `writePort()` as a type argument:
 
@@ -207,7 +207,7 @@ This lookup returns plain state, not an aggregate, so its fields are read direct
 
 ## `UnitOfWork`
 
-Every command runs in a `UnitOfWork`, which supplies `tx` and `events` to `save()` and buffers saved events for [policies](/docs/core/policies). You only need the class when binding repositories outside `OperationExecutor`:
+Every command runs in a `UnitOfWork`, which supplies `tx` and `events` to `save()` and buffers saved events for [subscribers](/docs/core/subscribers). You only need the class when binding repositories outside `OperationExecutor`:
 
 | Member | Description |
 | --- | --- |

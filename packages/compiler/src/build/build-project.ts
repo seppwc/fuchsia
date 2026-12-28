@@ -113,7 +113,7 @@ function copyTo(source: string, target: string): string {
 /**
  * Compiles `src/` to JavaScript and copies its other files, such as page templates, to the same
  * relative paths. `public/` is copied to `<outDir>/public`. The app finds its operations, pages,
- * and policies in a generated `manifest.js`, instead of reading `contexts/` when it starts.
+ * and subscribers in a generated `manifest.js`, instead of reading `contexts/` when it starts.
  * Types are not checked; use `checkProject()` for that.
  */
 export function buildProject(options: BuildProjectOptions): BuildProjectResult {

@@ -69,7 +69,7 @@ const handle = await createRequestHandler(orderDesk, {
 
 - All names are in camelCase, as in `/rpc/orderDesk.placeOrder`.
 - A name that the app does not have is an error at startup.
-- The fields decide what has a URL. Policies of other contexts still run, and the `errorPage` is still shown.
+- The fields decide what has a URL. Subscribers of other contexts still run, and the `errorPage` is still shown.
 - `/schema` describes only the operations that are served, and `/public/` is always served.
 - The whole app is still loaded, so every port needs its adapter.
 
@@ -77,24 +77,24 @@ const handle = await createRequestHandler(orderDesk, {
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `contexts` | Required | The `file:` URL of a directory, or `{ operations?, pages?, policies? }` as returned by [`loadContexts()`](#loadcontexts) |
-| `adapters` | `[]` | Exactly one adapter for every port used by operations, guards, pages, and policies |
+| `contexts` | Required | The `file:` URL of a directory, or `{ operations?, pages?, subscribers? }` as returned by [`loadContexts()`](#loadcontexts) |
+| `adapters` | `[]` | Exactly one adapter for every port used by operations, guards, pages, and subscribers |
 | `authenticate` | None | Resolves the actor for a request |
 | `session` | None | A cookie session; provides the actor and enables CSRF protection |
 | `sessionCommands` | None | The commands that [start and end the session](#signing-in-and-out) |
 | `errorPage` | None | The page that browsers get for a [failure](#error-pages) |
 | `schema` | Off | `{ access }` serves [`/schema`](#schema) to those it allows |
-| `transaction` | None | Wraps every command and policy run |
-| `outbox` | None | `{ store, relay? }`: stores events and retries policies, using an [outbox](/docs/core/policies#outbox). Set `relay` to change its settings, or to `false` to run it elsewhere. Unreleased |
+| `transaction` | None | Wraps every command and subscriber run |
+| `outbox` | None | `{ store, relay? }`: stores events and retries subscribers, using an [outbox](/docs/core/subscribers#outbox). Set `relay` to change its settings, or to `false` to run it elsewhere. Unreleased |
 | `idempotency` | None | An `IdempotencyStore`: accepts [idempotency keys](#idempotency-keys). Unreleased |
-| `eventDispatcher` | `PolicyDispatcher` | Replaces policy dispatch. Not allowed with `outbox` |
+| `eventDispatcher` | `SubscriberDispatcher` | Replaces subscriber dispatch. Not allowed with `outbox` |
 | `renderer` | None | Renders pages that use `view` |
 | `templateRenderer` | Built in | Renders pages that use `template` |
 | `publicDir` | None | Directory served at `/public/` |
 | `maxBodyBytes` | `1048576` | Larger request bodies get a `413` |
 | `onError` | None | Called with thrown errors and the call. **Without it, errors behind a `500` are not logged** |
 
-For a policy error, `call.name` is `policy:<EventName>`. If the outbox cannot be read, it is `outbox`.
+For a subscriber error, `call.name` is `subscriber:<EventName>`. If the outbox cannot be read, it is `outbox`.
 
 ## `serve()`
 
@@ -105,7 +105,7 @@ For a policy error, `call.name` is `policy:<EventName>`. If the outbox cannot be
 | `port` | `3000` | Use `0` for any free port |
 | `hostname` | `"127.0.0.1"` | Use `"0.0.0.0"` to accept outside connections, for example in a container |
 
-It resolves to `{ port, url, server, close() }`. `server` is the underlying `node:http` server, and `close()` stops accepting connections and resolves once open ones finish. With an `outbox`, it also waits for the policy that is running.
+It resolves to `{ port, url, server, close() }`. `server` is the underlying `node:http` server, and `close()` stops accepting connections and resolves once open ones finish. With an `outbox`, it also waits for the subscriber that is running.
 
 ## Endpoints
 
@@ -404,6 +404,6 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 | --- | --- |
 | `operations` | Record of RPC name to operation |
 | `pages` | Record of page name to page |
-| `policies` | Record of policy name to policy |
+| `subscribers` | Record of subscriber name to subscriber |
 
 Relative paths resolve from the working directory. It rejects if the directory is missing, a file does not fit the layout, or an entry file does not export its definition under the expected name. Pass the result to `app({ contexts })`, or to [`runExamples()`](/docs/testing/examples).

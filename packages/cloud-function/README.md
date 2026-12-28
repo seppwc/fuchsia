@@ -13,7 +13,7 @@ export const billing = cloudFunction(application, { contexts: ["billing"] });
 ```
 
 - `cloudFunction(app)` — serves the whole app
-- `cloudFunction(app, { contexts, operations, pages })` — serves only these contexts, such as `billing`, and single operations and pages, such as `billing.issueInvoice`. Policies of other contexts still run
+- `cloudFunction(app, { contexts, operations, pages })` — serves only these contexts, such as `billing`, and single operations and pages, such as `billing.issueInvoice`. Subscribers of other contexts still run
 
 It stores events in an `outbox`, but never runs a relay.
 

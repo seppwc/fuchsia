@@ -161,7 +161,7 @@ export async function createRequestHandler<TView = unknown>(
   return handleRequests(
     handledApp,
     contexts,
-    createEventDelivery(contexts.policies, handledApp),
+    createEventDelivery(contexts.subscribers, handledApp),
     parts && selectParts(contexts, parts),
   );
 }

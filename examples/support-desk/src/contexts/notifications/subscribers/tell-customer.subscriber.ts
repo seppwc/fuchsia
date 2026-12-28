@@ -1,8 +1,8 @@
-import { policy } from "fuchsiajs";
+import { subscriber } from "fuchsiajs";
 import { TicketAnswered } from "../../tickets/events.ts";
 import { Notifier } from "../ports/notifier.ts";
 
-export const tellCustomer = policy({
+export const tellCustomer = subscriber({
   on: TicketAnswered,
   uses: { notifier: Notifier },
   async run({ event, uses }) {

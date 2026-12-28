@@ -3,7 +3,7 @@
 Publish events to Google Cloud Pub/Sub, so that other services can react to them. This tutorial continues from [Reliable Events](/docs/tutorials/outbox).
 
 ```text
-app -> outbox -> policy -> topic -> subscription -> worker
+app -> outbox -> subscriber -> topic -> subscription -> worker
                                  -> subscription -> another service
 ```
 
@@ -69,9 +69,9 @@ node scripts/create-pubsub-resources.ts
 
 On the real Pub/Sub, its service account also needs permission to publish to the dead-letter topic and to subscribe to `notifications`. See [Dead-letter topics](https://cloud.google.com/pubsub/docs/dead-letter-topics). For production, describe all of this in Terraform or a similar tool.
 
-## 3. Publish from a policy
+## 3. Publish from a subscriber
 
-Publishing is one more reaction to an event, so it is a policy. The outbox already makes sure that it runs, and tries again while Pub/Sub is unreachable.
+Publishing is one more reaction to an event, so it goes in a subscriber. The outbox already makes sure that it runs, and tries again while Pub/Sub is unreachable.
 
 ```ts filename="src/contexts/integration/ports/event-publisher.ts"
 import { writePort, type DomainEvent } from "fuchsiajs";
@@ -81,19 +81,19 @@ export const EventPublisher = writePort<{
 }>("EventPublisher");
 ```
 
-```ts filename="src/contexts/integration/policies/publish-ticket-opened.policy.ts"
-import { policy } from "fuchsiajs";
+```ts filename="src/contexts/integration/subscribers/publish-ticket-opened.subscriber.ts"
+import { subscriber } from "fuchsiajs";
 import { TicketOpened } from "../../tickets/events.ts";
 import { EventPublisher } from "../ports/event-publisher.ts";
 
-export const publishTicketOpened = policy({
+export const publishTicketOpened = subscriber({
   on: TicketOpened,
   uses: { eventPublisher: EventPublisher },
   run: ({ event, idempotencyKey, uses }) => uses.eventPublisher.publish(event, idempotencyKey),
 });
 ```
 
-**Why one policy per event?** Other teams will depend on what you publish. This way each event leaves your app because someone decided that it should.
+**Why one subscriber per event?** Other teams will depend on what you publish. This way each event leaves your app because someone decided that it should.
 
 ```ts filename="src/contexts/integration/adapters/pubsub-event-publisher.ts"
 import { PubSub } from "@google-cloud/pubsub";
@@ -114,7 +114,7 @@ export function pubSubEventPublisher(topicName: string) {
 }
 ```
 
-Awaiting `publishMessage()` matters. It resolves once Pub/Sub has stored the message, and only then may the policy succeed. The `type` attribute lets a subscription filter for certain events.
+Awaiting `publishMessage()` matters. It resolves once Pub/Sub has stored the message, and only then may the subscriber succeed. The `type` attribute lets a subscription filter for certain events.
 
 Add it to `app.ts`:
 
@@ -205,5 +205,5 @@ node src/worker.ts
 
 ## Next steps
 
-- [Policies](/docs/core/policies): what a policy may do.
+- [Subscribers](/docs/core/subscribers): what a subscriber may do.
 - [AWS SNS & SQS](/docs/tutorials/aws-sns-sqs): the same design on AWS.
