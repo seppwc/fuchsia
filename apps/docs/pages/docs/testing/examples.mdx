@@ -129,7 +129,7 @@ Examples run the full pipeline: roles, input parsing, the guard, `run()` or `loa
 
 ## Running examples
 
-`fuchsia check` runs the examples of every discovered operation and of every page with a `template`. It prints a warning for each declared error that no example expects. That is not a failure, because an error borrowed from an aggregate may be unreachable. It also warns about pages with a `view`, which it skips because the `renderer` they need is only known to your `app()` call.
+`fuchsia check` runs the examples of every discovered operation and [saga](/docs/core/sagas#examples), and of every page with a `template`. It prints a warning for each declared error that no example expects. That is not a failure, because an error borrowed from an aggregate may be unreachable. It also warns about pages with a `view`, which it skips because the `renderer` they need is only known to your `app()` call.
 
 To include those, or to run examples elsewhere, call `runExamples()` from a script or a test. It takes a record of names to definitions:
 
@@ -137,10 +137,14 @@ To include those, or to run examples elsewhere, call `runExamples()` from a scri
 import { fileURLToPath } from "node:url";
 import { loadContexts, runExamples } from "fuchsiajs";
 
-const { operations, pages } = await loadContexts(
+const { operations, pages, sagas } = await loadContexts(
   fileURLToPath(new URL("../contexts", import.meta.url)),
 );
-const results = [await runExamples(operations), await runExamples(pages)];
+const results = [
+  await runExamples(operations),
+  await runExamples(pages),
+  await runExamples(sagas),
+];
 
 for (const failure of results.flatMap((result) => result.failures)) {
   console.error(failure.message);

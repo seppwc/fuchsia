@@ -56,14 +56,16 @@ export class ProjectChecker {
   private async runAllExamples({
     operations,
     pages,
+    sagas,
   }: LoadedContexts): Promise<RunExamplesResult> {
     const templatePages = Object.entries(pages).filter(
       ([, page]) => page.template !== undefined,
     );
-    // Run separately, because a page can have the same name as an operation.
+    // Run separately, because an operation, a page, and a saga can have the same name.
     return this.combineResults(
       await runExamples(operations),
       await runExamples(Object.fromEntries(templatePages)),
+      await runExamples(sagas),
     );
   }
 
@@ -74,16 +76,15 @@ export class ProjectChecker {
   }
 
   private combineResults(
-    first: RunExamplesResult,
-    second: RunExamplesResult,
+    ...results: readonly RunExamplesResult[]
   ): RunExamplesResult {
-    return {
+    return results.reduce((first, second) => ({
       ok: first.ok && second.ok,
       total: first.total + second.total,
       passed: first.passed + second.passed,
       failed: first.failed + second.failed,
       failures: [...first.failures, ...second.failures],
       uncoveredErrors: [...first.uncoveredErrors, ...second.uncoveredErrors],
-    };
+    }));
   }
 }

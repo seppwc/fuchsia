@@ -3,6 +3,7 @@ import type { Authenticate, EntryPointCall } from "../application/entry-point";
 import type { EventDispatcherPort } from "../application/events/event-ports";
 import type { OutboxStore } from "../application/events/outbox";
 import type { RelaySettings } from "../application/events/outbox-relay";
+import type { SagaStore } from "../application/sagas/saga-store";
 import type { IdempotencyStore } from "../application/operations/idempotency";
 import type { Renderer, TemplateRenderer } from "../application/pages/page";
 import { assertOneAdapterPerPort } from "../application/ports/adapter-registry";
@@ -43,6 +44,8 @@ export interface AppOptions<TView = unknown> {
    * with retries. Requires a `transaction`.
    */
   readonly outbox?: OutboxOptions;
+  /** Stores the progress of sagas. Required if there are any, together with an `outbox`. */
+  readonly sagas?: { readonly store: SagaStore };
   /**
    * Lets clients repeat a command safely, with an `Idempotency-Key` header.
    * Requires a `transaction`.
@@ -66,12 +69,16 @@ export interface App<TView = unknown> extends AppOptions<TView> {
 }
 
 function assertCompatibleOptions(options: AppOptions<never>): void {
-  const { transaction, outbox, eventDispatcher, idempotency, session, sessionCommands } = options;
+  const { transaction, outbox, eventDispatcher, sagas, idempotency, session, sessionCommands } =
+    options;
   if (outbox && eventDispatcher) {
     throw new Error("An app accepts either outbox or eventDispatcher, not both.");
   }
   if (outbox && !transaction) {
     throw new Error("App option outbox requires a transaction.");
+  }
+  if (sagas && !outbox) {
+    throw new Error("App option sagas requires an outbox.");
   }
   if (idempotency && !transaction) {
     throw new Error("App option idempotency requires a transaction.");

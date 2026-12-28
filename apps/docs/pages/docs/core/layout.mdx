@@ -15,6 +15,7 @@ src/
       pages/         <name>.page.ts, template files, view components
       adapters/      adapter() implementations
       subscribers/   <name>.subscriber.ts
+      sagas/         <name>/<name>.saga.ts, with its state and steps
       events.ts      events other contexts may subscribe to
 ```
 
@@ -27,11 +28,13 @@ src/
 | `order-desk/operations/place-order.op.ts` | `orderDesk.placeOrder` | `POST /rpc/orderDesk.placeOrder` |
 | `order-desk/pages/order-detail.page.ts` | `orderDesk.orderDetail` | `GET /order-desk/order-detail` |
 | `order-desk/subscribers/send-receipt.subscriber.ts` | `orderDesk.sendReceipt` | None: runs on events |
+| `order-desk/sagas/fulfil-order/fulfil-order.saga.ts` | `orderDesk.fulfilOrder` | None: runs on events. Unreleased |
 
 - Each file exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
 - Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
+- The folder of a [saga](/docs/core/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
 ## Import rules
@@ -47,11 +50,12 @@ src/
 | `operations/` | `domain`, `ports`, `access`, `events` |
 | `pages/` | `domain`, `ports`, `access`, `pages` |
 | `subscribers/` | `domain`, `ports`, `events` |
+| `sagas/` | `domain`, `ports`, `events`, `sagas` |
 | `adapters/` | `domain`, `ports`, `adapters` |
 
 Only `adapters/` may import project files outside `src/contexts/`, such as a database client. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
 
-The only allowed cross-context import is a subscriber importing another context's `events.ts`.
+The only allowed cross-context import is a subscriber or a saga importing another context's `events.ts`.
 
 Because `domain/` cannot import `events.ts`, define events in `domain/` and re-export the public ones:
 
@@ -81,6 +85,7 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 | `operationRpcName(filePath)` | The RPC name; throws if the path is invalid |
 | `parsePagePath(filePath)` | `{ context, page, pageName, slug }` or `null` |
 | `parseSubscriberPath(filePath)` | `{ context, subscriber, subscriberName, slug }` or `null` |
+| `parseSagaPath(filePath)` | `{ context, saga, sagaName, slug }` or `null` |
 | `isImportAllowed(from, to, sameContext)` | `boolean` |
 | `CONTEXT_FOLDERS`, `SAME_CONTEXT_IMPORTS`, `CROSS_CONTEXT_IMPORTS` | The underlying rule data |
 
