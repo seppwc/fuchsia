@@ -1,38 +1,9 @@
 import ts from "typescript";
-import type { CheckRule } from "../program";
-import {
-  createDiagnostic,
-  findDefinitions,
-  forEachDescendant,
-  getFunctionProperty,
-  getPropertyByName,
-  unwrapExpression,
-} from "./ast-helpers";
+import type { CheckRule } from "../../program";
+import { createDiagnostic, findDefinitions, getFunctionProperty } from "../ast-helpers";
+import { findFactoryCalls, getFactoryObject } from "./factory-calls";
 
 const RULE_NAME = "use-factory";
-
-interface FactoryDeclaration {
-  readonly name: string;
-  readonly creates: ts.ObjectLiteralExpression;
-}
-
-function toFactoryDeclaration(node: ts.Node): FactoryDeclaration | null {
-  if (
-    !ts.isCallExpression(node) ||
-    !ts.isIdentifier(node.expression) ||
-    node.expression.text !== "factory"
-  ) {
-    return null;
-  }
-  const [name, config] = node.arguments;
-  if (!name || !ts.isStringLiteralLike(name) || !config || !ts.isObjectLiteralExpression(config)) {
-    return null;
-  }
-  const property = getPropertyByName(config, "creates");
-  const creates =
-    property && ts.isPropertyAssignment(property) ? unwrapExpression(property.initializer) : null;
-  return creates && ts.isObjectLiteralExpression(creates) ? { name: name.text, creates } : null;
-}
 
 /** The declaration behind a symbol, also when it was imported. */
 function resolveSymbol(
@@ -59,16 +30,13 @@ function findFactoryByAggregate(
   checker: ts.TypeChecker,
 ): ReadonlyMap<ts.Symbol, string> {
   const factoryByAggregate = new Map<ts.Symbol, string>();
-  for (const sourceFile of sourceFiles) {
-    forEachDescendant(sourceFile, (node) => {
-      const declaration = toFactoryDeclaration(node);
-      for (const property of declaration?.creates.properties ?? []) {
-        const aggregate = getAggregateSymbol(property, checker);
-        if (declaration && aggregate) {
-          factoryByAggregate.set(aggregate, declaration.name);
-        }
+  for (const factoryCall of sourceFiles.flatMap(findFactoryCalls)) {
+    for (const property of getFactoryObject(factoryCall, "creates")?.properties ?? []) {
+      const aggregate = getAggregateSymbol(property, checker);
+      if (aggregate) {
+        factoryByAggregate.set(aggregate, factoryCall.name);
       }
-    });
+    }
   }
   return factoryByAggregate;
 }

@@ -554,6 +554,50 @@ describe("checkProject", () => {
     expect(diagnostics).toEqual([]);
   });
 
+  it.each([
+    {
+      name: "returns one of two kinds",
+      body: `return last4 === "" ? create.BankPayment({ id }) : create.CardPayment({ id });`,
+    },
+    {
+      name: "drops a second kind",
+      body: `create.BankPayment({ id }); return create.CardPayment({ id });`,
+    },
+    {
+      name: "chooses which kind to create first",
+      body: `const build = last4 === "" ? create.BankPayment : create.CardPayment; return build({ id });`,
+    },
+  ])("rejects a factory method that $name", ({ body }) => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/payments/domain/payment-factory.ts": paymentFactorySource(body),
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        rule: "single-create",
+        message: expect.stringMatching(
+          /^PaymentFactory\.start\(\) creates more than one kind of aggregate: (BankPayment, CardPayment|CardPayment, BankPayment)\.$/,
+        ),
+      }),
+    ]);
+  });
+
+  it("allows a factory method that creates one kind in several places", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/payments/domain/payment-factory.ts": paymentFactorySource(`
+        if (last4 === "") return fail.noCard({});
+        if (last4 === "0000") return create.CardPayment({ id: "test" });
+        return create.CardPayment({ id });
+      `),
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([]);
+  });
+
   it("allows an if that returns the failed result of an aggregate action", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
@@ -761,6 +805,25 @@ describe("checkProject", () => {
     expect(diagnostics.map((d) => d.message)).toEqual([expect.stringContaining(expectedMessage)]);
   });
 });
+
+function paymentFactorySource(body: string): string {
+  return `
+    import { aggregate, factory, t } from "fuchsiajs";
+    const state = t.object({ id: t.string() });
+    const CardPayment = aggregate("CardPayment", { state, errors: {}, actions: {} });
+    const BankPayment = aggregate("BankPayment", { state, errors: {}, actions: {} });
+    export const PaymentFactory = factory("PaymentFactory", {
+      creates: { CardPayment, BankPayment },
+      errors: { noCard: t.object({}) },
+      methods: {
+        start({ create, fail }, id: string, last4: string) {
+          ${body}
+        },
+        byBank: ({ create }, id: string) => create.BankPayment({ id }),
+      },
+    });
+  `;
+}
 
 function placeOrderSource(body: string): string {
   return `
