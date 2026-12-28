@@ -12,14 +12,13 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import ts from "typescript";
 import { findAppEntry } from "./app-entry";
 import { MANIFEST_OUTPUT, needsManifest, renderManifest, useManifest } from "./app-manifest";
-import { IGNORED_DIRS, loadCompilerConfig } from "../program";
+import { IGNORED_DIRS, loadCompilerConfig, TEST_FILE } from "../program";
 
 const DEFAULT_OUT_DIR = "dist";
 const ENTRY_OUTPUT = "server.js";
 const APP_SOURCE = "app.ts";
 const TYPESCRIPT_FILE = /\.([cm]?)tsx?$/;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
-const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
 export interface BuildProjectOptions {
   readonly projectRoot: string;

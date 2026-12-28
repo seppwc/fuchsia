@@ -1,26 +1,19 @@
 import { ContextLayout, SiteLayout } from "fuchsiajs";
-import ts from "typescript";
+import type ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
-import { createDiagnostic, findModuleReferences, FRAMEWORK_MODULE } from "./ast-helpers";
+import {
+  createDiagnostic,
+  findFrameworkImports,
+  findModuleReferences,
+  FRAMEWORK_MODULE,
+} from "./ast-helpers";
 
 const RULE_NAME = "global-roles";
 const DEFINE_ROLES = "defineRoles";
 
-function importsDefineRoles(node: ts.Node): boolean {
-  if (!ts.isImportDeclaration(node)) {
-    return false;
-  }
-  const bindings = node.importClause?.namedBindings;
-  return (
-    bindings !== undefined &&
-    ts.isNamedImports(bindings) &&
-    bindings.elements.some(({ name, propertyName }) => (propertyName ?? name).text === DEFINE_ROLES)
-  );
-}
-
 function checkNoRoleDefinition(sourceFile: ts.SourceFile): Diagnostic[] {
-  return findModuleReferences(sourceFile)
-    .filter(({ node, specifier }) => specifier === FRAMEWORK_MODULE && importsDefineRoles(node))
+  return findFrameworkImports(sourceFile)
+    .filter(({ importedName }) => importedName === DEFINE_ROLES)
     .map(({ node }) =>
       createDiagnostic(
         sourceFile,

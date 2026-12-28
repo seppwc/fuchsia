@@ -18,6 +18,7 @@ export {
   contextBoundaryRule,
   contextLayoutRule,
   DEFAULT_CHECK_RULES,
+  definitionLocationRule,
   domainPurityRule,
   globalRolesRule,
   operationRulesRule,

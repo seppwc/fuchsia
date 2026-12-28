@@ -30,6 +30,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | --- | --- | --- |
 | `typescript` | TypeScript errors in project files | Controlled by `typeCheck` |
 | `context-layout` | Files follow the [layout](/docs/core/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
+| `definition-location` | Operations, pages, subscribers, sagas, and aggregates are in `src/contexts/`, or `src/pages/` for a page, except in tests. Unreleased | `definitionLocationRule` |
 | `context-boundary` | The [import rules](/docs/core/layout#import-rules) between layers and contexts, and for [site pages](/docs/core/layout#site-pages) | `contextBoundaryRule` |
 | `global-roles` | [Roles](/docs/core/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts. Unreleased | `globalRolesRule` |
 | `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` | `domainPurityRule` |

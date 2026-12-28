@@ -21,6 +21,7 @@ export interface RuleContext {
 
 export type CheckRule = (ctx: RuleContext) => readonly Diagnostic[];
 
+export const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 export const IGNORED_DIRS = new Set(["node_modules", "dist", "build", ".git"]);
 
 function collectTypeScriptFiles(dir: string, acc: string[]): void {
