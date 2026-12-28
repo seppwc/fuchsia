@@ -1,5 +1,5 @@
 import React from "react";
-import { CUBE_CELLS, CubeShade, SPLIT_VIEW_BOX, ShadedCell } from "../logo";
+import { CUBE_CELLS, CubeShade, SPLIT_VIEW_BOX, ShadedCell, TOP_CELL_INDEX } from "../logo";
 import { crookedCellStyle } from "./crooked-cell";
 import styles from "./headline-mark.module.css";
 
@@ -14,7 +14,10 @@ const HALF_CELL_HEIGHT = 18.75;
 const CUBE_AXIS = 90.125;
 const TOP_CELL_BOTTOM = 49.5;
 
-/** The cells of the cube as separate pieces, which peel off it or fly back into place. */
+/**
+ * The cells of the cube as separate pieces, which fly back into place, or snap
+ * along with the cube once more and then peel off it.
+ */
 export function LooseCells({
   motion,
   crookedCells,
@@ -27,7 +30,9 @@ export function LooseCells({
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={SPLIT_VIEW_BOX}
-      className={`${styles.looseCells} ${styles[motion]}`}
+      className={`${styles.looseCells} ${styles[motion]} ${
+        motion === "falling" ? styles.snapping : ""
+      }`}
       aria-hidden="true"
     >
       <defs>
@@ -44,18 +49,22 @@ export function LooseCells({
         return (
           <g
             key={outline}
-            transform={`translate(${hingeX} ${hingeY})`}
-            style={flightStyle(column, row, index)}
+            className={index === TOP_CELL_INDEX ? "fuchsia-cube-top-piece" : undefined}
           >
-            <g className={styles.drop}>
-              <g className={styles.peel}>
-                <g transform={`translate(${-hingeX} ${-hingeY})`}>
-                  <g
-                    className={isCrooked ? styles.crooked : undefined}
-                    style={isCrooked ? crookedCellStyle(index) : undefined}
-                  >
-                    <ShadedCell cell={cell} shadeId={SHADE_ID} />
-                    <path className={styles.underside} fill={UNDERSIDE_COLOR} d={outline} />
+            <g
+              transform={`translate(${hingeX} ${hingeY})`}
+              style={flightStyle(column, row, index)}
+            >
+              <g className={styles.drop}>
+                <g className={styles.peel}>
+                  <g transform={`translate(${-hingeX} ${-hingeY})`}>
+                    <g
+                      className={isCrooked ? styles.crooked : undefined}
+                      style={isCrooked ? crookedCellStyle(index) : undefined}
+                    >
+                      <ShadedCell cell={cell} shadeId={SHADE_ID} />
+                      <path className={styles.underside} fill={UNDERSIDE_COLOR} d={outline} />
+                    </g>
                   </g>
                 </g>
               </g>
