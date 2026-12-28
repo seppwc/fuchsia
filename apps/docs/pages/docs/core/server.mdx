@@ -34,7 +34,7 @@ console.log(`Listening on ${server.url}`);
 process.once("SIGTERM", () => void server.close());
 ```
 
-`fuchsia dev` and `fuchsia build` expect these file names. Keep `serve()` out of `app.ts`, so that other files can import the app without starting it.
+`fuchsia dev` and `fuchsia build` expect these file names. In development, the app finds your operations by reading `contexts/`. The [build](/docs/cli#fuchsia-build) replaces that with a generated list. Keep `serve()` out of `app.ts`, so that other files can import the app without starting it.
 
 > `app()` is **unreleased**.
 

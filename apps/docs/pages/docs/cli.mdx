@@ -103,6 +103,21 @@ Loading contexts executes your operation, page, and policy modules, so avoid sid
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`.
 
+- **`dist/manifest.js` is generated.** It imports every operation, page, and policy, keyed by name, and the built app uses it instead of reading `contexts/` when it starts _(unreleased)_:
+
+  ```js
+  import { placeOrder as operation_orderDesk_placeOrder } from "./contexts/order-desk/operations/place-order.op.js";
+
+  export const manifest = {
+    operations: {
+      "orderDesk.placeOrder": operation_orderDesk_placeOrder,
+    },
+    pages: {},
+    policies: {},
+  };
+  ```
+
+- For this, `src/app.ts` has to contain `contexts: new URL("./contexts", import.meta.url)`, written like that. Otherwise the build fails.
 - TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten.
 - Other files under `src/`, including page templates, are copied to the same relative path. Templates outside `src/` are not copied.
 - `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/core/server#static-files) at whichever copy you deploy.

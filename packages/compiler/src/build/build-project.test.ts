@@ -10,8 +10,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildProject } from "./index";
+import { buildProject } from "../index";
+
+const APP = 'export const site = { contexts: new URL("./contexts", import.meta.url) };';
 
 describe("buildProject", () => {
   const tempDirs: string[] = [];
@@ -43,6 +46,7 @@ describe("buildProject", () => {
   it("copies templates and public files to matching paths", () => {
     const projectRoot = createProject({
       "src/server.ts": "export {};",
+      "src/app.ts": APP,
       "src/contexts/site/pages/templates/home.html": "<h1>Home</h1>",
       "public/css/site.css": "body {}",
     });
@@ -52,6 +56,64 @@ describe("buildProject", () => {
     expect(copiedTemplates).toEqual([join(outDir, "contexts/site/pages/templates/home.html")]);
     expect(copiedAssets).toEqual([join(outDir, "public/css/site.css")]);
     expect(readFileSync(copiedTemplates[0]!, "utf8")).toBe("<h1>Home</h1>");
+  });
+
+  it("gives the app a manifest of its operations, pages, and policies", () => {
+    const projectRoot = createProject({
+      "src/app.ts": APP,
+      "src/server.ts": `import { site } from "./app.ts";
+console.log(JSON.stringify(site.contexts));`,
+      "src/contexts/order-desk/operations/place-order.op.ts": "export const placeOrder = 'op';",
+      "src/contexts/order-desk/operations/place-order.op.test.ts": "export {};",
+      "src/contexts/order-desk/policies/place-order.policy.ts": "export const placeOrder = 'policy';",
+      "src/contexts/order-desk/ports/clock.ts": "export {};",
+    });
+
+    const { outDir } = buildProject({ projectRoot });
+
+    const run = spawnSync(process.execPath, [join(outDir, "server.js")], { encoding: "utf8" });
+    expect(JSON.parse(run.stdout)).toEqual({
+      operations: { "orderDesk.placeOrder": "op" },
+      pages: {},
+      policies: { "orderDesk.placeOrder": "policy" },
+    });
+  });
+
+  it("resolves the template of a page in the manifest from the file of the page", () => {
+    const projectRoot = createProject({
+      "src/app.ts": APP,
+      "src/server.ts": `import { site } from "./app.ts";
+console.log(site.contexts.pages["site.home"].template.href);`,
+      "src/contexts/site/pages/home.page.ts": 'export const home = { template: "./home.html" };',
+    });
+
+    const { outDir } = buildProject({ projectRoot });
+
+    const run = spawnSync(process.execPath, [join(outDir, "server.js")], { encoding: "utf8" });
+    expect(run.stdout.trim()).toBe(
+      pathToFileURL(join(outDir, "contexts/site/pages/home.html")).href,
+    );
+  });
+
+  it.each<{ files: Record<string, string>; message: string }>([
+    { files: {}, message: "Could not find src/app.ts" },
+    {
+      files: { "src/app.ts": 'const dir = "./contexts";\nexport const site = { contexts: dir };' },
+      message: 'must pass `contexts: new URL("./contexts", import.meta.url)`',
+    },
+    { files: { "src/app.ts": APP, "src/manifest.ts": "export {};" }, message: "Rename src/manifest.ts" },
+    {
+      files: { "src/app.ts": APP, "src/contexts/site/operations/home.ts": "export {};" },
+      message: "Unexpected file",
+    },
+  ])("rejects contexts it cannot put in a manifest: $message", ({ files, message }) => {
+    const projectRoot = createProject({
+      "src/server.ts": "export {};",
+      "src/contexts/site/events.ts": "export {};",
+      ...files,
+    });
+
+    expect(() => buildProject({ projectRoot })).toThrow(message);
   });
 
   it("leaves out tests and removes files from the previous build", () => {

@@ -11,10 +11,12 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { findAppEntry } from "./app-entry";
-import { IGNORED_DIRS, loadCompilerConfig } from "./program";
+import { hasContexts, MANIFEST_OUTPUT, renderManifest, useManifest } from "./context-manifest";
+import { IGNORED_DIRS, loadCompilerConfig } from "../program";
 
 const DEFAULT_OUT_DIR = "dist";
 const ENTRY_OUTPUT = "server.js";
+const APP_SOURCE = "app.ts";
 const TYPESCRIPT_FILE = /\.([cm]?)tsx?$/;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
@@ -76,8 +78,8 @@ function listFiles(dir: string): string[] {
   });
 }
 
-function transpile(filePath: string, options: ts.CompilerOptions): string {
-  const { outputText, diagnostics = [] } = ts.transpileModule(readFileSync(filePath, "utf8"), {
+function transpile(filePath: string, source: string, options: ts.CompilerOptions): string {
+  const { outputText, diagnostics = [] } = ts.transpileModule(source, {
     fileName: filePath,
     compilerOptions: options,
     reportDiagnostics: true,
@@ -93,6 +95,15 @@ function transpile(filePath: string, options: ts.CompilerOptions): string {
   return outputText;
 }
 
+/** Returns `src/app.ts`, the only file that is changed before it is compiled. */
+function findAppFile(sourceDir: string, sourceFiles: readonly string[]): string {
+  const appFile = join(sourceDir, APP_SOURCE);
+  if (!sourceFiles.includes(appFile)) {
+    throw new Error(`Could not find src/${APP_SOURCE}, which describes the app.`);
+  }
+  return appFile;
+}
+
 function copyTo(source: string, target: string): string {
   mkdirSync(dirname(target), { recursive: true });
   copyFileSync(source, target);
@@ -100,8 +111,10 @@ function copyTo(source: string, target: string): string {
 }
 
 /**
- * Compiles `src/` to JavaScript and copies its other files, such as page templates, to the same relative paths. `public/` is copied
- * to `<outDir>/public`. Types are not checked; use `checkProject()` for that.
+ * Compiles `src/` to JavaScript and copies its other files, such as page templates, to the same
+ * relative paths. `public/` is copied to `<outDir>/public`. The app finds its operations, pages,
+ * and policies in a generated `manifest.js`, instead of reading `contexts/` when it starts.
+ * Types are not checked; use `checkProject()` for that.
  */
 export function buildProject(options: BuildProjectOptions): BuildProjectResult {
   const projectRoot = resolve(options.projectRoot);
@@ -123,12 +136,27 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
   const sourceFiles = listFiles(sourceDir).filter(
     (file) => !DECLARATION_FILE.test(file) && !TEST_FILE.test(basename(file)),
   );
+  const appFile = hasContexts(sourceDir) ? findAppFile(sourceDir, sourceFiles) : undefined;
   const compiledModules = sourceFiles
     .filter((file) => TYPESCRIPT_FILE.test(file))
-    .map((file) => ({
-      target: join(outDir, relative(sourceDir, file).replace(TYPESCRIPT_FILE, ".$1js")),
-      code: transpile(file, compilerOptions),
-    }));
+    .map((file) => {
+      const source = readFileSync(file, "utf8");
+      return {
+        target: join(outDir, relative(sourceDir, file).replace(TYPESCRIPT_FILE, ".$1js")),
+        code: transpile(
+          file,
+          file === appFile ? useManifest(source, file) : source,
+          compilerOptions,
+        ),
+      };
+    });
+  if (appFile !== undefined) {
+    const target = join(outDir, MANIFEST_OUTPUT);
+    if (compiledModules.some((module) => module.target === target)) {
+      throw new Error(`Rename src/manifest.ts, because the build generates ${MANIFEST_OUTPUT}.`);
+    }
+    compiledModules.push({ target, code: renderManifest(sourceDir, sourceFiles) });
+  }
   const otherFiles = sourceFiles.filter((file) => !TYPESCRIPT_FILE.test(file));
 
   rmSync(outDir, { recursive: true, force: true });
