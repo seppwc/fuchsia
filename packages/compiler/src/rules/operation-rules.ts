@@ -17,7 +17,7 @@ import {
 
 const RULE_NAME = "operation-rules";
 const SHARED_BEHAVIOR_FIX =
-  "Extract shared behavior into domain aggregates/services or trigger follow-up work via domain events and policies.";
+  "Extract shared behavior into domain aggregates/services or trigger follow-up work via domain events and subscribers.";
 
 function isOperationKindType(type: ts.Type): boolean {
   if (type.isStringLiteral()) {

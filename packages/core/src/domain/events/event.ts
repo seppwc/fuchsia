@@ -34,7 +34,7 @@ export interface EventDefinition<Name extends string, T> {
   toIr(): TypeIr;
 }
 
-/** Defines a domain event that aggregates emit and policies subscribe to. */
+/** Defines a domain event that aggregates emit and subscribers react to. */
 export function event<const Name extends string, S extends Schema<unknown>>(
   name: Name,
   schema: S,

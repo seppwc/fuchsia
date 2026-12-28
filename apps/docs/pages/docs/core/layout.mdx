@@ -14,7 +14,7 @@ src/
       operations/    <name>.op.ts
       pages/         <name>.page.ts, template files, view components
       adapters/      adapter() implementations
-      policies/      <name>.policy.ts
+      subscribers/   <name>.subscriber.ts
       events.ts      events other contexts may subscribe to
 ```
 
@@ -26,12 +26,12 @@ src/
 | --- | --- | --- |
 | `order-desk/operations/place-order.op.ts` | `orderDesk.placeOrder` | `POST /rpc/orderDesk.placeOrder` |
 | `order-desk/pages/order-detail.page.ts` | `orderDesk.orderDetail` | `GET /order-desk/order-detail` |
-| `order-desk/policies/send-receipt.policy.ts` | `orderDesk.sendReceipt` | None: runs on events |
+| `order-desk/subscribers/send-receipt.subscriber.ts` | `orderDesk.sendReceipt` | None: runs on events |
 
 - Each file exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
-- Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `policies/` are not allowed.
+- Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
 ## Import rules
@@ -46,12 +46,12 @@ src/
 | `access/` | `domain`, `ports`, `access` |
 | `operations/` | `domain`, `ports`, `access`, `events` |
 | `pages/` | `domain`, `ports`, `access`, `pages` |
-| `policies/` | `domain`, `ports`, `events` |
+| `subscribers/` | `domain`, `ports`, `events` |
 | `adapters/` | `domain`, `ports`, `adapters` |
 
 Only `adapters/` may import project files outside `src/contexts/`, such as a database client. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
 
-The only allowed cross-context import is a policy importing another context's `events.ts`.
+The only allowed cross-context import is a subscriber importing another context's `events.ts`.
 
 Because `domain/` cannot import `events.ts`, define events in `domain/` and re-export the public ones:
 
@@ -69,7 +69,7 @@ import { ContextLayout } from "fuchsiajs";
 ContextLayout.parseOperationPath("ordering/operations/place-order.op.ts");
 // { context: "ordering", operation: "placeOrder", rpcName: "ordering.placeOrder" }
 
-ContextLayout.isImportAllowed("policies", "events", false); // true
+ContextLayout.isImportAllowed("subscribers", "events", false); // true
 ContextLayout.isImportAllowed("operations", "adapters", true); // false
 ```
 
@@ -80,7 +80,7 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 | `parseOperationPath(filePath)` | `{ context, operation, rpcName }` or `null` |
 | `operationRpcName(filePath)` | The RPC name; throws if the path is invalid |
 | `parsePagePath(filePath)` | `{ context, page, pageName, slug }` or `null` |
-| `parsePolicyPath(filePath)` | `{ context, policy, policyName, slug }` or `null` |
+| `parseSubscriberPath(filePath)` | `{ context, subscriber, subscriberName, slug }` or `null` |
 | `isImportAllowed(from, to, sameContext)` | `boolean` |
 | `CONTEXT_FOLDERS`, `SAME_CONTEXT_IMPORTS`, `CROSS_CONTEXT_IMPORTS` | The underlying rule data |
 

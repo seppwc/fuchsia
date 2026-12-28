@@ -11,7 +11,7 @@ const API_PAGES = [
   "core/layout",
   "core/operations",
   "core/pages",
-  "core/policies",
+  "core/subscribers",
   "core/server",
   "testing/examples",
 ];

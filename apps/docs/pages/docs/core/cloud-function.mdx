@@ -21,7 +21,7 @@ export const everything = cloudFunction(orderDesk);
 export const ordering = cloudFunction(orderDesk, { contexts: ["ordering"] });
 ```
 
-For a single operation, use `operations: ["ordering.placeOrder"]`. Policies of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
+For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
 
 ## Run and deploy
 
@@ -35,7 +35,7 @@ When you deploy, name the same export as the entry point. Upload `dist/` as it w
 
 ## What is different in a function
 
-- **Policies run before the response** if there is no outbox. This makes the command slower, but nothing is cut off.
+- **Subscribers run before the response** if there is no outbox. This makes the command slower, but nothing is cut off.
 - **An outbox needs a relay elsewhere.** Google can pause the function between requests, so `cloudFunction()` stores events but never runs a relay. [Run one in its own process](/docs/tutorials/outbox#run-the-relay-in-its-own-process).
 - **Instances share nothing.** Keep state in a database, and give each instance a small connection pool.
 - **`/favicon.ico` and `/robots.txt`** are answered by Google's framework.

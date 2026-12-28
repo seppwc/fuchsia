@@ -5,7 +5,7 @@ export const SCAFFOLD_KINDS = Object.freeze([
   "command",
   "query",
   "page",
-  "policy",
+  "subscriber",
 ] as const);
 
 export type ScaffoldKind = (typeof SCAFFOLD_KINDS)[number];
@@ -165,13 +165,13 @@ export const ${toCamelCase(name)} = page({
   ];
 }
 
-function renderPolicy(name: string): ScaffoldFile[] {
+function renderSubscriber(name: string): ScaffoldFile[] {
   return [
     {
-      path: `policies/${name}.policy.ts`,
-      content: `import { policy } from "fuchsiajs";
+      path: `subscribers/${name}.subscriber.ts`,
+      content: `import { subscriber } from "fuchsiajs";
 
-export const ${toCamelCase(name)} = policy({
+export const ${toCamelCase(name)} = subscriber({
   // Required: add on: <Event>, imported from an events.ts file.
   uses: {},
   async run() {},
@@ -190,7 +190,7 @@ const SCAFFOLD_RENDERERS: Readonly<
   command: (name) => renderOperation("command", name),
   query: (name) => renderOperation("query", name),
   page: renderPage,
-  policy: renderPolicy,
+  subscriber: renderSubscriber,
 };
 
 export function renderScaffold(
@@ -216,7 +216,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 | \`access/\` | \`defineRoles()\`, \`guard()\` | \`domain\`, \`ports\`, \`access\` |
 | \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
 | \`pages/<name>.page.ts\` | \`page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
-| \`policies/<name>.policy.ts\` | \`policy()\` | \`domain\`, \`ports\`, \`events\`, and \`events.ts\` of other contexts |
+| \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`events.ts\` of other contexts |
 | \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, and files outside contexts |
 | \`events.ts\` | Events that other contexts may use | \`domain\` |
 
@@ -241,8 +241,8 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
   \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
 - Check the result of every action that can fail before you save. A failed action changes nothing.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
-- A command saves one aggregate. Update others from a policy.
-- A policy can run more than once for the same event. Pass the \`idempotencyKey\` that its \`run()\`
+- A command saves one aggregate. Update others from a subscriber.
+- A subscriber can run more than once for the same event. Pass the \`idempotencyKey\` that its \`run()\`
   receives to any service that accepts one, such as a payment or email service.
 - Do not break callers of an existing operation. Add a second one, such as
   \`place-order-v2.op.ts\`, and set \`sunset: "2027-06-01"\` on the old one, with the date you plan
@@ -251,7 +251,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
   \`method: "POST"\` for nested objects, \`t.nullable()\`, \`t.union()\`, or private input.
 - To sign in, write a command whose output has a string \`id\` and \`role\`, and name it in the
   \`sessionCommands\` of \`app()\`. Never set cookies yourself.
-- Use named exports. An operation, page, or policy file exports one value, named after the file:
+- Use named exports. An operation, page, or subscriber file exports one value, named after the file:
   \`place-order.op.ts\` has \`export const placeOrder = command({ ... })\`.
 - Write definitions inline: no config variables, spreads, or wrapper functions.
 - Error names such as \`notFound\`, \`forbidden\`, and \`conflict\` belong to the framework. Name

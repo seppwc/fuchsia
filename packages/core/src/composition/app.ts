@@ -34,12 +34,12 @@ export interface AppOptions<TView = unknown> {
    * `{ status: t.int(), error: t.string() }`.
    */
   readonly errorPage?: string;
-  /** Wraps every command and every policy run. */
+  /** Wraps every command and every subscriber run. */
   readonly transaction?: TransactionPort;
-  /** Replaces the dispatcher that runs policies. */
+  /** Replaces the dispatcher that runs subscribers. */
   readonly eventDispatcher?: EventDispatcherPort;
   /**
-   * Stores events in the transaction of the command, and runs policies from there
+   * Stores events in the transaction of the command, and runs subscribers from there
    * with retries. Requires a `transaction`.
    */
   readonly outbox?: OutboxOptions;

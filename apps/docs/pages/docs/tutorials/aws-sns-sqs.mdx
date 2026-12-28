@@ -3,11 +3,11 @@
 Publish events to AWS, so that other services can react to them. This tutorial continues from [Reliable Events](/docs/tutorials/outbox).
 
 ```text
-app -> outbox -> policy -> SNS topic -> SQS queue -> worker
+app -> outbox -> subscriber -> SNS topic -> SQS queue -> worker
                                      -> SQS queue -> another service
 ```
 
-**Why two AWS services?** SNS copies each message to every subscriber, but does not keep it. SQS keeps messages until a consumer has handled them, but each message goes to one consumer. Together, every service gets its own queue with its own copy, and can be down for a while without losing anything.
+**Why two AWS services?** SNS copies each message to every subscription, but does not keep it. SQS keeps messages until a consumer has handled them, but each message goes to one consumer. Together, every service gets its own queue with its own copy, and can be down for a while without losing anything.
 
 **Why keep the outbox?** Publishing directly from a command brings back the original problem: the commit and the publish are two systems, and a crash between them loses the event.
 
@@ -100,9 +100,9 @@ Run the two `export` lines it prints, in every terminal. For production, describ
 - **`RedrivePolicy`** moves a message to the dead-letter queue after 5 failed attempts, so a message that can never succeed does not go around forever. Set an alarm on that queue.
 - **`RawMessageDelivery`** delivers your message as you sent it, not wrapped in SNS metadata.
 
-## 3. Publish from a policy
+## 3. Publish from a subscriber
 
-Publishing is one more reaction to an event, so it is a policy. The outbox already makes sure that it runs, and tries again while SNS is unreachable.
+Publishing is one more reaction to an event, so it goes in a subscriber. The outbox already makes sure that it runs, and tries again while SNS is unreachable.
 
 ```ts filename="src/contexts/integration/ports/event-publisher.ts"
 import { writePort, type DomainEvent } from "fuchsiajs";
@@ -112,19 +112,19 @@ export const EventPublisher = writePort<{
 }>("EventPublisher");
 ```
 
-```ts filename="src/contexts/integration/policies/publish-ticket-opened.policy.ts"
-import { policy } from "fuchsiajs";
+```ts filename="src/contexts/integration/subscribers/publish-ticket-opened.subscriber.ts"
+import { subscriber } from "fuchsiajs";
 import { TicketOpened } from "../../tickets/events.ts";
 import { EventPublisher } from "../ports/event-publisher.ts";
 
-export const publishTicketOpened = policy({
+export const publishTicketOpened = subscriber({
   on: TicketOpened,
   uses: { eventPublisher: EventPublisher },
   run: ({ event, idempotencyKey, uses }) => uses.eventPublisher.publish(event, idempotencyKey),
 });
 ```
 
-**Why one policy per event?** Other teams will depend on what you publish. This way each event leaves your app because someone decided that it should.
+**Why one subscriber per event?** Other teams will depend on what you publish. This way each event leaves your app because someone decided that it should.
 
 ```ts filename="src/contexts/integration/adapters/sns-event-publisher.ts"
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns";
@@ -148,7 +148,7 @@ export function snsEventPublisher(topicArn: string) {
 }
 ```
 
-`MessageAttributes` lets a subscriber use an SNS filter policy to receive only certain event types.
+`MessageAttributes` lets an SNS subscription use a filter policy to receive only certain event types.
 
 ```ts filename="src/environment.ts"
 export function requireEnvironmentVariable(name: string): string {
@@ -269,5 +269,5 @@ node src/worker.ts
 
 ## Next steps
 
-- [Policies](/docs/core/policies): what a policy may do.
+- [Subscribers](/docs/core/subscribers): what a subscriber may do.
 - [GCP Pub/Sub](/docs/tutorials/gcp-pubsub): the same design on Google Cloud.

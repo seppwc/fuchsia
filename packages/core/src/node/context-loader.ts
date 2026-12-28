@@ -4,14 +4,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ContextLayout } from "../layout/layout";
 import { isOperation, type OperationDefinition } from "../application/operations/operation";
 import { isPage, type PageDefinition } from "../application/pages/page";
-import { isPolicy, type PolicyDefinition } from "../application/policies/policy";
+import { isSubscriber, type SubscriberDefinition } from "../application/subscribers/subscriber";
 import { resolveTemplatePath } from "./template-file";
 
 /** Everything is keyed by `<context>.<name>`, in camelCase. */
 export interface LoadedContexts {
   readonly operations: Readonly<Record<string, OperationDefinition>>;
   readonly pages: Readonly<Record<string, PageDefinition>>;
-  readonly policies: Readonly<Record<string, PolicyDefinition>>;
+  readonly subscribers: Readonly<Record<string, SubscriberDefinition>>;
 }
 
 async function isExisting(path: string, kind: "file" | "directory"): Promise<boolean> {
@@ -51,7 +51,7 @@ async function importPage(filePath: string, exportName: string): Promise<PageDef
 }
 
 /**
- * Imports every operation, page, and policy under `contextsDir`. Rejects if a
+ * Imports every operation, page, and subscriber under `contextsDir`. Rejects if a
  * module is not where the context layout expects it, rather than skipping it.
  */
 export async function loadContexts(contextsDir: string): Promise<LoadedContexts> {
@@ -62,7 +62,7 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
 
   const operations: Record<string, OperationDefinition> = {};
   const pages: Record<string, PageDefinition> = {};
-  const policies: Record<string, PolicyDefinition> = {};
+  const subscribers: Record<string, SubscriberDefinition> = {};
 
   for (const path of (await readdir(rootDir, { recursive: true })).sort()) {
     const filePath = join(rootDir, path);
@@ -86,18 +86,18 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
       case "page":
         pages[file.name] = await importPage(filePath, file.exportName);
         break;
-      case "policy":
-        policies[file.name] = await importDefinition(
+      case "subscriber":
+        subscribers[file.name] = await importDefinition(
           filePath,
           file.exportName,
-          isPolicy,
-          "policy()",
+          isSubscriber,
+          "subscriber()",
         );
         break;
     }
   }
 
-  return { operations, pages, policies };
+  return { operations, pages, subscribers };
 }
 
 /** Loads contexts from a directory, or completes ones that are already loaded. */
@@ -107,6 +107,6 @@ export async function resolveContexts(
   if (contexts instanceof URL) {
     return loadContexts(fileURLToPath(contexts));
   }
-  const { operations = {}, pages = {}, policies = {} } = contexts;
-  return { operations, pages, policies };
+  const { operations = {}, pages = {}, subscribers = {} } = contexts;
+  return { operations, pages, subscribers };
 }

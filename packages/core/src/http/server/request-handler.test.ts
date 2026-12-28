@@ -7,7 +7,7 @@ import {
   createRequestHandler,
   event,
   page,
-  policy,
+  subscriber,
   repository,
   serve,
   t,
@@ -132,15 +132,15 @@ describe("createRequestHandler", () => {
     await expect(createRequestHandler(shop, parts)).rejects.toThrow(message);
   });
 
-  it("runs the policies of contexts that it does not serve", async () => {
+  it("runs the subscribers of contexts that it does not serve", async () => {
     const receipts: string[] = [];
-    const sendReceipt = policy({
+    const sendReceipt = subscriber({
       on: OrderPlaced,
       uses: {},
       run: ({ event: { payload } }) => void receipts.push(payload.orderId),
     });
     const shop = app({
-      contexts: { operations, policies: { "mail.sendReceipt": sendReceipt } },
+      contexts: { operations, subscribers: { "mail.sendReceipt": sendReceipt } },
       adapters,
     });
     const handle = await createRequestHandler(shop, { contexts: ["orders"] });
@@ -181,15 +181,15 @@ describe("createRequestHandler", () => {
     expect(response).toMatchObject({ status: 404, body: "<h1>404</h1>" });
   });
 
-  it("stores events in the outbox, and leaves running their policies to a relay", async () => {
+  it("stores events in the outbox, and leaves running their subscribers to a relay", async () => {
     const stored: string[] = [];
-    let policyRuns = 0;
+    let subscriberRuns = 0;
     const store = {
-      add: async (deliveries) => void stored.push(...deliveries.map((delivery) => delivery.policy)),
+      add: async (deliveries) => void stored.push(...deliveries.map((delivery) => delivery.subscriber)),
     } as Partial<OutboxStore> as OutboxStore;
-    const sendReceipt = policy({ on: OrderPlaced, uses: {}, run: () => void policyRuns++ });
+    const sendReceipt = subscriber({ on: OrderPlaced, uses: {}, run: () => void subscriberRuns++ });
     const shop = app({
-      contexts: { operations, policies: { "mail.sendReceipt": sendReceipt } },
+      contexts: { operations, subscribers: { "mail.sendReceipt": sendReceipt } },
       adapters,
       transaction: { run: (fn) => fn(undefined) },
       outbox: { store },
@@ -199,7 +199,7 @@ describe("createRequestHandler", () => {
     await handle(postOrder('{"id":"ord_1"}'));
 
     expect(stored).toEqual(["mail.sendReceipt"]);
-    expect(policyRuns).toBe(0);
+    expect(subscriberRuns).toBe(0);
   });
 
   function postOrder(body: string): HttpRequest {

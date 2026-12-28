@@ -58,14 +58,14 @@ describe("buildProject", () => {
     expect(readFileSync(copiedTemplates[0]!, "utf8")).toBe("<h1>Home</h1>");
   });
 
-  it("gives the app a manifest of its operations, pages, and policies", () => {
+  it("gives the app a manifest of its operations, pages, and subscribers", () => {
     const projectRoot = createProject({
       "src/app.ts": APP,
       "src/server.ts": `import { site } from "./app.ts";
 console.log(JSON.stringify(site.contexts));`,
       "src/contexts/order-desk/operations/place-order.op.ts": "export const placeOrder = 'op';",
       "src/contexts/order-desk/operations/place-order.op.test.ts": "export {};",
-      "src/contexts/order-desk/policies/place-order.policy.ts": "export const placeOrder = 'policy';",
+      "src/contexts/order-desk/subscribers/place-order.subscriber.ts": "export const placeOrder = 'subscriber';",
       "src/contexts/order-desk/ports/clock.ts": "export {};",
     });
 
@@ -75,7 +75,7 @@ console.log(JSON.stringify(site.contexts));`,
     expect(JSON.parse(run.stdout)).toEqual({
       operations: { "orderDesk.placeOrder": "op" },
       pages: {},
-      policies: { "orderDesk.placeOrder": "policy" },
+      subscribers: { "orderDesk.placeOrder": "subscriber" },
     });
   });
 

@@ -70,7 +70,7 @@ describe("@fuchsiajs/cli", () => {
     ["command", ["operations/order.op.ts"]],
     ["query", ["operations/order.op.ts"]],
     ["page", ["pages/order.page.ts", "pages/order.html"]],
-    ["policy", ["policies/order.policy.ts"]],
+    ["subscriber", ["subscribers/order.subscriber.ts"]],
   ])("scaffolds a %s in its layer", async (kind, paths) => {
     const projectDir = createTempDir(tempDirs);
 

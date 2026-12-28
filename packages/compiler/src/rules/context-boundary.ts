@@ -39,8 +39,8 @@ function describeViolation(
         fix: `Move shared types or logic to an allowed layer for "${from.layer}", or pass dependencies through ports.`,
       }
     : {
-        message: `Cross-context import from "${from.context}/${from.layer}" to "${to.context}/${to.layer}" is forbidden; only policies may import another context's events.ts.`,
-        fix: `Import only "${to.context}/events" from a policy file, or duplicate needed read models locally.`,
+        message: `Cross-context import from "${from.context}/${from.layer}" to "${to.context}/${to.layer}" is forbidden; only subscribers may import another context's events.ts.`,
+        fix: `Import only "${to.context}/events" from a subscriber file, or duplicate needed read models locally.`,
       };
 }
 

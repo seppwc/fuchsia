@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import type { PolicyDelivery } from "fuchsiajs";
+import type { SubscriberDelivery } from "fuchsiajs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   postgresIdempotency,
@@ -171,15 +171,15 @@ describe("PostgreSQL adapters", () => {
     expect(reserved).toBeNull();
   });
 
-  function delivery(id: string): PolicyDelivery {
+  function delivery(id: string): SubscriberDelivery {
     return {
       id,
-      policy: "notifications.alertAgents",
+      subscriber: "notifications.alertAgents",
       event: { type: "TicketOpened", payload: { ticketId: "tkt_1" } },
     };
   }
 
-  async function add(...deliveries: PolicyDelivery[]): Promise<void> {
+  async function add(...deliveries: SubscriberDelivery[]): Promise<void> {
     await postgresTransaction(pool).run((tx) => postgresOutbox(pool).add(deliveries, tx));
   }
 

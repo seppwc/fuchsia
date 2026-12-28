@@ -23,7 +23,7 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | Repository | The port that loads and saves one kind of aggregate | `repository()` |
 | Operation | One thing a caller can ask for | `command()`, `query()` |
 | Guard | An access check that has to look at data, such as ownership | `guard()` |
-| Policy | "Whenever this event happens, do that" | `policy()` |
+| Subscriber | "Whenever this event happens, do that" | `subscriber()` |
 
 ### If you know Express
 
@@ -131,19 +131,19 @@ A repository is a port too. It is the specialized one for aggregates.
 | Get something without changing anything | `readPort()` | A search, a clock, an ID generator |
 | Cause an effect outside the app | `writePort()` | Sending an email, charging a card |
 
-Queries, guards, and pages only look at things, so they may use only `readPort()`. Commands and policies may use all three.
+Queries, guards, and pages only look at things, so they may use only `readPort()`. Commands and subscribers may use all three.
 
 You will often have a repository and a read port for the same table. `TicketRepository.get()` returns a `Ticket` that you can close and save. `TicketLookup.listOpen()` returns plain data to show.
 
-An effect through a `writePort()` cannot be rolled back. If a command sends an email and then fails, the email is still sent. Send it from a policy instead, which runs only after the command has committed.
+An effect through a `writePort()` cannot be rolled back. If a command sends an email and then fails, the email is still sent. Send it from a subscriber instead, which runs only after the command has committed.
 
 ## How contexts talk to each other
 
-The `tickets` context does not know that `notifications` exists. It announces what happened, and a policy in the other context reacts:
+The `tickets` context does not know that `notifications` exists. It announces what happened, and a subscriber in the other context reacts:
 
 ```ts
-// notifications/policies/alert-staff.policy.ts
-export const alertStaff = policy({
+// notifications/subscribers/alert-staff.subscriber.ts
+export const alertStaff = subscriber({
   on: TicketOpened,
   uses: { staffNotifier: StaffNotifier },
   async run({ event, uses }) {
@@ -153,7 +153,7 @@ export const alertStaff = policy({
 });
 ```
 
-`TicketOpened` comes from `tickets/events.ts`, the only file that another context may import, and only from a policy. Everything else in `tickets` can change without breaking `notifications`.
+`TicketOpened` comes from `tickets/events.ts`, the only file that another context may import, and only from a subscriber. Everything else in `tickets` can change without breaking `notifications`.
 
 ## One request from start to finish
 
@@ -164,13 +164,13 @@ POST /rpc/tickets.openTicket
   3. guard           If there is one: is this caller allowed to?     401, 403, 404
   4. run             ticket.open() applies the rule                  422
   5. save            The repository's adapter stores the ticket      409
-  6. policies        alertStaff hears TicketOpened
+  6. subscribers     alertStaff hears TicketOpened
   7. response        { "ok": true, "data": { "ticketId": "tkt_..." } }
 ```
 
-A failure at steps 1 to 5 ends the request with the status on the right. A failing policy does not: the ticket is already saved, so the caller still gets a success, and the error goes to `onError`.
+A failure at steps 1 to 5 ends the request with the status on the right. A failing subscriber does not: the ticket is already saved, so the caller still gets a success, and the error goes to `onError`.
 
-By default, step 6 happens in memory: a policy that fails is not tried again, and a crash loses the event. When that matters, add an [outbox](/docs/core/policies#outbox) _(unreleased)_. It stores the event together with the ticket, sends the response without waiting for policies, and tries failed ones again.
+By default, step 6 happens in memory: a subscriber that fails is not tried again, and a crash loses the event. When that matters, add an [outbox](/docs/core/subscribers#outbox) _(unreleased)_. It stores the event together with the ticket, sends the response without waiting for subscribers, and tries failed ones again.
 
 ## Where does my code go?
 
@@ -182,7 +182,7 @@ By default, step 6 happens in memory: a policy that fails is not tried again, an
 | "The subject must be text" | The `input` schema of the operation |
 | SQL, an API call, or `randomUUID()` | An adapter in `adapters/` |
 | The steps that load, change, and save | A command in `operations/` |
-| "When X happens, also do Y" | A policy in `policies/` |
+| "When X happens, also do Y" | A subscriber in `subscribers/` |
 
 ## What `fuchsia check` cannot see
 

@@ -7,8 +7,8 @@ import { t } from "../../schema/t";
 import { command } from "../operations/operation";
 import { OperationExecutor } from "../operations/operation-executor";
 import type { TransactionPort } from "../transaction";
-import { policy } from "./policy";
-import { PolicyDispatcher } from "./policy-dispatcher";
+import { subscriber } from "./subscriber";
+import { SubscriberDispatcher } from "./subscriber-dispatcher";
 import { adapter, writePort } from "../ports/ports";
 import { repository } from "../ports/repository";
 
@@ -45,9 +45,9 @@ const Order = aggregate("Order", {
 const OrderRepository = repository(Order);
 const Mailer = writePort<{ sendConfirmation(to: string, orderId: string): Promise<void> }>("Mailer");
 
-describe("policy and PolicyDispatcher", () => {
-  it("types event payload from policy({ on }) in run()", () => {
-    const typedPolicy = policy({
+describe("subscriber and SubscriberDispatcher", () => {
+  it("types event payload from subscriber({ on }) in run()", () => {
+    const typedSubscriber = subscriber({
       on: OrderPlaced,
       uses: { mailer: Mailer },
       async run({ event: domainEvent }) {
@@ -57,28 +57,28 @@ describe("policy and PolicyDispatcher", () => {
       },
     });
 
-    expect(typedPolicy.kind).toBe("policy");
+    expect(typedSubscriber.kind).toBe("subscriber");
   });
 
-  it("dispatches committed events to matching policies after tx commit", async () => {
+  it("dispatches committed events to matching subscribers after tx commit", async () => {
     const timeline: string[] = [];
     const sentEmails: Array<{ to: string; orderId: string }> = [];
     let txCommitted = false;
 
-    const sendOrderEmail = policy({
+    const sendOrderEmail = subscriber({
       on: OrderPlaced,
       uses: { mailer: Mailer },
       async run({ event: domainEvent, uses }) {
-        timeline.push(`policy:${txCommitted ? "after-commit" : "before-commit"}`);
+        timeline.push(`subscriber:${txCommitted ? "after-commit" : "before-commit"}`);
         await uses.mailer.sendConfirmation(domainEvent.payload.email, domainEvent.payload.orderId);
       },
     });
 
-    const handleCancel = policy({
+    const handleCancel = subscriber({
       on: OrderCancelled,
       uses: {},
       async run() {
-        timeline.push("cancelled-policy");
+        timeline.push("cancelled-subscriber");
       },
     });
 
@@ -112,8 +112,8 @@ describe("policy and PolicyDispatcher", () => {
       }),
     ];
 
-    const dispatcher = new PolicyDispatcher({
-      policies: { "mail.sendOrderEmail": sendOrderEmail, "mail.handleCancel": handleCancel },
+    const dispatcher = new SubscriberDispatcher({
+      subscribers: { "mail.sendOrderEmail": sendOrderEmail, "mail.handleCancel": handleCancel },
       adapters,
     });
 
@@ -130,14 +130,14 @@ describe("policy and PolicyDispatcher", () => {
     });
 
     expect(outcome).toEqual({ ok: true, data: { id: "ord_1" } });
-    expect(timeline).toEqual(["command-saved", "tx-committed", "policy:after-commit"]);
+    expect(timeline).toEqual(["command-saved", "tx-committed", "subscriber:after-commit"]);
     expect(sentEmails).toEqual([{ to: "ada@example.com", orderId: "ord_1" }]);
   });
 
   it("does not dispatch events when transaction rolls back", async () => {
     const dispatched: DomainEvent[] = [];
 
-    const onOrderPlaced = policy({
+    const onOrderPlaced = subscriber({
       on: OrderPlaced,
       uses: {},
       async run({ event: domainEvent }) {
@@ -158,8 +158,8 @@ describe("policy and PolicyDispatcher", () => {
       }),
     ];
 
-    const dispatcher = new PolicyDispatcher({
-      policies: { "mail.onOrderPlaced": onOrderPlaced },
+    const dispatcher = new SubscriberDispatcher({
+      subscribers: { "mail.onOrderPlaced": onOrderPlaced },
       adapters,
     });
 
@@ -206,11 +206,11 @@ describe("policy and PolicyDispatcher", () => {
     expect(reportedErrors).toEqual([dispatchError]);
   });
 
-  it("isolates policy errors from HTTP response", async () => {
+  it("isolates subscriber errors from HTTP response", async () => {
     const reportedErrors: unknown[] = [];
-    const secondPolicyEvents: string[] = [];
+    const secondSubscriberEvents: string[] = [];
 
-    const failingPolicy = policy({
+    const failingSubscriber = subscriber({
       on: OrderPlaced,
       uses: {},
       async run() {
@@ -218,11 +218,11 @@ describe("policy and PolicyDispatcher", () => {
       },
     });
 
-    const succeedingPolicy = policy({
+    const succeedingSubscriber = subscriber({
       on: OrderPlaced,
       uses: {},
       async run({ event: domainEvent }) {
-        secondPolicyEvents.push(domainEvent.payload.orderId);
+        secondSubscriberEvents.push(domainEvent.payload.orderId);
       },
     });
 
@@ -231,7 +231,7 @@ describe("policy and PolicyDispatcher", () => {
     const server = await serve(app({
       contexts: {
         operations: { "orders.placeOrder": placeOrder },
-        policies: { "mail.failing": failingPolicy, "mail.succeeding": succeedingPolicy },
+        subscribers: { "mail.failing": failingSubscriber, "mail.succeeding": succeedingSubscriber },
       },
       adapters: [
         adapter(OrderRepository, {
@@ -257,7 +257,7 @@ describe("policy and PolicyDispatcher", () => {
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ ok: true, data: { id: "ord_3" } });
-      expect(secondPolicyEvents).toEqual(["ord_3"]);
+      expect(secondSubscriberEvents).toEqual(["ord_3"]);
       expect(reportedErrors).toHaveLength(1);
       expect((reportedErrors[0] as Error).message).toBe("downstream webhook timed out");
     } finally {
@@ -281,7 +281,7 @@ describe("policy and PolicyDispatcher", () => {
     const savedEvents: DomainEvent[][] = [];
     const reportedErrors: unknown[] = [];
 
-    const recordOnPlace = policy({
+    const recordOnPlace = subscriber({
       on: OrderPlaced,
       uses: { analytics: AnalyticsRepo },
       async run({ event: domainEvent, uses }) {
@@ -294,11 +294,11 @@ describe("policy and PolicyDispatcher", () => {
       },
     });
 
-    const dispatcher = new PolicyDispatcher({
-      policies: { "analytics.recordOnPlace": recordOnPlace },
+    const dispatcher = new SubscriberDispatcher({
+      subscribers: { "analytics.recordOnPlace": recordOnPlace },
       transaction: {
         async run(fn) {
-          return await fn({ txId: "policy_tx_1" });
+          return await fn({ txId: "subscriber_tx_1" });
         },
       },
       adapters: [
@@ -326,7 +326,7 @@ describe("policy and PolicyDispatcher", () => {
       OrderPlaced.create({ orderId: "ord_2", email: "b@example.com" }),
     ]);
 
-    expect(receivedTxs).toEqual([{ txId: "policy_tx_1" }, { txId: "policy_tx_1" }]);
+    expect(receivedTxs).toEqual([{ txId: "subscriber_tx_1" }, { txId: "subscriber_tx_1" }]);
     expect(savedEvents).toEqual([
       [{ type: "OrderCancelled", payload: { orderId: "ord_1" } }],
       [{ type: "OrderCancelled", payload: { orderId: "ord_2" } }],
@@ -337,7 +337,7 @@ describe("policy and PolicyDispatcher", () => {
 
   it("does not dispatch events when a command saves and then returns fail()", async () => {
     const dispatched: DomainEvent[] = [];
-    const onOrderPlaced = policy({
+    const onOrderPlaced = subscriber({
       on: OrderPlaced,
       uses: {},
       async run({ event: domainEvent }) {
@@ -381,8 +381,8 @@ describe("policy and PolicyDispatcher", () => {
       }),
     ];
 
-    const dispatcher = new PolicyDispatcher({
-      policies: { "mail.onOrderPlaced": onOrderPlaced },
+    const dispatcher = new SubscriberDispatcher({
+      subscribers: { "mail.onOrderPlaced": onOrderPlaced },
       adapters,
     });
 
@@ -403,33 +403,33 @@ describe("policy and PolicyDispatcher", () => {
 
   it.each([
     {
-      label: "throws when policy() is missing a valid event() definition",
+      label: "throws when subscriber() is missing a valid event() definition",
       config: { on: {}, run: () => {} },
       pattern: /event\(\)/i,
     },
     {
-      label: "throws when policy() is missing a run() function",
+      label: "throws when subscriber() is missing a run() function",
       config: { on: OrderPlaced, run: "not-a-fn" },
       pattern: /run\(\)/i,
     },
     {
-      label: "throws when policy() uses contains a non-port",
+      label: "throws when subscriber() uses contains a non-port",
       config: { on: OrderPlaced, uses: { mailer: {} }, run: () => {} },
       pattern: /must be a port/i,
     },
   ])("$label", ({ config, pattern }) => {
-    expect(() => policy(config as never)).toThrow(pattern);
+    expect(() => subscriber(config as never)).toThrow(pattern);
   });
 
-  it("throws when PolicyDispatcher is missing an adapter for a policy port", () => {
-    const sendOrderEmail = policy({
+  it("throws when SubscriberDispatcher is missing an adapter for a subscriber port", () => {
+    const sendOrderEmail = subscriber({
       on: OrderPlaced,
       uses: { mailer: Mailer },
       async run() {},
     });
 
     expect(
-      () => new PolicyDispatcher({ policies: { "mail.sendOrderEmail": sendOrderEmail }, adapters: [] }),
+      () => new SubscriberDispatcher({ subscribers: { "mail.sendOrderEmail": sendOrderEmail }, adapters: [] }),
     ).toThrow(/Mailer/i);
   });
 

@@ -5,7 +5,7 @@
   "domain": "Domain",
   "guards-and-ports": "Guards & Ports",
   "operations": "Operations",
-  "policies": "Policies",
+  "subscribers": "Subscribers",
   "pages": "Pages",
   "server": "HTTP Server",
   "lambda": "AWS Lambda",

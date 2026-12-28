@@ -36,7 +36,7 @@ describe("the Write Your Own Outbox tutorial", () => {
     );
   });
 
-  it("opens tickets, and alerts once for each, while a slow policy runs", async () => {
+  it("opens tickets, and alerts once for each, while a slow subscriber runs", async () => {
     const appDir = createDocumentedApp("custom-outbox-slow", PAGES);
     const notifierFile = join(appDir, NOTIFIER);
     const slowNotifier = readFileSync(notifierFile, "utf8").replace(

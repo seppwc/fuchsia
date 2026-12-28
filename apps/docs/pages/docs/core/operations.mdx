@@ -203,12 +203,12 @@ export const getStatus = query({
 4. Run the guard's `check`, if any (`401`, `403`, or `404`).
 5. Execute `run()`.
 6. Validate the output or error payload. For a command, steps 5 and 6 happen inside the transaction and a `UnitOfWork`.
-7. For a successful command, dispatch events from saved aggregates to [policies](/docs/core/policies), and wait for them. With an [outbox](/docs/core/policies#outbox), events are stored at the end of step 6 instead, and the response does not wait.
+7. For a successful command, dispatch events from saved aggregates to [subscribers](/docs/core/subscribers), and wait for them. With an [outbox](/docs/core/subscribers#outbox), events are stored at the end of step 6 instead, and the response does not wait.
 
 Consequences to know about:
 
 - **A command that does not return `ok` rolls back.** Returning `fail`, throwing, a save conflict, and an invalid result all make the transaction callback reject, and no events are dispatched. A returned `fail` still produces its `422`.
-- **A command saves at most one aggregate.** A second `save()` throws. Update other aggregates from a [policy](/docs/core/policies).
+- **A command saves at most one aggregate.** A second `save()` throws. Update other aggregates from a [subscriber](/docs/core/subscribers).
 - **Invalid results count as errors.** Output or an error payload that doesn't match its schema responds `500`, makes the transaction callback reject, and is passed to `onError`.
 
 ## Results over HTTP
@@ -261,7 +261,7 @@ const outcome = await executor.execute({
 | `adapters` | Exactly one adapter for every port in use |
 | `authenticate` | `(call) => actor \| null`; when set, `call.actor` is ignored |
 | `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
-| `eventDispatcher` | `{ dispatch(events) }`, such as a `PolicyDispatcher`; runs after the commit |
+| `eventDispatcher` | `{ dispatch(events) }`, such as a `SubscriberDispatcher`; runs after the commit |
 | `eventRecorder` | `{ record(events, tx) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction`. Unreleased |
 | `idempotency` | An [`IdempotencyStore`](/docs/core/server#idempotency-keys), for calls with an `idempotencyKey`; needs a `transaction`. Unreleased |
 | `onError` | Called with thrown errors and the call |

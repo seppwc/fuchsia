@@ -74,7 +74,7 @@ function renderRecord(entries: readonly ManifestEntry[], kind: EntryKind): strin
   return lines.length === 0 ? "{}" : `{\n${lines.join("")}  }`;
 }
 
-/** Renders a module that imports every operation, page, and policy, keyed by name. */
+/** Renders a module that imports every operation, page, and subscriber, keyed by name. */
 export function renderManifest(sourceDir: string, sourceFiles: readonly string[]): string {
   const entries = findEntries(sourceDir, sourceFiles);
   const imports = entries.map(
@@ -87,7 +87,7 @@ ${imports.join("")}${hasPages ? RESOLVE_TEMPLATE : ""}
 export const manifest = {
   operations: ${renderRecord(entries, "operation")},
   pages: ${renderRecord(entries, "page")},
-  policies: ${renderRecord(entries, "policy")},
+  subscribers: ${renderRecord(entries, "subscriber")},
 };
 `;
 }

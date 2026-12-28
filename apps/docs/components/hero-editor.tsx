@@ -270,13 +270,13 @@ export const Mailer = writePort<{
 }>("Mailer");`,
   },
   {
-    path: "src/contexts/notifications/policies/send-pass.policy.ts",
-    layer: "Post-Commit Policy",
-    source: `import { policy } from "fuchsiajs";
+    path: "src/contexts/notifications/subscribers/send-pass.subscriber.ts",
+    layer: "Post-Commit Subscriber",
+    source: `import { subscriber } from "fuchsiajs";
 import { SeatReserved } from "../../ticketing/events.ts";
 import { Mailer } from "../ports/mailer.ts";
 
-export const sendPass = policy({
+export const sendPass = subscriber({
   on: SeatReserved,
   uses: { mailer: Mailer },
   async run({ event, uses }) {

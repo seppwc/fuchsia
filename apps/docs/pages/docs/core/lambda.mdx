@@ -30,7 +30,7 @@ import { orderDesk } from "../app.ts";
 export const handler = lambda(orderDesk, { contexts: ["ordering"] });
 ```
 
-For a single operation, use `operations: ["ordering.placeOrder"]`. Policies of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
+For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
 
 Send `/rpc/ordering.placeOrder`, and the other URLs of the context, to this function in your API Gateway routes.
 
@@ -40,7 +40,7 @@ The handler accepts payload format 2.0, which **function URLs** and **API Gatewa
 
 ## What is different on Lambda
 
-- **Policies run before the response** if there is no outbox. This makes the command slower, but nothing is cut off.
+- **Subscribers run before the response** if there is no outbox. This makes the command slower, but nothing is cut off.
 - **An outbox needs a relay elsewhere.** Lambda pauses the function between requests, so `lambda()` stores events but never runs a relay. [Run one in its own process](/docs/tutorials/outbox#run-the-relay-in-its-own-process).
 - **Instances share nothing.** Keep state in a database, and give each instance a small connection pool.
 - **`port` and `hostname`** do not apply.

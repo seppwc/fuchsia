@@ -20,7 +20,7 @@ import { HeroEditor } from "../../components/hero-editor";
 
 ## Architecture First, Not Convention by Hope
 
-Backend codebases drift when any file can import any table, call any external API, or mutate state without a transaction. FuchsiaJS makes the architecture executable: every bounded context separates pure domain rules, capability-typed ports, access guards, operations, and post-commit policies into fixed folders checked at compile time.
+Backend codebases drift when any file can import any table, call any external API, or mutate state without a transaction. FuchsiaJS makes the architecture executable: every bounded context separates pure domain rules, capability-typed ports, access guards, operations, and post-commit subscribers into fixed folders checked at compile time.
 
 ## Core Ideas
 
@@ -36,7 +36,7 @@ Backend codebases drift when any file can import any table, call any external AP
 - [Core Concepts (`/docs/core-concepts`)](/docs/core-concepts) — Aggregates, ports, adapters, and the other terms in plain words, and how they connect. Start here if domain-driven design is new to you.
 - [Getting Started (`/docs/getting-started`)](/docs/getting-started) — Install packages, scaffold a context, and run `fuchsia check` and `fuchsia dev`.
 - [Tutorials (`/docs/tutorials`)](/docs/tutorials) — Build a support desk, then add PostgreSQL, MongoDB, Redis, an outbox, AWS SNS/SQS, or GCP Pub/Sub.
-- [API (`/docs/core`)](/docs/core) — Schemas (`t`), domain primitives, operations, guards, ports, policies, pages, and the HTTP server.
+- [API (`/docs/core`)](/docs/core) — Schemas (`t`), domain primitives, operations, guards, ports, subscribers, pages, and the HTTP server.
 - [Testing (`/docs/testing`)](/docs/testing) — Co-located `examples` and in-memory execution with `runExamples`.
 - [Compiler (`/docs/compiler`)](/docs/compiler) — Static `checkProject` rules and diagnostic output.
 - [CLI (`/docs/cli`)](/docs/cli) — Scaffolding, restart on change, checks, and builds with `fuchsia`.

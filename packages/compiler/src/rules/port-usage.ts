@@ -192,8 +192,8 @@ function checkSingleSave(
         sourceFile,
         extraSave,
         "single-save",
-        "A command or policy may save at most one aggregate per run().",
-        "Save only the primary aggregate here and trigger secondary aggregate updates via domain events and policies.",
+        "A command or subscriber may save at most one aggregate per run().",
+        "Save only the primary aggregate here and trigger secondary aggregate updates via domain events and subscribers.",
       ),
     );
   }
@@ -213,7 +213,7 @@ export const portUsageRule: CheckRule = (ctx) => {
     }
     for (const { config } of findDefinitions(sourceFile, [
       "command",
-      "policy",
+      "subscriber",
     ])) {
       checkSingleSave(sourceFile, config, ctx, diagnostics);
     }
