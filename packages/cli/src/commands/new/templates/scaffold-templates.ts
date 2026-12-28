@@ -1,5 +1,7 @@
 export const SCAFFOLD_KINDS = Object.freeze([
   "aggregate",
+  "factory",
+  "strategy",
   "port",
   "guard",
   "command",
@@ -84,6 +86,50 @@ export const ${typeName} = aggregate("${typeName}", {
 import { ${typeName} } from "../domain/${name}.ts";
 
 export const ${typeName}Repository = repository(${typeName});
+`,
+    },
+  ];
+}
+
+/** `name` is the aggregate, as in `fuchsia new factory ordering/order`. */
+function renderFactory(name: string): ScaffoldFile[] {
+  const typeName = toPascalCase(name);
+  return [
+    {
+      path: `domain/${name}-factory.ts`,
+      content: `import { factory, type Id } from "fuchsiajs";
+import { ${typeName} } from "./${name}.ts";
+
+export const ${typeName}Factory = factory("${typeName}Factory", {
+  creates: { ${typeName} },
+  errors: {},
+  methods: {
+    // Rename it to say how the aggregate comes to exist, such as open or fromCart.
+    create({ create }, id: Id<"${name}">) {
+      return create.${typeName}({ id });
+    },
+  },
+});
+`,
+    },
+  ];
+}
+
+function renderStrategy(name: string): ScaffoldFile[] {
+  const typeName = toPascalCase(name);
+  return [
+    {
+      path: `domain/${name}.ts`,
+      content: `import { strategy, t } from "fuchsiajs";
+
+export const ${typeName} = strategy("${typeName}", {
+  input: t.object({}),
+  output: t.object({}),
+  variants: {
+    // Name each variant after how it decides, such as flatRate or freeAboveFifty.
+    standard: () => ({}),
+  },
+});
 `,
     },
   ];
@@ -185,6 +231,8 @@ const SCAFFOLD_RENDERERS: Readonly<
   Record<ScaffoldKind, (name: string) => readonly ScaffoldFile[]>
 > = {
   aggregate: renderAggregate,
+  factory: renderFactory,
+  strategy: renderStrategy,
   port: renderPort,
   guard: renderGuard,
   command: (name) => renderOperation("command", name),

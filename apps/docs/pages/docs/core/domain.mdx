@@ -215,7 +215,7 @@ Invariants run in `create()`, `rehydrate()`, and after every successful action. 
 
 > **Unreleased.**
 
-`factory(name, config)` defines the ways to create aggregates. Use one when creation has its own rules, emits an event, or comes in several forms. The aggregate protects its state from then on, and does not know how it was made.
+`factory(name, config)` defines the ways to create aggregates. Use one when creation has its own rules, emits an event, or comes in several forms. The aggregate protects its state from then on, and does not know how it was made. `fuchsia new factory ordering/order` creates one for `Order`.
 
 ```ts filename="src/contexts/payments/domain/payment.ts"
 import { aggregate, t } from "fuchsiajs";
@@ -303,7 +303,7 @@ Keep in mind:
 
 > **Unreleased.**
 
-`strategy(name, config)` defines one decision that can be made in several ways, such as what shipping costs. Every variant receives the same input and returns the same kind of output, so you can swap one for another.
+`strategy(name, config)` defines one decision that can be made in several ways, such as what shipping costs. Every variant receives the same input and returns the same kind of output, so you can swap one for another. `fuchsia new strategy ordering/shipping-cost` creates one.
 
 ```ts filename="src/contexts/ordering/domain/shipping-cost.ts"
 import { strategy, t } from "fuchsiajs";
