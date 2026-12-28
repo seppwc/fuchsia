@@ -24,14 +24,15 @@
 
 .snapping {
   /* Shared, so that the cube jolts at the moment the piece lands. */
-  --snap-timing: 1400ms backwards;
+  --snap-duration: 1400ms;
+  --snap-timing: var(--snap-duration) backwards;
 
   animation: take-impact var(--snap-timing);
 }
 
 /* Waits for the visitor to look at the page. A replay starts at once. */
 .firstSnap {
-  --snap-timing: 1400ms 400ms backwards;
+  --snap-timing: var(--snap-duration) 400ms backwards;
 }
 
 .snapping :global(.fuchsia-cube-top-piece) {
@@ -71,18 +72,21 @@
   opacity: 0;
 }
 
-/* A cell lets go shortly before it is fully folded. */
+/*
+ * The cells fall once the snap is over, so a falling drawing is also a snapping one.
+ * A cell lets go shortly before it is fully folded.
+ */
 .falling .peel {
-  animation: peel 600ms var(--fall-delay) both;
+  animation: peel 600ms calc(var(--snap-duration) + var(--fall-delay)) both;
 }
 
 .falling .underside {
-  animation: show-underside 600ms var(--fall-delay) both;
+  animation: show-underside 600ms calc(var(--snap-duration) + var(--fall-delay)) both;
 }
 
 .falling .drop {
   opacity: 0;
-  animation: drop 1000ms calc(var(--fall-delay) + 420ms) both;
+  animation: drop 1000ms calc(var(--snap-duration) + var(--fall-delay) + 420ms) both;
 }
 
 /* The same motion backwards: a folded cell flies up to its corner, and is pressed on. */

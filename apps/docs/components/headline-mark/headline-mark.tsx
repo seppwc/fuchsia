@@ -9,8 +9,8 @@ const GRADIENT_ID = "fuchsia-headline-shade";
 
 /**
  * The cube in the headline. A click plays its animation again. Many clicks knock
- * its cells crooked one by one, until they all fall off. One more click brings
- * them back.
+ * its cells crooked one by one, until a last snap makes them all fall off. One
+ * more click brings them back.
  */
 export function HeadlineMark() {
   const [cube, setCube] = useState(UNTOUCHED_CUBE);
@@ -47,7 +47,7 @@ export function HeadlineMark() {
           <>
             <FuchsiaCubeMark
               gradientId={GRADIENT_ID}
-              className={styles.mark}
+              className={`${styles.mark} ${cube.stage === "collapsed" ? styles.snapping : ""}`}
               outlined
               hollow
               splitTop

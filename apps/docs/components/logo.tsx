@@ -202,7 +202,8 @@ export const CUBE_CELLS: readonly CubeCell[] = [
   },
 ];
 
-const TOP_CELL_INDEX = 0;
+/** The position in `CUBE_CELLS` of the cell that belongs to the top piece. */
+export const TOP_CELL_INDEX = 0;
 
 /** The light from above that shades the whole cube. */
 export function CubeShade({ id }: { id: string }) {
