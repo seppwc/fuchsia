@@ -12,6 +12,7 @@
 | `t.int().min(n)` | `number` | Integers `>= n`; with repeated calls the highest minimum applies |
 | `t.boolean()` | `boolean` | `true` or `false` |
 | `t.date()` | `Date` | A valid `Date`, or a non-empty string `new Date()` can parse |
+| `t.void()` _(unreleased)_ | `void` | Only `undefined`; for [errors without a payload](#errors-without-a-payload) |
 | `t.id(entity)` | `Id<entity>` | Any non-empty string |
 | `t.enum(values)` | Union of the values | One of the listed strings |
 | `t.object(fields)` | Object | An object whose fields all validate |
@@ -46,6 +47,18 @@ const OrderInput = t.object({
 
 type OrderInput = Infer<typeof OrderInput>;
 ```
+
+## Errors without a payload
+
+Use `t.void()` for an error whose name says everything. `fail` then takes no argument, and the failure has no `data` in JSON:
+
+```ts
+errors: { ticketNotFound: t.void() },
+// ...
+if (!ticket) return fail.ticketNotFound();
+```
+
+Keep `t.object({})` for an operation's `input` and a page's `data`, which are always objects.
 
 ## Parsing
 

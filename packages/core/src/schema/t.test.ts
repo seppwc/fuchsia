@@ -225,4 +225,16 @@ describe("t schema DSL", () => {
       options: [{ kind: "object" }, { kind: "object" }],
     });
   });
+
+  it("accepts only undefined for t.void()", () => {
+    const schema = t.void();
+
+    expectTypeOf<Infer<typeof schema>>().toEqualTypeOf<void>();
+    expect(schema.parse(undefined)).toEqual({ ok: true, value: undefined });
+    expect(schema.parse({})).toEqual({
+      ok: false,
+      issues: [{ path: [], code: "invalid_type", message: "Expected no value" }],
+    });
+    expect(schema.toIr()).toEqual({ kind: "void" });
+  });
 });

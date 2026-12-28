@@ -5,6 +5,7 @@ export type TypeIr =
   | { readonly kind: "int"; readonly min?: number }
   | { readonly kind: "boolean" }
   | { readonly kind: "date" }
+  | { readonly kind: "void" }
   | { readonly kind: "id"; readonly entity: string }
   | { readonly kind: "enum"; readonly values: readonly string[] }
   | { readonly kind: "object"; readonly fields: Readonly<Record<string, TypeIr>> }

@@ -3,7 +3,7 @@ import { err, type Err } from "./result";
 
 export type ErrorSchemas = Record<string, Schema<unknown>>;
 
-/** Builds declared errors: `return fail.<errorName>(payload)`. */
+/** Builds declared errors: `return fail.<errorName>(payload)`, without a payload for `t.void()`. */
 export type Fail<Errors extends ErrorSchemas> = {
   readonly [K in Extract<keyof Errors, string>]: (
     data: PlainData<Infer<Errors[K]>>,

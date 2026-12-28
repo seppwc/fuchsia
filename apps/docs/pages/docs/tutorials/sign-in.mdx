@@ -77,11 +77,11 @@ export const signIn = command({
   access: "public",
   input: t.object({ email: t.string().min(1), password: t.string().min(1).max(200) }),
   output: t.object({ id: t.string(), role: t.string() }),
-  errors: { wrongCredentials: t.object({}) },
+  errors: { wrongCredentials: t.void() },
   uses: { credentialChecker: CredentialChecker },
   async run({ input, uses, ok, fail }) {
     const member = await uses.credentialChecker.check(input.email, input.password);
-    if (!member) return fail.wrongCredentials({});
+    if (!member) return fail.wrongCredentials();
     return ok(member);
   },
   examples: [

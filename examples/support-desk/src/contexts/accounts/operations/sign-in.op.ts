@@ -6,11 +6,11 @@ export const signIn = command({
   access: "public",
   input: t.object({ accountId: t.string() }),
   output: t.object({ id: t.string(), role: t.string() }),
-  errors: { unknownAccount: t.object({}) },
+  errors: { unknownAccount: t.void() },
   uses: { accountLookup: AccountLookup },
   async run({ input, uses, ok, fail }) {
     const account = await uses.accountLookup.findById(input.accountId);
-    if (!account) return fail.unknownAccount({});
+    if (!account) return fail.unknownAccount();
     return ok(account);
   },
   examples: [

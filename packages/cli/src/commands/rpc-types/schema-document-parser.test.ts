@@ -16,6 +16,7 @@ describe("parseSchemaDocument", () => {
           kind: "union",
           options: [{ kind: "date" }, { kind: "int" }, { kind: "boolean" }],
         },
+        nothing: { kind: "void" },
       },
     };
 

@@ -157,7 +157,7 @@ export const Order = aggregate("Order", {
 The action context contains:
 
 - `state`: the current frozen state. Return the next state instead of editing it.
-- `fail`: builds a typed failure, as `fail.notDraft(payload)`. You must `return` it.
+- `fail`: builds a typed failure, as `fail.notDraft(payload)`, or `fail.notDraft()` if the error is [`t.void()`](/docs/core/schema#errors-without-a-payload). You must `return` it.
 - `emit(event)`: records an event. Events are kept only if the action succeeds.
 
 ### Using an aggregate
@@ -245,13 +245,13 @@ export const Cart = aggregate("Cart", {
   state: t.object({ id: t.id("cart"), lines: CartLine.list }),
   errors: {
     lineNotFound: t.object({ lineId: t.id("cart-line") }),
-    invalidQuantity: t.object({}),
+    invalidQuantity: t.void(),
   },
   actions: {
     changeQuantity({ state, fail }, lineId: Id<"cart-line">, quantity: number) {
       const line = CartLine.find(state.lines, lineId);
       if (!line) return fail.lineNotFound({ lineId });
-      if (quantity < 1) return fail.invalidQuantity({});
+      if (quantity < 1) return fail.invalidQuantity();
       return { ...state, lines: CartLine.replace(state.lines, line.changeQuantity(quantity)) };
     },
     removeLine({ state, fail }, lineId: Id<"cart-line">) {
@@ -323,14 +323,14 @@ export const PaymentStarted = event(
 
 export const PaymentFactory = factory("PaymentFactory", {
   creates: { CardPayment, BankPayment },
-  errors: { emptyIban: t.object({}) },
+  errors: { emptyIban: t.void() },
   methods: {
     byCard({ create, emit }, id: Id<"payment">, last4: string) {
       emit(PaymentStarted.create({ paymentId: id }));
       return create.CardPayment({ id, last4, status: "pending" });
     },
     byBank({ create, fail, emit }, id: Id<"payment">, iban: string) {
-      if (iban === "") return fail.emptyIban({});
+      if (iban === "") return fail.emptyIban();
       emit(PaymentStarted.create({ paymentId: id }));
       return create.BankPayment({ id, iban, status: "pending" });
     },

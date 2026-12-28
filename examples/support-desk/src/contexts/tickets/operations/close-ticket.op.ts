@@ -22,12 +22,12 @@ export const closeTicket = command({
   output: t.object({ status: t.string() }),
   errors: {
     ...Ticket.errors.pick("ticketClosed"),
-    ticketNotFound: t.object({}),
+    ticketNotFound: t.void(),
   },
   uses: { ticketRepository: TicketRepository },
   async run({ input, uses, ok, fail }) {
     const found = await uses.ticketRepository.get(input.ticketId);
-    if (!found) return fail.ticketNotFound({});
+    if (!found) return fail.ticketNotFound();
 
     const result = found.close();
     if (!result.ok) return result;
