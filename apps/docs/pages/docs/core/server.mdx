@@ -85,6 +85,7 @@ const handle = await createRequestHandler(orderDesk, {
 | `sessionCommands` | None | The commands that [start and end the session](#signing-in-and-out) |
 | `errorPage` | None | The page that browsers get for a [failure](#error-pages) |
 | `schema` | Off | `{ access }` serves [`/schema`](#schema) to those it allows |
+| `cors` | None | `{ origins }`: lets [other sites](#calls-from-other-sites) call operations from a browser. Unreleased |
 | `transaction` | None | Wraps every command and subscriber run |
 | `outbox` | None | `{ store, relay? }`: stores events and retries subscribers, using an [outbox](/docs/core/subscribers#outbox). Set `relay` to change its settings, or to `false` to run it elsewhere. Unreleased |
 | `sagas` | None | `{ store }`: runs [sagas](/docs/core/sagas#setup). Requires `outbox`. Unreleased |
@@ -218,6 +219,29 @@ await server.close();
 With a directory, this is `src/pages/error.page.ts`. The `pages` option is unreleased; a page of a context works too, such as `errorPage: "site.error"`.
 
 The error page is used for failed pages, unknown paths, and form posts without a redirect target, and keeps the status of the failure. Only requests whose `Accept` header includes `text/html` get it, which browsers send when they navigate. If the error page itself fails, the response is the original JSON.
+
+## Calls from other sites
+
+> **Unreleased.**
+
+Browsers do not let a page on one origin read responses from another. If your front end is on `https://app.example.com` and this app on `https://api.example.com`, allow the front end with `cors`:
+
+```ts
+import { app, serve } from "fuchsiajs";
+
+const server = await serve(app({
+  contexts: {},
+  cors: { origins: ["https://app.example.com"] },
+}), { port: 0 });
+await server.close();
+```
+
+- An origin is a scheme, a host, and a port if it is not the default, such as `http://localhost:5173`. It has no path and no `/` at the end. Patterns such as `https://*.example.com` are not supported: list each origin.
+- `origins: "*"` allows every site, for a public API. Avoid it for an app that relies on its network to keep others out, such as an internal tool: any website that someone on that network visits could then read its public operations.
+- It only applies to `/rpc/`. Other sites cannot read your pages or `/schema`.
+- **Cookies are not allowed**, so a [cookie session](#cookie-sessions) does not work from another origin. Send a [token](#json-web-tokens) in the `Authorization` header, or serve the front end and the app from the same origin.
+- **It does not protect operations.** Only browsers follow it, and anyone can send requests without one. Use `access` to decide who may do what.
+- If an API gateway or a Lambda function URL in front of the app also adds CORS headers, turn it on in one place only.
 
 ## Authentication
 

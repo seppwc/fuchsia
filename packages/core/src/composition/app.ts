@@ -9,6 +9,7 @@ import type { Renderer, TemplateRenderer } from "../application/pages/page";
 import { assertOneAdapterPerPort } from "../application/ports/adapter-registry";
 import type { PortAdapter, PortKind } from "../application/ports/ports";
 import type { TransactionPort } from "../application/transaction";
+import { assertCorsOrigins, type CorsOptions } from "../http/cors/cors";
 import type { SessionCommandNames } from "../http/session/session-commands";
 import type { SessionStore } from "../http/session/session-store";
 import type { LoadedContexts } from "../node/context-loader";
@@ -61,6 +62,11 @@ export interface AppOptions<TView = unknown> {
   readonly templateRenderer?: TemplateRenderer;
   /** Serves a description of every operation at `/schema`, to those `access` allows. */
   readonly schema?: { readonly access: GuardAccess };
+  /**
+   * Lets other sites call operations from a browser. They cannot send the session
+   * cookie, so they need another way to authenticate, such as a token.
+   */
+  readonly cors?: CorsOptions;
   /** Served at `/public/`. */
   readonly publicDir?: string;
   readonly maxBodyBytes?: number;
@@ -74,7 +80,7 @@ export interface App<TView = unknown> extends AppOptions<TView> {
 }
 
 function assertCompatibleOptions(options: AppOptions<never>): void {
-  const { transaction, outbox, eventDispatcher, sagas, idempotency, session, sessionCommands } =
+  const { transaction, outbox, eventDispatcher, sagas, idempotency, session, sessionCommands, cors } =
     options;
   if (outbox && eventDispatcher) {
     throw new Error("An app accepts either outbox or eventDispatcher, not both.");
@@ -90,6 +96,9 @@ function assertCompatibleOptions(options: AppOptions<never>): void {
   }
   if (sessionCommands && !session) {
     throw new Error("App option sessionCommands requires a session.");
+  }
+  if (cors) {
+    assertCorsOrigins(cors);
   }
 }
 

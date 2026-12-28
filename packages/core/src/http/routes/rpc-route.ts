@@ -20,7 +20,7 @@ import type { SessionCommands } from "../session/session-commands";
 import type { SessionStore } from "../session/session-store";
 import type { Route, RouteMatch } from "./route";
 
-const RPC_PREFIX = "/rpc/";
+export const RPC_PREFIX = "/rpc/";
 const METHOD_NOT_ALLOWED = 405;
 const ALLOW_HEADER: Readonly<Record<OperationMethod, string>> = { GET: "GET, HEAD", POST: "POST" };
 
