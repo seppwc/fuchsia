@@ -79,7 +79,7 @@ describe("lambda", () => {
     const shop = app({
       contexts: { operations: { "accounts.signIn": signIn, "orders.findOrders": findOrders } },
     });
-    const handler = lambda(shop, { only: ["orders"] });
+    const handler = lambda(shop, { contexts: ["orders"] });
 
     const result = await handler(httpEvent("POST", "/rpc/accounts.signIn", { body: "{}" }));
 
@@ -96,8 +96,8 @@ describe("lambda", () => {
       sessionCommands: { signIn: "accounts.signIn" },
       renderer: { render: (html: string) => html },
     });
-    const accounts = lambda(shop, { only: ["accounts"] });
-    const web = lambda(shop, { only: ["site"] });
+    const accounts = lambda(shop, { contexts: ["accounts"] });
+    const web = lambda(shop, { contexts: ["site"] });
 
     const signedIn = await accounts(
       httpEvent("POST", "/rpc/accounts.signIn", { body: '{"id":"usr_1"}' }),

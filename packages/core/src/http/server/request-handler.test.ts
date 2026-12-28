@@ -73,16 +73,18 @@ describe("createRequestHandler", () => {
   });
 
   it.each([
-    { only: ["orders"], served: [200, 404] },
-    { only: ["orders.placeOrder"], served: [200, 404] },
-    { only: ["ordersArchive"], served: [404, 200] },
-    { only: ["orders", "ordersArchive"], served: [200, 200] },
-  ])("serves only $only", async ({ only, served }) => {
+    { parts: { contexts: ["orders"] }, served: [200, 404] },
+    { parts: { operations: ["orders.placeOrder"] }, served: [200, 404] },
+    {
+      parts: { contexts: ["orders"], operations: ["ordersArchive.placeOrder"] },
+      served: [200, 200],
+    },
+  ])("serves only $parts", async ({ parts, served }) => {
     const shop = app({
       contexts: { operations: { ...operations, "ordersArchive.placeOrder": placeOrder } },
       adapters,
     });
-    const handle = await createRequestHandler(shop, { only });
+    const handle = await createRequestHandler(shop, parts);
 
     const order = await handle(postOrder('{"id":"ord_1"}'));
     const archived = await handle({
@@ -93,12 +95,41 @@ describe("createRequestHandler", () => {
     expect([order.status, archived.status]).toEqual(served);
   });
 
-  it("rejects a part that the app does not have", async () => {
+  it("tells an operation and a page of the same name apart", async () => {
+    const placeOrderPage = page({
+      access: "public",
+      input: t.object({}),
+      data: t.object({}),
+      errors: {},
+      uses: {},
+      load: ({ ok }) => ok({}),
+      view: () => "<form></form>",
+      examples: [{ name: "shows", input: {}, expect: { data: {} } }],
+    });
+    const shop = app({
+      contexts: { operations, pages: { "orders.placeOrder": placeOrderPage } },
+      adapters,
+      renderer: { render: (html: string) => html },
+    });
+    const handle = await createRequestHandler(shop, { pages: ["orders.placeOrder"] });
+
+    const shown = await handle({ ...postOrder(""), method: "GET", target: "/orders/place-order" });
+    const order = await handle(postOrder('{"id":"ord_1"}'));
+
+    expect([shown.status, order.status]).toEqual([200, 404]);
+  });
+
+  it.each([
+    { parts: { contexts: ["order"] }, message: 'The app has no context "order" to serve.' },
+    { parts: { operations: ["orders"] }, message: 'The app has no operation "orders" to serve.' },
+    {
+      parts: { pages: ["orders.placeOrder"] },
+      message: 'The app has no page "orders.placeOrder" to serve.',
+    },
+  ])("rejects unknown parts: $message", async ({ parts, message }) => {
     const shop = app({ contexts: { operations }, adapters });
 
-    await expect(createRequestHandler(shop, { only: ["order"] })).rejects.toThrow(
-      '"order" is not a context, operation, or page of the app.',
-    );
+    await expect(createRequestHandler(shop, parts)).rejects.toThrow(message);
   });
 
   it("runs the policies of contexts that it does not serve", async () => {
@@ -112,7 +143,7 @@ describe("createRequestHandler", () => {
       contexts: { operations, policies: { "mail.sendReceipt": sendReceipt } },
       adapters,
     });
-    const handle = await createRequestHandler(shop, { only: ["orders"] });
+    const handle = await createRequestHandler(shop, { contexts: ["orders"] });
 
     await handle(postOrder('{"id":"ord_1"}'));
 
@@ -138,7 +169,7 @@ describe("createRequestHandler", () => {
       errorPage: "site.error",
       renderer: { render: (html: string) => html },
     });
-    const handle = await createRequestHandler(shop, { only: ["orders"] });
+    const handle = await createRequestHandler(shop, { contexts: ["orders"] });
 
     const response = await handle({
       ...postOrder(""),

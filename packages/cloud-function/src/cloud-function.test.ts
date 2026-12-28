@@ -75,7 +75,7 @@ describe("cloudFunction in Google's functions framework", () => {
   });
 
   it("does not serve operations that were left out", async () => {
-    const orders = cloudFunction(shop, { only: ["orders"] });
+    const orders = cloudFunction(shop, { contexts: ["orders"] });
     const url = await startFunction(orders);
 
     const response = await fetch(`${url}/rpc/accounts.signIn`, { method: "POST" });
