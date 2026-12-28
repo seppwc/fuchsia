@@ -105,30 +105,186 @@ export function Logo({ className, style }: LogoProps) {
   );
 }
 
+interface CubeCell {
+  fill: string;
+  /** Half cells from the vertical axis of the cube: negative to the left, positive to the right. */
+  column: number;
+  /** Half cells from the top of the cube. */
+  row: number;
+  outline: string;
+}
+
+/** The diamonds of the cube, and the half diamonds at its sides, from top to bottom. */
+export const CUBE_CELLS: readonly CubeCell[] = [
+  {
+    fill: "#FF7BEF",
+    column: 0,
+    row: 0,
+    outline: "M90.125 12l34.063 18.75L90.125 49.5 56.0625 30.75 90.125 12z",
+  },
+  {
+    fill: "#FF55EA",
+    column: -1,
+    row: 1,
+    outline: "M56.0625 30.75L90.125 49.5 56.0625 68.25 22 49.5l34.0625-18.75z",
+  },
+  {
+    fill: "#FF55EA",
+    column: 1,
+    row: 1,
+    outline: "M124.187 30.75L158.25 49.5l-34.063 18.75L90.125 49.5l34.062-18.75z",
+  },
+  {
+    fill: "#FF3FE6",
+    column: 0,
+    row: 2,
+    outline: "M90.125 49.5l34.063 18.75L90.125 87 56.0625 68.25 90.125 49.5z",
+  },
+  {
+    fill: "#FF3FE6",
+    column: 2,
+    row: 2,
+    outline: "M124.188 68.25L158.25 87V49.5l-34.062 18.75z",
+  },
+  {
+    fill: "#FF3FE6",
+    column: -2,
+    row: 2,
+    outline: "M56.0625 68.25L22 49.5V87l34.0625-18.75z",
+  },
+  {
+    fill: "#FF2BE6",
+    column: 1,
+    row: 3,
+    outline: "M124.187 68.25L158.25 87l-34.063 18.75L90.125 87l34.062-18.75z",
+  },
+  {
+    fill: "#FF2BE6",
+    column: -1,
+    row: 3,
+    outline: "M56.0625 68.25L90.125 87l-34.0625 18.75L22 87l34.0625-18.75z",
+  },
+  {
+    fill: "#F01EDC",
+    column: 0,
+    row: 4,
+    outline: "M90.125 87l34.063 18.75-34.063 18.75-34.0625-18.75L90.125 87z",
+  },
+  {
+    fill: "#F01EDC",
+    column: 2,
+    row: 4,
+    outline: "M124.188 105.75l34.062 18.75V87l-34.062 18.75z",
+  },
+  {
+    fill: "#F01EDC",
+    column: -2,
+    row: 4,
+    outline: "M56.0625 105.75L22 87v37.5l34.0625-18.75z",
+  },
+  {
+    fill: "#D818C4",
+    column: 1,
+    row: 5,
+    outline: "M124.187 105.75l34.063 18.75-34.063 18.75-34.062-18.75 34.062-18.75z",
+  },
+  {
+    fill: "#D818C4",
+    column: -1,
+    row: 5,
+    outline: "M56.0625 105.75L90.125 124.5l-34.0625 18.75L22 124.5l34.0625-18.75z",
+  },
+  {
+    fill: "#B0158F",
+    column: 0,
+    row: 6,
+    outline: "M90.125 124.5l34.063 18.75L90.125 162l-34.0625-18.75L90.125 124.5z",
+  },
+];
+
+const TOP_CELL_INDEX = 0;
+
+/** The light from above that shades the whole cube. */
+export function CubeShade({ id }: { id: string }) {
+  return (
+    <linearGradient
+      id={id}
+      x1="0"
+      y1="12"
+      x2="0"
+      y2="162"
+      gradientUnits="userSpaceOnUse"
+    >
+      <stop offset="0" stopColor="#fff" stopOpacity=".22" />
+      <stop offset=".45" stopColor="#fff" stopOpacity="0" />
+      <stop offset="1" stopColor="#6B0A55" stopOpacity=".3" />
+    </linearGradient>
+  );
+}
+
+/** One cell with its share of the light, for a cell that is not in its place. */
+export function ShadedCell({ cell, shadeId }: { cell: CubeCell; shadeId: string }) {
+  return (
+    <>
+      <path
+        fill={cell.fill}
+        stroke={cell.fill}
+        strokeWidth=".8"
+        strokeLinejoin="round"
+        d={cell.outline}
+      />
+      <path fill={`url(#${shadeId})`} d={cell.outline} />
+    </>
+  );
+}
+
+interface DisplacedCell {
+  /** The position of the cell in `CUBE_CELLS`. */
+  index: number;
+  className: string;
+  style: React.CSSProperties;
+}
+
 /**
  * Leaves 40 units free above the cube for the top piece to move into, and as
  * much below to keep the cube centred. The motion stays inside the view box, so
  * it does not depend on how a browser paints overflow under a CSS filter.
  */
-const SPLIT_VIEW_BOX = "6 -40 170 254";
+export const SPLIT_VIEW_BOX = "6 -40 170 254";
 
 /** The cube symbol without the wordmark. Decorative, so it is hidden from screen readers. */
 export function FuchsiaCubeMark({
   gradientId,
   className,
   outlined = false,
+  hollow = false,
   splitTop = false,
+  displacedCells = [],
 }: {
   gradientId: string;
   className?: string;
   /** Draws the white hexagon of the full logo behind the cube. */
   outlined?: boolean;
+  /** Leaves out the cells, so that only the hexagon of an outlined mark remains. */
+  hollow?: boolean;
   /**
    * Draws the top tile and the border around it as a piece of its own, with the
    * class `fuchsia-cube-top-piece`, so that it can move apart from the rest.
    */
   splitTop?: boolean;
+  /** Cells to draw on top of the cube with a style that moves them, leaving their places empty. */
+  displacedCells?: readonly DisplacedCell[];
 }) {
+  const cellsInPlace = CUBE_CELLS.filter(
+    (_, cellIndex) => !displacedCells.some(({ index }) => index === cellIndex),
+  );
+  const drawDisplacedCells = (cells: readonly DisplacedCell[]) =>
+    cells.map(({ index, className: cellClassName, style }) => (
+      <g key={index} className={cellClassName} style={style}>
+        <ShadedCell cell={CUBE_CELLS[index]} shadeId={gradientId} />
+      </g>
+    ));
+
   const artwork = (
     <>
       {outlined && (
@@ -137,47 +293,19 @@ export function FuchsiaCubeMark({
           d="M84.7178 3.46758c3.9101-2.15824 8.6543-2.15824 12.5644 0L163.09 39.7919c4.145 2.2877 6.718 6.6474 6.718 11.3814v71.6537c0 4.734-2.573 9.093-6.718 11.381l-65.8078 36.324c-3.9101 2.159-8.6543 2.159-12.5644 0l-65.8083-36.324c-4.1445-2.288-6.7178-6.647-6.7178-11.381V51.1733c0-4.734 2.5733-9.0937 6.7178-11.3814L84.7178 3.46758z"
         />
       )}
-      <g strokeWidth=".8" strokeLinejoin="round">
+      {!hollow && (
+        <g strokeWidth=".8" strokeLinejoin="round">
+          {cellsInPlace.map(({ fill, outline }) => (
+            <path key={outline} fill={fill} stroke={fill} d={outline} />
+          ))}
+        </g>
+      )}
+      {!hollow && (
         <path
-          fill="#FF7BEF"
-          stroke="#FF7BEF"
-          d="M90.125 12l34.063 18.75L90.125 49.5 56.0625 30.75 90.125 12z"
+          fill={`url(#${gradientId})`}
+          d="M90.125 12L158.25 49.5V124.5L90.125 162 22 124.5V49.5z"
         />
-        <path
-          fill="#FF55EA"
-          stroke="#FF55EA"
-          d="M56.0625 30.75L90.125 49.5 56.0625 68.25 22 49.5l34.0625-18.75zM124.187 30.75L158.25 49.5l-34.063 18.75L90.125 49.5l34.062-18.75z"
-        />
-        <path
-          fill="#FF3FE6"
-          stroke="#FF3FE6"
-          d="M90.125 49.5l34.063 18.75L90.125 87 56.0625 68.25 90.125 49.5zM124.188 68.25L158.25 87V49.5l-34.062 18.75zM56.0625 68.25L22 49.5V87l34.0625-18.75z"
-        />
-        <path
-          fill="#FF2BE6"
-          stroke="#FF2BE6"
-          d="M124.187 68.25L158.25 87l-34.063 18.75L90.125 87l34.062-18.75zM56.0625 68.25L90.125 87l-34.0625 18.75L22 87l34.0625-18.75z"
-        />
-        <path
-          fill="#F01EDC"
-          stroke="#F01EDC"
-          d="M90.125 87l34.063 18.75-34.063 18.75-34.0625-18.75L90.125 87zM124.188 105.75l34.062 18.75V87l-34.062 18.75zM56.0625 105.75L22 87v37.5l34.0625-18.75z"
-        />
-        <path
-          fill="#D818C4"
-          stroke="#D818C4"
-          d="M124.187 105.75l34.063 18.75-34.063 18.75-34.062-18.75 34.062-18.75zM56.0625 105.75L90.125 124.5l-34.0625 18.75L22 124.5l34.0625-18.75z"
-        />
-        <path
-          fill="#B0158F"
-          stroke="#B0158F"
-          d="M90.125 124.5l34.063 18.75L90.125 162l-34.0625-18.75L90.125 124.5z"
-        />
-      </g>
-      <path
-        fill={`url(#${gradientId})`}
-        d="M90.125 12L158.25 49.5V124.5L90.125 162 22 124.5V49.5z"
-      />
+      )}
     </>
   );
 
@@ -190,18 +318,7 @@ export function FuchsiaCubeMark({
       aria-hidden="true"
     >
       <defs>
-        <linearGradient
-          id={gradientId}
-          x1="0"
-          y1="12"
-          x2="0"
-          y2="162"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0" stopColor="#fff" stopOpacity=".22" />
-          <stop offset=".45" stopColor="#fff" stopOpacity="0" />
-          <stop offset="1" stopColor="#6B0A55" stopOpacity=".3" />
-        </linearGradient>
+        <CubeShade id={gradientId} />
         {splitTop && (
           <>
             {/* The cut follows the lower edges of the top tile, out past the border. */}
@@ -218,12 +335,17 @@ export function FuchsiaCubeMark({
       {splitTop ? (
         <>
           <g clipPath={`url(#${gradientId}-body)`}>{artwork}</g>
+          {drawDisplacedCells(displacedCells.filter(({ index }) => index !== TOP_CELL_INDEX))}
           <g className="fuchsia-cube-top-piece">
             <g clipPath={`url(#${gradientId}-top)`}>{artwork}</g>
+            {drawDisplacedCells(displacedCells.filter(({ index }) => index === TOP_CELL_INDEX))}
           </g>
         </>
       ) : (
-        artwork
+        <>
+          {artwork}
+          {drawDisplacedCells(displacedCells)}
+        </>
       )}
     </svg>
   );

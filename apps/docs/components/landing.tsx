@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import screenshot from "../../../examples/support-desk/screenshot.png";
 import { HeroEditor } from "./hero-editor";
-import { FuchsiaCubeMark } from "./logo";
+import { HeadlineMark } from "./headline-mark/headline-mark";
 import styles from "./landing.module.css";
 import { MistakeChecker } from "./mistake-checker";
 
@@ -87,12 +87,7 @@ export function Landing() {
           Check{" "}
           <span className={styles.markedWord}>
             your
-            <FuchsiaCubeMark
-              gradientId="fuchsia-headline-shade"
-              className={styles.headlineMark}
-              outlined
-              splitTop
-            />
+            <HeadlineMark />
           </span>{" "}
           <span className={styles.headlineHighlight}>architecture</span> like you check your types
         </h1>
