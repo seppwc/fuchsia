@@ -112,7 +112,7 @@ That is acceptable for display, but not for decisions. Commands always load thro
 
 ```ts filename="src/app.ts"
 import { app } from "fuchsiajs";
-import { authenticate } from "./authenticate.ts";
+import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
   postgresTicketLookup,

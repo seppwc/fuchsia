@@ -24,6 +24,7 @@ const session = createCookieSession({
 
 export const supportDesk = app({
   contexts: new URL("./contexts", import.meta.url),
+  pages: new URL("./pages", import.meta.url),
   publicDir: fileURLToPath(new URL("../public", import.meta.url)),
   adapters: [
     consoleNotifier,
@@ -36,6 +37,6 @@ export const supportDesk = app({
   ],
   session,
   sessionCommands: { signIn: "accounts.signIn", signOut: "accounts.signOut" },
-  errorPage: "site.error",
+  errorPage: "error",
   onError: (error, call) => console.error(call.name, error),
 });

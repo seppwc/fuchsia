@@ -65,7 +65,7 @@ const handle = await createRequestHandler(orderDesk, {
 | --- | --- |
 | `contexts` | All operations and pages of these contexts, such as `ordering` |
 | `operations` | Single operations, such as `ordering.placeOrder` |
-| `pages` | Single pages, such as `ordering.orderDetail` |
+| `pages` | Single pages, such as `ordering.orderDetail`, or `index` for the [site page](/docs/core/layout#site-pages) at `/` |
 
 - All names are in camelCase, as in `/rpc/orderDesk.placeOrder`.
 - A name that the app does not have is an error at startup.
@@ -78,6 +78,7 @@ const handle = await createRequestHandler(orderDesk, {
 | Option | Default | Description |
 | --- | --- | --- |
 | `contexts` | Required | The `file:` URL of a directory, or `{ operations?, pages?, subscribers?, sagas? }` as returned by [`loadContexts()`](#loadcontexts) |
+| `pages` | None | The `file:` URL of the directory with [site pages](/docs/core/layout#site-pages), or a record of name to page as returned by [`loadPages()`](#loadpages). Unreleased |
 | `adapters` | `[]` | Exactly one adapter for every port used by operations, guards, pages, subscribers, and sagas |
 | `authenticate` | None | Resolves the actor for a request |
 | `session` | None | A cookie session; provides the actor and enables CSRF protection |
@@ -115,6 +116,7 @@ It resolves to `{ port, url, server, close() }`. `server` is the underlying `nod
 | `POST /rpc/<context>.<operation>` | Commands, and queries with `method: "POST"` |
 | `GET /rpc/<context>.<operation>?<field>=<value>` | Other queries |
 | `GET /<context>/<page>` | [Pages](/docs/core/pages) |
+| `GET /` and `GET /<page>` | [Site pages](/docs/core/layout#site-pages). Unreleased |
 | `GET /public/<path>` | Files from `publicDir` |
 | `GET /schema` | JSON description of every operation, if [turned on](#schema) |
 
@@ -205,14 +207,17 @@ const error = page({
 });
 
 const server = await serve(app({
-  contexts: { pages: { "site.error": error } },
-  errorPage: "site.error",
+  contexts: {},
+  pages: { error },
+  errorPage: "error",
   renderer: { render: (html: string) => html },
 }), { port: 0 });
 await server.close();
 ```
 
-It is used for failed pages, unknown paths, and form posts without a redirect target, and keeps the status of the failure. Only requests whose `Accept` header includes `text/html` get it, which browsers send when they navigate. If the error page itself fails, the response is the original JSON.
+With a directory, this is `src/pages/error.page.ts`. The `pages` option is unreleased; a page of a context works too, such as `errorPage: "site.error"`.
+
+The error page is used for failed pages, unknown paths, and form posts without a redirect target, and keeps the status of the failure. Only requests whose `Accept` header includes `text/html` get it, which browsers send when they navigate. If the error page itself fails, the response is the original JSON.
 
 ## Authentication
 
@@ -441,3 +446,9 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 | `sagas` | Record of saga name to [saga](/docs/core/sagas). Unreleased |
 
 Relative paths resolve from the working directory. It rejects if the directory is missing, a file does not fit the layout, or an entry file does not export its definition under the expected name. Pass the result to `app({ contexts })`, or to [`runExamples()`](/docs/testing/examples).
+
+## `loadPages()`
+
+> **Unreleased.**
+
+`loadPages(directory)` does the same for [site pages](/docs/core/layout#site-pages), and resolves to a record of page name to page. Pass it to `app({ pages })`.

@@ -25,7 +25,7 @@ const MISTAKES: readonly Mistake[] = [
     column: 1,
     source: `import { command, t, type Id } from "fuchsiajs";
 import { database } from "../../../database/sqlite.ts";
-import { roles } from "../access/roles.ts";
+import { roles } from "../../../access/roles.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";`,
     rule: "context-boundary",

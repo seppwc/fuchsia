@@ -7,12 +7,11 @@ npx @fuchsiajs/cli new app members
 cd members
 npm install
 npx fuchsia new context accounts
-npx fuchsia new context site
 ```
 
 ## 1. Say who can sign in
 
-```ts filename="src/contexts/accounts/access/roles.ts"
+```ts filename="src/access/roles.ts"
 import { defineRoles } from "fuchsiajs";
 
 export const roles = defineRoles("member");
@@ -166,7 +165,7 @@ The page for members requires a role, like any operation:
 
 ```ts filename="src/contexts/accounts/pages/home.page.ts"
 import { page, t } from "fuchsiajs";
-import { roles } from "../access/roles.ts";
+import { roles } from "../../../access/roles.ts";
 
 export const home = page({
   access: roles.any("member"),
@@ -206,9 +205,9 @@ export const home = page({
 
 **Where is the CSRF token?** Signing out needs one, or another site could do it for the visitor. Templates add it to every form that posts to your own site, so there is nothing to write.
 
-Last, a page for everything that goes wrong:
+Last, a page for everything that goes wrong. It belongs to no context, so it goes in [`src/pages/`](/docs/core/layout#site-pages):
 
-```ts filename="src/contexts/site/pages/error.page.ts"
+```ts filename="src/pages/error.page.ts"
 import { page, t } from "fuchsiajs";
 
 export const error = page({
@@ -234,7 +233,7 @@ export const error = page({
 });
 ```
 
-```html filename="src/contexts/site/pages/error.html"
+```html filename="src/pages/error.html"
 <!doctype html>
 <html lang="en">
   <head>
@@ -265,10 +264,11 @@ const session = createCookieSession({
 
 export const members = app({
   contexts: new URL("./contexts", import.meta.url),
+  pages: new URL("./pages", import.meta.url),
   adapters: [inMemoryCredentialChecker],
   session,
   sessionCommands: { signIn: "accounts.signIn", signOut: "accounts.signOut" },
-  errorPage: "site.error",
+  errorPage: "error",
   onError: (error, call) => console.error(call.name, error),
 });
 ```

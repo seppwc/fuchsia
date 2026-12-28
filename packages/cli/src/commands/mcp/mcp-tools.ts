@@ -49,7 +49,7 @@ export function createMcpTools(
           name: {
             type: "string",
             description:
-              "In kebab-case: <name> for a context, such as billing, <context>/<saga>/<name> for a step, and <context>/<name> for anything else, such as billing/issue-invoice.",
+              "In kebab-case: <name> for a context, such as billing, <context>/<saga>/<name> for a step, <name> for a page that belongs to no context, such as about, and <context>/<name> for anything else, such as billing/issue-invoice.",
           },
         },
         required: ["kind", "name"],

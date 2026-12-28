@@ -4,7 +4,7 @@ An operation is one entry point into a context. `command()` changes state; `quer
 
 ```ts filename="src/contexts/ordering/operations/place-order.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../access/roles.ts";
+import { roles } from "../../../access/roles.ts";
 import { Money } from "../domain/money.ts";
 import { OrderPlaced } from "../domain/order-events.ts";
 import { Order } from "../domain/order.ts";

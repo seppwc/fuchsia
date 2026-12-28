@@ -30,7 +30,8 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | --- | --- | --- |
 | `typescript` | TypeScript errors in project files | Controlled by `typeCheck` |
 | `context-layout` | Files follow the [layout](/docs/core/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
-| `context-boundary` | The [import rules](/docs/core/layout#import-rules) between layers and contexts | `contextBoundaryRule` |
+| `context-boundary` | The [import rules](/docs/core/layout#import-rules) between layers and contexts, and for [site pages](/docs/core/layout#site-pages) | `contextBoundaryRule` |
+| `global-roles` | [Roles](/docs/core/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts. Unreleased | `globalRolesRule` |
 | `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` | `domainPurityRule` |
 | `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
@@ -47,7 +48,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 
 The other rules read definitions from source, so a definition they cannot read is an error:
 
-- `src/contexts/` must exist, and every module in it must belong to a layer.
+- `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/core/layout#site-pages), or be in a subfolder _(unreleased)_.
 - Operation, page, subscriber, saga, and step files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
 - `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline.
 
@@ -166,4 +167,4 @@ checkProject(process.cwd(), { extraRules: [noDefaultPort] });
 | `copiedTemplates` | Copied `.html` files |
 | `copiedAssets` | Files copied from `public/` |
 
-It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory as shown in [`fuchsia build`](/docs/cli#fuchsia-build), a file in it does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.
+It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory, or an existing `src/pages/`, as shown in [`fuchsia build`](/docs/cli#fuchsia-build), a file in them does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.

@@ -1,4 +1,5 @@
-import { ContextLayout, type ParsedContextLocation } from "fuchsiajs";
+import { ContextLayout, SiteLayout, type ParsedContextLocation } from "fuchsiajs";
+import type ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {
   createDiagnostic,
@@ -14,11 +15,25 @@ interface Violation {
   readonly fix: string;
 }
 
-function describeViolation(
+function describeContextViolation(
   from: ParsedContextLocation,
   targetFile: string,
   ctx: RuleContext,
 ): Violation | null {
+  if (ContextLayout.isRolesFile(targetFile, ctx.projectRoot)) {
+    return ContextLayout.mayImportRoles(from.layer)
+      ? null
+      : {
+          message: `Layer "${from.layer}" in context "${from.context}" cannot import roles.`,
+          fix: "Decide who may do something with the access of an operation or a page, or in a guard().",
+        };
+  }
+  if (SiteLayout.isSiteFile(targetFile, ctx.projectRoot)) {
+    return {
+      message: `Context "${from.context}" cannot import from src/pages/, whose pages belong to no context.`,
+      fix: "Move what the context needs into one of its own layers.",
+    };
+  }
   const to = ContextLayout.parseLocation(targetFile, ctx.projectRoot);
   if (!to) {
     return from.layer === "adapters" || !isProjectFile(targetFile, ctx)
@@ -44,12 +59,37 @@ function describeViolation(
       };
 }
 
+function describeSiteViolation(targetFile: string, ctx: RuleContext): Violation | null {
+  const isAllowed =
+    ContextLayout.isRolesFile(targetFile, ctx.projectRoot) ||
+    SiteLayout.isSiteFile(targetFile, ctx.projectRoot) ||
+    !isProjectFile(targetFile, ctx);
+  return isAllowed
+    ? null
+    : {
+        message: "src/pages/ may import only src/access/roles.ts and its own files from the project.",
+        fix: "Move the page to the pages/ folder of the context that it needs something from.",
+      };
+}
+
+/** How to check the imports of a file, or `null` if it may import anything. */
+function findImportCheck(
+  { fileName }: ts.SourceFile,
+  ctx: RuleContext,
+): ((targetFile: string) => Violation | null) | null {
+  if (SiteLayout.isSiteFile(fileName, ctx.projectRoot)) {
+    return (targetFile) => describeSiteViolation(targetFile, ctx);
+  }
+  const from = ContextLayout.parseLocation(fileName, ctx.projectRoot);
+  return from && ((targetFile) => describeContextViolation(from, targetFile, ctx));
+}
+
 export const contextBoundaryRule: CheckRule = (ctx) => {
   const diagnostics: Diagnostic[] = [];
 
   for (const sourceFile of ctx.sourceFiles) {
-    const from = ContextLayout.parseLocation(sourceFile.fileName, ctx.projectRoot);
-    if (!from) {
+    const describeViolation = findImportCheck(sourceFile, ctx);
+    if (!describeViolation) {
       continue;
     }
 
@@ -67,7 +107,7 @@ export const contextBoundaryRule: CheckRule = (ctx) => {
         continue;
       }
       const targetFile = resolveImportTarget(specifier, sourceFile.fileName, ctx);
-      const violation = targetFile && describeViolation(from, targetFile, ctx);
+      const violation = targetFile && describeViolation(targetFile);
       if (violation) {
         diagnostics.push(
           createDiagnostic(sourceFile, node, RULE_NAME, violation.message, violation.fix),

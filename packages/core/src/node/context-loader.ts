@@ -1,55 +1,20 @@
-import { readdir, stat } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { ContextLayout } from "../layout/layout";
 import { isOperation, type OperationDefinition } from "../application/operations/operation";
-import { isPage, type PageDefinition } from "../application/pages/page";
+import type { PageDefinition } from "../application/pages/page";
 import { isSaga, type SagaDefinition } from "../application/sagas/saga";
 import { isSubscriber, type SubscriberDefinition } from "../application/subscribers/subscriber";
-import { resolveTemplatePath } from "./template-file";
+import { importDefinition, importPage, isExisting } from "./definition-importer";
+import { loadPages } from "./page-loader";
 
-/** Everything is keyed by `<context>.<name>`, in camelCase. */
+/** Everything is keyed by `<context>.<name>`, in camelCase. Pages outside contexts have no context. */
 export interface LoadedContexts {
   readonly operations: Readonly<Record<string, OperationDefinition>>;
   readonly pages: Readonly<Record<string, PageDefinition>>;
   readonly subscribers: Readonly<Record<string, SubscriberDefinition>>;
   readonly sagas: Readonly<Record<string, SagaDefinition>>;
-}
-
-async function isExisting(path: string, kind: "file" | "directory"): Promise<boolean> {
-  const stats = await stat(path).catch(() => null);
-  return kind === "file" ? stats?.isFile() === true : stats?.isDirectory() === true;
-}
-
-async function importDefinition<T>(
-  filePath: string,
-  exportName: string,
-  isExpected: (value: unknown) => value is T,
-  expected: string,
-): Promise<T> {
-  const exports = (await import(pathToFileURL(filePath).href)) as Record<string, unknown>;
-  const definition = exports[exportName];
-  if (!isExpected(definition) || Object.keys(exports).length > 1) {
-    throw new Error(
-      `"${filePath}" must export only "${exportName}", defined with ${expected}.`,
-    );
-  }
-  return definition;
-}
-
-async function importPage(filePath: string, exportName: string): Promise<PageDefinition> {
-  const page = await importDefinition(filePath, exportName, isPage, "page()");
-  if (page.template === undefined) {
-    return page;
-  }
-
-  const template = resolveTemplatePath(page.template, filePath);
-  if (!(await isExisting(template, "file"))) {
-    throw new Error(
-      `Page "${filePath}" references template file "${template}", which does not exist.`,
-    );
-  }
-  return Object.freeze({ ...page, template });
 }
 
 /**
@@ -106,13 +71,21 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
   return { operations, pages, subscribers, sagas };
 }
 
-/** Loads contexts from a directory, or completes ones that are already loaded. */
-export async function resolveContexts(
-  contexts: URL | Partial<LoadedContexts>,
-): Promise<LoadedContexts> {
-  if (contexts instanceof URL) {
-    return loadContexts(fileURLToPath(contexts));
-  }
-  const { operations = {}, pages = {}, subscribers = {}, sagas = {} } = contexts;
-  return { operations, pages, subscribers, sagas };
+/** Loads what an app consists of, unless it is already loaded. */
+export async function resolveDefinitions({
+  contexts,
+  pages: sitePages = {},
+}: {
+  readonly contexts: URL | Partial<LoadedContexts>;
+  readonly pages?: URL | LoadedContexts["pages"];
+}): Promise<LoadedContexts> {
+  const {
+    operations = {},
+    pages = {},
+    subscribers = {},
+    sagas = {},
+  } = contexts instanceof URL ? await loadContexts(fileURLToPath(contexts)) : contexts;
+  const loadedSitePages =
+    sitePages instanceof URL ? await loadPages(fileURLToPath(sitePages)) : sitePages;
+  return { operations, pages: { ...pages, ...loadedSitePages }, subscribers, sagas };
 }

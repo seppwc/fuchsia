@@ -6,21 +6,23 @@ export interface AppParts {
   readonly contexts?: readonly string[];
   /** Single operations, such as `billing.issueInvoice`. */
   readonly operations?: readonly string[];
-  /** Single pages, such as `billing.invoice`. */
+  /** Single pages, such as `billing.invoice`, or `index` for the one at `/`. */
   readonly pages?: readonly string[];
 }
 
 /** The definitions that have a URL. */
 export type ServedDefinitions = Pick<LoadedContexts, "operations" | "pages">;
 
-function contextOf(name: string): string {
-  return name.slice(0, name.indexOf("."));
+/** `null` for a page outside contexts, such as `about`. */
+function contextOf(name: string): string | null {
+  const [context, definition] = name.split(".");
+  return context !== undefined && definition !== undefined ? context : null;
 }
 
 function assertKnown(
   kind: "context" | "operation" | "page",
   names: readonly string[],
-  known: readonly string[],
+  known: readonly (string | null)[],
 ): void {
   const unknown = names.find((name) => !known.includes(name));
   if (unknown !== undefined) {
@@ -35,7 +37,10 @@ function pick<T>(
 ): Record<string, T> {
   return Object.fromEntries(
     Object.entries(definitions).filter(
-      ([name]) => contexts.includes(contextOf(name)) || names.includes(name),
+      ([name]) => {
+        const context = contextOf(name);
+        return (context !== null && contexts.includes(context)) || names.includes(name);
+      },
     ),
   );
 }

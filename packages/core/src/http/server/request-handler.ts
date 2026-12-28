@@ -5,7 +5,7 @@ import { OperationExecutor } from "../../application/operations/operation-execut
 import { buildSchemaDocument } from "../../application/operations/schema-document";
 import { builtinFailure } from "../../application/outcome";
 import { PageExecutor } from "../../application/pages/page-executor";
-import { resolveContexts, type LoadedContexts } from "../../node/context-loader";
+import { resolveDefinitions, type LoadedContexts } from "../../node/context-loader";
 import { fileTemplateLoader, resolveTemplatePath } from "../../node/template-file";
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
 import type { HttpRequest, HttpResponse, RequestHandler } from "../http-message";
@@ -154,7 +154,7 @@ export async function createRequestHandler<TView = unknown>(
   app: App<TView>,
   parts?: AppParts,
 ): Promise<RequestHandler> {
-  const contexts = await resolveContexts(app.contexts);
+  const contexts = await resolveDefinitions(app);
   const handledApp = app.outbox
     ? defineApp({ ...app, outbox: { ...app.outbox, relay: false } })
     : app;

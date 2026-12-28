@@ -121,7 +121,7 @@ Add it to `app.ts`:
 ```ts filename="src/app.ts"
 import { postgresOutbox } from "@fuchsiajs/postgres";
 import { app } from "fuchsiajs";
-import { authenticate } from "./authenticate.ts";
+import { authenticate } from "./access/authenticate.ts";
 import { pubSubEventPublisher } from "./contexts/integration/adapters/pubsub-event-publisher.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {

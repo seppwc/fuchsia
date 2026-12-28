@@ -133,18 +133,20 @@ export const TicketIdGenerator = readPort<{
 
 ## 4. Decide who may do what
 
-```ts filename="src/contexts/tickets/access/roles.ts"
+```ts filename="src/access/roles.ts"
 import { defineRoles } from "fuchsiajs";
 
 export const roles = defineRoles("customer", "staff");
 ```
+
+Every context shares these roles, because a person has the same role everywhere in the app.
 
 A role is enough for most operations. Viewing a ticket also depends on whose ticket it is, and that takes a guard:
 
 ```ts filename="src/contexts/tickets/access/can-view-ticket.ts"
 import { guard, t } from "fuchsiajs";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
-import { roles } from "./roles.ts";
+import { roles } from "../../../access/roles.ts";
 
 export const canViewTicket = guard({
   access: roles.any("customer", "staff"),
@@ -169,7 +171,7 @@ Each operation follows the same steps: load, ask the domain, save, answer. The `
 
 ```ts filename="src/contexts/tickets/operations/open-ticket.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../access/roles.ts";
+import { roles } from "../../../access/roles.ts";
 import { TicketOpened } from "../domain/ticket-events.ts";
 import { TicketFactory } from "../domain/ticket-factory.ts";
 import { TicketIdGenerator } from "../ports/ticket-id-generator.ts";
@@ -223,7 +225,7 @@ export const openTicket = command({
 
 ```ts filename="src/contexts/tickets/operations/close-ticket.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../access/roles.ts";
+import { roles } from "../../../access/roles.ts";
 import { TicketClosed } from "../domain/ticket-events.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";
@@ -338,7 +340,7 @@ export const getTicket = query({
 
 ```ts filename="src/contexts/tickets/operations/list-open-tickets.op.ts"
 import { query, t, type Id } from "fuchsiajs";
-import { roles } from "../access/roles.ts";
+import { roles } from "../../../access/roles.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 
 const ticketId = "tkt_1" as Id<"ticket">;
@@ -521,9 +523,9 @@ export const consoleStaffNotifier = adapter(StaffNotifier, {
 
 ## 8. Put it together
 
-`app.ts` is the only place that knows both the ports and the technology behind them. Authentication gets its own file, because the later tutorials change `app.ts`. `server.ts` starts the app, and stays the same:
+`app.ts` is the only place that knows both the ports and the technology behind them. Authentication gets its own file, next to the roles, because the later tutorials change `app.ts`. `server.ts` starts the app, and stays the same:
 
-```ts filename="src/authenticate.ts"
+```ts filename="src/access/authenticate.ts"
 import type { Actor, EntryPointCall } from "fuchsiajs";
 
 // Demo only: replace with real credential checks.
@@ -540,7 +542,7 @@ export function authenticate({ headers }: EntryPointCall): Actor | null {
 
 ```ts filename="src/app.ts"
 import { app } from "fuchsiajs";
-import { authenticate } from "./authenticate.ts";
+import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
 import {
@@ -617,7 +619,7 @@ Things to try:
 `curl` does not know your operations, but TypeScript can. Let staff read the [schema](/docs/core/server#schema) of the app, by adding two lines to `src/app.ts`:
 
 ```ts
-import { roles } from "./contexts/tickets/access/roles.ts";
+import { roles } from "./access/roles.ts";
 
 export const supportDesk = app({
   // ...

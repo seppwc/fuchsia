@@ -11,7 +11,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { findAppEntry } from "./app-entry";
-import { hasContexts, MANIFEST_OUTPUT, renderManifest, useManifest } from "./context-manifest";
+import { MANIFEST_OUTPUT, needsManifest, renderManifest, useManifest } from "./app-manifest";
 import { IGNORED_DIRS, loadCompilerConfig } from "../program";
 
 const DEFAULT_OUT_DIR = "dist";
@@ -113,7 +113,8 @@ function copyTo(source: string, target: string): string {
 /**
  * Compiles `src/` to JavaScript and copies its other files, such as page templates, to the same
  * relative paths. `public/` is copied to `<outDir>/public`. The app finds its operations, pages,
- * and subscribers in a generated `manifest.js`, instead of reading `contexts/` when it starts.
+ * and subscribers in a generated `manifest.js`, instead of reading `contexts/` and
+ * `pages/` when it starts.
  * Types are not checked; use `checkProject()` for that.
  */
 export function buildProject(options: BuildProjectOptions): BuildProjectResult {
@@ -136,7 +137,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
   const sourceFiles = listFiles(sourceDir).filter(
     (file) => !DECLARATION_FILE.test(file) && !TEST_FILE.test(basename(file)),
   );
-  const appFile = hasContexts(sourceDir) ? findAppFile(sourceDir, sourceFiles) : undefined;
+  const appFile = needsManifest(sourceDir) ? findAppFile(sourceDir, sourceFiles) : undefined;
   const compiledModules = sourceFiles
     .filter((file) => TYPESCRIPT_FILE.test(file))
     .map((file) => {
@@ -145,7 +146,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
         target: join(outDir, relative(sourceDir, file).replace(TYPESCRIPT_FILE, ".$1js")),
         code: transpile(
           file,
-          file === appFile ? useManifest(source, file) : source,
+          file === appFile ? useManifest(source, file, sourceDir) : source,
           compilerOptions,
         ),
       };

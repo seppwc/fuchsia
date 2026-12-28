@@ -22,6 +22,11 @@ export interface OutboxOptions {
 export interface AppOptions<TView = unknown> {
   /** The `file:` URL of the contexts directory, or contexts that are already loaded. */
   readonly contexts: URL | Partial<LoadedContexts>;
+  /**
+   * The `file:` URL of the directory with the pages that belong to no context, or pages
+   * that are already loaded. `index` is served at `/`, and `about` at `/about`.
+   */
+  readonly pages?: URL | LoadedContexts["pages"];
   /** Exactly one for every port in use. */
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   /** Resolves the actor. Defaults to the actor stored in `session`. */

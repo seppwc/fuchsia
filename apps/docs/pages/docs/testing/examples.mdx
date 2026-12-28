@@ -4,7 +4,7 @@ Every operation and page needs at least one example. `command()`, `query()`, and
 
 ```ts filename="src/contexts/ordering/operations/cancel-order.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../access/roles.ts";
+import { roles } from "../../../access/roles.ts";
 import { OrderCancelled } from "../domain/order-events.ts";
 import { Order } from "../domain/order.ts";
 import { OrderRepository } from "../ports/order-repository.ts";
@@ -152,7 +152,9 @@ for (const failure of results.flatMap((result) => result.failures)) {
 if (results.some((result) => !result.ok)) process.exitCode = 1;
 ```
 
-It resolves to:
+For the pages in `src/pages/`, use [`loadPages()`](/docs/core/server#loadpages) _(unreleased)_.
+
+`runExamples()` resolves to:
 
 | Field | Description |
 | --- | --- |

@@ -21,7 +21,7 @@ Core runtime and framework primitives for FuchsiaJS.
 
 ### Application & Ports
 
-- `defineRoles(...names)` — role definitions and `roles.any(...)` access sets
+- `defineRoles(...names)` — the roles of the application, in `src/access/roles.ts`, and `roles.any(...)` access sets
 - `guard({ access, input, uses, check })` — data-dependent access that passes a typed `resource` to the operation
 - `writePort<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — interfaces to things outside the application, and their implementations
 - `command(config)` / `query(config)` — typed operations with `access`, `input`, `output`, `errors`, `uses`, `run`, and `examples`
@@ -32,13 +32,15 @@ Core runtime and framework primitives for FuchsiaJS.
 - `IdempotencyStore` — lets clients repeat a command safely with an `Idempotency-Key` _(unreleased)_
 - `OperationExecutor`, `PageExecutor`, `SubscriberDispatcher`, `UnitOfWork` — the pipeline without HTTP
 - `ContextLayout` — context folder layout, path parsing, and import boundary rules
+- `SiteLayout` — the same for the pages in `src/pages/` _(unreleased)_
 
 ### HTTP
 
 - `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@fuchsiajs/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@fuchsiajs/cloud-function`](../cloud-function/README.md) _(unreleased)_
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes _(unreleased)_
-- `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
+- `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts _(unreleased)_, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
 - `loadContexts(directory)` — discovers operations, pages, subscribers, and sagas
+- `loadPages(directory)` — discovers the pages in `src/pages/` _(unreleased)_
 - `createCookieSession(options)` — signed cookie sessions and CSRF tokens; `sessionCommands` names the commands that sign in and out
 - `buildSchemaDocument(operations)` — the document served at `GET /schema`
 
