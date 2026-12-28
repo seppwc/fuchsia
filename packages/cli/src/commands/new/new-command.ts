@@ -13,6 +13,7 @@ export class NewCommand implements CliCommand {
     "new app <name>",
     "new context <name>",
     `new <${SCAFFOLD_KINDS.join("|")}> <context>/<name>`,
+    "new step <context>/<saga>/<name>",
     "new agents",
   ];
   readonly options = [];

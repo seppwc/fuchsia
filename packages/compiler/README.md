@@ -13,8 +13,9 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 - `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`.
 - `port-declaration` (`portDeclarationRule`): Allows only `readPort()`, `writePort()`, and `repository()` declarations and types in `ports/`, and imports only from `fuchsiajs` and the same context.
 - `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and `writePort()`).
-- `single-save` (`portUsageRule`): Limits the `run()` of a `command()` or `subscriber()` to one repository `.save()` call.
+- `single-save` (`portUsageRule`): Limits the `run()` of a `command()` or `subscriber()`, and each `run()`, `undo()`, and `onFailed()` of a `saga()`, to one repository `.save()` call.
 - `checked-action-result` (`actionResultRule`): Requires the `run()` of a `command()` or `subscriber()` to use the result of every aggregate action that can fail. _(unreleased)_
+- `saga-steps` (`sagaStepsRule`): Requires a `saga()` to list exactly the steps in its `steps/` folder. _(unreleased)_
 - `use-factory` (`useFactoryRule`): Forbids `create()` of an aggregate that has a `factory()` in the `run()` of a `command()` or `subscriber()`. _(unreleased)_
 - `single-create` (`singleCreateRule`): Limits each method of a `factory()` to one kind of aggregate. _(unreleased)_
 - `thin-run` (`thinRunRule`): Enforces thin coordination in `run()` and `page()` `load()` (at most 15 statements, failure-guard `if` only, no loops, ternaries, arithmetic, `switch`, array logic, or helper functions).

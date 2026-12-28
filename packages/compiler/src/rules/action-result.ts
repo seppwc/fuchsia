@@ -2,9 +2,8 @@ import ts from "typescript";
 import type { CheckRule } from "../program";
 import {
   createDiagnostic,
-  findDefinitions,
+  findTransactions,
   forEachDescendant,
-  getFunctionProperty,
   getPropertyType,
   unwrapExpression,
 } from "./ast-helpers";
@@ -71,11 +70,7 @@ function isResultIgnored(
 /** A failed action leaves the aggregate unchanged, so saving it would lose the failure. */
 export const actionResultRule: CheckRule = ({ sourceFiles, checker }) =>
   sourceFiles.flatMap((sourceFile) =>
-    findDefinitions(sourceFile, ["command", "subscriber"]).flatMap(({ config }) => {
-      const body = getFunctionProperty(config, "run")?.body;
-      if (!body) {
-        return [];
-      }
+    findTransactions(sourceFile).flatMap(({ body }) => {
       const ignoredCalls: ts.CallExpression[] = [];
       forEachDescendant(body, (node) => {
         if (
@@ -92,7 +87,7 @@ export const actionResultRule: CheckRule = ({ sourceFiles, checker }) =>
           call,
           RULE_NAME,
           `The result of ${call.expression.getText(sourceFile)}() is ignored, but the action can fail.`,
-          "Keep the result and handle the failure before saving: if (!result.ok) return result. In a subscriber, return or throw.",
+          "Keep the result and handle the failure before saving: if (!result.ok) return result. In a subscriber, or where a saga undoes something, return or throw.",
         ),
       );
     }),

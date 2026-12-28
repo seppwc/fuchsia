@@ -67,9 +67,10 @@ function findExportedDefinition(
     : null;
 }
 
-function checkEntryFile(
+function checkOnlyExport(
   filePath: string,
-  { entry, exportName }: EntryFile,
+  exportName: string,
+  kinds: readonly DefinitionKind[],
   ctx: RuleContext,
 ): Diagnostic[] {
   const sourceFile = ctx.program.getSourceFile(filePath);
@@ -85,23 +86,26 @@ function checkEntryFile(
     ];
   }
 
-  const kinds = KINDS_BY_ENTRY[entry];
   const definition = findExportedDefinition(sourceFile, exportName);
   const isOnlyExport =
     listValueExports(sourceFile, ctx.program.getTypeChecker()).length === 1;
   if (definition && kinds.includes(definition.kind) && isOnlyExport) {
     return [];
   }
-  const expected = kinds.map((kind) => `${kind}({ ... })`).join(" or ");
+  const expected = kinds.map(describeCall).join(" or ");
   return [
     createDiagnostic(
       sourceFile,
       sourceFile,
       RULE_NAME,
       `This file must export only "${exportName}", defined with ${expected}.`,
-      `Write "export const ${exportName} = ${kinds[0]}({ ... })", matching the file name, and export nothing else.`,
+      `Write "export const ${exportName} = ${kinds.map(describeCall)[0]}", matching the file name, and export nothing else.`,
     ),
   ];
+}
+
+function describeCall(kind: DefinitionKind): string {
+  return kind === "step" ? 'step("<name>", { ... })' : `${kind}({ ... })`;
 }
 
 /** The other rules read definitions from source, so everything must be written inline. */
@@ -153,9 +157,11 @@ function checkContextFile(
         },
       ];
     case "entry":
-      return checkEntryFile(filePath, file, ctx);
-    case "support":
-      return [];
+      return checkOnlyExport(filePath, file.exportName, KINDS_BY_ENTRY[file.entry], ctx);
+    case "support": {
+      const step = ContextLayout.parseStepPath(path);
+      return step ? checkOnlyExport(filePath, step.step, ["step"], ctx) : [];
+    }
   }
 }
 

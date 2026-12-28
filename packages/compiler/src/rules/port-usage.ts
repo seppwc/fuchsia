@@ -3,11 +3,12 @@ import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {
   createDiagnostic,
   findDefinitions,
+  findTransactions,
   forEachDescendant,
-  getFunctionProperty,
   getPropertyByName,
   getPropertyType,
   unwrapExpression,
+  type TransactionBody,
 } from "./ast-helpers";
 
 function isWritePortType(type: ts.Type, checker: ts.TypeChecker): boolean {
@@ -151,7 +152,7 @@ function checkReadPortOnly(
 
 function checkSingleSave(
   sourceFile: ts.SourceFile,
-  config: ts.ObjectLiteralExpression,
+  { config, body }: TransactionBody,
   ctx: RuleContext,
   diagnostics: Diagnostic[],
 ): void {
@@ -162,13 +163,8 @@ function checkSingleSave(
     return;
   }
 
-  const runNode = getFunctionProperty(config, "run");
-  if (!runNode || !runNode.body) {
-    return;
-  }
-
   const saveCalls: ts.CallExpression[] = [];
-  forEachDescendant(runNode.body, (node) => {
+  forEachDescendant(body, (node) => {
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
@@ -192,14 +188,14 @@ function checkSingleSave(
         sourceFile,
         extraSave,
         "single-save",
-        "A command or subscriber may save at most one aggregate per run().",
+        "A command, subscriber, or saga step may save at most one aggregate per transaction.",
         "Save only the primary aggregate here and trigger secondary aggregate updates via domain events and subscribers.",
       ),
     );
   }
 }
 
-/** Limits which ports a definition may use, and saves to one per `run()`. */
+/** Limits which ports a definition may use, and saves to one per transaction. */
 export const portUsageRule: CheckRule = (ctx) => {
   const diagnostics: Diagnostic[] = [];
 
@@ -211,11 +207,8 @@ export const portUsageRule: CheckRule = (ctx) => {
     ])) {
       checkReadPortOnly(sourceFile, kind, config, ctx, diagnostics);
     }
-    for (const { config } of findDefinitions(sourceFile, [
-      "command",
-      "subscriber",
-    ])) {
-      checkSingleSave(sourceFile, config, ctx, diagnostics);
+    for (const transaction of findTransactions(sourceFile)) {
+      checkSingleSave(sourceFile, transaction, ctx, diagnostics);
     }
   }
 

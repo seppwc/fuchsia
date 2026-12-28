@@ -241,16 +241,18 @@ function checkTopLevelHelpers(sourceFile: ts.SourceFile): Diagnostic[] {
     );
 }
 
-/** Keeps decisions and calculations out of `run()` and `load()`. */
+/** Keeps decisions and calculations out of the functions that coordinate, such as `run()` and `load()`. */
 export const thinRunRule: CheckRule = (ctx) =>
   ctx.sourceFiles.flatMap((sourceFile) => {
     const isOperationFile = ContextLayout.parseOperationPath(sourceFile.fileName) !== null;
     return [
       ...(isOperationFile ? checkTopLevelHelpers(sourceFile) : []),
-      ...findDefinitions(sourceFile, ["command", "query", "page"]).flatMap(({ kind, config }) => {
-        const handlerName = HANDLER_BY_KIND[kind];
-        const handler = getFunctionProperty(config, handlerName);
-        return handler ? checkHandlerBody(sourceFile, handler, handlerName, ctx) : [];
-      }),
+      ...findDefinitions(sourceFile, ["command", "query", "page", "saga", "step"]).flatMap(
+        ({ kind, config }) =>
+          [HANDLER_BY_KIND[kind], ...(kind === "step" ? ["waitFor"] : [])].flatMap((handlerName) => {
+            const handler = getFunctionProperty(config, handlerName);
+            return handler ? checkHandlerBody(sourceFile, handler, handlerName, ctx) : [];
+          }),
+      ),
     ];
   });
