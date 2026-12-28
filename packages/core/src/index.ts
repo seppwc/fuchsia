@@ -184,6 +184,7 @@ export {
   type LoadedContexts,
 } from "./node/context-loader";
 export { loadPages } from "./node/page-loader";
+export type { CorsOptions } from "./http/cors/cors";
 export { app, type App, type AppOptions, type OutboxOptions } from "./composition/app";
 export type { AppParts } from "./composition/app-parts";
 export {

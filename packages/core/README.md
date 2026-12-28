@@ -37,6 +37,7 @@ Core runtime and framework primitives for FuchsiaJS.
 ### HTTP
 
 - `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@fuchsiajs/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@fuchsiajs/cloud-function`](../cloud-function/README.md) _(unreleased)_
+- `app({ cors: { origins } })` — lets other sites call operations from a browser, without cookies _(unreleased)_
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes _(unreleased)_
 - `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts _(unreleased)_, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
 - `loadContexts(directory)` — discovers operations, pages, subscribers, and sagas

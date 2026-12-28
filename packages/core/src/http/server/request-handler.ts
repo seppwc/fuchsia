@@ -8,8 +8,10 @@ import { PageExecutor } from "../../application/pages/page-executor";
 import { resolveDefinitions, type LoadedContexts } from "../../node/context-loader";
 import { fileTemplateLoader, resolveTemplatePath } from "../../node/template-file";
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
+import { withCors } from "../cors/cors";
 import type { HttpRequest, HttpResponse, RequestHandler } from "../http-message";
 import { PayloadTooLargeError } from "../requests/request-body";
+import { parseRequestUrl } from "../requests/request-url";
 import { FailureResponder } from "../responses/failure-responder";
 import { jsonResponse } from "../responses/responses";
 import { PageRoute } from "../routes/page-route";
@@ -33,12 +35,6 @@ interface RoutedApp<TView> {
 
 export function internalErrorResponse(): HttpResponse {
   return jsonResponse(500, builtinFailure("internal"));
-}
-
-/** Accepts the origin form (`/path`) and the absolute form that proxies send. */
-function parseRequestUrl(target: string): URL | null {
-  const absoluteUrl = target.startsWith("/") ? `http://localhost${target}` : target;
-  return URL.canParse(absoluteUrl) ? new URL(absoluteUrl) : null;
 }
 
 function assertTemplatePaths(pages: LoadedContexts["pages"]): void {
@@ -143,7 +139,8 @@ export function handleRequests<TView>(
 ): RequestHandler {
   assertTemplatePaths(contexts.pages);
   const routedApp = routeApp(contexts, served, app, eventDelivery);
-  return (request) => respond(routedApp, request);
+  const handle: RequestHandler = (request) => respond(routedApp, request);
+  return app.cors ? withCors(handle, app.cors) : handle;
 }
 
 /**
