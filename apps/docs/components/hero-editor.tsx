@@ -169,12 +169,12 @@ export const reserveSeat = command({
   output: t.object({ remaining: t.int() }),
   errors: {
     ...Venue.errors.pick("soldOut"),
-    venueNotFound: t.object({}),
+    venueNotFound: t.void(),
   },
   uses: { venueRepository: VenueRepository },
   async run({ input, actor, uses, ok, fail }) {
     const venue = await uses.venueRepository.get(input.venueId);
-    if (!venue) return fail.venueNotFound({});
+    if (!venue) return fail.venueNotFound();
     const result = venue.reserve(input.seat, actor.id);
     if (!result.ok) return result;
     await uses.venueRepository.save(venue);
@@ -211,11 +211,11 @@ export const getVenue = query({
   access: roles.any("guest", "member"),
   input: t.object({ venueId: t.id("venue") }),
   output: t.object({ seatsLeft: t.int() }),
-  errors: { venueNotFound: t.object({}) },
+  errors: { venueNotFound: t.void() },
   uses: { venueLookup: VenueLookup },
   async run({ input, uses, ok, fail }) {
     const venue = await uses.venueLookup.findSummary(input.venueId);
-    if (!venue) return fail.venueNotFound({});
+    if (!venue) return fail.venueNotFound();
     return ok({ seatsLeft: venue.seatsLeft });
   },
   examples: [

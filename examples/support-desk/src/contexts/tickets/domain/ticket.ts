@@ -24,13 +24,13 @@ export type TicketStatus = TicketState["status"];
 export const Ticket = aggregate("Ticket", {
   state: TicketStateSchema,
   errors: {
-    emptyMessage: t.object({}),
-    ticketClosed: t.object({}),
+    emptyMessage: t.void(),
+    ticketClosed: t.void(),
   },
   actions: {
     reply({ state, fail, emit }, message: Message) {
-      if (state.status === "closed") return fail.ticketClosed({});
-      if (message.body.trim() === "") return fail.emptyMessage({});
+      if (state.status === "closed") return fail.ticketClosed();
+      if (message.body.trim() === "") return fail.emptyMessage();
       const messages = [...state.messages, message];
       if (message.authorId === state.requesterId) return { ...state, status: "open", messages };
 
@@ -39,7 +39,7 @@ export const Ticket = aggregate("Ticket", {
       return { ...state, status: "answered", messages };
     },
     close({ state, fail }) {
-      if (state.status === "closed") return fail.ticketClosed({});
+      if (state.status === "closed") return fail.ticketClosed();
       return { ...state, status: "closed" };
     },
   },

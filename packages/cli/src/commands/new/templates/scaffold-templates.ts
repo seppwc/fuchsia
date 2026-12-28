@@ -328,4 +328,5 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 - Write definitions inline: no config variables, spreads, or wrapper functions.
 - Error names such as \`notFound\`, \`forbidden\`, and \`conflict\` belong to the framework. Name
   your own specifically, such as \`orderNotFound\`.
+- Declare an error without a payload as \`t.void()\`, and return it as \`fail.<error>()\`.
 `;

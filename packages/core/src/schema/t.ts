@@ -163,6 +163,21 @@ export const t = {
     };
   },
 
+  /** For what carries no data, such as an error whose name says it all. Accepts only `undefined`. */
+  void(): Schema<void> {
+    return {
+      parse(input: unknown): ValidationResult<void> {
+        if (input !== undefined) {
+          return failIssue("invalid_type", "Expected no value");
+        }
+        return { ok: true, value: undefined };
+      },
+      toIr(): TypeIr {
+        return { kind: "void" };
+      },
+    };
+  },
+
   date(): Schema<Date> {
     return {
       parse(input: unknown): ValidationResult<Date> {

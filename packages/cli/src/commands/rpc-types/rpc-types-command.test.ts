@@ -57,7 +57,7 @@ describe("fuchsia rpc-types", () => {
         cursor: t.nullable(t.string().max(20)),
         total: t.union([t.int(), t.boolean()]),
       }),
-      errors: { tooBroad: t.object({ limit: t.int() }) },
+      errors: { tooBroad: t.object({ limit: t.int() }), indexOffline: t.void() },
       uses: {},
       run: ({ ok }) => ok({ orders: [], cursor: null, total: 0 }),
       examples: [
@@ -100,6 +100,7 @@ export type Api = {
         tooBroad: {
           limit: number;
         };
+        indexOffline: undefined;
       };
     };
   };

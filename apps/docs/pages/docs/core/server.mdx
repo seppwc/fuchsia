@@ -278,11 +278,11 @@ const signIn = command({
   access: "public",
   input: t.object({ password: t.string() }),
   output: t.object({ id: t.string(), role: t.string() }),
-  errors: { wrongPassword: t.object({}) },
+  errors: { wrongPassword: t.void() },
   uses: {},
   run({ input, ok, fail }) {
     // Demo only: check credentials through a port.
-    if (input.password !== "demo") return fail.wrongPassword({});
+    if (input.password !== "demo") return fail.wrongPassword();
     return ok({ id: "usr_1", role: "member" });
   },
   examples: [

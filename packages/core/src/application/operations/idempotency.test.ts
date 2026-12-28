@@ -32,10 +32,10 @@ const placeOrder = command({
   access: "public",
   input: t.object({ id: t.string() }),
   output: t.object({ id: t.string(), placedAt: t.date() }),
-  errors: { soldOut: t.object({}) },
+  errors: { soldOut: t.void() },
   uses: { orders: OrderRepository },
   async run({ input, uses, ok, fail }) {
-    if (input.id === "sold_out") return fail.soldOut({});
+    if (input.id === "sold_out") return fail.soldOut();
     const order = Order.create({ id: input.id });
     order.place();
     await uses.orders.save(order);
@@ -119,7 +119,7 @@ describe("idempotency keys", () => {
       idempotencyKey: "key_1",
     });
 
-    expect(outcome).toEqual({ ok: false, error: "soldOut", data: {} });
+    expect(outcome).toEqual({ ok: false, error: "soldOut" });
     expect(receipts.size).toBe(0);
   });
 

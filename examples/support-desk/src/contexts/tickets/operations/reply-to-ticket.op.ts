@@ -26,12 +26,12 @@ export const replyToTicket = command({
   output: t.object({ status: t.string() }),
   errors: {
     ...Ticket.errors.pick("emptyMessage", "ticketClosed"),
-    ticketNotFound: t.object({}),
+    ticketNotFound: t.void(),
   },
   uses: { clock: Clock, nameLookup: NameLookup, ticketRepository: TicketRepository },
   async run({ input, actor, uses, ok, fail }) {
     const found = await uses.ticketRepository.get(input.ticketId);
-    if (!found) return fail.ticketNotFound({});
+    if (!found) return fail.ticketNotFound();
 
     const result = found.reply({
       authorId: actor.id,
