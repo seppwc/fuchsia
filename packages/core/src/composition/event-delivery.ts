@@ -1,6 +1,8 @@
 import type { EventDispatcherPort, EventRecorderPort } from "../application/events/event-ports";
 import { OutboxRecorder } from "../application/events/outbox";
 import { OutboxRelay } from "../application/events/outbox-relay";
+import { isSagaDelivery } from "../application/sagas/saga-deliveries";
+import type { SubscriberDelivery } from "../application/subscribers/subscriber-runner";
 import { SubscriberDispatcher } from "../application/subscribers/subscriber-dispatcher";
 import type { LoadedContexts } from "../node/context-loader";
 import type { AppOptions } from "./app";
@@ -24,13 +26,28 @@ export interface EventDelivery {
   readonly relay?: OutboxRelay;
 }
 
+function nameOf(delivery: SubscriberDelivery): string {
+  return isSagaDelivery(delivery) ? delivery.subscriber : `subscriber:${delivery.event.type}`;
+}
+
+function assertSagaStore(
+  sagas: LoadedContexts["sagas"],
+  { sagas: sagaOptions }: Pick<AppOptions, "sagas">,
+): void {
+  const [sagaName] = Object.keys(sagas);
+  if (sagaName !== undefined && !sagaOptions) {
+    throw new Error(`Saga "${sagaName}" requires the app options sagas and outbox.`);
+  }
+}
+
 export function createEventDelivery(
-  subscribers: LoadedContexts["subscribers"],
+  { subscribers, sagas }: Pick<LoadedContexts, "subscribers" | "sagas">,
   options: Pick<
     AppOptions,
-    "adapters" | "transaction" | "onError" | "eventDispatcher" | "outbox"
+    "adapters" | "transaction" | "onError" | "eventDispatcher" | "outbox" | "sagas"
   >,
 ): EventDelivery {
+  assertSagaStore(sagas, options);
   const { adapters, transaction, onError, eventDispatcher, outbox } = options;
   // `app()` rejects an outbox without a transaction.
   if (!outbox || !transaction) {
@@ -38,19 +55,21 @@ export function createEventDelivery(
   }
 
   const { store } = outbox;
-  const eventRecorder = new OutboxRecorder({ subscribers, store });
+  const eventRecorder = new OutboxRecorder({ subscribers, sagas, store });
   if (outbox.relay === false) {
     return { eventRecorder, eventDispatcher: { dispatch: () => undefined } };
   }
   const relay = new OutboxRelay({
     ...outbox.relay,
     subscribers,
+    sagas,
     store,
+    sagaStore: options.sagas?.store,
     adapters,
     transaction,
     onError: (error, delivery) =>
       onError?.(error, {
-        name: delivery ? `subscriber:${delivery.event.type}` : "outbox",
+        name: delivery ? nameOf(delivery) : "outbox",
         input: delivery?.event,
       }),
   });

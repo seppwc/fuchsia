@@ -6,6 +6,7 @@
   "guards-and-ports": "Guards & Ports",
   "operations": "Operations",
   "subscribers": "Subscribers",
+  "sagas": "Sagas",
   "pages": "Pages",
   "server": "HTTP Server",
   "lambda": "AWS Lambda",

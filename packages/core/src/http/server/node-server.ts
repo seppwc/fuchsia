@@ -20,13 +20,13 @@ export interface FuchsiaServer {
 const DEFAULT_PORT = 3000;
 const DEFAULT_HOSTNAME = "127.0.0.1";
 
-/** Starts a `node:http` server for the operations, pages, and subscribers of an app. */
+/** Starts a `node:http` server for the operations, pages, subscribers, and sagas of an app. */
 export async function serve<TView = unknown>(
   app: App<TView>,
   { port: requestedPort = DEFAULT_PORT, hostname = DEFAULT_HOSTNAME }: ListenOptions = {},
 ): Promise<FuchsiaServer> {
   const contexts = await resolveContexts(app.contexts);
-  const eventDelivery = createEventDelivery(contexts.subscribers, app);
+  const eventDelivery = createEventDelivery(contexts, app);
   const server = createHttpServer(handleRequests(app, contexts, eventDelivery), app.onError);
   const port = await listen(server, requestedPort, hostname);
   eventDelivery.relay?.start();

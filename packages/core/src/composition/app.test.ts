@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   adapter,
   app,
+  createRequestHandler,
   readPort,
   type IdempotencyStore,
   type OutboxStore,
+  type SagaDefinition,
+  type SagaStore,
   type TransactionPort,
 } from "../index";
 
@@ -19,6 +22,7 @@ describe("app", () => {
       },
       message: "either outbox or eventDispatcher",
     },
+    { options: { sagas: { store: {} as SagaStore } }, message: "sagas requires an outbox" },
     {
       options: { idempotency: {} as IdempotencyStore },
       message: "idempotency requires a transaction",
@@ -29,6 +33,14 @@ describe("app", () => {
     },
   ])("rejects options where $message", ({ options, message }) => {
     expect(() => app({ contexts: {}, ...options })).toThrow(message);
+  });
+
+  it("does not start with a saga that has no store", async () => {
+    const contexts = { sagas: { "orders.fulfilOrder": {} as SagaDefinition } };
+
+    await expect(createRequestHandler(app({ contexts }))).rejects.toThrow(
+      'Saga "orders.fulfilOrder" requires the app options sagas and outbox',
+    );
   });
 
   it("rejects a port that has two adapters", () => {

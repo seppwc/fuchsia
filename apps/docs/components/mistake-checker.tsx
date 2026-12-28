@@ -62,7 +62,7 @@ export const alertAgents = subscriber({
   on: TicketOpened,`,
     rule: "context-boundary",
     message:
-      'Cross-context import from "notifications/subscribers" to "tickets/domain" is forbidden; only subscribers may import another context\'s events.ts.',
+      'Cross-context import from "notifications/subscribers" to "tickets/domain" is forbidden; only subscribers and sagas may import another context\'s events.ts.',
     fix: 'Import only "tickets/events" from a subscriber file, or duplicate needed read models locally.',
   },
   {

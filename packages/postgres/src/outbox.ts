@@ -10,8 +10,8 @@ interface OutboxRow {
 }
 
 const ADD = `
-  INSERT INTO fuchsia_outbox (id, subscriber, event_type, payload)
-  VALUES ($1, $2, $3, $4)`;
+  INSERT INTO fuchsia_outbox (id, subscriber, event_type, payload, available_at)
+  VALUES ($1, $2, $3, $4, now() + $5 * interval '1 millisecond')`;
 
 // SKIP LOCKED lets relays that claim at the same moment take different rows.
 const CLAIM = `
@@ -57,8 +57,9 @@ export function postgresOutbox(pool: PostgresPool): OutboxStore {
   return {
     async add(deliveries, tx) {
       const client = tx as PostgresClient;
-      for (const { id, subscriber, event } of deliveries) {
-        await client.query(ADD, [id, subscriber, event.type, JSON.stringify(event.payload)]);
+      for (const { id, subscriber, event, delayMs = 0 } of deliveries) {
+        const payload = JSON.stringify(event.payload);
+        await client.query(ADD, [id, subscriber, event.type, payload, delayMs]);
       }
     },
     async claim(leaseMs) {

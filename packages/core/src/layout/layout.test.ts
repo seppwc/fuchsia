@@ -55,6 +55,8 @@ describe("ContextLayout", () => {
     { from: "subscribers", to: "events", sameContext: false, expected: true },
     { from: "subscribers", to: "domain", sameContext: false, expected: false },
     { from: "operations", to: "events", sameContext: false, expected: false },
+    { from: "sagas", to: "events", sameContext: false, expected: true },
+    { from: "sagas", to: "adapters", sameContext: true, expected: false },
     { from: "domain", to: "events", sameContext: false, expected: false },
   ])(
     "isImportAllowed($from, $to, sameContext=$sameContext) === $expected",
@@ -172,6 +174,7 @@ describe("ContextLayout", () => {
     ["ordering/operations/place-order.op.ts", "operation", "ordering.placeOrder", "placeOrder"],
     ["order-desk/pages/order-list.page.ts", "page", "orderDesk.orderList", "orderList"],
     ["ordering/subscribers/send-receipt.subscriber.ts", "subscriber", "ordering.sendReceipt", "sendReceipt"],
+    ["order-desk/sagas/fulfil-order/fulfil-order.saga.ts", "saga", "orderDesk.fulfilOrder", "fulfilOrder"],
   ])("classifies %s as the %s %s, exported as %s", (path, entry, name, exportName) => {
     expect(ContextLayout.classify(path)).toEqual({ kind: "entry", entry, name, exportName });
   });
@@ -182,6 +185,8 @@ describe("ContextLayout", () => {
     "ordering/domain/order.test.ts",
     "ordering/pages/order-list.html",
     "ordering/pages/components/order-row.tsx",
+    "ordering/sagas/fulfil-order/fulfil-order.state.ts",
+    "ordering/sagas/fulfil-order/steps/reserve-stock.step.ts",
   ])("classifies %s as a support file", (path) => {
     expect(ContextLayout.classify(path)).toEqual({ kind: "support" });
   });
@@ -195,6 +200,9 @@ describe("ContextLayout", () => {
     ["ordering/operations/nested/place-order.op.ts", "operations/<name>.op.ts"],
     ["ordering/pages/order-list.ts", "pages/<name>.page.ts"],
     ["ordering/subscribers/send-receipt.ts", "subscribers/<name>.subscriber.ts"],
+    ["ordering/sagas/fulfil-order.saga.ts", "sagas/<name>/<name>.saga.ts"],
+    ["ordering/sagas/fulfil-order/ship-order.saga.ts", "sagas/<name>/<name>.saga.ts"],
+    ["ordering/sagas/fulfil-order/reserve-stock.step.ts", "steps/<step>.step.ts"],
   ])("classifies %s as misplaced", (path, reason) => {
     expect(ContextLayout.classify(path)).toEqual({
       kind: "misplaced",

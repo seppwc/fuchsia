@@ -109,6 +109,16 @@ describe("PostgreSQL adapters", () => {
     expect(await outbox.claim(LEASE_MS)).toEqual(claimed);
   });
 
+  it("does not hand out a delivery before its delay has passed", async () => {
+    const outbox = postgresOutbox(pool);
+    const later = { ...delivery("later"), delayMs: 60_000 };
+    await postgresTransaction(pool).run((tx) => outbox.add([later, delivery("now")], tx));
+
+    const claims = [await outbox.claim(LEASE_MS), await outbox.claim(LEASE_MS)];
+
+    expect(claims).toEqual([{ ...delivery("now"), attempt: 1 }, null]);
+  });
+
   it("keeps an abandoned delivery, but never hands it out", async () => {
     const outbox = postgresOutbox(pool);
     await add(delivery("first"));

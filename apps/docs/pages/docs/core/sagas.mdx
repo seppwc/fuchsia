@@ -1,0 +1,206 @@
+# Sagas
+
+> **Unreleased.**
+
+A saga is a business process of several steps, each in its own transaction. If a step fails, the saga undoes the steps before it, from last to first.
+
+Use one when a process changes several aggregates, calls services that cannot take part in your transaction, or waits for something to happen. If one aggregate can do it all, use a [command](/docs/core/operations). If nothing has to be undone, use a [subscriber](/docs/core/subscribers).
+
+## Files
+
+A saga has its own folder, with one file for each step:
+
+```text
+ordering/sagas/fulfil-order/
+  fulfil-order.saga.ts
+  fulfil-order.state.ts
+  steps/
+    reserve-stock.step.ts
+    charge-card.step.ts
+```
+
+The state is what the saga remembers between its steps. It must have an `id`, which tells one order from another:
+
+```ts filename="src/contexts/ordering/sagas/fulfil-order/fulfil-order.state.ts"
+import { t } from "fuchsiajs";
+
+export const FulfilOrderState = t.object({
+  id: t.string(),
+  total: t.int(),
+  paymentId: t.optional(t.string()),
+});
+```
+
+The saga says which event starts it, and lists its steps in the order in which they run:
+
+```ts filename="src/contexts/ordering/sagas/fulfil-order/fulfil-order.saga.ts"
+import { saga } from "fuchsiajs";
+import { PaymentTaken } from "../../../payments/events.ts";
+import { OrderPlaced } from "../../events.ts";
+import { FulfilOrderState } from "./fulfil-order.state.ts";
+import { chargeCard } from "./steps/charge-card.step.ts";
+import { reserveStock } from "./steps/reserve-stock.step.ts";
+
+export const fulfilOrder = saga({
+  on: OrderPlaced,
+  state: FulfilOrderState,
+  initialState: ({ orderId, total }) => ({ id: orderId, total }),
+  steps: [reserveStock, chargeCard],
+  uses: {},
+  examples: [
+    {
+      name: "fulfils a paid order",
+      start: { orderId: "ord_1", total: 40 },
+      given: { stock: { reserve: true }, payments: { charge: undefined } },
+      events: [PaymentTaken.create({ orderId: "ord_1", paymentId: "pay_1" })],
+      expect: { state: { id: "ord_1", total: 40, paymentId: "pay_1" } },
+    },
+    {
+      name: "releases the stock if nobody pays",
+      start: { orderId: "ord_1", total: 40 },
+      given: {
+        stock: { reserve: true, release: undefined },
+        payments: { charge: undefined, refund: undefined },
+      },
+      expect: { error: "timedOut", undone: ["chargeCard", "reserveStock"] },
+    },
+  ],
+});
+```
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `on` | Yes | The event that starts the saga |
+| `state` | Yes | The schema of the state |
+| `initialState(payload)` | Yes | Maps the event to the first state |
+| `steps` | Yes | The steps, from first to last |
+| `uses` | Yes | The ports of `onFailed`; use `{}` for none |
+| `onFailed({ state, failure, uses, idempotencyKey })` | No | Runs after everything is undone. `failure` is `{ step, error, data? }` |
+| `examples` | Yes | See [Examples](#examples) |
+
+An event for an `id` that already has a saga does not start another.
+
+## Steps
+
+```ts filename="src/contexts/ordering/sagas/fulfil-order/steps/reserve-stock.step.ts"
+import { step, t } from "fuchsiajs";
+import { Stock } from "../../../ports/stock.ts";
+import { FulfilOrderState } from "../fulfil-order.state.ts";
+
+export const reserveStock = step("reserveStock", {
+  state: FulfilOrderState,
+  errors: { outOfStock: t.void() },
+  uses: { stock: Stock },
+  async run({ state, uses, idempotencyKey, ok, fail }) {
+    const reserved = await uses.stock.reserve(state.id, idempotencyKey);
+    if (!reserved) return fail.outOfStock();
+    return ok();
+  },
+  undo: ({ state, uses }) => uses.stock.release(state.id),
+});
+```
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `state` | Yes | The same schema as in the saga |
+| `errors` | Yes | Error names and their data; use `{}` for none |
+| `uses` | Yes | Ports for `run` and `undo`; use `{}` for none |
+| `run({ state, uses, idempotencyKey, ok, fail })` | Yes | Does the step |
+| `undo({ state, uses, idempotencyKey })` | Yes | Reverses it, or `"none"` if there is nothing to reverse |
+| `waitFor`, `timeout` | No | See [Waiting for events](#waiting-for-events) |
+
+- `ok()` goes on to the next step. `ok({ paymentId })` also merges `paymentId` into the state.
+- `fail.outOfStock()` rolls back the transaction of the step and undoes the steps before it. The step itself is not undone, so return it only if the step had no effect outside the database.
+- **Throwing means "try again"**, not "undo". See [When things go wrong](#when-things-go-wrong).
+- A step saves at most one aggregate, like a command. Its events reach subscribers and other sagas.
+- Running sagas store the names of their steps. Do not rename or remove a step while sagas are in it, or have completed it and may still be undone.
+
+## Waiting for events
+
+A step with `waitFor` pauses the saga after `run`, for minutes or weeks, until one of the events happens:
+
+```ts filename="src/contexts/ordering/sagas/fulfil-order/steps/charge-card.step.ts"
+import { step, t } from "fuchsiajs";
+import { PaymentDeclined, PaymentTaken } from "../../../../payments/events.ts";
+import { Payments } from "../../../ports/payments.ts";
+import { FulfilOrderState } from "../fulfil-order.state.ts";
+
+export const chargeCard = step("chargeCard", {
+  state: FulfilOrderState,
+  errors: { declined: t.void() },
+  uses: { payments: Payments },
+  async run({ state, uses, idempotencyKey, ok }) {
+    await uses.payments.charge(state.id, state.total, idempotencyKey);
+    return ok();
+  },
+  waitFor: (when) => [
+    when(PaymentTaken, {
+      id: ({ orderId }) => orderId,
+      run: ({ event, ok }) => ok({ paymentId: event.payload.paymentId }),
+    }),
+    when(PaymentDeclined, {
+      id: ({ orderId }) => orderId,
+      run: ({ fail }) => fail.declined(),
+    }),
+  ],
+  timeout: { hours: 24 },
+  undo: ({ state, uses }) => uses.payments.refund(state.id),
+});
+```
+
+- `id` finds the saga that the event belongs to.
+- `run` decides how the step ends. It has no ports; do further work in the next step.
+- `timeout` is required, in `days`, `hours`, `minutes`, and `seconds`. After it, the step fails with `timedOut`.
+- An event that happens before its step waits is kept until then, even if the saga has not started yet.
+- A saga can use each event only once.
+
+## When things go wrong
+
+| What happens | Undoes the step itself | Undoes the steps before it |
+| --- | --- | --- |
+| `run` returns `fail` | No | Yes |
+| An event makes the step `fail` | No | Yes |
+| `timeout` passes: `timedOut` | Yes | Yes |
+| `run` throws until the last attempt: `retriesExhausted` | Yes | Yes |
+
+In the last two cases nobody knows whether the step had an effect. **`undo` must therefore be safe to call when there is nothing to reverse**, such as a refund for an order that was never charged.
+
+A step or an `undo` that throws is tried again on the schedule of the [outbox](/docs/core/subscribers#outbox): 15 attempts in about 3 hours. If an `undo` still throws then, the relay reports a `DeliveryAbandonedError` to `onError` and the saga stops there. It never skips an `undo`.
+
+Steps run at least once, so pass `idempotencyKey` to services outside the database. It stays the same for every attempt of a step.
+
+## Examples
+
+`fuchsia check` runs `examples` in memory, without waiting for timeouts:
+
+| Field | Description |
+| --- | --- |
+| `start` | The payload of the event that starts the saga |
+| `given` | [Stubs](/docs/testing/examples) for the ports of all steps, by their name in `uses` |
+| `events` | What happens afterwards, in order. If the saga still waits after them, it times out |
+| `expect` | `{ state }` if every step succeeds, or `{ error, undone }` with the names of the undone steps, in order |
+
+An example in which a stub throws fails, because it is not tried again.
+
+## Setup
+
+Sagas need an [outbox](/docs/core/subscribers#outbox) and a store for their progress. An app that has sagas does not start without them:
+
+```ts
+app({
+  contexts: new URL("./contexts/", import.meta.url),
+  transaction,
+  outbox: { store: outboxStore },
+  sagas: { store: sagaStore },
+});
+```
+
+There is no ready-made store yet. Implement `SagaStore` in the database of the outbox:
+
+| Method | Must |
+| --- | --- |
+| `load(saga, id, tx)` | Return the record, or `null`, and lock it until `tx` ends |
+| `create(record, tx)` | Store a new record. Return `false`, and store nothing, if there is one with the same `saga` and `id` |
+| `save(record, tx)` | Replace the record with the same `saga` and `id` |
+
+A `SagaRecord` can be stored as JSON. Its `status` is `notStarted`, `running`, `waiting`, `undoing`, `done`, or `failed`. Records of finished sagas stay, so that a repeated event does not start the process again. If you delete them, wait until that can no longer happen.

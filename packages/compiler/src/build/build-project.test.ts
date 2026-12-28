@@ -66,6 +66,7 @@ console.log(JSON.stringify(site.contexts));`,
       "src/contexts/order-desk/operations/place-order.op.ts": "export const placeOrder = 'op';",
       "src/contexts/order-desk/operations/place-order.op.test.ts": "export {};",
       "src/contexts/order-desk/subscribers/place-order.subscriber.ts": "export const placeOrder = 'subscriber';",
+      "src/contexts/order-desk/sagas/fulfil-order/fulfil-order.saga.ts": "export const fulfilOrder = 'saga';",
       "src/contexts/order-desk/ports/clock.ts": "export {};",
     });
 
@@ -76,6 +77,7 @@ console.log(JSON.stringify(site.contexts));`,
       operations: { "orderDesk.placeOrder": "op" },
       pages: {},
       subscribers: { "orderDesk.placeOrder": "subscriber" },
+      sagas: { "orderDesk.fulfilOrder": "saga" },
     });
   });
 

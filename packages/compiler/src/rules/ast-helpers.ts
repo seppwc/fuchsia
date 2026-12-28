@@ -81,7 +81,7 @@ export function unwrapExpression(expr: ts.Expression): ts.Expression {
   return current;
 }
 
-export type DefinitionKind = "command" | "query" | "page" | "subscriber" | "guard";
+export type DefinitionKind = "command" | "query" | "page" | "subscriber" | "saga" | "guard";
 
 export interface DefinitionCall {
   readonly kind: DefinitionKind;
@@ -94,11 +94,14 @@ export interface Definition extends DefinitionCall {
   readonly config: ts.ObjectLiteralExpression;
 }
 
-export const HANDLER_BY_KIND: Readonly<Record<DefinitionKind, "run" | "load" | "check">> = {
+export const HANDLER_BY_KIND: Readonly<
+  Record<DefinitionKind, "run" | "load" | "initialState" | "check">
+> = {
   command: "run",
   query: "run",
   page: "load",
   subscriber: "run",
+  saga: "initialState",
   guard: "check",
 };
 

@@ -24,6 +24,7 @@ const KINDS_BY_ENTRY: Readonly<
   operation: ["command", "query"],
   page: ["page"],
   subscriber: ["subscriber"],
+  saga: ["saga"],
 };
 
 /** Names of exported values. Exported types do not exist at run time. */

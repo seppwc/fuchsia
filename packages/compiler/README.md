@@ -9,7 +9,7 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 ### Built-in rules (`DEFAULT_CHECK_RULES`)
 
 - `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, and definitions to be written inline, with one named export that matches the file name.
-- `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`.
+- `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` and `sagas/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`.
 - `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`.
 - `port-declaration` (`portDeclarationRule`): Allows only `readPort()`, `writePort()`, and `repository()` declarations and types in `ports/`, and imports only from `fuchsiajs` and the same context.
 - `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and `writePort()`).
@@ -23,4 +23,4 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ## `buildProject({ projectRoot, outDir? })`
 
-Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Generates `manifest.js`, which imports every operation, page, and subscriber _(unreleased)_. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.
+Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Generates `manifest.js`, which imports every operation, page, subscriber, and saga _(unreleased)_. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.

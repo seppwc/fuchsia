@@ -6,6 +6,7 @@ export const CONTEXT_FOLDERS = Object.freeze([
   "pages",
   "adapters",
   "subscribers",
+  "sagas",
 ] as const);
 
 export type ContextFolder = (typeof CONTEXT_FOLDERS)[number];
@@ -31,6 +32,13 @@ export interface ParsedSubscriberPath {
   readonly slug: string;
 }
 
+export interface ParsedSagaPath {
+  readonly context: string;
+  readonly saga: string;
+  readonly sagaName: string;
+  readonly slug: string;
+}
+
 export interface ParsedContextLocation {
   readonly context: string;
   readonly layer: ContextLayer;
@@ -43,7 +51,7 @@ export interface ParsedContextLocation {
 export type ContextFile =
   | {
       readonly kind: "entry";
-      readonly entry: "operation" | "page" | "subscriber";
+      readonly entry: "operation" | "page" | "subscriber" | "saga";
       /** `<context>.<exportName>`. */
       readonly name: string;
       /** The one value the file must export: its file name in camelCase. */
@@ -60,6 +68,11 @@ const PAGE_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/pages\/([a-z][a-z0-9-]*)\.page\.(?:ts|mts|js|mjs)$/;
 const SUBSCRIBER_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/subscribers\/([a-z][a-z0-9-]*)\.subscriber\.(?:ts|mts|js|mjs)$/;
+/** The folder and the file have the same name. */
+const SAGA_PATH_PATTERN =
+  /(?:^|\/)([a-z][a-z0-9-]*)\/sagas\/([a-z][a-z0-9-]*)\/\2\.saga\.(?:ts|mts|js|mjs)$/;
+const SAGA_SUPPORT_PATTERN =
+  /(?:^|\/)sagas\/([a-z][a-z0-9-]*)\/(?:\1\.state|steps\/[a-z][a-z0-9-]*\.step)\.(?:ts|mts|js|mjs)$/;
 
 const CONTEXT_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const MODULE_FILE_PATTERN = /\.[cm]?[jt]sx?$/;
@@ -83,6 +96,7 @@ const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[
   operations: Object.freeze(["domain", "ports", "access", "events"] as const),
   pages: Object.freeze(["domain", "ports", "access", "pages"] as const),
   subscribers: Object.freeze(["domain", "ports", "events"] as const),
+  sagas: Object.freeze(["domain", "ports", "events", "sagas"] as const),
   adapters: Object.freeze(["domain", "ports", "adapters"] as const),
 });
 
@@ -95,6 +109,7 @@ const CROSS_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer
     operations: Object.freeze([] as const),
     pages: Object.freeze([] as const),
     subscribers: Object.freeze(["events"] as const),
+    sagas: Object.freeze(["events"] as const),
     adapters: Object.freeze([] as const),
   });
 
@@ -133,7 +148,7 @@ function misplaced(reason: string): ContextFile {
 }
 
 function classifyEntry(
-  entry: "operation" | "page" | "subscriber",
+  entry: "operation" | "page" | "subscriber" | "saga",
   name: string | undefined,
   expectedPath: string,
 ): ContextFile {
@@ -227,6 +242,15 @@ export const ContextLayout = Object.freeze({
           ContextLayout.parseSubscriberPath(normalized)?.subscriberName,
           "subscribers/<name>.subscriber.ts",
         );
+      case "sagas":
+        if (SAGA_SUPPORT_PATTERN.test(normalized)) {
+          return SUPPORT_FILE;
+        }
+        return classifyEntry(
+          "saga",
+          ContextLayout.parseSagaPath(normalized)?.sagaName,
+          'sagas/<name>/<name>.saga.ts", "<name>.state.ts", and "steps/<step>.step.ts',
+        );
       default:
         return CONTEXT_FOLDER_SET.has(layer)
           ? SUPPORT_FILE
@@ -297,6 +321,19 @@ export const ContextLayout = Object.freeze({
       subscriberName: `${context}.${subscriber}`,
       slug,
     });
+  },
+
+  parseSagaPath(filePath: string): ParsedSagaPath | null {
+    const match = SAGA_PATH_PATTERN.exec(normalizePath(filePath));
+    if (!match) {
+      return null;
+    }
+
+    const context = kebabToCamel(match[1]!);
+    const slug = match[2]!;
+    const saga = kebabToCamel(slug);
+
+    return Object.freeze({ context, saga, sagaName: `${context}.${saga}`, slug });
   },
 
   isImportAllowed(from: ContextLayer, to: ContextLayer, sameContext: boolean): boolean {

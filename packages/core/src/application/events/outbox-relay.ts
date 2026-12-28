@@ -1,6 +1,9 @@
 import type { DomainEvent } from "../../domain/events/event";
 import type { TransactionPort } from "../transaction";
 import { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./outbox";
+import { isSagaDelivery, type SagaDefinitions } from "../sagas/saga-deliveries";
+import { SagaRunner, type SagaOutput } from "../sagas/saga-runner";
+import type { SagaStore } from "../sagas/saga-store";
 import { SubscriberRunner, type SubscriberRecord } from "../subscribers/subscriber-runner";
 import type { PortAdapter, PortKind } from "../ports/ports";
 
@@ -16,7 +19,11 @@ export interface RelaySettings {
 export interface OutboxRelayOptions extends RelaySettings {
   /** Keyed by `<context>.<name>`, as returned by `loadContexts()`. */
   readonly subscribers: SubscriberRecord;
+  /** Keyed by `<context>.<name>`, as returned by `loadContexts()`. */
+  readonly sagas?: SagaDefinitions;
   readonly store: OutboxStore;
+  /** Required with `sagas`. */
+  readonly sagaStore?: SagaStore;
   readonly transaction: TransactionPort;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   /** Called for every failed attempt, and without a delivery when the store fails. */
@@ -54,8 +61,19 @@ function assertPositiveInteger(name: string, value: number): number {
   return value;
 }
 
+function createSagaRunner(options: OutboxRelayOptions): SagaRunner | undefined {
+  const { sagas = {}, sagaStore, adapters, transaction } = options;
+  if (Object.keys(sagas).length === 0) {
+    return undefined;
+  }
+  if (!sagaStore) {
+    throw new Error("OutboxRelay requires a sagaStore to run sagas.");
+  }
+  return new SagaRunner({ sagas, store: sagaStore, adapters, transaction });
+}
+
 /**
- * Runs subscribers from an outbox, at least once each. Several relays can share an
+ * Runs subscribers and sagas from an outbox, at least once each. Several relays can share an
  * outbox. Changes that a subscriber makes in its transaction happen exactly once,
  * and the events of an aggregate it saves go into the outbox in that transaction.
  */
@@ -64,6 +82,7 @@ export class OutboxRelay {
   private readonly store: OutboxStore;
   private readonly recorder: OutboxRecorder;
   private readonly runner: SubscriberRunner;
+  private readonly sagaRunner?: SagaRunner;
   private readonly onError?: OutboxRelayOptions["onError"];
   private readonly pollIntervalMs: number;
   private readonly leaseMs: number;
@@ -79,6 +98,7 @@ export class OutboxRelay {
     this.store = options.store;
     this.recorder = new OutboxRecorder(options);
     this.runner = new SubscriberRunner(options);
+    this.sagaRunner = createSagaRunner(options);
     this.onError = options.onError;
     this.pollIntervalMs = assertPositiveInteger(
       "pollIntervalMs",
@@ -141,19 +161,14 @@ export class OutboxRelay {
   private async attempt(delivery: ClaimedDelivery): Promise<void> {
     // Only possible if the last attempt ended the process or outlived its lease.
     if (delivery.attempt > this.maxAttempts) {
-      await this.abandon(delivery, new Error("The last attempt did not finish."));
+      await this.giveUp(delivery, new Error("The last attempt did not finish."));
       return;
     }
     try {
-      await this.runner.run({ ...delivery, event: this.restoreEvent(delivery) }, async (tx, events) => {
-        if (!(await this.store.complete(delivery, tx))) {
-          throw new Error(`The lease of delivery ${delivery.id} ended before its subscriber did.`);
-        }
-        await this.recorder.record(events, tx);
-      });
+      await this.deliver(delivery);
     } catch (error) {
       if (delivery.attempt === this.maxAttempts) {
-        await this.abandon(delivery, error);
+        await this.giveUp(delivery, error);
         return;
       }
       this.onError?.(error, delivery);
@@ -161,9 +176,49 @@ export class OutboxRelay {
     }
   }
 
-  private async abandon(delivery: ClaimedDelivery, cause: unknown): Promise<void> {
+  private async deliver(delivery: ClaimedDelivery): Promise<void> {
+    if (isSagaDelivery(delivery)) {
+      await this.sagaRunnerFor(delivery).run(delivery, (tx, output) =>
+        this.commit(delivery, tx, output),
+      );
+      return;
+    }
+    await this.runner.run({ ...delivery, event: this.restoreEvent(delivery) }, (tx, events) =>
+      this.commit(delivery, tx, { events, deliveries: [] }),
+    );
+  }
+
+  private sagaRunnerFor({ subscriber }: ClaimedDelivery): SagaRunner {
+    if (!this.sagaRunner) {
+      throw new Error(`"${subscriber}" does not exist.`);
+    }
+    return this.sagaRunner;
+  }
+
+  /** Completes the delivery in `tx`, and stores what it caused. */
+  private async commit(
+    delivery: ClaimedDelivery,
+    tx: unknown,
+    { events, deliveries }: SagaOutput,
+  ): Promise<void> {
+    if (!(await this.store.complete(delivery, tx))) {
+      throw new Error(`The lease of delivery ${delivery.id} ended before its subscriber did.`);
+    }
+    await this.recorder.record(events, tx);
+    if (deliveries.length > 0) {
+      await this.store.add(deliveries, tx);
+    }
+  }
+
+  private async giveUp(delivery: ClaimedDelivery, cause: unknown): Promise<void> {
     this.onError?.(new DeliveryAbandonedError(delivery, cause), delivery);
-    await this.store.abandon(delivery, String(cause));
+    const isSagaUndone =
+      this.sagaRunner !== undefined &&
+      isSagaDelivery(delivery) &&
+      (await this.sagaRunner.giveUp(delivery, (tx, output) => this.commit(delivery, tx, output)));
+    if (!isSagaUndone) {
+      await this.store.abandon(delivery, String(cause));
+    }
   }
 
   /** Undoes what JSON did to the payload, such as turning dates into strings. */

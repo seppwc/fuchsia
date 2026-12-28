@@ -286,6 +286,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 | \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
 | \`pages/<name>.page.ts\` | \`page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
 | \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`events.ts\` of other contexts |
+| \`sagas/<name>/<name>.saga.ts\` | \`saga()\`, with its state in \`<name>.state.ts\` and each \`step()\` in \`steps/<step>.step.ts\` | \`domain\`, \`ports\`, \`events\`, \`sagas\`, and \`events.ts\` of other contexts |
 | \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, and files outside contexts |
 | \`events.ts\` | Events that other contexts may use | \`domain\` |
 
@@ -313,7 +314,8 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
   \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
 - Check the result of every action that can fail before you save. A failed action changes nothing.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
-- A command saves one aggregate. Update others from a subscriber.
+- A command saves one aggregate. Update others from a subscriber, or from
+  a saga if they must be undone when a later step fails.
 - A subscriber can run more than once for the same event. Pass the \`idempotencyKey\` that its \`run()\`
   receives to any service that accepts one, such as a payment or email service.
 - Do not break callers of an existing operation. Add a second one, such as
@@ -323,7 +325,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
   \`method: "POST"\` for nested objects, \`t.nullable()\`, \`t.union()\`, or private input.
 - To sign in, write a command whose output has a string \`id\` and \`role\`, and name it in the
   \`sessionCommands\` of \`app()\`. Never set cookies yourself.
-- Use named exports. An operation, page, or subscriber file exports one value, named after the file:
+- Use named exports. An operation, page, subscriber, or saga file exports one value, named after the file:
   \`place-order.op.ts\` has \`export const placeOrder = command({ ... })\`.
 - Write definitions inline: no config variables, spreads, or wrapper functions.
 - Error names such as \`notFound\`, \`forbidden\`, and \`conflict\` belong to the framework. Name

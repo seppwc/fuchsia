@@ -82,7 +82,7 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 
 | Method | Must |
 | --- | --- |
-| `add(deliveries, tx)` | Store `{ id, subscriber, event }` for each delivery in `tx` |
+| `add(deliveries, tx)` | Store `{ id, subscriber, event }` for each delivery in `tx`. If it has a `delayMs`, make it due after that time |
 | `claim(leaseMs)` | Take the delivery that has been due the longest, add 1 to its `attempt`, and hide it from other relays for `leaseMs`. Return `null` if there is none |
 | `complete(delivery, tx)` | Remove it in `tx`, and return whether it was still there with the same `attempt` |
 | `retry(delivery, delayMs, reason)` | Make it due after `delayMs`, unless `attempt` has changed |
@@ -93,8 +93,10 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 | Option | Default | Description |
 | --- | --- | --- |
 | `subscribers` | Required | Record of subscribers, as returned by [`loadContexts()`](/docs/core/server#loadcontexts) |
+| `sagas` | `{}` | Record of [sagas](/docs/core/sagas), as returned by `loadContexts()` |
 | `store` | Required | The `OutboxStore` |
-| `transaction` | Required | The `TransactionPort` for subscribers |
+| `sagaStore` | Required with `sagas` | The `SagaStore` |
+| `transaction` | Required | The `TransactionPort` for subscribers and saga steps |
 | `adapters` | `[]` | Exactly one adapter for each of their ports |
 | `pollIntervalMs` | `1000` | How often to look for deliveries from other processes |
 | `leaseMs` | `60000` | How long a subscriber may take before another relay may run it too |
