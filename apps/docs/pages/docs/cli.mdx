@@ -64,7 +64,7 @@ Problems are printed with a suggested fix:
   fix: Pass the current timestamp as a parameter from the operation or a clock port.
 ```
 
-Loading contexts executes your operation, page, and subscriber modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
+Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
 
 ### `--json`
 
@@ -106,7 +106,7 @@ Loading contexts executes your operation, page, and subscriber modules, so avoid
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`.
 
-- **`dist/manifest.js` is generated.** It imports every operation, page, and subscriber, keyed by name, and the built app uses it instead of reading `contexts/` when it starts _(unreleased)_:
+- **`dist/manifest.js` is generated.** It imports every operation, page, subscriber, and saga, keyed by name, and the built app uses it instead of reading `contexts/` when it starts _(unreleased)_:
 
   ```js
   import { placeOrder as operation_orderDesk_placeOrder } from "./contexts/order-desk/operations/place-order.op.js";
@@ -117,6 +117,7 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
     },
     pages: {},
     subscribers: {},
+    sagas: {},
   };
   ```
 

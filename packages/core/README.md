@@ -26,6 +26,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `writePort<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — interfaces to things outside the application, and their implementations
 - `command(config)` / `query(config)` — typed operations with `access`, `input`, `output`, `errors`, `uses`, `run`, and `examples`
 - `subscriber({ on, uses, run })` — reactions to domain events after a command commits
+- `saga(config)` / `step(name, config)` / `SagaStore` — processes of several steps, which are undone if a later one fails, and can wait for events _(unreleased)_
 - `page(config)` — server-rendered pages using a `template` file path or a `view`
 - `OutboxRelay`, `OutboxRecorder`, `OutboxStore` — events that survive a crash, and subscribers that are retried _(unreleased)_
 - `IdempotencyStore` — lets clients repeat a command safely with an `Idempotency-Key` _(unreleased)_
@@ -37,10 +38,10 @@ Core runtime and framework primitives for FuchsiaJS.
 - `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@fuchsiajs/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@fuchsiajs/cloud-function`](../cloud-function/README.md) _(unreleased)_
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes _(unreleased)_
 - `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
-- `loadContexts(directory)` — discovers operations, pages, and subscribers
+- `loadContexts(directory)` — discovers operations, pages, subscribers, and sagas
 - `createCookieSession(options)` — signed cookie sessions and CSRF tokens; `sessionCommands` names the commands that sign in and out
 - `buildSchemaDocument(operations)` — the document served at `GET /schema`
 
 ### Testing
 
-- `runExamples(entries, options?)` — runs the `examples` of a record of operations or pages in memory, with `given` port stubs, and compares output, saved state, and events
+- `runExamples(entries, options?)` — runs the `examples` of a record of operations, pages, or sagas in memory, with `given` port stubs, and compares output, saved state, and events

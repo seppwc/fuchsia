@@ -77,8 +77,8 @@ const handle = await createRequestHandler(orderDesk, {
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `contexts` | Required | The `file:` URL of a directory, or `{ operations?, pages?, subscribers? }` as returned by [`loadContexts()`](#loadcontexts) |
-| `adapters` | `[]` | Exactly one adapter for every port used by operations, guards, pages, and subscribers |
+| `contexts` | Required | The `file:` URL of a directory, or `{ operations?, pages?, subscribers?, sagas? }` as returned by [`loadContexts()`](#loadcontexts) |
+| `adapters` | `[]` | Exactly one adapter for every port used by operations, guards, pages, subscribers, and sagas |
 | `authenticate` | None | Resolves the actor for a request |
 | `session` | None | A cookie session; provides the actor and enables CSRF protection |
 | `sessionCommands` | None | The commands that [start and end the session](#signing-in-and-out) |
@@ -86,6 +86,7 @@ const handle = await createRequestHandler(orderDesk, {
 | `schema` | Off | `{ access }` serves [`/schema`](#schema) to those it allows |
 | `transaction` | None | Wraps every command and subscriber run |
 | `outbox` | None | `{ store, relay? }`: stores events and retries subscribers, using an [outbox](/docs/core/subscribers#outbox). Set `relay` to change its settings, or to `false` to run it elsewhere. Unreleased |
+| `sagas` | None | `{ store }`: runs [sagas](/docs/core/sagas#setup). Requires `outbox`. Unreleased |
 | `idempotency` | None | An `IdempotencyStore`: accepts [idempotency keys](#idempotency-keys). Unreleased |
 | `eventDispatcher` | `SubscriberDispatcher` | Replaces subscriber dispatch. Not allowed with `outbox` |
 | `renderer` | None | Renders pages that use `view` |
@@ -94,7 +95,7 @@ const handle = await createRequestHandler(orderDesk, {
 | `maxBodyBytes` | `1048576` | Larger request bodies get a `413` |
 | `onError` | None | Called with thrown errors and the call. **Without it, errors behind a `500` are not logged** |
 
-For a subscriber error, `call.name` is `subscriber:<EventName>`. If the outbox cannot be read, it is `outbox`.
+For a subscriber error, `call.name` is `subscriber:<EventName>`. For a saga, it is `saga:<context>.<name>`. If the outbox cannot be read, it is `outbox`.
 
 ## `serve()`
 
@@ -405,5 +406,6 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 | `operations` | Record of RPC name to operation |
 | `pages` | Record of page name to page |
 | `subscribers` | Record of subscriber name to subscriber |
+| `sagas` | Record of saga name to [saga](/docs/core/sagas). Unreleased |
 
 Relative paths resolve from the working directory. It rejects if the directory is missing, a file does not fit the layout, or an entry file does not export its definition under the expected name. Pass the result to `app({ contexts })`, or to [`runExamples()`](/docs/testing/examples).

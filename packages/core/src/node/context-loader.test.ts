@@ -138,6 +138,22 @@ describe("loadContexts", () => {
     ]);
   });
 
+  it("loads a saga from its folder, and leaves its steps to it", async () => {
+    const root = await createTempDir();
+    const sagaDir = join(root, "ordering", "sagas", "fulfil-order");
+    await mkdir(join(sagaDir, "steps"), { recursive: true });
+    await writeFile(
+      join(sagaDir, "fulfil-order.saga.mjs"),
+      'export const fulfilOrder = { kind: "saga" };',
+      "utf8",
+    );
+    await writeFile(join(sagaDir, "steps", "reserve-stock.step.mjs"), "export {};", "utf8");
+
+    const loaded = await loadContexts(root);
+
+    expect(Object.keys(loaded.sagas)).toEqual(["ordering.fulfilOrder"]);
+  });
+
   it("resolves a page() template path relative to the page file", async () => {
     const root = await createTempDir();
     const pagesDir = join(root, "order-management", "pages");

@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ContextLayout } from "../layout/layout";
 import { isOperation, type OperationDefinition } from "../application/operations/operation";
 import { isPage, type PageDefinition } from "../application/pages/page";
+import { isSaga, type SagaDefinition } from "../application/sagas/saga";
 import { isSubscriber, type SubscriberDefinition } from "../application/subscribers/subscriber";
 import { resolveTemplatePath } from "./template-file";
 
@@ -12,6 +13,7 @@ export interface LoadedContexts {
   readonly operations: Readonly<Record<string, OperationDefinition>>;
   readonly pages: Readonly<Record<string, PageDefinition>>;
   readonly subscribers: Readonly<Record<string, SubscriberDefinition>>;
+  readonly sagas: Readonly<Record<string, SagaDefinition>>;
 }
 
 async function isExisting(path: string, kind: "file" | "directory"): Promise<boolean> {
@@ -51,7 +53,7 @@ async function importPage(filePath: string, exportName: string): Promise<PageDef
 }
 
 /**
- * Imports every operation, page, and subscriber under `contextsDir`. Rejects if a
+ * Imports every operation, page, subscriber, and saga under `contextsDir`. Rejects if a
  * module is not where the context layout expects it, rather than skipping it.
  */
 export async function loadContexts(contextsDir: string): Promise<LoadedContexts> {
@@ -63,6 +65,7 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
   const operations: Record<string, OperationDefinition> = {};
   const pages: Record<string, PageDefinition> = {};
   const subscribers: Record<string, SubscriberDefinition> = {};
+  const sagas: Record<string, SagaDefinition> = {};
 
   for (const path of (await readdir(rootDir, { recursive: true })).sort()) {
     const filePath = join(rootDir, path);
@@ -94,10 +97,13 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
           "subscriber()",
         );
         break;
+      case "saga":
+        sagas[file.name] = await importDefinition(filePath, file.exportName, isSaga, "saga()");
+        break;
     }
   }
 
-  return { operations, pages, subscribers };
+  return { operations, pages, subscribers, sagas };
 }
 
 /** Loads contexts from a directory, or completes ones that are already loaded. */
@@ -107,6 +113,6 @@ export async function resolveContexts(
   if (contexts instanceof URL) {
     return loadContexts(fileURLToPath(contexts));
   }
-  const { operations = {}, pages = {}, subscribers = {} } = contexts;
-  return { operations, pages, subscribers };
+  const { operations = {}, pages = {}, subscribers = {}, sagas = {} } = contexts;
+  return { operations, pages, subscribers, sagas };
 }
