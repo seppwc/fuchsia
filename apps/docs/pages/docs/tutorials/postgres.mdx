@@ -47,59 +47,66 @@ import { postgresTransaction } from "@fuchsiajs/postgres";
 const connectionString =
   process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres";
 
-export const readPool = new pg.Pool({ connectionString });
-export const transactionPool = new pg.Pool({ connectionString });
+export const pool = new pg.Pool({ connectionString });
 
-for (const pool of [readPool, transactionPool]) {
-  pool.on("error", (error) => console.error("Idle PostgreSQL connection failed", error));
+pool.on("error", (error) => console.error("Idle PostgreSQL connection failed", error));
+
+export const transaction = postgresTransaction(pool);
+
+/** The connection of the current command, or any connection where there is no transaction. */
+export function connectionOf(tx: unknown): Pick<pg.Pool, "query"> {
+  return (tx as pg.PoolClient | undefined) ?? pool;
 }
-
-export const transaction = postgresTransaction(transactionPool);
 ```
 
 `postgresTransaction()` runs each command between `BEGIN` and `COMMIT`. It rolls back when the command throws, returns `fail`, or hits a save conflict.
 
-**Why two pools?** A repository's `get()` does not receive the transaction, so it needs a second connection while the command holds its first. With a single pool of 10, ten simultaneous commands could take every connection and then wait forever for an eleventh. With separate pools, reads always finish, so commands do too.
+**Why `connectionOf()`?** Commands have a transaction, and queries, guards, and pages do not. The adapter below works for both. FuchsiaJS works with any database, so it types `tx` as `unknown`. `postgresTransaction()` passes a client of the pool you gave it.
+
+**Do not read from `pool` during a command.** The command already holds a connection, and would wait for a second one. With a pool of 10, ten simultaneous commands could take every connection and then wait forever for an eleventh.
 
 **Why have a transaction, when a command saves only one ticket?** Two reasons: a command that fails after `save()` is undone, and `save()` can write more than one row. The [outbox](/docs/tutorials/outbox) depends on the second.
 
 ## 3. Write the adapter
 
 ```ts filename="src/contexts/tickets/adapters/postgres-tickets.ts"
-import type { PoolClient } from "pg";
 import { adapter } from "fuchsiajs";
-import { readPool } from "../../../database/postgres.ts";
+import { connectionOf } from "../../../database/postgres.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";
 
 const TICKET_COLUMNS = 'id, requester_id AS "requesterId", subject, status, version';
 
-async function selectTickets(condition: string, parameters: readonly string[] = []) {
-  const { rows } = await readPool.query<{ version: number }>(
+async function selectTickets(
+  tx: unknown,
+  condition: string,
+  parameters: readonly string[] = [],
+) {
+  const { rows } = await connectionOf(tx).query<{ version: number }>(
     `SELECT ${TICKET_COLUMNS} FROM tickets WHERE ${condition}`,
     [...parameters],
   );
   return rows.map((row) => Ticket.rehydrate(row, row.version));
 }
 
-export const postgresTicketRepository = adapter(TicketRepository, {
+export const postgresTicketRepository = adapter(TicketRepository, ({ tx }) => ({
   async get(id) {
-    const [ticket] = await selectTickets("id = $1", [id]);
+    const [ticket] = await selectTickets(tx, "id = $1", [id]);
     return ticket ?? null;
   },
-  async save({ state, version }, tx) {
-    const client = tx as PoolClient;
+  async save({ state, version }) {
+    const connection = connectionOf(tx);
     const { id, requesterId, subject, status } = state;
     const { rowCount } =
       version === 0
-        ? await client.query(
+        ? await connection.query(
             `INSERT INTO tickets (id, requester_id, subject, status, version)
              VALUES ($1, $2, $3, $4, 1)
              ON CONFLICT (id) DO NOTHING`,
             [id, requesterId, subject, status],
           )
-        : await client.query(
+        : await connection.query(
             `UPDATE tickets
              SET requester_id = $2, subject = $3, status = $4, version = version + 1
              WHERE id = $1 AND version = $5`,
@@ -107,22 +114,22 @@ export const postgresTicketRepository = adapter(TicketRepository, {
           );
     if (rowCount === 0) return { ok: false, error: "conflict" };
   },
-});
+}));
 
-export const postgresTicketLookup = adapter(TicketLookup, {
+export const postgresTicketLookup = adapter(TicketLookup, ({ tx }) => ({
   async findById(ticketId) {
-    const [ticket] = await selectTickets("id = $1", [ticketId]);
+    const [ticket] = await selectTickets(tx, "id = $1", [ticketId]);
     return ticket?.state ?? null;
   },
   async listOpen() {
-    const tickets = await selectTickets("status = 'open' ORDER BY opened_at");
+    const tickets = await selectTickets(tx, "status = 'open' ORDER BY opened_at");
     return tickets.map(({ state }) => state);
   },
-});
+}));
 ```
 
-- **`tx as PoolClient`:** FuchsiaJS works with any database, so it types the handle as `unknown`. `postgresTransaction()` passes a client of the pool you gave it.
-- **Is it safe to read outside the transaction?** Yes, because of the version. If the ticket changes between `get()` and `save()`, the `UPDATE` matches no row and the caller gets a `409`.
+- **`({ tx }) => ({ ... })`:** An adapter that needs the transaction is a [function](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call. This form is **unreleased**.
+- **The version is still needed.** A transaction does not stop others from changing the ticket between `get()` and `save()`. If one does, the `UPDATE` matches no row and the caller gets a `409`.
 - **`condition` is part of the SQL text**, so it must only ever be a constant from this file. Values go in `parameters`.
 
 ## 4. Swap the adapters

@@ -82,7 +82,7 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 
 | Method | Must |
 | --- | --- |
-| `add(deliveries, tx)` | Store `{ id, subscriber, event }` for each delivery in `tx`. If it has a `delayMs`, make it due after that time |
+| `add(deliveries, tx)` | Store `{ id, subscriber, event, requestId }` for each delivery in `tx`. If it has a `delayMs`, make it due after that time |
 | `claim(leaseMs)` | Take the delivery that has been due the longest, add 1 to its `attempt`, and hide it from other relays for `leaseMs`. Return `null` if there is none |
 | `complete(delivery, tx)` | Remove it in `tx`, and return whether it was still there with the same `attempt` |
 | `retry(delivery, delayMs, reason)` | Make it due after `delayMs`, unless `attempt` has changed |

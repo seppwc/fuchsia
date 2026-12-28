@@ -6,9 +6,9 @@ function toError(error: unknown): Error {
 }
 
 /**
- * Runs each command and subscriber in a transaction. The `tx` that a repository's
- * `save()` receives is a client of `pool`. Give reads that happen during a
- * transaction another pool, or commands can wait for each other forever.
+ * Runs each command, subscriber, and saga step in a transaction. The `tx` that adapters
+ * receive is a client of `pool`. Use it for reads too: commands that wait for a second
+ * connection from the same pool can wait for each other forever.
  */
 export function postgresTransaction(pool: PostgresPool): TransactionPort {
   return {

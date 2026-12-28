@@ -30,7 +30,7 @@ Without the `error` listener, a lost connection would stop the process.
 The cache is another adapter for the same `TicketLookup` port. It answers what it can, and passes the rest to the real one:
 
 ```ts filename="src/contexts/tickets/adapters/redis-ticket-cache.ts"
-import { adapter, type InferPortMethods } from "fuchsiajs";
+import { adapter, type InferPortMethods, type PortAdapter } from "fuchsiajs";
 import { redis } from "../../../database/redis.ts";
 import { Ticket, type TicketState } from "../domain/ticket.ts";
 import { TicketCache } from "../ports/ticket-cache.ts";
@@ -47,21 +47,26 @@ async function readCachedTicket(ticketId: string): Promise<TicketState | null> {
   return parsed.ok ? parsed.value : null;
 }
 
-export function cachedTicketLookup(source: InferPortMethods<typeof TicketLookup>) {
-  return adapter(TicketLookup, {
-    async findById(ticketId) {
-      const cached = await readCachedTicket(ticketId);
-      if (cached) return cached;
+export function cachedTicketLookup(
+  sourceAdapter: PortAdapter<InferPortMethods<typeof TicketLookup>, "read">,
+) {
+  return adapter(TicketLookup, (context) => {
+    const source = sourceAdapter.implement(context);
+    return {
+      async findById(ticketId) {
+        const cached = await readCachedTicket(ticketId);
+        if (cached) return cached;
 
-      const ticket = await source.findById(ticketId);
-      if (ticket) {
-        await redis.set(cacheKey(ticketId), JSON.stringify(ticket), {
-          expiration: { type: "EX", value: TIME_TO_LIVE_SECONDS },
-        });
-      }
-      return ticket;
-    },
-    listOpen: () => source.listOpen(),
+        const ticket = await source.findById(ticketId);
+        if (ticket) {
+          await redis.set(cacheKey(ticketId), JSON.stringify(ticket), {
+            expiration: { type: "EX", value: TIME_TO_LIVE_SECONDS },
+          });
+        }
+        return ticket;
+      },
+      listOpen: () => source.listOpen(),
+    };
   });
 }
 
@@ -72,6 +77,7 @@ export const redisTicketCache = adapter(TicketCache, {
 });
 ```
 
+- **What is `implement(context)`?** It gives the real adapter what it needs to know about the call, such as its transaction, and returns its methods _(unreleased)_.
 - **Why parse what we wrote ourselves?** After a deployment that changes `TicketState`, Redis still holds the old shape. An entry that no longer fits counts as a miss.
 - **Why not cache a missing ticket?** It could be created a moment later, and would stay invisible until the entry expired.
 - **Why leave `listOpen()` alone?** It changes with every ticket, so its cache would rarely be right.
@@ -129,7 +135,7 @@ export const supportDesk = app({
   contexts: new URL("./contexts", import.meta.url),
   adapters: [
     postgresTicketRepository,
-    cachedTicketLookup(postgresTicketLookup.implementation),
+    cachedTicketLookup(postgresTicketLookup),
     redisTicketCache,
     randomTicketIdGenerator,
     consoleStaffNotifier,

@@ -53,10 +53,10 @@ export class OutboxRecorder implements EventRecorderPort {
     this.store = options.store;
   }
 
-  async record(events: readonly DomainEvent[], tx: unknown): Promise<void> {
+  async record(events: readonly DomainEvent[], tx: unknown, requestId: string): Promise<void> {
     const deliveries = [
-      ...planSagaDeliveries(this.sagas, events),
-      ...planDeliveries(this.subscribers, events),
+      ...planSagaDeliveries(this.sagas, events, requestId),
+      ...planDeliveries(this.subscribers, events, requestId),
     ];
     if (deliveries.length > 0) {
       await this.store.add(deliveries, tx);

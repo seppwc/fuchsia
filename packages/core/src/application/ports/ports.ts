@@ -1,3 +1,5 @@
+import type { CallContext } from "../call-context";
+
 declare const PORT_KIND: unique symbol;
 declare const PORT_METHODS: unique symbol;
 
@@ -28,8 +30,22 @@ export type InferPortKind<P> = P extends Port<unknown, infer TKind> ? TKind : ne
 export interface PortAdapter<TMethods = unknown, TKind extends PortKind = PortKind> {
   readonly kind: "adapter";
   readonly port: Port<TMethods, TKind>;
-  readonly implementation: TMethods;
+  readonly implementation: AdapterImplementation<TMethods>;
+  /** Returns the methods for one call, such as for an adapter that wraps this one. */
+  implement(context: AdapterContext): TMethods;
 }
+
+/** What an adapter knows about the call that it works for. */
+export interface AdapterContext extends CallContext {
+  /**
+   * What the `transaction` of the app passes on. `undefined` where there is no
+   * transaction: in queries, guards, and pages.
+   */
+  readonly tx: unknown;
+}
+
+/** The methods of a port, or a function that creates them for each call. */
+export type AdapterImplementation<TMethods> = TMethods | ((context: AdapterContext) => TMethods);
 
 export function isPort(value: unknown): value is Port<unknown, PortKind> {
   return (
@@ -102,19 +118,30 @@ export function readPort<TMethods extends PortMethodsConstraint<TMethods>>(
   return createPortInstance<TMethods, "read">(validName, "read", Symbol(`readPort:${validName}`));
 }
 
-/** Implements a port by connecting to the outside. Pass exactly one adapter per port to `app()`. */
+/**
+ * Implements a port by connecting to the outside. Pass exactly one adapter per port to
+ * `app()`. An implementation that needs the transaction, request ID, or abort signal is a
+ * function: `adapter(OrderRepository, ({ tx }) => ({ get, save }))`.
+ */
 export function adapter<TMethods, TKind extends PortKind>(
   targetPort: Port<TMethods, TKind>,
-  implementation: TMethods,
+  implementation: AdapterImplementation<TMethods>,
 ): PortAdapter<TMethods, TKind> {
-  if (typeof implementation !== "object" || implementation === null) {
-    throw new Error(`Adapter for port "${targetPort.name}" requires an implementation object.`);
+  const isObject = typeof implementation === "object" && implementation !== null;
+  if (!isObject && typeof implementation !== "function") {
+    throw new Error(
+      `Adapter for port "${targetPort.name}" requires an object with its methods, or a function that returns one.`,
+    );
   }
 
   return Object.freeze({
     kind: "adapter",
     port: targetPort,
     implementation,
+    implement: (context: AdapterContext) =>
+      typeof implementation === "function"
+        ? (implementation as (context: AdapterContext) => TMethods)(context)
+        : implementation,
   });
 }
 

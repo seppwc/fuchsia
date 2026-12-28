@@ -2,14 +2,18 @@ import { createFail, type ErrorSchemas, type Fail } from "../domain/results/fail
 import { ok } from "../domain/results/result";
 import type { Schema } from "../schema/t";
 import { guardDeny, isGuard, isGuardDeny } from "./access/guard";
+import { createCallContext, type CallContext } from "./call-context";
 import { evaluateOperationAccess, type OperationAccess } from "./access/access";
 import { builtinFailure, type Failure } from "./outcome";
 import type { AdapterRegistry } from "./ports/adapter-registry";
 import type { PortUses } from "./ports/ports";
 import type { Actor } from "./access/roles";
 
-/** A request for an operation or a page. */
-export interface EntryPointCall {
+/**
+ * A request for an operation or a page. Without a `requestId`, it gets a new one, which
+ * `authenticate` and `onError` receive.
+ */
+export interface EntryPointCall extends Partial<CallContext> {
   /** `<context>.<name>`, in camelCase. */
   readonly name: string;
   readonly input: unknown;
@@ -17,6 +21,13 @@ export interface EntryPointCall {
   readonly headers?: Readonly<Record<string, string | string[] | undefined>>;
   /** Makes a command that already succeeded return the same result again. Queries ignore it. */
   readonly idempotencyKey?: string;
+}
+
+/** A call with everything that adapters need to know about it. */
+export type IdentifiedCall = EntryPointCall & CallContext;
+
+export function identifyCall(call: EntryPointCall): IdentifiedCall {
+  return { ...call, ...createCallContext(call) };
 }
 
 /** Resolves who is calling. It runs before the input is validated. */
@@ -36,7 +47,6 @@ interface HandlerContext {
   readonly input: unknown;
   readonly actor: Actor | null;
   readonly resource: unknown;
-  readonly uses: Record<string, unknown>;
   readonly ok: typeof ok;
   readonly fail: Fail<ErrorSchemas>;
 }
@@ -49,12 +59,6 @@ export type Admission<TDefinition> =
     }
   | { readonly admitted: false; readonly failure: Failure };
 
-interface BoundEntryPoint<TDefinition> {
-  readonly definition: TDefinition;
-  readonly uses: Record<string, unknown>;
-  readonly guardUses: Record<string, unknown>;
-}
-
 function reject(failure: Failure): {
   readonly admitted: false;
   readonly failure: Failure;
@@ -64,10 +68,8 @@ function reject(failure: Failure): {
 
 /** Looks up, authorizes, and validates a call before its handler runs. */
 export class EntryPointGate<TDefinition extends EntryPointDefinition> {
-  private readonly entryPoints: ReadonlyMap<
-    string,
-    BoundEntryPoint<TDefinition>
-  >;
+  private readonly definitions: ReadonlyMap<string, TDefinition>;
+  private readonly adapters: AdapterRegistry;
   private readonly authenticate?: Authenticate;
 
   constructor(options: {
@@ -77,30 +79,22 @@ export class EntryPointGate<TDefinition extends EntryPointDefinition> {
     readonly authenticate?: Authenticate;
   }) {
     const { label, definitions, adapters } = options;
-    this.entryPoints = new Map(
-      Object.entries(definitions).map(([name, definition]) => [
-        name,
-        {
-          definition,
-          uses: adapters.bindUses(`${label} "${name}"`, definition.uses),
-          guardUses: isGuard(definition.access)
-            ? adapters.bindUses(
-                `Guard on ${label.toLowerCase()} "${name}"`,
-                definition.access.uses,
-              )
-            : {},
-        },
-      ]),
-    );
+    this.definitions = new Map(Object.entries(definitions));
+    this.adapters = adapters;
+    for (const [name, { access, uses }] of this.definitions) {
+      adapters.assertUses(`${label} "${name}"`, uses);
+      if (isGuard(access)) {
+        adapters.assertUses(`Guard on ${label.toLowerCase()} "${name}"`, access.uses);
+      }
+    }
     this.authenticate = options.authenticate;
   }
 
-  async admit(call: EntryPointCall): Promise<Admission<TDefinition>> {
-    const entryPoint = this.entryPoints.get(call.name);
-    if (!entryPoint) {
+  async admit(call: IdentifiedCall): Promise<Admission<TDefinition>> {
+    const definition = this.definitions.get(call.name);
+    if (!definition) {
       return reject(builtinFailure("notFound"));
     }
-    const { definition, uses, guardUses } = entryPoint;
 
     const actor = this.authenticate
       ? await this.authenticate(call)
@@ -120,7 +114,6 @@ export class EntryPointGate<TDefinition extends EntryPointDefinition> {
       input: parsedInput.value,
       actor,
       resource: undefined,
-      uses,
       ok,
       fail: createFail(definition.errors),
     };
@@ -137,7 +130,7 @@ export class EntryPointGate<TDefinition extends EntryPointDefinition> {
     const resource = await definition.access.check({
       actor: actor as Actor,
       input: guardInput.value,
-      uses: guardUses,
+      uses: this.adapters.bindUses(definition.access.uses, createCallContext(call)),
       deny: guardDeny,
     });
     return isGuardDeny(resource)

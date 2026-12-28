@@ -261,8 +261,8 @@ const outcome = await executor.execute({
 | `adapters` | Exactly one adapter for every port in use |
 | `authenticate` | `(call) => actor \| null`; when set, `call.actor` is ignored |
 | `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
-| `eventDispatcher` | `{ dispatch(events) }`, such as a `SubscriberDispatcher`; runs after the commit |
-| `eventRecorder` | `{ record(events, tx) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction`. Unreleased |
+| `eventDispatcher` | `{ dispatch(events, requestId) }`, such as a `SubscriberDispatcher`; runs after the commit |
+| `eventRecorder` | `{ record(events, tx, requestId) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction`. Unreleased |
 | `idempotency` | An [`IdempotencyStore`](/docs/core/server#idempotency-keys), for calls with an `idempotencyKey`; needs a `transaction`. Unreleased |
 | `onError` | Called with thrown errors and the call |
 

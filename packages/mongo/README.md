@@ -18,7 +18,7 @@ export const application = app({
 });
 ```
 
-- `mongoTransaction(client)` — runs each command, subscriber, and saga step in a transaction. `save()` receives a `ClientSession` as `tx`, and must pass it to every write as `{ session }`
+- `mongoTransaction(client)` — runs each command, subscriber, and saga step in a transaction. Adapters receive a `ClientSession` as `tx`, and must pass it to every read and write as `{ session }`
 - `mongoOutbox(database)` — stores events in the collection `fuchsia_outbox`
 - `mongoIdempotency(database)` — remembers commands that were sent with an `Idempotency-Key`, in the collection `fuchsia_idempotency`
 - `mongoSagas(database)` — stores the progress of [sagas](../../apps/docs/pages/docs/core/sagas.mdx) in the collection `fuchsia_sagas`, for `sagas: { store: mongoSagas(database) }`

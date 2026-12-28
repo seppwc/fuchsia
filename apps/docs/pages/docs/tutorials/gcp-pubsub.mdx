@@ -129,7 +129,7 @@ import {
   postgresTicketRepository,
 } from "./contexts/tickets/adapters/postgres-tickets.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
-import { transaction, transactionPool } from "./database/postgres.ts";
+import { transaction, pool } from "./database/postgres.ts";
 
 export const supportDesk = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -141,7 +141,7 @@ export const supportDesk = app({
     pubSubEventPublisher("support-desk-events"),
   ],
   transaction,
-  outbox: { store: postgresOutbox(transactionPool) },
+  outbox: { store: postgresOutbox(pool) },
   authenticate,
   onError: (error, call) => console.error(call.name, error),
 });

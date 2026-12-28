@@ -11,7 +11,7 @@ import type { ClaimedDelivery, OutboxStore } from "./outbox";
 import { DeliveryAbandonedError, OutboxRelay } from "./outbox-relay";
 import { subscriber } from "../subscribers/subscriber";
 import type { SubscriberDelivery } from "../subscribers/subscriber-runner";
-import { adapter } from "../ports/ports";
+import { adapter, writePort } from "../ports/ports";
 import { repository } from "../ports/repository";
 
 const PLACED_AT = new Date("2026-01-02T03:04:05.000Z");
@@ -129,6 +129,61 @@ describe("outbox", () => {
 
     await vi.waitFor(() => expect(shippedOrderIds).toEqual(["ord_1"]));
     await vi.waitFor(() => expect(store.entries).toEqual([]));
+  });
+
+  it("traces every subscriber in a chain to the request of the command", async () => {
+    const requestIds: Record<string, string> = {};
+    const Mailer = writePort<{ send(name: string): void }>("Mailer");
+    const mailer = adapter(Mailer, ({ requestId }) => ({
+      send: (name) => void (requestIds[name] = requestId),
+    }));
+    const confirm = subscriber({
+      on: OrderPlaced,
+      uses: { mailer: Mailer },
+      run: ({ uses }) => uses.mailer.send("placed"),
+    });
+    const notify = subscriber({
+      on: OrderShipped,
+      uses: { mailer: Mailer },
+      run: ({ uses }) => uses.mailer.send("shipped"),
+    });
+    const { post } = await startApp({
+      adapters: [mailer],
+      subscribers: { "shipping.ship": shipOrder, "mail.confirm": confirm, "mail.notify": notify },
+    });
+
+    await post({ id: "ord_1" }, { "x-request-id": "req_7" });
+
+    await vi.waitFor(() => expect(requestIds).toEqual({ placed: "req_7", shipped: "req_7" }));
+  });
+
+  it("tells adapters to stop when the lease of a delivery ends", async () => {
+    const store = new InMemoryOutbox();
+    const reported: unknown[] = [];
+    const Printer = writePort<{ print(): Promise<void> }>("Printer");
+    const stuckPrinter = adapter(Printer, ({ signal }) => ({
+      print: () =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+    }));
+    const print = subscriber({
+      on: OrderPlaced,
+      uses: { printer: Printer },
+      run: ({ uses }) => uses.printer.print(),
+    });
+    await store.add([orderPlacedFor("mail.print")]);
+
+    startRelay({
+      store,
+      subscribers: { "mail.print": print },
+      adapters: [stuckPrinter],
+      leaseMs: 5,
+      reported,
+    });
+
+    await vi.waitFor(() => expect(store.retryDelays).toEqual([1000]));
+    expect(String(reported[0])).toMatch(/TimeoutError/);
   });
 
   it("stores no events of a subscriber that fails after it saved", async () => {
@@ -316,7 +371,7 @@ describe("outbox", () => {
     const reported: unknown[] = [];
     const known = subscriber({ on: OrderPlaced, uses: {}, run: () => undefined });
     await store.add([
-      { id: "evt_1", subscriber: subscriberName, event: { type: "OrderPlaced", payload } },
+      { id: "evt_1", subscriber: subscriberName, event: { type: "OrderPlaced", payload }, requestId: "req_1" },
     ]);
 
     startRelay({ store, subscribers: { "mail.known": known }, reported });
@@ -388,7 +443,8 @@ describe("outbox", () => {
 
   function orderPlacedFor(subscriberName: string): SubscriberDelivery {
     const payload = { orderId: "ord_1", placedAt: PLACED_AT };
-    return { id: "evt_1", subscriber: subscriberName, event: OrderPlaced.create(payload) };
+    const event = OrderPlaced.create(payload);
+    return { id: "evt_1", subscriber: subscriberName, event, requestId: "req_1" };
   }
 
   function startRelay({
@@ -400,6 +456,8 @@ describe("outbox", () => {
     readonly reported?: unknown[];
     readonly transaction?: TransactionPort;
     readonly pollIntervalMs?: number;
+    readonly leaseMs?: number;
+    readonly adapters?: AppOptions["adapters"];
   }): OutboxRelay {
     const relay = new OutboxRelay({
       adapters: [shipmentRepository],
@@ -416,22 +474,24 @@ describe("outbox", () => {
     store = new InMemoryOutbox(),
     subscribers,
     outbox,
+    adapters = [],
   }: {
     readonly store?: OutboxStore;
     readonly subscribers: Subscribers;
     readonly outbox?: Omit<NonNullable<AppOptions["outbox"]>, "store">;
+    readonly adapters?: NonNullable<AppOptions["adapters"]>;
   }) {
     const server = await serve(app({
       contexts: { operations: { "orders.placeOrder": placeOrder }, subscribers },
-      adapters: [orderRepository, shipmentRepository],
+      adapters: [orderRepository, shipmentRepository, ...adapters],
       transaction: directTransaction,
       outbox: { store, ...outbox },
     }), { port: 0 });
     cleanups.push(() => server.close());
-    const post = (input: object) =>
+    const post = (input: object, headers: Record<string, string> = {}) =>
       fetch(`${server.url}/rpc/orders.placeOrder`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...headers },
         body: JSON.stringify(input),
       });
     return { post };

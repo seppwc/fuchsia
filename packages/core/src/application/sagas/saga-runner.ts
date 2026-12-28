@@ -1,6 +1,7 @@
 import type { DomainEvent } from "../../domain/events/event";
 import { createFail } from "../../domain/results/failures";
 import { ok } from "../../domain/results/result";
+import type { CallContext } from "../call-context";
 import { AdapterRegistry } from "../ports/adapter-registry";
 import type { PortAdapter, PortKind, PortUses } from "../ports/ports";
 import type { SubscriberDelivery } from "../subscribers/subscriber-runner";
@@ -11,9 +12,9 @@ import {
   readMessage,
   sagaNameOf,
   toDelivery,
-  type OutgoingDelivery,
   type SagaDefinitions,
   type SagaMessage,
+  type SagaMessageDelivery,
 } from "./saga-deliveries";
 import { applyEvent, continueWith, sagaIdOf, waitsFor } from "./saga-events";
 import {
@@ -40,7 +41,7 @@ import {
 /** What a delivery causes. It must be stored in the same transaction. */
 export interface SagaOutput {
   readonly events: readonly DomainEvent[];
-  readonly deliveries: readonly OutgoingDelivery[];
+  readonly deliveries: readonly SagaMessageDelivery[];
 }
 
 /** Completes the delivery and stores the output in `tx`. */
@@ -56,11 +57,9 @@ export interface SagaRunnerOptions {
 
 type AnyUses = Record<string, never>;
 
-interface BoundSaga {
+interface NamedSaga {
   readonly name: string;
   readonly definition: SagaDefinition;
-  readonly uses: Readonly<Record<string, unknown>>;
-  readonly usesByStep: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
 }
 
 /** Rolls back what a step did before it returned `fail`. */
@@ -73,35 +72,34 @@ class StepFailedError extends Error {
 
 /** Lets sagas progress by one delivery at a time, each in a transaction of its own. */
 export class SagaRunner {
-  private readonly sagas: ReadonlyMap<string, BoundSaga>;
+  private readonly sagas: ReadonlyMap<string, NamedSaga>;
   private readonly store: SagaStore;
   private readonly adapters: AdapterRegistry;
   private readonly transaction: TransactionPort;
 
   constructor(options: SagaRunnerOptions) {
-    const adapters = new AdapterRegistry(options.adapters);
-    this.adapters = adapters;
+    this.adapters = new AdapterRegistry(options.adapters);
     this.store = options.store;
     this.transaction = options.transaction;
     this.sagas = new Map(
       Object.entries(options.sagas).map(([name, definition]) => [
         name,
-        {
-          name,
-          definition,
-          uses: adapters.bindUses(`Saga "${name}"`, definition.uses),
-          usesByStep: new Map(
-            definition.steps.map((step) => [
-              step.name,
-              adapters.bindUses(`Step "${step.name}" of saga "${name}"`, step.uses),
-            ]),
-          ),
-        },
+        { name, definition },
       ]),
     );
+    for (const { name, definition } of this.sagas.values()) {
+      this.adapters.assertUses(`Saga "${name}"`, definition.uses);
+      for (const step of definition.steps) {
+        this.adapters.assertUses(`Step "${step.name}" of saga "${name}"`, step.uses);
+      }
+    }
   }
 
-  async run(delivery: SubscriberDelivery, commit: CommitSaga): Promise<void> {
+  async run(
+    delivery: SubscriberDelivery,
+    callContext: CallContext,
+    commit: CommitSaga,
+  ): Promise<void> {
     const saga = this.sagaOf(delivery);
     const message = readMessage(delivery);
     if (!message) {
@@ -110,7 +108,7 @@ export class SagaRunner {
     }
     try {
       await this.transaction.run((tx) =>
-        this.perform(saga, message, { tx, commit, idempotencyKey: delivery.id }),
+        this.perform(saga, message, { tx, commit, callContext, idempotencyKey: delivery.id }),
       );
     } catch (error) {
       if (!(error instanceof StepFailedError)) {
@@ -143,7 +141,7 @@ export class SagaRunner {
     return true;
   }
 
-  private sagaOf(delivery: SubscriberDelivery): BoundSaga {
+  private sagaOf(delivery: SubscriberDelivery): NamedSaga {
     const name = sagaNameOf(delivery);
     const saga = this.sagas.get(name);
     if (!saga) {
@@ -153,7 +151,7 @@ export class SagaRunner {
   }
 
   private async recordFailure(
-    { name, definition }: BoundSaga,
+    { name, definition }: NamedSaga,
     { sagaId, step }: SagaMessage & { readonly sagaId: string },
     failure: SagaFailure,
     commit: CommitSaga,
@@ -186,13 +184,19 @@ export class SagaRunner {
   }
 
   private async perform(
-    saga: BoundSaga,
+    saga: NamedSaga,
     { task, sagaId, step }: SagaMessage & { readonly sagaId: string },
     {
       tx,
       commit,
+      callContext,
       idempotencyKey,
-    }: { readonly tx: unknown; readonly commit: CommitSaga; readonly idempotencyKey: string },
+    }: {
+      readonly tx: unknown;
+      readonly commit: CommitSaga;
+      readonly callContext: CallContext;
+      readonly idempotencyKey: string;
+    },
   ): Promise<void> {
     const { definition } = saga;
     const record = await this.store.load(saga.name, sagaId, tx);
@@ -200,7 +204,9 @@ export class SagaRunner {
       throw new Error(`Saga "${saga.name}" has no record for "${sagaId}".`);
     }
     const unitOfWork = new UnitOfWork(tx);
-    const progress = await this.nextProgress(saga, record, { task, step }, unitOfWork, {
+    const bind = (uses: PortUses): AnyUses =>
+      unitOfWork.bindUses(uses, this.adapters, callContext) as AnyUses;
+    const progress = await this.nextProgress(definition, record, { task, step }, bind, {
       state: parseState(definition, record.state),
       idempotencyKey,
     });
@@ -209,23 +215,19 @@ export class SagaRunner {
 
   /** Returns `undefined` for a message that is out of date, such as an old timeout. */
   private async nextProgress(
-    saga: BoundSaga,
+    definition: SagaDefinition,
     record: SagaRecord,
     { task, step: stepName }: SagaMessage,
-    unitOfWork: UnitOfWork,
+    bind: (uses: PortUses) => AnyUses,
     context: { readonly state: SagaState; readonly idempotencyKey: string },
   ): Promise<SagaProgress | undefined> {
-    const { definition } = saga;
     const { status, step: currentStep, toUndo, failure } = record;
-    const bind = (uses: PortUses, boundUses: Readonly<Record<string, unknown>> = {}): AnyUses =>
-      unitOfWork.bindUses(uses, boundUses, this.adapters) as AnyUses;
 
     switch (task) {
       case "run": {
         if (status !== "running" || currentStep !== stepName) return undefined;
         const step = findStep(definition, stepName);
-        const uses = bind(step.uses, saga.usesByStep.get(stepName));
-        return this.runStep(definition, record, step, { ...context, uses });
+        return this.runStep(definition, record, step, { ...context, uses: bind(step.uses) });
       }
       case "timeout":
         if (status !== "waiting" || currentStep !== stepName) return undefined;
@@ -238,14 +240,14 @@ export class SagaRunner {
       case "undo": {
         if (status !== "undoing" || toUndo[0] !== stepName) return undefined;
         const step = findStep(definition, stepName);
-        await step.undo({ ...context, uses: bind(step.uses, saga.usesByStep.get(stepName)) });
+        await step.undo({ ...context, uses: bind(step.uses) });
         return completeUndo(definition, record);
       }
       case "onFailed":
         if (status !== "undoing" || toUndo.length > 0 || !failure) return undefined;
         await definition.onFailed({
           ...context,
-          uses: bind(definition.uses, saga.uses),
+          uses: bind(definition.uses),
           failure: restoreFailure(definition, failure),
         });
         return { record: { ...record, status: "failed" } };
@@ -278,7 +280,7 @@ export class SagaRunner {
   }
 
   private async receiveEvent(
-    { name, definition }: BoundSaga,
+    { name, definition }: NamedSaga,
     event: DomainEvent,
     tx: unknown,
     commit: CommitSaga,

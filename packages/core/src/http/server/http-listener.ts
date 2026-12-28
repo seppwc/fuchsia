@@ -9,6 +9,17 @@ function writeResponse(res: ServerResponse, { status, headers, body }: HttpRespo
   res.end(body);
 }
 
+/** Aborts when the connection closes before the response is sent. */
+function signalOfClient(res: ServerResponse): AbortSignal {
+  const controller = new AbortController();
+  res.once("close", () => {
+    if (!res.writableFinished) {
+      controller.abort();
+    }
+  });
+  return controller.signal;
+}
+
 export function createHttpServer(handle: RequestHandler, onError: OnError): Server {
   return createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const response = await handle({
@@ -16,6 +27,7 @@ export function createHttpServer(handle: RequestHandler, onError: OnError): Serv
       target: req.url ?? "/",
       headers: req.headers,
       body: req,
+      signal: signalOfClient(res),
     });
     try {
       writeResponse(res, response);

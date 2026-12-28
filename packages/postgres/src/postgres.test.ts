@@ -186,6 +186,7 @@ describe("PostgreSQL adapters", () => {
       id,
       subscriber: "notifications.alertAgents",
       event: { type: "TicketOpened", payload: { ticketId: "tkt_1" } },
+      requestId: "req_1",
     };
   }
 

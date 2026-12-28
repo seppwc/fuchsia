@@ -12,7 +12,7 @@ import { HtmlTemplateRenderer } from "../../template/html-renderer";
 import { guard } from "../access/guard";
 import { page, type Renderer } from "./page";
 import { PageExecutor } from "./page-executor";
-import { writePort, readPort } from "../ports/ports";
+import { adapter, writePort, readPort } from "../ports/ports";
 import { defineRoles } from "../access/roles";
 
 const roles = defineRoles("customer", "staff");
@@ -115,11 +115,7 @@ describe("page", () => {
     const executor = new PageExecutor({
       pages: { "ordering.list": templatePage },
       adapters: [
-        {
-          kind: "adapter",
-          port: OrderViews,
-          implementation: { list: async () => [{ id: "ord_9" }] },
-        },
+        adapter(OrderViews, { list: async () => [{ id: "ord_9" }] }),
       ],
       templateLoader: fileTemplateLoader,
       templateRenderer: new HtmlTemplateRenderer(),
@@ -409,11 +405,7 @@ describe("page", () => {
     return new PageExecutor({
       pages: { "ordering.detail": detailPage },
       adapters: [
-        {
-          kind: "adapter",
-          port: OrderViews,
-          implementation: { list: async () => [{ id: "ord_1" }, { id: "ord_archived" }] },
-        },
+        adapter(OrderViews, { list: async () => [{ id: "ord_1" }, { id: "ord_archived" }] }),
       ],
       templateLoader: fileTemplateLoader,
       templateRenderer: new HtmlTemplateRenderer(),

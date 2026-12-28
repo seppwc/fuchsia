@@ -1,4 +1,11 @@
-import type { Port, PortAdapter, PortKind, PortUses } from "./ports";
+import type { CallContext } from "../call-context";
+import type {
+  AdapterContext,
+  Port,
+  PortAdapter,
+  PortKind,
+  PortUses,
+} from "./ports";
 
 export function bindPort<TMethods, TKind extends PortKind>(
   targetPort: Port<TMethods, TKind>,
@@ -74,29 +81,46 @@ export function assertOneAdapterPerPort(
 }
 
 export class AdapterRegistry {
-  private readonly implementationsByToken = new Map<symbol, unknown>();
+  private readonly adaptersByToken: ReadonlyMap<symbol, PortAdapter<unknown, PortKind>>;
 
   constructor(adapters: readonly PortAdapter<unknown, PortKind>[] = []) {
     assertOneAdapterPerPort(adapters);
-    for (const { port: targetPort, implementation } of adapters) {
-      this.implementationsByToken.set(targetPort.token, implementation);
-    }
+    this.adaptersByToken = new Map(adapters.map((entry) => [entry.port.token, entry]));
   }
 
-  implementationOf(targetPort: Port<unknown, PortKind>): unknown {
-    return this.implementationsByToken.get(targetPort.token);
-  }
-
-  bindUses(ownerLabel: string, uses: PortUses): Record<string, unknown> {
-    const boundUses: Record<string, unknown> = {};
+  /** Finds missing adapters at startup. What a function returns is only known in a call. */
+  assertUses(ownerLabel: string, uses: PortUses): void {
     for (const [key, targetPort] of Object.entries(uses)) {
-      if (!this.implementationsByToken.has(targetPort.token)) {
+      const portAdapter = this.adaptersByToken.get(targetPort.token);
+      if (!portAdapter) {
         throw new Error(
           `${ownerLabel} requires an adapter for port "${targetPort.name}" (uses.${key}).`,
         );
       }
-      boundUses[key] = bindPort(targetPort, this.implementationOf(targetPort));
+      if (typeof portAdapter.implementation !== "function") {
+        bindPort(targetPort, portAdapter.implementation);
+      }
     }
-    return boundUses;
+  }
+
+  /** Returns the implementation of each port for one call. */
+  implementUses(uses: PortUses, context: AdapterContext): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(uses).map(([key, targetPort]) => [
+        key,
+        this.adaptersByToken.get(targetPort.token)?.implement(context),
+      ]),
+    );
+  }
+
+  /** Binds ports for a call without a transaction. */
+  bindUses(uses: PortUses, context: CallContext): Record<string, unknown> {
+    const implementations = this.implementUses(uses, { ...context, tx: undefined });
+    return Object.fromEntries(
+      Object.entries(uses).map(([key, targetPort]) => [
+        key,
+        bindPort(targetPort, implementations[key]),
+      ]),
+    );
   }
 }

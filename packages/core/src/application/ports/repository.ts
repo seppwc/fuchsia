@@ -24,7 +24,6 @@ export interface RepositoryMethods<
   get(id: AggregateId<State>): Promise<Instance | null>;
   save(
     aggregate: Instance,
-    tx: unknown,
     events: readonly DomainEvent[],
   ): Promise<SaveResult> | SaveResult;
 }

@@ -18,6 +18,9 @@ export interface OutgoingDelivery extends SubscriberDelivery {
   readonly delayMs?: number;
 }
 
+/** What a saga causes. The relay adds the request ID of the delivery that it came from. */
+export type SagaMessageDelivery = Omit<OutgoingDelivery, "requestId">;
+
 /** Tells deliveries to sagas from those to subscribers, which may have the same name. */
 const SAGA_PREFIX = "saga:";
 const TASKS: ReadonlySet<string> = new Set<SagaMessage["task"]>([
@@ -40,7 +43,7 @@ export function toDelivery(
   saga: string,
   sagaId: string,
   { task, step, delayMs }: SagaMessage,
-): OutgoingDelivery {
+): SagaMessageDelivery {
   return {
     id: [saga, sagaId, step, task].join(":"),
     subscriber: `${SAGA_PREFIX}${saga}`,
@@ -72,6 +75,7 @@ function handles({ on, steps }: SagaDefinition, eventName: string): boolean {
 export function planSagaDeliveries(
   sagas: SagaDefinitions,
   events: readonly DomainEvent[],
+  requestId: string,
 ): OutgoingDelivery[] {
   return events.flatMap((event) => {
     const eventId = randomUUID();
@@ -79,7 +83,7 @@ export function planSagaDeliveries(
       .filter(([, definition]) => handles(definition, event.type))
       .map(([name]) => {
         const subscriber = `${SAGA_PREFIX}${name}`;
-        return { id: `${eventId}:${subscriber}`, subscriber, event };
+        return { id: `${eventId}:${subscriber}`, subscriber, event, requestId };
       });
   });
 }

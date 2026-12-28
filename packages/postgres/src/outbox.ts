@@ -6,12 +6,13 @@ interface OutboxRow {
   readonly subscriber: string;
   readonly event_type: string;
   readonly payload: unknown;
+  readonly request_id: string;
   readonly attempt: number;
 }
 
 const ADD = `
-  INSERT INTO fuchsia_outbox (id, subscriber, event_type, payload, available_at)
-  VALUES ($1, $2, $3, $4, now() + $5 * interval '1 millisecond')`;
+  INSERT INTO fuchsia_outbox (id, subscriber, event_type, payload, request_id, available_at)
+  VALUES ($1, $2, $3, $4, $5, now() + $6 * interval '1 millisecond')`;
 
 // SKIP LOCKED lets relays that claim at the same moment take different rows.
 const CLAIM = `
@@ -24,7 +25,7 @@ const CLAIM = `
     LIMIT 1
     FOR UPDATE SKIP LOCKED
   )
-  RETURNING id, subscriber, event_type, payload, attempt`;
+  RETURNING id, subscriber, event_type, payload, request_id, attempt`;
 
 const COMPLETE = `
   DELETE FROM fuchsia_outbox
@@ -45,6 +46,7 @@ function toDelivery(row: OutboxRow): ClaimedDelivery {
     id: row.id,
     subscriber: row.subscriber,
     event: { type: row.event_type, payload: row.payload },
+    requestId: row.request_id,
     attempt: row.attempt,
   };
 }
@@ -57,9 +59,9 @@ export function postgresOutbox(pool: PostgresPool): OutboxStore {
   return {
     async add(deliveries, tx) {
       const client = tx as PostgresClient;
-      for (const { id, subscriber, event, delayMs = 0 } of deliveries) {
+      for (const { id, subscriber, event, requestId, delayMs = 0 } of deliveries) {
         const payload = JSON.stringify(event.payload);
-        await client.query(ADD, [id, subscriber, event.type, payload, delayMs]);
+        await client.query(ADD, [id, subscriber, event.type, payload, requestId, delayMs]);
       }
     },
     async claim(leaseMs) {

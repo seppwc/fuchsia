@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DomainEvent } from "../../domain/events/event";
+import type { CallContext } from "../call-context";
 import type { TransactionPort } from "../transaction";
 import type { SubscriberDefinition } from "./subscriber";
 import { AdapterRegistry } from "../ports/adapter-registry";
@@ -13,31 +14,29 @@ export interface SubscriberDelivery {
   /** `<context>.<name>`, in camelCase. */
   readonly subscriber: string;
   readonly event: DomainEvent;
+  /** That of the command that caused the event, directly or through other subscribers. */
+  readonly requestId: string;
 }
 
 export type SubscriberRecord = Readonly<Record<string, SubscriberDefinition>>;
-
-interface BoundSubscriber {
-  readonly subscriber: SubscriberDefinition;
-  readonly uses: Record<string, unknown>;
-}
 
 /** Returns a delivery for every subscriber of each event. */
 export function planDeliveries(
   subscribers: SubscriberRecord,
   events: readonly DomainEvent[],
+  requestId: string,
 ): SubscriberDelivery[] {
   return events.flatMap((event) => {
     const eventId = randomUUID();
     return Object.entries(subscribers)
       .filter(([, { on }]) => on.name === event.type)
-      .map(([subscriber]) => ({ id: `${eventId}:${subscriber}`, subscriber, event }));
+      .map(([subscriber]) => ({ id: `${eventId}:${subscriber}`, subscriber, event, requestId }));
   });
 }
 
 /** Runs one subscriber at a time, each in its own transaction. */
 export class SubscriberRunner {
-  private readonly subscribers: ReadonlyMap<string, BoundSubscriber>;
+  private readonly subscribers: ReadonlyMap<string, SubscriberDefinition>;
   private readonly adapters: AdapterRegistry;
   private readonly transaction?: TransactionPort;
 
@@ -46,15 +45,12 @@ export class SubscriberRunner {
     readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
     readonly transaction?: TransactionPort;
   }) {
-    const adapters = new AdapterRegistry(options.adapters);
-    this.adapters = adapters;
+    this.adapters = new AdapterRegistry(options.adapters);
     this.transaction = options.transaction;
-    this.subscribers = new Map(
-      Object.entries(options.subscribers).map(([name, subscriber]) => [
-        name,
-        { subscriber, uses: adapters.bindUses(`Subscriber "${name}"`, subscriber.uses) },
-      ]),
-    );
+    this.subscribers = new Map(Object.entries(options.subscribers));
+    for (const [name, { uses }] of this.subscribers) {
+      this.adapters.assertUses(`Subscriber "${name}"`, uses);
+    }
   }
 
   /**
@@ -63,20 +59,20 @@ export class SubscriberRunner {
    */
   async run(
     { id, subscriber: name, event }: SubscriberDelivery,
+    context: CallContext,
     beforeCommit?: (tx: unknown, events: readonly DomainEvent[]) => Promise<void>,
   ): Promise<void> {
-    const boundSubscriber = this.subscribers.get(name);
-    if (!boundSubscriber) {
+    const subscriber = this.subscribers.get(name);
+    if (!subscriber) {
       throw new Error(`Subscriber "${name}" does not exist.`);
     }
-    const { subscriber, uses } = boundSubscriber;
 
     const runInTransaction = async (tx: unknown): Promise<void> => {
       const unitOfWork = new UnitOfWork(tx);
       await subscriber.run({
         event: event as DomainEvent<string, never>,
         idempotencyKey: id,
-        uses: unitOfWork.bindUses(subscriber.uses, uses, this.adapters),
+        uses: unitOfWork.bindUses(subscriber.uses, this.adapters, context),
       });
       await beforeCommit?.(tx, unitOfWork.events);
     };

@@ -1,7 +1,8 @@
 import type { Failure } from "../../application/outcome";
 import type { PageDefinition } from "../../application/pages/page";
 import type { PageExecutor } from "../../application/pages/page-executor";
-import { readHeader, type HttpRequest, type HttpResponse } from "../http-message";
+import { readHeader, type HttpResponse } from "../http-message";
+import type { ReceivedRequest } from "../requests/received-request";
 import { htmlResponse, jsonResponse } from "./responses";
 
 const SAMPLE_INPUT = { status: 404, error: "notFound" };
@@ -33,7 +34,7 @@ export class FailureResponder<TView> {
   }
 
   async respond(
-    { headers }: HttpRequest,
+    { headers, context }: ReceivedRequest,
     status: number,
     failure: Failure,
   ): Promise<HttpResponse> {
@@ -42,6 +43,7 @@ export class FailureResponder<TView> {
         name: this.errorPage,
         input: { status, error: failure.error },
         headers,
+        ...context,
       });
       if (outcome.ok) {
         return htmlResponse(status, outcome.html);

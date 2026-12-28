@@ -53,6 +53,7 @@ export class PageRoute<TView> implements Route {
             name,
             input: parseSearchParamsInput(url.searchParams, definition.input.toIr()),
             headers: request.headers,
+            ...request.context,
           },
           { csrfToken },
         );

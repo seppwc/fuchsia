@@ -1,4 +1,5 @@
 import type { DomainEvent } from "../domain/events/event";
+import { createCallContext } from "../application/call-context";
 import type { SagaDefinition, SagaExample } from "../application/sagas/saga";
 import {
   planSagaDeliveries,
@@ -10,6 +11,8 @@ import type { SagaRecord } from "../application/sagas/saga-store";
 import { ExampleAdapters, type PortStubs } from "./example-adapters";
 import { InMemorySagaStore } from "./in-memory-saga-store";
 import { describeMismatch, formatValue } from "./mismatch";
+
+const REQUEST_ID = "example";
 
 /** Runs a saga without waiting. Timeouts happen once nothing else does. */
 class SagaRehearsal {
@@ -33,7 +36,7 @@ class SagaRehearsal {
   }
 
   async receive(event: DomainEvent): Promise<void> {
-    const deliveries = planSagaDeliveries({ [this.name]: this.definition }, [event]);
+    const deliveries = planSagaDeliveries({ [this.name]: this.definition }, [event], REQUEST_ID);
     if (deliveries.length === 0) {
       throw new Error(`no step waits for the event "${event.type}"`);
     }
@@ -49,8 +52,9 @@ class SagaRehearsal {
   private async deliver(deliveries: readonly OutgoingDelivery[]): Promise<void> {
     const queue = [...deliveries];
     for (let delivery = queue.shift(); delivery; delivery = queue.shift()) {
-      await this.runner.run(delivery, async (_tx, output) => {
-        for (const caused of output.deliveries) {
+      await this.runner.run(delivery, createCallContext(delivery), async (_tx, output) => {
+        for (const message of output.deliveries) {
+          const caused = { ...message, requestId: REQUEST_ID };
           const isTimeout = readMessage(caused)?.task === "timeout";
           (isTimeout ? this.timeouts : queue).push(caused);
         }
