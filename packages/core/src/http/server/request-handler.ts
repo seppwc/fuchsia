@@ -1,4 +1,4 @@
-import { app as defineApp, type App, type AppOptions, type AppParts } from "../../app/app";
+import { app as defineApp, type App, type AppOptions, type AppParts } from "../../composition/app";
 import { OperationExecutor } from "../../application/operations/operation-executor";
 import { buildSchemaDocument } from "../../application/operations/schema-document";
 import { builtinFailure } from "../../application/outcome";

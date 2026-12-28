@@ -1,4 +1,4 @@
-import type { AppOptions } from "../../app/app";
+import type { AppOptions } from "../../composition/app";
 import type { EventDispatcherPort, EventRecorderPort } from "../../application/events/event-ports";
 import { OutboxRecorder } from "../../application/events/outbox";
 import { OutboxRelay } from "../../application/events/outbox-relay";
