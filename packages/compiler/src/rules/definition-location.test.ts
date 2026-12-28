@@ -1,0 +1,76 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { checkProject, DEFAULT_CHECK_RULES, definitionLocationRule } from "../index";
+
+describe("definition location", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(["aggregate", "command", "query", "subscriber", "saga"])(
+    "rejects %s() outside contexts",
+    (kind) => {
+      const messages = check("src/app.ts", `import { app, ${kind} } from "fuchsiajs";\n`);
+
+      expect(messages).toEqual([
+        expect.stringContaining(`${kind}() must be used in src/contexts/, because`),
+      ]);
+    },
+  );
+
+  it("names both folders for a page", () => {
+    const messages = check("src/app.ts", 'import { page } from "fuchsiajs";\n');
+
+    expect(messages).toEqual([
+      expect.stringContaining("page() must be used in src/contexts/ or src/pages/, because"),
+    ]);
+  });
+
+  it.each([
+    ["a file at the root", "main.ts", 'import { command } from "fuchsiajs";\n'],
+    ["another name", "src/app.ts", 'import { command as define } from "fuchsiajs";\n'],
+    ["a re-export", "src/app.ts", 'export { command } from "fuchsiajs";\n'],
+    [
+      "a namespace import",
+      "src/app.ts",
+      'import * as fuchsia from "fuchsiajs";\nfuchsia.command({});\n',
+    ],
+  ])("rejects a definition through %s", (_, path, source) => {
+    const messages = check(path, source);
+
+    expect(messages).toEqual([expect.stringContaining("command() must be used in")]);
+  });
+
+  it.each([
+    ["a context", "src/contexts/ordering/operations/a.op.ts", 'import { command } from "fuchsiajs";\n'],
+    ["src/pages/", "src/pages/about.page.ts", 'import { page } from "fuchsiajs";\n'],
+    ["a test", "src/ordering.test.ts", 'import { command } from "fuchsiajs";\n'],
+    ["a type import", "src/app.ts", 'import type { command } from "fuchsiajs";\n'],
+    ["app()", "src/app.ts", 'import { app } from "fuchsiajs";\n'],
+    ["a function of another package", "src/database.ts", 'import { query } from "database";\n'],
+  ])("allows %s", (_, path, source) => {
+    expect(check(path, source)).toEqual([]);
+  });
+
+  it("is one of the default rules", () => {
+    expect(DEFAULT_CHECK_RULES).toContain(definitionLocationRule);
+  });
+
+  function check(path: string, source: string): string[] {
+    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-definition-location-"));
+    tempDirs.push(projectDir);
+    const target = join(projectDir, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, source);
+    return checkProject(projectDir, {
+      rules: [definitionLocationRule],
+      typeCheck: false,
+    }).map(({ message }) => message);
+  }
+});
