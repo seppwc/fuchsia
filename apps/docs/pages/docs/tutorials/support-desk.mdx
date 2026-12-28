@@ -81,10 +81,10 @@ import { Ticket } from "./ticket.ts";
 
 export const TicketFactory = factory("TicketFactory", {
   creates: { Ticket },
-  errors: { emptySubject: t.object({}) },
+  errors: { emptySubject: t.void() },
   methods: {
     open({ create, fail, emit }, id: Id<"ticket">, requesterId: string, subject: string) {
-      if (subject.trim() === "") return fail.emptySubject({});
+      if (subject.trim() === "") return fail.emptySubject();
       emit(TicketOpened.create({ ticketId: id, subject }));
       return create.Ticket({ id, requesterId, subject, status: "open" });
     },
@@ -241,12 +241,12 @@ export const closeTicket = command({
   output: t.object({ status: t.string() }),
   errors: {
     ...Ticket.errors.pick("notOpen"),
-    ticketNotFound: t.object({}),
+    ticketNotFound: t.void(),
   },
   uses: { ticketRepository: TicketRepository },
   async run({ input, uses, ok, fail }) {
     const ticket = await uses.ticketRepository.get(input.ticketId);
-    if (!ticket) return fail.ticketNotFound({});
+    if (!ticket) return fail.ticketNotFound();
 
     const result = ticket.close();
     if (!result.ok) return result;

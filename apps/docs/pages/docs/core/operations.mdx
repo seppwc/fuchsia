@@ -114,7 +114,7 @@ Every field except `method` and `sunset` is required. Use `{}` when there are no
 | `access` | `"public"`, `roles.any(...)`, or a [`guard()`](/docs/core/guards-and-ports#guards) |
 | `input` | Schema for the request |
 | `output` | Schema for the success value; keys it does not list are removed from the response |
-| `errors` | Map of error name to payload schema. The [built-in error names](#results-over-http) are reserved |
+| `errors` | Map of error name to payload schema; use `t.void()` for an error without one. The [built-in error names](#results-over-http) are reserved |
 | `uses` | Map of ports. Queries accept only `readPort()`s |
 | `run` | The handler, sync or async |
 | `method` | Queries only: `"GET"` (the default) or `"POST"`. See [Queries over HTTP](#queries-over-http) |
@@ -186,7 +186,7 @@ export const getStatus = query({
 | `resource` | The guard's return value; `undefined` without a guard |
 | `uses` | The bound ports |
 | `ok(value)` | Builds the success result |
-| `fail` | Builds a declared error, as `fail.<name>(payload)` |
+| `fail` | Builds a declared error, as `fail.<name>(payload)`, or `fail.<name>()` for `t.void()` |
 
 `run()` must return a [`Result`](/docs/core/domain#result). **Wrap data, pass results through:**
 
@@ -221,7 +221,7 @@ Consequences to know about:
 | `403` | `{ ok: false, error: "forbidden" }` | Wrong role, or the guard denied |
 | `404` | `{ ok: false, error: "notFound" }` | Unknown operation, or the guard denied |
 | `409` | `{ ok: false, error: "conflict" }` | Repository save conflict |
-| `422` | `{ ok: false, error, data }` | A declared error |
+| `422` | `{ ok: false, error, data }` | A declared error; without `data` if it is `t.void()` |
 | `500` | `{ ok: false, error: "internal" }` | Thrown error, undeclared error, or invalid output |
 
 ## `OperationExecutor`

@@ -54,6 +54,7 @@ function parseType(value: unknown, path: string): TypeIr {
     case "int":
     case "boolean":
     case "date":
+    case "void":
       return { kind };
     case "id":
       return { kind, entity: parseString(type.entity, `${path}.entity`) };

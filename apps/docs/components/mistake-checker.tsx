@@ -41,8 +41,8 @@ import { TicketRepository } from "../ports/ticket-repository.ts";`,
     column: 66,
     source: `    },
     reply({ state, fail, emit }, message: Message) {
-      if (state.status === "closed") return fail.ticketClosed({});
-      if (message.body.trim() === "") return fail.emptyMessage({});
+      if (state.status === "closed") return fail.ticketClosed();
+      if (message.body.trim() === "") return fail.emptyMessage();
       const messages = [...state.messages, { ...message, sentAt: new Date() }];`,
     rule: "no-domain-io",
     message: "Domain modules must not use new Date().",

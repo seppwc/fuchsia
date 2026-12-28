@@ -45,6 +45,8 @@ function renderType(ir: TypeIr, direction: Direction, indent: string): string {
       return "boolean";
     case "date":
       return DATE_TYPE[direction];
+    case "void":
+      return "undefined";
     case "enum":
       return ir.values.map((value) => JSON.stringify(value)).join(" | ");
     case "object":

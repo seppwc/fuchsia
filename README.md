@@ -66,12 +66,12 @@ export const issueInvoice = command({
   output: t.object({ status: t.string() }),
   errors: {
     ...Invoice.errors.pick("alreadyIssued"),
-    invoiceNotFound: t.object({}),
+    invoiceNotFound: t.void(),
   },
   uses: { invoiceRepository: InvoiceRepository },
   async run({ input, uses, ok, fail }) {
     const invoice = await uses.invoiceRepository.get(input.invoiceId);
-    if (!invoice) return fail.invoiceNotFound({});
+    if (!invoice) return fail.invoiceNotFound();
 
     const result = invoice.issue();
     if (!result.ok) return result;

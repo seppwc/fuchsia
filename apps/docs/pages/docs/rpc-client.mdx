@@ -91,6 +91,7 @@ With a [cookie session](/docs/core/server#csrf-protection), commands need an `x-
 | --- | --- |
 | `t.id()` | `string`, without the brand |
 | `t.date()` | `Date \| string` in an input, and `string` in an output or error, because JSON has no dates |
+| `t.void()` | `undefined`, because the JSON has no `data` |
 | Others | The type the schema infers |
 
 The client does not validate responses. It trusts that `Api` matches the running app.
