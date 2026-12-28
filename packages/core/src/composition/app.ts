@@ -5,7 +5,7 @@ import type { OutboxStore } from "../application/events/outbox";
 import type { RelaySettings } from "../application/events/outbox-relay";
 import type { IdempotencyStore } from "../application/operations/idempotency";
 import type { Renderer, TemplateRenderer } from "../application/pages/page";
-import { AdapterRegistry } from "../application/ports/adapter-registry";
+import { assertOneAdapterPerPort } from "../application/ports/adapter-registry";
 import type { PortAdapter, PortKind } from "../application/ports/ports";
 import type { TransactionPort } from "../application/transaction";
 import type { SessionCommandNames } from "../http/session/session-commands";
@@ -108,7 +108,6 @@ function assertCompatibleOptions(options: AppOptions<never>): void {
  */
 export function app<TView = unknown>(options: AppOptions<TView>): App<TView> {
   assertCompatibleOptions(options as AppOptions<never>);
-  // Rejects a port that has more than one adapter.
-  new AdapterRegistry(options.adapters);
+  assertOneAdapterPerPort(options.adapters ?? []);
   return Object.freeze({ ...options, kind: "app" as const });
 }
