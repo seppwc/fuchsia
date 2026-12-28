@@ -299,6 +299,98 @@ Keep in mind:
 - Methods cannot be named `name` or `errors`.
 - When an aggregate has a factory, [`use-factory`](/docs/compiler#rules) rejects its `create()` in the `run()` of a command or subscriber. You can still use it in `examples`.
 
+## Strategies
+
+> **Unreleased.**
+
+`strategy(name, config)` defines one decision that can be made in several ways, such as what shipping costs. Every variant receives the same input and returns the same kind of output, so you can swap one for another.
+
+```ts filename="src/contexts/ordering/domain/shipping-cost.ts"
+import { strategy, t } from "fuchsiajs";
+import { Money } from "./money.ts";
+
+const FREE_FROM_CENTS = 5000;
+
+export const ShippingCost = strategy("ShippingCost", {
+  input: t.object({ total: Money }),
+  output: Money,
+  variants: {
+    flatRate: ({ total }) => ({ amountCents: 500, currency: total.currency }),
+    freeAboveFifty: ({ total }) => ({
+      amountCents: total.amountCents >= FREE_FROM_CENTS ? 0 : 500,
+      currency: total.currency,
+    }),
+  },
+});
+```
+
+Often the choice is stored. `ShippingCost.variant` is a schema that accepts only the names of the variants, so use it as a field, and pass the stored name to `use()`:
+
+```ts filename="src/contexts/ordering/domain/customer.ts"
+import { aggregate, t, type Infer } from "fuchsiajs";
+import { ShippingCost } from "./shipping-cost.ts";
+
+type ShippingPlan = Infer<typeof ShippingCost.variant>;
+
+export const Customer = aggregate("Customer", {
+  state: t.object({ id: t.id("customer"), shipping: ShippingCost.variant }),
+  errors: {},
+  actions: {
+    changeShipping: ({ state }, shipping: ShippingPlan) => ({ ...state, shipping }),
+  },
+});
+```
+
+```ts
+import type { Id } from "fuchsiajs";
+import { Customer } from "../contexts/ordering/domain/customer.ts";
+import { ShippingCost } from "../contexts/ordering/domain/shipping-cost.ts";
+
+const total = { amountCents: 6000, currency: "EUR" } as const;
+const customer = Customer.create({ id: "cus_1" as Id<"customer">, shipping: "freeAboveFifty" });
+
+ShippingCost.flatRate({ total }).amountCents; // 500
+ShippingCost.use(customer.state.shipping, { total }).amountCents; // 0
+```
+
+| Member | Behavior |
+| --- | --- |
+| `<variant>(input)` | Runs that variant |
+| `use(variantName, input)` | Runs the variant with that name, and throws if there is none |
+| `variant` | Schema for the name of a variant |
+| `name` | The name you passed |
+
+- The input and output are validated. If one does not match its schema, the call throws `StrategyValidationError`.
+- A strategy only works something out. It creates and changes nothing, and has no `fail` or `emit`.
+- Renaming a variant breaks names that are already stored. Update those too.
+- Variants cannot be named `name`, `variant`, or `use`.
+- If the variants call outside services, such as two payment providers, write a [port](/docs/core/guards-and-ports) with an adapter for each instead.
+
+In *Domain-Driven Design*, Eric Evans calls this pattern Policy.
+
+## Which one do I need?
+
+| You have | Use |
+| --- | --- |
+| A rule that changes one aggregate | An [action](#aggregates) |
+| Rules for creating an aggregate | A [factory](#factories) |
+| One decision that can be made in several ways | A [strategy](#strategies) |
+| One decision that is always made the same way | A function in `domain/` |
+
+A function needs nothing from FuchsiaJS, also when it looks at several aggregates:
+
+```ts filename="src/contexts/ordering/domain/can-refund.ts"
+import type { OrderState } from "./order.ts";
+
+const REFUND_DAYS = 30;
+const MS_PER_DAY = 86_400_000;
+
+export function canRefund(order: OrderState, placedAt: Date, now: Date): boolean {
+  const days = (now.getTime() - placedAt.getTime()) / MS_PER_DAY;
+  return order.status === "placed" && days <= REFUND_DAYS;
+}
+```
+
 ## `Result`
 
 `Result<T, E, Data>` is the exported type behind actions, factories, and operations:

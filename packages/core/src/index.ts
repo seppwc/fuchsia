@@ -15,6 +15,7 @@ export { value, ValueValidationError } from "./domain/values/value";
 export { event, EventValidationError, type DomainEvent } from "./domain/events/event";
 export { aggregate } from "./domain/aggregates/aggregate";
 export { factory } from "./domain/factories/factory";
+export { strategy, StrategyValidationError } from "./domain/strategies/strategy";
 export { AggregateValidationError } from "./domain/aggregates/invariants";
 export type { Fail } from "./domain/results/failures";
 export type { Result } from "./domain/results/result";
