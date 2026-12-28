@@ -317,9 +317,13 @@ export class SagaRunner {
       return existing;
     }
     const record = notStartedSaga(saga, id);
-    if (!(await this.store.create(record, tx))) {
-      throw new Error(`Saga "${saga}" "${id}" was created by another transaction.`);
+    if (await this.store.create(record, tx)) {
+      return record;
     }
-    return record;
+    const createdMeanwhile = await this.store.load(saga, id, tx);
+    if (!createdMeanwhile) {
+      throw new Error(`Saga "${saga}" "${id}" exists, but could not be loaded.`);
+    }
+    return createdMeanwhile;
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@fuchsiajs/postgres",
-  "description": "PostgreSQL transactions and outbox for FuchsiaJS",
+  "description": "PostgreSQL transactions, outbox, idempotency keys, and saga store for FuchsiaJS",
   "author": "Sepp Wikramaratna-Clarke <phl3bas87@gmail.com>",
   "version": "0.1.0",
   "private": false,
@@ -21,6 +21,7 @@
     "dist",
     "idempotency.sql",
     "outbox.sql",
+    "sagas.sql",
     "README.md"
   ],
   "exports": {
@@ -37,7 +38,8 @@
       "default": "./dist/index.mjs"
     },
     "./idempotency.sql": "./idempotency.sql",
-    "./outbox.sql": "./outbox.sql"
+    "./outbox.sql": "./outbox.sql",
+    "./sagas.sql": "./sagas.sql"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
