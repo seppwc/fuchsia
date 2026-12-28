@@ -39,7 +39,7 @@ Generated commands, queries, pages, and guards have no `access`, and generated p
 
 ## `fuchsia dev`
 
-Runs `src/server.ts`, or `src/app.ts` if there is none, using Node's built-in TypeScript support.
+Runs `src/server.ts` using Node's built-in TypeScript support.
 
 - `--port` (or `-p`) sets the `PORT` environment variable. Your entry file has to read it.
 - Changes to `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.html`, and `.css` files under `src/` restart the process, so in-memory state is lost.
@@ -101,13 +101,13 @@ Loading contexts executes your operation, page, and policy modules, so avoid sid
 
 ## `fuchsia build`
 
-Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`, or `node dist/app.js` if you have no `src/server.ts`.
+Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`.
 
 - TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten.
 - Other files under `src/`, including page templates, are copied to the same relative path. Templates outside `src/` are not copied.
 - `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/core/server#static-files) at whichever copy you deploy.
 - `*.test.*`, `*.spec.*`, and `.d.ts` files are left out.
-- The output directory is replaced on each build. The command refuses a non-empty directory that has no `server.js` or `app.js` from an earlier build, and one that overlaps your source files.
+- The output directory is replaced on each build. The command refuses a non-empty directory that has no `server.js` from an earlier build, and one that overlaps your source files.
 
 It does not check types. Run `fuchsia check` first.
 
@@ -129,7 +129,7 @@ fuchsia rpc-types --url http://127.0.0.1:3000/schema --out src/api.ts
 
 Requests the [schema](/docs/core/server#schema) of a running app, and writes a [typed client](/docs/rpc-client) for its operations. Because it only needs the URL, you can run it in another project than the app. Run it again when operations change; the file is replaced.
 
-- `--url` is the full URL of the endpoint. The app has to turn it on with `serve({ schema: { access } })`.
+- `--url` is the full URL of the endpoint. The app has to turn it on with `app({ schema: { access } })`.
 - `--header "<name>: <value>"` adds a header to the request, for a schema that is not public. Repeat it for more headers.
 
 If the request fails or the response is not a schema, nothing is written.

@@ -22,36 +22,27 @@ describe("buildProject", () => {
     }
   });
 
-  it("rejects a project without an entry in src/", () => {
-    const projectRoot = createProject({ "app.ts": "export {};" });
+  it("rejects a project whose entry is not src/server.ts", () => {
+    const projectRoot = createProject({ "server.ts": "export {};" });
 
-    expect(() => buildProject({ projectRoot })).toThrow("Could not find src/server.ts or src/app.ts");
+    expect(() => buildProject({ projectRoot })).toThrow("Could not find src/server.ts");
   });
 
   it("compiles modules whose .ts imports run as JavaScript", () => {
     const projectRoot = createProject({
-      "src/app.ts": 'import { greet } from "./greet.ts";\nconsole.log(greet("Ada"));',
+      "src/server.ts": 'import { greet } from "./greet.ts";\nconsole.log(greet("Ada"));',
       "src/greet.ts": "export const greet = (name: string): string => `Hello, ${name}`;",
     });
 
     const { outDir } = buildProject({ projectRoot });
 
-    const run = spawnSync(process.execPath, [join(outDir, "app.js")], { encoding: "utf8" });
+    const run = spawnSync(process.execPath, [join(outDir, "server.js")], { encoding: "utf8" });
     expect(run.stdout).toBe("Hello, Ada\n");
-  });
-
-  it("rebuilds a project that starts from src/server.ts", () => {
-    const projectRoot = createProject({ "src/server.ts": "export {};" });
-    buildProject({ projectRoot });
-
-    const { outDir, emittedFiles } = buildProject({ projectRoot });
-
-    expect(emittedFiles).toEqual([join(outDir, "server.js")]);
   });
 
   it("copies templates and public files to matching paths", () => {
     const projectRoot = createProject({
-      "src/app.ts": "export {};",
+      "src/server.ts": "export {};",
       "src/contexts/site/pages/templates/home.html": "<h1>Home</h1>",
       "public/css/site.css": "body {}",
     });
@@ -65,8 +56,8 @@ describe("buildProject", () => {
 
   it("leaves out tests and removes files from the previous build", () => {
     const projectRoot = createProject({
-      "src/app.ts": "export {};",
-      "src/app.test.ts": "export {};",
+      "src/server.ts": "export {};",
+      "src/server.test.ts": "export {};",
       "src/removed.ts": "export {};",
     });
     buildProject({ projectRoot });
@@ -74,17 +65,17 @@ describe("buildProject", () => {
 
     const { outDir, emittedFiles } = buildProject({ projectRoot });
 
-    expect(emittedFiles).toEqual([join(outDir, "app.js")]);
+    expect(emittedFiles).toEqual([join(outDir, "server.js")]);
     expect(existsSync(join(outDir, "removed.js"))).toBe(false);
   });
 
   it("keeps the previous build when a file has a syntax error", () => {
-    const projectRoot = createProject({ "src/app.ts": "export {};" });
+    const projectRoot = createProject({ "src/server.ts": "export {};" });
     const { outDir } = buildProject({ projectRoot });
-    writeFileSync(join(projectRoot, "src/app.ts"), "const = 1;", "utf8");
+    writeFileSync(join(projectRoot, "src/server.ts"), "const = 1;", "utf8");
 
-    expect(() => buildProject({ projectRoot })).toThrow(/Could not compile .*app\.ts/);
-    expect(existsSync(join(outDir, "app.js"))).toBe(true);
+    expect(() => buildProject({ projectRoot })).toThrow(/Could not compile .*server\.ts/);
+    expect(existsSync(join(outDir, "server.js"))).toBe(true);
   });
 
   it.each([
@@ -94,7 +85,7 @@ describe("buildProject", () => {
     ["notes", /is not empty/],
   ])("refuses to replace %s with build output", (outDir, message) => {
     const projectRoot = createProject({
-      "src/app.ts": "export {};",
+      "src/server.ts": "export {};",
       "notes/todo.txt": "keep me",
     });
 

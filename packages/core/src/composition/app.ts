@@ -19,8 +19,8 @@ export interface OutboxOptions {
 }
 
 export interface AppOptions<TView = unknown> {
-  /** The contexts directory, or contexts that are already loaded. */
-  readonly contexts: string | URL | Partial<LoadedContexts>;
+  /** The `file:` URL of the contexts directory, or contexts that are already loaded. */
+  readonly contexts: URL | Partial<LoadedContexts>;
   /** Exactly one for every port in use. */
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   /** Resolves the actor. Defaults to the actor stored in `session`. */
@@ -80,10 +80,6 @@ export type AppParts =
 /** What an application consists of, whichever way it runs. */
 export interface App<TView = unknown> extends AppOptions<TView> {
   readonly kind: "app";
-}
-
-export function isApp(value: object): value is App {
-  return (value as { kind?: unknown }).kind === "app";
 }
 
 function assertCompatibleOptions(options: AppOptions<never>): void {

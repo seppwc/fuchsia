@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { command } from "../../application/operations/operation";
 import { defineRoles } from "../../application/access/roles";
 import { t } from "../../schema/t";
+import { app } from "../../composition/app";
 import { serve, type FuchsiaServer } from "../server/node-server";
 import { createCookieSession } from "./cookie-session";
 
@@ -89,11 +90,10 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
     const receivedInputs: Array<{ item: string; quantity: number; actorId: string }> = [];
     const placeOrder = createPlaceOrderCommand((entry) => receivedInputs.push(entry));
 
-    const server = await serve({
+    const server = await serve(app({
       contexts: { operations: { "orders.place": placeOrder } },
       session,
-      port: 0,
-    });
+    }), { port: 0 });
     activeServers.push(server);
 
     const rawSessionToken = session.sign({ id: "cust-1", role: "customer" });
@@ -124,11 +124,10 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
     });
     const placeOrder = createPlaceOrderCommand();
 
-    const server = await serve({
+    const server = await serve(app({
       contexts: { operations: { "orders.place": placeOrder } },
       session,
-      port: 0,
-    });
+    }), { port: 0 });
     activeServers.push(server);
 
     const rawSessionToken = session.sign({ id: "cust-1", role: "customer" });
@@ -159,11 +158,10 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
     "/.//evil.example",
     "https://evil.example",
   ])("does not redirect a form post to another site through %j", async (redirect) => {
-    const server = await serve({
+    const server = await serve(app({
       contexts: { operations: { "orders.place": createPlaceOrderCommand() } },
       authenticate: () => ({ id: "cust-1", role: "customer" }),
-      port: 0,
-    });
+    }), { port: 0 });
     activeServers.push(server);
 
     const responses = await Promise.all(
@@ -214,11 +212,10 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
         executed = true;
       });
 
-      const server = await serve({
+      const server = await serve(app({
         contexts: { operations: { "orders.place": placeOrder } },
         session,
-        port: 0,
-      });
+      }), { port: 0 });
       activeServers.push(server);
 
       const rawSessionToken = session.sign({ id: "cust-1", role: "customer" });

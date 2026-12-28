@@ -8,9 +8,9 @@
 
 Run one app as a server and on AWS Lambda or Google Cloud Functions.
 
-- `app(options)` describes an application without starting it. `serve(app, { port, hostname })` starts it, and `serve(options)` still does both.
+- **Breaking:** `app(options)` describes an application, and `serve(app, { port, hostname })` starts it. `serve()` no longer takes the options of the app.
 - Adds `@fuchsiajs/lambda`. `lambda(app)` serves a whole app from one function, and `lambda(app, { operations, policies, pages })` serves part of it.
 - Adds `@fuchsiajs/cloud-function`. `cloudFunction(app)` does the same for HTTP functions on Google Cloud.
 - `createRequestHandler(app)` answers requests without a server, for other runtimes.
-- `contexts` accepts a `file:` URL.
-- `fuchsia dev` and `fuchsia build` start from `src/server.ts` if there is one, and from `src/app.ts` otherwise. `fuchsia new app` creates both.
+- **Breaking:** the contexts directory is a `file:` URL, such as `new URL("./contexts", import.meta.url)`, and no longer a string.
+- **Breaking:** `fuchsia dev` and `fuchsia build` start from `src/server.ts`. `src/app.ts` only describes the app. `fuchsia new app` creates both. Delete an earlier `dist/` once, because the build does not replace a directory without `server.js`.

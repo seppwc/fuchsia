@@ -109,7 +109,7 @@ export const issueInvoice = command({
 });
 ```
 
-`fuchsia check` type-checks the project, enforces the architecture rules, and runs the examples in memory. To serve the command, add an adapter for the port and an `src/app.ts`, as shown in [Getting Started](./apps/docs/pages/docs/getting-started.mdx).
+`fuchsia check` type-checks the project, enforces the architecture rules, and runs the examples in memory. To serve the command, add an adapter for the port, `src/app.ts`, and `src/server.ts`, as shown in [Getting Started](./apps/docs/pages/docs/getting-started.mdx).
 
 ## Packages
 

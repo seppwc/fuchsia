@@ -14,7 +14,7 @@ npm install @fuchsiajs/cloud-function @google-cloud/functions-framework
 import { cloudFunction } from "@fuchsiajs/cloud-function";
 import { placeOrder } from "./contexts/ordering/operations/place-order.op.ts";
 import { sendReceipt } from "./contexts/notifications/policies/send-receipt.policy.ts";
-import { orderDesk } from "./order-desk.ts";
+import { orderDesk } from "./app.ts";
 
 /** The whole app. */
 export const everything = cloudFunction(orderDesk);

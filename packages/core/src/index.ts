@@ -160,7 +160,6 @@ export {
   serve,
   type FuchsiaServer,
   type ListenOptions,
-  type ServeOptions,
 } from "./http/server/node-server";
 export { createRequestHandler } from "./http/server/request-handler";
 export type {

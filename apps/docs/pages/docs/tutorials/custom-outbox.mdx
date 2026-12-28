@@ -138,8 +138,7 @@ export const sqliteOutbox: OutboxStore = {
 ## 3. Turn it on
 
 ```ts filename="src/app.ts"
-import { fileURLToPath } from "node:url";
-import { serve } from "fuchsiajs";
+import { app } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
@@ -150,8 +149,8 @@ import {
 import { sqliteOutbox } from "./database/sqlite-outbox.ts";
 import { sqliteTransaction } from "./database/sqlite-transaction.ts";
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
   adapters: [
     sqliteTicketRepository,
     sqliteTicketLookup,
@@ -161,13 +160,8 @@ const server = await serve({
   transaction: sqliteTransaction,
   outbox: { store: sqliteOutbox },
   authenticate,
-  port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),
 });
-
-console.log(`Listening on ${server.url}`);
-
-process.once("SIGTERM", () => void server.close());
 ```
 
 ## 4. Try it

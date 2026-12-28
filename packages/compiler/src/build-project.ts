@@ -14,7 +14,7 @@ import { findAppEntry } from "./app-entry";
 import { IGNORED_DIRS, loadCompilerConfig } from "./program";
 
 const DEFAULT_OUT_DIR = "dist";
-const ENTRY_OUTPUTS = ["server.js", "app.js"];
+const ENTRY_OUTPUT = "server.js";
 const TYPESCRIPT_FILE = /\.([cm]?)tsx?$/;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
@@ -57,10 +57,9 @@ function assertSafeOutDir(
   if (!statSync(outDir).isDirectory()) {
     throw new Error(`Output path "${outDir}" is not a directory.`);
   }
-  const hasPreviousBuild = ENTRY_OUTPUTS.some((entry) => existsSync(join(outDir, entry)));
-  if (readdirSync(outDir).length > 0 && !hasPreviousBuild) {
+  if (readdirSync(outDir).length > 0 && !existsSync(join(outDir, ENTRY_OUTPUT))) {
     throw new Error(
-      `Output directory "${outDir}" is not empty and has no ${ENTRY_OUTPUTS.join(" or ")} from a previous build. Empty it or choose another directory.`,
+      `Output directory "${outDir}" is not empty and has no ${ENTRY_OUTPUT} from a previous build. Empty it or choose another directory.`,
     );
   }
 }

@@ -43,33 +43,6 @@ describe("fuchsia dev and minimal-app fixture", () => {
     expect(result.stdout).toContain("1/1 examples passed");
   });
 
-  it("starts src/server.ts of an app that has one", async () => {
-    const projectDir = createTempProjectFromFixture(tempDirs);
-    writeFileSync(
-      join(projectDir, "src/app.ts"),
-      `import { app } from "fuchsiajs";
-export const application = app({ contexts: new URL("./contexts", import.meta.url) });`,
-    );
-    writeFileSync(
-      join(projectDir, "src/server.ts"),
-      `import { serve } from "fuchsiajs";
-import { application } from "./app.ts";
-const server = await serve(application, { port: Number(process.env.PORT) });
-console.log(\`Listening on \${server.url}\`);`,
-    );
-    const child = spawn(process.execPath, [BIN_PATH, "dev"], {
-      cwd: projectDir,
-      env: { ...process.env, PORT: "0" },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    activeProcesses.push(child);
-
-    const url = await waitForNextListeningUrl(child);
-    const response = await callRpc(url, "greeting.sayHello", { name: "Ada" });
-
-    expect(response).toEqual({ ok: true, data: { greeting: "Hello, Ada" } });
-  });
-
   it("starts scaffolded TS app via fuchsia dev and reloads on file change", async () => {
     const projectDir = createTempProjectFromFixture(tempDirs);
     const child = spawn(process.execPath, [BIN_PATH, "dev"], {

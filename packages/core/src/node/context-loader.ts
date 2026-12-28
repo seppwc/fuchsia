@@ -102,13 +102,10 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
 
 /** Loads contexts from a directory, or completes ones that are already loaded. */
 export async function resolveContexts(
-  contexts: string | URL | Partial<LoadedContexts>,
+  contexts: URL | Partial<LoadedContexts>,
 ): Promise<LoadedContexts> {
   if (contexts instanceof URL) {
     return loadContexts(fileURLToPath(contexts));
-  }
-  if (typeof contexts === "string") {
-    return loadContexts(contexts);
   }
   const { operations = {}, pages = {}, policies = {} } = contexts;
   return { operations, pages, policies };

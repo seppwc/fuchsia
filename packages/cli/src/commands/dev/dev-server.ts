@@ -10,7 +10,7 @@ export interface DevServerOptions {
   readonly onReload?: (changedFile: string) => void;
 }
 
-/** Runs `src/server.ts` or `src/app.ts` of a project, and restarts it when files in `src/` change. */
+/** Runs `src/server.ts` of a project, and restarts it when files in `src/` change. */
 export class DevServer {
   private readonly root: string;
   private readonly app: AppProcess;

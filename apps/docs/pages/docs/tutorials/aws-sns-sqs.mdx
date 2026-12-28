@@ -161,9 +161,8 @@ export function requireEnvironmentVariable(name: string): string {
 Add it to `app.ts`:
 
 ```ts filename="src/app.ts"
-import { fileURLToPath } from "node:url";
 import { postgresOutbox } from "@fuchsiajs/postgres";
-import { serve } from "fuchsiajs";
+import { app } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
 import { snsEventPublisher } from "./contexts/integration/adapters/sns-event-publisher.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
@@ -175,8 +174,8 @@ import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-tick
 import { transaction, transactionPool } from "./database/postgres.ts";
 import { requireEnvironmentVariable } from "./environment.ts";
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
   adapters: [
     postgresTicketRepository,
     postgresTicketLookup,
@@ -187,13 +186,8 @@ const server = await serve({
   transaction,
   outbox: { store: postgresOutbox(transactionPool) },
   authenticate,
-  port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),
 });
-
-console.log(`Listening on ${server.url}`);
-
-process.once("SIGTERM", () => void server.close());
 ```
 
 If you run the relay in its own process, add the adapter there too.

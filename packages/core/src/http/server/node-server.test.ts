@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { request } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  app,
   adapter,
   command,
   defineRoles,
@@ -14,7 +15,7 @@ import {
   type EntryPointCall,
   type OperationMethod,
   type SchemaDocument,
-  type ServeOptions,
+  type AppOptions,
 } from "../../index";
 
 const roles = defineRoles("customer", "staff");
@@ -72,9 +73,9 @@ describe("serve (node:http)", () => {
   });
 
   async function startCheckStockServer(
-    options: Pick<ServeOptions, "maxBodyBytes" | "onError" | "schema"> = {},
+    options: Pick<AppOptions, "maxBodyBytes" | "onError" | "schema"> = {},
   ): Promise<FuchsiaServer> {
-    const server = await serve({
+    const server = await serve(app({
       contexts: {
         operations: {
           "inventory.checkStock": createCheckStockQuery(),
@@ -88,11 +89,10 @@ describe("serve (node:http)", () => {
         if (token === "staff") return { id: "s1", role: "staff" };
         return null;
       },
-      port: 0,
       maxBodyBytes: options.maxBodyBytes,
       onError: options.onError,
       schema: options.schema,
-    });
+    }), { port: 0 });
     activeServers.push(server);
     return server;
   }
@@ -117,11 +117,10 @@ describe("serve (node:http)", () => {
     });
 
     await expect(
-      serve({
+      serve(app({
         contexts: { operations: { "ordering.placeOrder": placeOrder } },
         adapters: [],
-        port: 0,
-      }),
+      }), { port: 0 }),
     ).rejects.toThrow(/OrderRepo/);
   });
 
@@ -217,11 +216,10 @@ describe("serve (node:http)", () => {
         },
       ],
     });
-    const server = await serve({
+    const server = await serve(app({
       contexts: { operations: { "demo.echo": echo } },
       adapters: [],
-      port: 0,
-    });
+    }), { port: 0 });
     activeServers.push(server);
 
     const res = await fetch(
@@ -261,7 +259,7 @@ describe("serve (node:http)", () => {
       },
       examples: [{ name: "restocks", input: {}, expect: { output: {} } }],
     });
-    const server = await serve({
+    const server = await serve(app({
       contexts: {
         operations: {
           "inventory.checkStock": createCheckStockQuery(),
@@ -269,8 +267,7 @@ describe("serve (node:http)", () => {
         },
       },
       adapters: [adapter(StockPort, { available: async () => 5 })],
-      port: 0,
-    });
+    }), { port: 0 });
     activeServers.push(server);
 
     const commandRes = await fetch(`${server.url}/rpc/inventory.restock`);
@@ -418,11 +415,10 @@ describe("serve (node:http)", () => {
       ],
     });
 
-    const server = await serve({
+    const server = await serve(app({
       contexts: { operations: { "system.ping": ping } },
       schema: { access: "public" },
-      port: 0,
-    });
+    }), { port: 0 });
     activeServers.push(server);
 
     const res = await fetch(`${server.url}/schema`);
@@ -458,11 +454,10 @@ describe("serve (node:http)", () => {
       run: ({ ok }) => ok({}),
       examples: [{ name: "answers", input: { id: "1" }, expect: { output: {} } }],
     });
-    const server = await serve({
-      port: 0,
+    const server = await serve(app({
       contexts: { operations: { "health.ping": ping } },
       schema: { access: "public" },
-    });
+    }), { port: 0 });
 
     const success = await fetch(`${server.url}/rpc/health.ping?id=1`);
     const failure = await fetch(`${server.url}/rpc/health.ping`);

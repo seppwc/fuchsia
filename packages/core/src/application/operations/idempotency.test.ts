@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aggregate } from "../../domain/aggregates/aggregate";
 import { event } from "../../domain/events/event";
+import { app } from "../../composition/app";
 import { serve } from "../../http/server/node-server";
 import { t } from "../../schema/t";
 import type { CommandReceipt, IdempotencyStore } from "./idempotency";
@@ -167,12 +168,11 @@ describe("idempotency keys", () => {
 
   it("reads the key from the Idempotency-Key header", async () => {
     const { store, receipts } = createStore();
-    const server = await serve({
-      port: 0,
+    const server = await serve(app({
       contexts: { operations: { "orders.cancelOrder": cancelOrder } },
       transaction: directTransaction,
       idempotency: store,
-    });
+    }), { port: 0 });
 
     await fetch(`${server.url}/rpc/orders.cancelOrder`, {
       method: "POST",

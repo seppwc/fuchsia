@@ -12,7 +12,7 @@ npm install @fuchsiajs/lambda
 
 ```ts filename="src/lambda/everything.ts"
 import { lambda } from "@fuchsiajs/lambda";
-import { orderDesk } from "../order-desk.ts";
+import { orderDesk } from "../app.ts";
 
 export const handler = lambda(orderDesk);
 ```
@@ -25,7 +25,7 @@ Run `fuchsia build`, and deploy `dist/` with `node_modules/` and `package.json`.
 import { lambda } from "@fuchsiajs/lambda";
 import { placeOrder } from "../contexts/ordering/operations/place-order.op.ts";
 import { sendReceipt } from "../contexts/notifications/policies/send-receipt.policy.ts";
-import { orderDesk } from "../order-desk.ts";
+import { orderDesk } from "../app.ts";
 
 export const handler = lambda(orderDesk, {
   operations: { "ordering.placeOrder": placeOrder },

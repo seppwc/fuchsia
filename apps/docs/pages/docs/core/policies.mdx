@@ -70,7 +70,7 @@ In both cases:
 
 > **Unreleased.**
 
-`serve({ outbox: { store } })` stores the events of a command in its transaction, with one row for each policy that subscribes to them. An `OutboxRelay` then runs the policies:
+`app({ outbox: { store } })` stores the events of a command in its transaction, with one row for each policy that subscribes to them. An `OutboxRelay` then runs the policies:
 
 - **Delivery is at least once.** A policy that fails is tried again after 1 second, then 2, 4, and so on up to an hour. Other policies are not held up or repeated.
 - **Aggregates that a policy saves are saved once**, because the row is removed in the same transaction. For effects outside the database, use `idempotencyKey`.
@@ -125,4 +125,4 @@ const eventDispatcher = new PolicyDispatcher({
 | `transaction` | Optional `TransactionPort`, used once per policy run |
 | `onError` | Called with the error and the event |
 
-Passing your own `eventDispatcher` to `serve()` replaces this dispatcher, so discovered policies no longer run unless yours calls them.
+Passing your own `eventDispatcher` to `app()` replaces this dispatcher, so discovered policies no longer run unless yours calls them.

@@ -102,7 +102,7 @@ export function readPort<TMethods extends PortMethodsConstraint<TMethods>>(
   return createPortInstance<TMethods, "read">(validName, "read", Symbol(`readPort:${validName}`));
 }
 
-/** Implements a port by connecting to the outside. Pass exactly one adapter per port to `serve()`. */
+/** Implements a port by connecting to the outside. Pass exactly one adapter per port to `app()`. */
 export function adapter<TMethods, TKind extends PortKind>(
   targetPort: Port<TMethods, TKind>,
   implementation: TMethods,
