@@ -2,7 +2,6 @@ import { t, type Infer } from "fuchsiajs";
 import type { Message, TicketState, TicketStatus } from "./ticket.ts";
 
 const STATUS_LABELS: Readonly<Record<TicketStatus, string>> = {
-  new: "New",
   open: "Waiting for support",
   answered: "Answered",
   closed: "Closed",

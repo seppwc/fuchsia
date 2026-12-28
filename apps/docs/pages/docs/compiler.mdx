@@ -36,6 +36,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
 | `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber | `portUsageRule` |
 | `checked-action-result` | The `run()` of a command or subscriber uses the result of [every action that can fail](#checked-action-result). Unreleased | `actionResultRule` |
+| `use-factory` | The `run()` of a command or subscriber does not call `create()` of an aggregate that has a [factory](/docs/core/domain#factories). Unreleased | `useFactoryRule` |
 | `thin-run` | `run()` and `load()` only coordinate | `thinRunRule` |
 | `operation-rules` | Operations and pages declare `access` and `examples`, do not call operations, and do not read `actor.role` | `operationRulesRule` |
 | `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
@@ -52,7 +53,7 @@ The other rules read definitions from source, so a definition they cannot read i
 
 Rejected in `domain/`:
 
-- Importing anything except the module's own `domain/` and `t`, `value`, `event`, `aggregate`, and types from `fuchsiajs`.
+- Importing anything except the module's own `domain/` and `t`, `value`, `event`, `aggregate`, `factory`, and types from `fuchsiajs`.
 - `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`.
 - `setTimeout`, `setInterval`, and `setImmediate`.
 - `Date.now`, `new Date()` without arguments, and `performance`.

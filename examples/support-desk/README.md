@@ -32,6 +32,7 @@ Tickets are saved in `desk.db`. Delete that file to start again.
 | To see | Look at |
 | --- | --- |
 | The rules: who waits for whom, and no replies to a closed ticket | `src/contexts/tickets/domain/ticket.ts` |
+| The rules for opening a ticket | `src/contexts/tickets/domain/ticket-factory.ts` |
 | Customers only seeing their own tickets | `src/contexts/tickets/access/can-view-ticket.ts` |
 | A form that posts to a command, and explains what went wrong | `src/contexts/tickets/pages/conversation.html` |
 | One context reacting to another | `src/contexts/notifications/subscribers/` |

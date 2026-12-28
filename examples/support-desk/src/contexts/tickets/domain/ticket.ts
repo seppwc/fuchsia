@@ -1,5 +1,5 @@
 import { aggregate, t, type Infer } from "fuchsiajs";
-import { TicketAnswered, TicketOpened } from "./ticket-events.ts";
+import { TicketAnswered } from "./ticket-events.ts";
 
 const MessageSchema = t.object({
   authorId: t.string(),
@@ -13,7 +13,7 @@ const TicketStateSchema = t.object({
   requesterId: t.string(),
   subject: t.string(),
   /** An "open" ticket waits for the staff, and an "answered" one for the customer. */
-  status: t.enum(["new", "open", "answered", "closed"]),
+  status: t.enum(["open", "answered", "closed"]),
   messages: t.array(MessageSchema),
 });
 
@@ -24,19 +24,10 @@ export type TicketStatus = TicketState["status"];
 export const Ticket = aggregate("Ticket", {
   state: TicketStateSchema,
   errors: {
-    notNew: t.object({}),
-    emptySubject: t.object({}),
     emptyMessage: t.object({}),
     ticketClosed: t.object({}),
   },
   actions: {
-    open({ state, fail, emit }, message: Message) {
-      if (state.status !== "new") return fail.notNew({});
-      if (state.subject.trim() === "") return fail.emptySubject({});
-      if (message.body.trim() === "") return fail.emptyMessage({});
-      emit(TicketOpened.create({ ticketId: state.id, subject: state.subject }));
-      return { ...state, status: "open", messages: [message] };
-    },
     reply({ state, fail, emit }, message: Message) {
       if (state.status === "closed") return fail.ticketClosed({});
       if (message.body.trim() === "") return fail.emptyMessage({});

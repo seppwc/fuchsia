@@ -1,8 +1,8 @@
 import type { Infer, PlainData, Schema } from "../../schema/t";
 import type { DomainEvent } from "../events/event";
+import type { DeclaredErrors } from "../results/declared-errors";
 import type { ErrorSchemas, Fail } from "../results/failures";
 import type { Err, Ok } from "../results/result";
-import type { AggregateErrors } from "./declared-errors";
 import type { AggregateInvariant } from "./invariants";
 
 /** Every aggregate has an identity, which its repository loads it by. */
@@ -88,7 +88,7 @@ export interface AggregateDefinition<
 > {
   readonly name: Name;
   readonly state: Schema<State>;
-  readonly errors: AggregateErrors<Errors>;
+  readonly errors: DeclaredErrors<Errors>;
   create(input: PlainData<State>): AggregateWithActions<Name, State, Errors, Actions>;
   rehydrate(
     input: unknown,

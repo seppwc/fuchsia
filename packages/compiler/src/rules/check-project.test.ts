@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkProject } from "../index";
+import { checkProject, useFactoryRule } from "../index";
 
 const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
 
@@ -15,6 +15,21 @@ const ORDER_SOURCE = `
       place: ({ state, fail }) =>
         state.placed ? fail.alreadyPlaced({}) : { ...state, placed: true },
       touch: ({ state }) => state,
+    },
+  });
+`;
+
+const ORDER_FACTORY_SOURCE = `
+  import { factory, t } from "fuchsiajs";
+  import { Order } from "./order";
+  export const OrderFactory = factory("OrderFactory", {
+    creates: { Order },
+    errors: { emptyId: t.object({}) },
+    methods: {
+      draft({ create, fail }, id: string) {
+        if (id === "") return fail.emptyId({});
+        return create.Order({ id, placed: false });
+      },
     },
   });
 `;
@@ -485,6 +500,58 @@ describe("checkProject", () => {
         file: join(projectDir, "src/contexts/ordering/subscribers/ignore-failure.subscriber.ts"),
       }),
     ]);
+  });
+
+  it("rejects creating an aggregate in run without its factory", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
+      "src/contexts/ordering/domain/order-factory.ts": ORDER_FACTORY_SOURCE,
+      "src/contexts/ordering/operations/place-order.op.ts": placeOrderSource(
+        "if (!order.place().ok) return ok({ id: input.id });",
+      ),
+    });
+
+    const diagnostics = checkProject(projectDir, { rules: [useFactoryRule] });
+
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        rule: "use-factory",
+        line: 11,
+        message: "Order.create() skips the rules of OrderFactory.",
+      }),
+    ]);
+  });
+
+  it("allows a factory in run, and create() of its aggregate in examples", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/domain/order.ts": ORDER_SOURCE,
+      "src/contexts/ordering/domain/order-factory.ts": ORDER_FACTORY_SOURCE,
+      "src/contexts/ordering/operations/draft-order.op.ts": `
+        import { command, t } from "fuchsiajs";
+        import { Order } from "../domain/order";
+        import { OrderFactory } from "../domain/order-factory";
+        const expected = Order.create({ id: "1", placed: false });
+        export const draftOrder = command({
+          access: "public",
+          input: t.object({ id: t.string() }),
+          output: t.object({ id: t.string() }),
+          errors: OrderFactory.errors.pick("emptyId"),
+          uses: {},
+          run({ input, ok }) {
+            const drafted = OrderFactory.draft(input.id);
+            if (!drafted.ok) return drafted;
+            return ok({ id: drafted.value.state.id });
+          },
+          examples: [
+            { name: "ok", input: { id: "1" }, expect: { output: { id: expected.state.id } } },
+          ],
+        });
+      `,
+    });
+
+    const diagnostics = checkProject(projectDir);
+
+    expect(diagnostics).toEqual([]);
   });
 
   it("allows an if that returns the failed result of an aggregate action", () => {
