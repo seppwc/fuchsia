@@ -57,23 +57,24 @@ By default, subscribers run in memory:
 - **The response waits.** Subscribers run one at a time, in order, before the HTTP response is sent. Queue slow work.
 - **Errors are isolated.** A throwing subscriber is reported to `onError`. The command still succeeds and other subscribers still run.
 - **Delivery is at most once.** There are no retries. If the process stops after the commit, the events are lost.
+- **Subscribers do not chain.** Events from an aggregate saved inside a subscriber reach that repository's `save()`, but do not trigger other subscribers.
 
-With an [outbox](#outbox), events survive a crash and subscribers are tried again.
+With an [outbox](#outbox), events survive a crash and subscribers are tried again. Subscribers also chain.
 
 In both cases:
 
 - **Each subscriber gets its own transaction** when `transaction` is configured.
 - **A subscriber saves at most one aggregate.** Write one subscriber per aggregate.
-- **Subscribers do not chain.** Events from an aggregate saved inside a subscriber reach that repository's `save()`, but do not trigger other subscribers.
 
 ## Outbox
 
 > **Unreleased.**
 
-`app({ outbox: { store } })` stores the events of a command in its transaction, with one row for each event and subscriber. An `OutboxRelay` then runs the subscribers:
+`app({ outbox: { store } })` stores the events of a command or a subscriber in its transaction, with one row for each event and subscriber. An `OutboxRelay` then runs the subscribers:
 
 - **Delivery is at least once.** A subscriber that fails is tried again after 1 second, then 2, 4, and so on up to an hour. Other subscribers are not held up or repeated.
 - **Aggregates that a subscriber saves are saved once**, because the row is removed in the same transaction. For effects outside the database, use `idempotencyKey`.
+- **Subscribers chain.** Events from an aggregate that a subscriber saves are stored in its transaction, and trigger other subscribers. Do not let two subscribers trigger each other without an end, because nothing stops the loop.
 - **The response does not wait** for subscribers.
 - **After 15 attempts**, about 3 hours, the relay reports a `DeliveryAbandonedError` to `onError` and leaves the row for you to inspect.
 

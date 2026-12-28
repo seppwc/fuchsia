@@ -57,10 +57,13 @@ export class SubscriberRunner {
     );
   }
 
-  /** `beforeCommit` runs in the transaction of the subscriber, after it succeeded. */
+  /**
+   * `beforeCommit` runs in the transaction of the subscriber, after it succeeded. It
+   * receives the events of the aggregate that the subscriber saved.
+   */
   async run(
     { id, subscriber: name, event }: SubscriberDelivery,
-    beforeCommit?: (tx: unknown) => Promise<void>,
+    beforeCommit?: (tx: unknown, events: readonly DomainEvent[]) => Promise<void>,
   ): Promise<void> {
     const boundSubscriber = this.subscribers.get(name);
     if (!boundSubscriber) {
@@ -69,12 +72,13 @@ export class SubscriberRunner {
     const { subscriber, uses } = boundSubscriber;
 
     const runInTransaction = async (tx: unknown): Promise<void> => {
+      const unitOfWork = new UnitOfWork(tx);
       await subscriber.run({
         event: event as DomainEvent<string, never>,
         idempotencyKey: id,
-        uses: new UnitOfWork(tx).bindUses(subscriber.uses, uses, this.adapters),
+        uses: unitOfWork.bindUses(subscriber.uses, uses, this.adapters),
       });
-      await beforeCommit?.(tx);
+      await beforeCommit?.(tx, unitOfWork.events);
     };
     await (this.transaction
       ? this.transaction.run(runInTransaction)
