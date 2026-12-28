@@ -38,6 +38,24 @@
   animation: snap-piece var(--snap-timing);
 }
 
+/* A cell that no longer sits straight in its place. */
+.crooked {
+  transform: translate(var(--shift-x), var(--shift-y)) rotate(var(--tilt));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Slips at the moment the top piece lands, 60% into the snap. */
+.knockedLoose {
+  animation: slip 220ms 840ms cubic-bezier(0.2, 0.8, 0.3, 1.6) backwards;
+}
+
+@keyframes slip {
+  from {
+    transform: none;
+  }
+}
+
 /* Lies over the empty hexagon, without a filter that could cut off the falling cells. */
 .looseCells {
   position: absolute;
@@ -189,6 +207,7 @@
 
   .snapping,
   .snapping :global(.fuchsia-cube-top-piece),
+  .knockedLoose,
   .looseCells :is(.drop, .peel, .underside) {
     animation: none;
   }

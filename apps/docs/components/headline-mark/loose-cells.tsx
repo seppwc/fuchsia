@@ -1,5 +1,6 @@
 import React from "react";
-import { CUBE_CELLS, CubeShade, SPLIT_VIEW_BOX } from "../logo";
+import { CUBE_CELLS, CubeShade, SPLIT_VIEW_BOX, ShadedCell } from "../logo";
+import { crookedCellStyle } from "./crooked-cell";
 import styles from "./headline-mark.module.css";
 
 const SHADE_ID = "fuchsia-loose-cells-shade";
@@ -14,7 +15,14 @@ const CUBE_AXIS = 90.125;
 const TOP_CELL_BOTTOM = 49.5;
 
 /** The cells of the cube as separate pieces, which peel off it or fly back into place. */
-export function LooseCells({ motion }: { motion: "falling" | "returning" }) {
+export function LooseCells({
+  motion,
+  crookedCells,
+}: {
+  motion: "falling" | "returning";
+  /** The indexes of the cells that were out of place before they moved. */
+  crookedCells: readonly number[];
+}) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -26,7 +34,9 @@ export function LooseCells({ motion }: { motion: "falling" | "returning" }) {
         <CubeShade id={SHADE_ID} />
       </defs>
       {/* Reversed, so that the upper cells are drawn last and fold over the lower ones. */}
-      {CUBE_CELLS.map(({ fill, column, row, outline }, index) => {
+      {CUBE_CELLS.map((cell, index) => {
+        const { column, row, outline } = cell;
+        const isCrooked = crookedCells.includes(index);
         // The motion happens around the lower corner of the cell, on which it folds.
         const hingeX = CUBE_AXIS + column * HALF_CELL_WIDTH;
         const hingeY = TOP_CELL_BOTTOM + row * HALF_CELL_HEIGHT;
@@ -40,15 +50,13 @@ export function LooseCells({ motion }: { motion: "falling" | "returning" }) {
             <g className={styles.drop}>
               <g className={styles.peel}>
                 <g transform={`translate(${-hingeX} ${-hingeY})`}>
-                  <path
-                    fill={fill}
-                    stroke={fill}
-                    strokeWidth=".8"
-                    strokeLinejoin="round"
-                    d={outline}
-                  />
-                  <path fill={`url(#${SHADE_ID})`} d={outline} />
-                  <path className={styles.underside} fill={UNDERSIDE_COLOR} d={outline} />
+                  <g
+                    className={isCrooked ? styles.crooked : undefined}
+                    style={isCrooked ? crookedCellStyle(index) : undefined}
+                  >
+                    <ShadedCell cell={cell} shadeId={SHADE_ID} />
+                    <path className={styles.underside} fill={UNDERSIDE_COLOR} d={outline} />
+                  </g>
                 </g>
               </g>
             </g>

@@ -202,6 +202,8 @@ export const CUBE_CELLS: readonly CubeCell[] = [
   },
 ];
 
+const TOP_CELL_INDEX = 0;
+
 /** The light from above that shades the whole cube. */
 export function CubeShade({ id }: { id: string }) {
   return (
@@ -220,6 +222,29 @@ export function CubeShade({ id }: { id: string }) {
   );
 }
 
+/** One cell with its share of the light, for a cell that is not in its place. */
+export function ShadedCell({ cell, shadeId }: { cell: CubeCell; shadeId: string }) {
+  return (
+    <>
+      <path
+        fill={cell.fill}
+        stroke={cell.fill}
+        strokeWidth=".8"
+        strokeLinejoin="round"
+        d={cell.outline}
+      />
+      <path fill={`url(#${shadeId})`} d={cell.outline} />
+    </>
+  );
+}
+
+interface DisplacedCell {
+  /** The position of the cell in `CUBE_CELLS`. */
+  index: number;
+  className: string;
+  style: React.CSSProperties;
+}
+
 /**
  * Leaves 40 units free above the cube for the top piece to move into, and as
  * much below to keep the cube centred. The motion stays inside the view box, so
@@ -234,6 +259,7 @@ export function FuchsiaCubeMark({
   outlined = false,
   hollow = false,
   splitTop = false,
+  displacedCells = [],
 }: {
   gradientId: string;
   className?: string;
@@ -246,7 +272,19 @@ export function FuchsiaCubeMark({
    * class `fuchsia-cube-top-piece`, so that it can move apart from the rest.
    */
   splitTop?: boolean;
+  /** Cells to draw on top of the cube with a style that moves them, leaving their places empty. */
+  displacedCells?: readonly DisplacedCell[];
 }) {
+  const cellsInPlace = CUBE_CELLS.filter(
+    (_, cellIndex) => !displacedCells.some(({ index }) => index === cellIndex),
+  );
+  const drawDisplacedCells = (cells: readonly DisplacedCell[]) =>
+    cells.map(({ index, className: cellClassName, style }) => (
+      <g key={index} className={cellClassName} style={style}>
+        <ShadedCell cell={CUBE_CELLS[index]} shadeId={gradientId} />
+      </g>
+    ));
+
   const artwork = (
     <>
       {outlined && (
@@ -257,7 +295,7 @@ export function FuchsiaCubeMark({
       )}
       {!hollow && (
         <g strokeWidth=".8" strokeLinejoin="round">
-          {CUBE_CELLS.map(({ fill, outline }) => (
+          {cellsInPlace.map(({ fill, outline }) => (
             <path key={outline} fill={fill} stroke={fill} d={outline} />
           ))}
         </g>
@@ -297,12 +335,17 @@ export function FuchsiaCubeMark({
       {splitTop ? (
         <>
           <g clipPath={`url(#${gradientId}-body)`}>{artwork}</g>
+          {drawDisplacedCells(displacedCells.filter(({ index }) => index !== TOP_CELL_INDEX))}
           <g className="fuchsia-cube-top-piece">
             <g clipPath={`url(#${gradientId}-top)`}>{artwork}</g>
+            {drawDisplacedCells(displacedCells.filter(({ index }) => index === TOP_CELL_INDEX))}
           </g>
         </>
       ) : (
-        artwork
+        <>
+          {artwork}
+          {drawDisplacedCells(displacedCells)}
+        </>
       )}
     </svg>
   );

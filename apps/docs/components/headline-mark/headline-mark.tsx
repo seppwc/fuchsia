@@ -1,14 +1,16 @@
 import React, { useState } from "react";
-import { FuchsiaCubeMark } from "../logo";
-import { UNTOUCHED_CUBE, clickCube } from "./cube-clicks";
+import { CUBE_CELLS, FuchsiaCubeMark } from "../logo";
+import { crookedCellStyle } from "./crooked-cell";
+import { UNTOUCHED_CUBE, clickCube, loosensCell } from "./cube-clicks";
 import styles from "./headline-mark.module.css";
 import { LooseCells } from "./loose-cells";
 
 const GRADIENT_ID = "fuchsia-headline-shade";
 
 /**
- * The cube in the headline. A click plays its animation again. After enough
- * clicks its cells fall off, and one more click brings them back.
+ * The cube in the headline. A click plays its animation again. Many clicks knock
+ * its cells crooked one by one, until they all fall off. One more click brings
+ * them back.
  */
 export function HeadlineMark() {
   const [cube, setCube] = useState(UNTOUCHED_CUBE);
@@ -18,8 +20,10 @@ export function HeadlineMark() {
     if (cube.stage !== "whole" && isMoving(event.currentTarget)) {
       return;
     }
-    setCube(clickCube);
+    setCube(clickCube(cube, CUBE_CELLS.length, Math.random()));
   }
+
+  const newlyLooseCell = loosensCell(cube.clickCount) ? cube.looseCells.at(-1) : undefined;
 
   return (
     // A new key mounts new drawings, which start their CSS animations from the beginning.
@@ -33,6 +37,11 @@ export function HeadlineMark() {
             }`}
             outlined
             splitTop
+            displacedCells={cube.looseCells.map((index) => ({
+              index,
+              className: `${styles.crooked} ${index === newlyLooseCell ? styles.knockedLoose : ""}`,
+              style: crookedCellStyle(index),
+            }))}
           />
         ) : (
           <>
@@ -43,7 +52,10 @@ export function HeadlineMark() {
               hollow
               splitTop
             />
-            <LooseCells motion={cube.stage === "collapsed" ? "falling" : "returning"} />
+            <LooseCells
+              motion={cube.stage === "collapsed" ? "falling" : "returning"}
+              crookedCells={cube.looseCells}
+            />
           </>
         )}
       </React.Fragment>
