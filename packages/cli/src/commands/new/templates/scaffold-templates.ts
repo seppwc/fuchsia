@@ -1,5 +1,6 @@
 export const SCAFFOLD_KINDS = Object.freeze([
   "aggregate",
+  "entity",
   "factory",
   "strategy",
   "port",
@@ -86,6 +87,25 @@ export const ${typeName} = aggregate("${typeName}", {
 import { ${typeName} } from "../domain/${name}.ts";
 
 export const ${typeName}Repository = repository(${typeName});
+`,
+    },
+  ];
+}
+
+function renderEntity(name: string): ScaffoldFile[] {
+  const typeName = toPascalCase(name);
+  return [
+    {
+      path: `domain/${name}.ts`,
+      content: `import { entity, t } from "fuchsiajs";
+
+// Use ${typeName}.list as a field of the aggregate that it is part of.
+export const ${typeName} = entity(
+  "${typeName}",
+  t.object({
+    id: t.id("${name}"),
+  }),
+);
 `,
     },
   ];
@@ -231,6 +251,7 @@ const SCAFFOLD_RENDERERS: Readonly<
   Record<ScaffoldKind, (name: string) => readonly ScaffoldFile[]>
 > = {
   aggregate: renderAggregate,
+  entity: renderEntity,
   factory: renderFactory,
   strategy: renderStrategy,
   port: renderPort,
@@ -259,7 +280,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 
 | Folder in \`src/contexts/<context>/\` | Contains | May import |
 | --- | --- | --- |
-| \`domain/\` | \`aggregate()\`, \`factory()\`, \`strategy()\`, \`value()\`, \`event()\` | \`domain\` |
+| \`domain/\` | \`aggregate()\`, \`entity()\`, \`factory()\`, \`strategy()\`, \`value()\`, \`event()\` | \`domain\` |
 | \`ports/\` | \`readPort()\`, \`writePort()\`, \`repository()\` | \`domain\`, \`ports\` |
 | \`access/\` | \`defineRoles()\`, \`guard()\` | \`domain\`, \`ports\`, \`access\` |
 | \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
@@ -271,6 +292,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 ## Adding a feature
 
 1. Model the rule in \`domain/\`. An action returns the next state or \`fail.<error>(payload)\`.
+   Something with an \`id\` that is part of an aggregate, such as an order line, is an \`entity()\`.
    Creating an aggregate with rules or an event of its own goes in a \`factory()\`.
    A decision that can be made in several ways goes in a \`strategy()\`, and any other in a function.
 2. Declare what it needs in \`ports/\`. Look things up through a \`readPort()\`; load and save an
