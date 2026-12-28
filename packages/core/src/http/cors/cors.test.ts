@@ -5,6 +5,7 @@ import {
   page,
   query,
   t,
+  type CorsOptions,
   type HttpRequest,
   type RequestHandler,
 } from "../../index";
@@ -94,16 +95,42 @@ describe("app({ cors })", () => {
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
-  it("never allows cookies", async () => {
-    const handle = await createHandler(["https://app.example.com"]);
+  it("lets every site call operations with *", async () => {
+    const handle = await createHandler("*");
+
+    const responses = [
+      await handle(get("/rpc/health.ping", "https://any.example")),
+      await handle(preflight("https://any.example")),
+    ];
+
+    expect(responses.map(({ status }) => status)).toEqual([200, 204]);
+    expect(responses.map(({ headers }) => headers["access-control-allow-origin"])).toEqual([
+      "*",
+      "*",
+    ]);
+  });
+
+  it("does not open up pages with *", async () => {
+    const handle = await createHandler("*");
+
+    const response = await handle(get("/", "https://any.example"));
+
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it.each([
+    { origins: ["https://app.example.com"] },
+    { origins: "*" as const },
+  ])("never allows cookies with $origins", async ({ origins }) => {
+    const handle = await createHandler(origins);
 
     const response = await handle(preflight("https://app.example.com"));
 
     expect(response.headers["access-control-allow-credentials"]).toBeUndefined();
   });
 
-  it.each(["*", "app.example.com", "https://app.example.com/", "https://app.example.com/home"])(
-    "rejects %s, which is not an origin",
+  it.each(["*", "https://*.example.com", "app.example.com", "https://app.example.com/", "https://app.example.com/home"])(
+    "rejects %s in the list, which is not an origin",
     (origin) => {
       expect(() => app({ contexts: {}, cors: { origins: [origin] } })).toThrow(
         `invalid origin "${origin}"`,
@@ -111,7 +138,7 @@ describe("app({ cors })", () => {
     },
   );
 
-  function createHandler(origins: readonly string[]): Promise<RequestHandler> {
+  function createHandler(origins: CorsOptions["origins"]): Promise<RequestHandler> {
     return createRequestHandler(
       app({
         contexts: { operations: { "health.ping": ping } },

@@ -236,7 +236,8 @@ const server = await serve(app({
 await server.close();
 ```
 
-- An origin is a scheme, a host, and a port if it is not the default, such as `http://localhost:5173`. It has no path and no `/` at the end. There are no wildcards: list each origin.
+- An origin is a scheme, a host, and a port if it is not the default, such as `http://localhost:5173`. It has no path and no `/` at the end. Patterns such as `https://*.example.com` are not supported: list each origin.
+- `origins: "*"` allows every site, for a public API. Avoid it for an app that relies on its network to keep others out, such as an internal tool: any website that someone on that network visits could then read its public operations.
 - It only applies to `/rpc/`. Other sites cannot read your pages or `/schema`.
 - **Cookies are not allowed**, so a [cookie session](#cookie-sessions) does not work from another origin. Send a [token](#json-web-tokens) in the `Authorization` header, or serve the front end and the app from the same origin.
 - **It does not protect operations.** Only browsers follow it, and anyone can send requests without one. Use `access` to decide who may do what.
