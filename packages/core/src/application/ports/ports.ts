@@ -86,7 +86,7 @@ function assertValidPortName(name: string): string {
   return name;
 }
 
-/** Declares an interface to something outside that has an effect there, such as a mailer. For commands and policies. */
+/** Declares an interface to something outside that has an effect there, such as a mailer. For commands and subscribers. */
 export function writePort<TMethods extends PortMethodsConstraint<TMethods>>(
   name: string,
 ): WritePort<TMethods> {

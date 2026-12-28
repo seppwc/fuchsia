@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS fuchsia_outbox (
   id TEXT PRIMARY KEY,
   position BIGINT GENERATED ALWAYS AS IDENTITY,
-  policy TEXT NOT NULL,
+  subscriber TEXT NOT NULL,
   event_type TEXT NOT NULL,
   payload JSONB NOT NULL,
   attempt INTEGER NOT NULL DEFAULT 0,

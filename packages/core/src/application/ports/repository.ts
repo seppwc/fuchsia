@@ -29,7 +29,7 @@ export interface RepositoryMethods<
   ): Promise<SaveResult> | SaveResult;
 }
 
-/** What commands and policies call. */
+/** What commands and subscribers call. */
 export interface CommandRepositoryMethods<
   State,
   Name extends string = string,

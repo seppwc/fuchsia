@@ -1,13 +1,13 @@
 import type { DomainEvent } from "../../domain/events/event";
 import type { TransactionPort } from "../transaction";
 import type { ClaimedDelivery, OutboxStore } from "./outbox";
-import { PolicyRunner, type PolicyRecord } from "../policies/policy-runner";
+import { SubscriberRunner, type SubscriberRecord } from "../subscribers/subscriber-runner";
 import type { PortAdapter, PortKind } from "../ports/ports";
 
 export interface RelaySettings {
   /** How often to look for deliveries that other processes stored. Defaults to 1 second. */
   readonly pollIntervalMs?: number;
-  /** How long a policy may take before another relay may run it. Defaults to 1 minute. */
+  /** How long a subscriber may take before another relay may run it. Defaults to 1 minute. */
   readonly leaseMs?: number;
   /** Defaults to 15, which takes about 3 hours. */
   readonly maxAttempts?: number;
@@ -15,7 +15,7 @@ export interface RelaySettings {
 
 export interface OutboxRelayOptions extends RelaySettings {
   /** Keyed by `<context>.<name>`, as returned by `loadContexts()`. */
-  readonly policies: PolicyRecord;
+  readonly subscribers: SubscriberRecord;
   readonly store: OutboxStore;
   readonly transaction: TransactionPort;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
@@ -29,7 +29,7 @@ export class DeliveryAbandonedError extends Error {
 
   constructor(delivery: ClaimedDelivery, cause: unknown) {
     super(
-      `Gave up on delivering "${delivery.event.type}" to policy "${delivery.policy}" (${delivery.id}).`,
+      `Gave up on delivering "${delivery.event.type}" to subscriber "${delivery.subscriber}" (${delivery.id}).`,
       { cause },
     );
     this.name = "DeliveryAbandonedError";
@@ -55,13 +55,13 @@ function assertPositiveInteger(name: string, value: number): number {
 }
 
 /**
- * Runs policies from an outbox, at least once each. Several relays can share an
- * outbox. Changes that a policy makes in its transaction happen exactly once.
+ * Runs subscribers from an outbox, at least once each. Several relays can share an
+ * outbox. Changes that a subscriber makes in its transaction happen exactly once.
  */
 export class OutboxRelay {
-  private readonly policies: PolicyRecord;
+  private readonly subscribers: SubscriberRecord;
   private readonly store: OutboxStore;
-  private readonly runner: PolicyRunner;
+  private readonly runner: SubscriberRunner;
   private readonly onError?: OutboxRelayOptions["onError"];
   private readonly pollIntervalMs: number;
   private readonly leaseMs: number;
@@ -73,9 +73,9 @@ export class OutboxRelay {
   private endWait?: () => void;
 
   constructor(options: OutboxRelayOptions) {
-    this.policies = options.policies;
+    this.subscribers = options.subscribers;
     this.store = options.store;
-    this.runner = new PolicyRunner(options);
+    this.runner = new SubscriberRunner(options);
     this.onError = options.onError;
     this.pollIntervalMs = assertPositiveInteger(
       "pollIntervalMs",
@@ -96,7 +96,7 @@ export class OutboxRelay {
     this.running = this.relayUntilStopped();
   }
 
-  /** Resolves once the policy that is running, if any, has finished. */
+  /** Resolves once the subscriber that is running, if any, has finished. */
   async stop(): Promise<void> {
     this.stopping = true;
     this.endWait?.();
@@ -144,7 +144,7 @@ export class OutboxRelay {
     try {
       await this.runner.run({ ...delivery, event: this.restoreEvent(delivery) }, async (tx) => {
         if (!(await this.store.complete(delivery, tx))) {
-          throw new Error(`The lease of delivery ${delivery.id} ended before its policy did.`);
+          throw new Error(`The lease of delivery ${delivery.id} ended before its subscriber did.`);
         }
       });
     } catch (error) {
@@ -163,10 +163,10 @@ export class OutboxRelay {
   }
 
   /** Undoes what JSON did to the payload, such as turning dates into strings. */
-  private restoreEvent({ policy, event }: ClaimedDelivery): DomainEvent {
-    const parsed = this.policies[policy]?.on.parse(event.payload);
+  private restoreEvent({ subscriber, event }: ClaimedDelivery): DomainEvent {
+    const parsed = this.subscribers[subscriber]?.on.parse(event.payload);
     if (!parsed) {
-      throw new Error(`Policy "${policy}" does not exist.`);
+      throw new Error(`Subscriber "${subscriber}" does not exist.`);
     }
     if (!parsed.ok) {
       const issues = parsed.issues.map(({ message }) => message).join("; ");

@@ -8,7 +8,7 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | --- | --- |
 | `fuchsia new app <name>` | Create an app in a new directory |
 | `fuchsia new context <name>` | Create a context |
-| `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `port`, `guard`, `command`, `query`, `page`, or `policy` |
+| `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `port`, `guard`, `command`, `query`, `page`, or `subscriber` |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check [--json]` | Run diagnostics and examples |
@@ -35,7 +35,7 @@ fuchsia new agents
 - `new context` creates the [standard folders](/docs/core/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
 - Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
 
-Generated commands, queries, pages, and guards have no `access`, and generated policies have no `on`. `fuchsia check` fails until you add them, so nothing becomes public by default.
+Generated commands, queries, pages, and guards have no `access`, and generated subscribers have no `on`. `fuchsia check` fails until you add them, so nothing becomes public by default.
 
 ## `fuchsia dev`
 
@@ -61,7 +61,7 @@ Problems are printed with a suggested fix:
   fix: Pass the current timestamp as a parameter from the operation or a clock port.
 ```
 
-Loading contexts executes your operation, page, and policy modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
+Loading contexts executes your operation, page, and subscriber modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
 
 ### `--json`
 
@@ -103,7 +103,7 @@ Loading contexts executes your operation, page, and policy modules, so avoid sid
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`.
 
-- **`dist/manifest.js` is generated.** It imports every operation, page, and policy, keyed by name, and the built app uses it instead of reading `contexts/` when it starts _(unreleased)_:
+- **`dist/manifest.js` is generated.** It imports every operation, page, and subscriber, keyed by name, and the built app uses it instead of reading `contexts/` when it starts _(unreleased)_:
 
   ```js
   import { placeOrder as operation_orderDesk_placeOrder } from "./contexts/order-desk/operations/place-order.op.js";
@@ -113,7 +113,7 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
       "orderDesk.placeOrder": operation_orderDesk_placeOrder,
     },
     pages: {},
-    policies: {},
+    subscribers: {},
   };
   ```
 

@@ -129,7 +129,7 @@ export class UnitOfWork {
     }
     if (this.saveStarted) {
       throw new Error(
-        `Cannot save "${name}": a transaction saves at most one aggregate. Update others from a policy.`,
+        `Cannot save "${name}": a transaction saves at most one aggregate. Update others from a subscriber.`,
       );
     }
     this.saveStarted = true;

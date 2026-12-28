@@ -51,9 +51,9 @@ describe("ContextLayout", () => {
     { from: "operations", to: "operations", sameContext: true, expected: false },
     { from: "pages", to: "ports", sameContext: true, expected: true },
     { from: "pages", to: "operations", sameContext: true, expected: false },
-    { from: "policies", to: "events", sameContext: true, expected: true },
-    { from: "policies", to: "events", sameContext: false, expected: true },
-    { from: "policies", to: "domain", sameContext: false, expected: false },
+    { from: "subscribers", to: "events", sameContext: true, expected: true },
+    { from: "subscribers", to: "events", sameContext: false, expected: true },
+    { from: "subscribers", to: "domain", sameContext: false, expected: false },
     { from: "operations", to: "events", sameContext: false, expected: false },
     { from: "domain", to: "events", sameContext: false, expected: false },
   ])(
@@ -77,8 +77,8 @@ describe("ContextLayout", () => {
       expected: { context: "ordering", layer: "events" },
     },
     {
-      filePath: "src\\contexts\\inventory\\policies\\on-order.policy.ts",
-      expected: { context: "inventory", layer: "policies" },
+      filePath: "src\\contexts\\inventory\\subscribers\\on-order.subscriber.ts",
+      expected: { context: "inventory", layer: "subscribers" },
     },
     {
       filePath: "/workspace/app/src/contexts/billing/ports/gateway.ts",
@@ -143,20 +143,20 @@ describe("ContextLayout", () => {
 
   it.each([
     {
-      filePath: "src/contexts/inventory/policies/reserve-stock.policy.ts",
+      filePath: "src/contexts/inventory/subscribers/reserve-stock.subscriber.ts",
       expected: {
         context: "inventory",
-        policy: "reserveStock",
-        policyName: "inventory.reserveStock",
+        subscriber: "reserveStock",
+        subscriberName: "inventory.reserveStock",
         slug: "reserve-stock",
       },
     },
     {
-      filePath: "contexts\\order-management\\policies\\send-email.policy.mjs",
+      filePath: "contexts\\order-management\\subscribers\\send-email.subscriber.mjs",
       expected: {
         context: "orderManagement",
-        policy: "sendEmail",
-        policyName: "orderManagement.sendEmail",
+        subscriber: "sendEmail",
+        subscriberName: "orderManagement.sendEmail",
         slug: "send-email",
       },
     },
@@ -164,14 +164,14 @@ describe("ContextLayout", () => {
       filePath: "contexts/inventory/pages/stock.page.ts",
       expected: null,
     },
-  ])("parsePolicyPath($filePath) === $expected", ({ filePath, expected }) => {
-    expect(ContextLayout.parsePolicyPath(filePath)).toEqual(expected);
+  ])("parseSubscriberPath($filePath) === $expected", ({ filePath, expected }) => {
+    expect(ContextLayout.parseSubscriberPath(filePath)).toEqual(expected);
   });
 
   it.each([
     ["ordering/operations/place-order.op.ts", "operation", "ordering.placeOrder", "placeOrder"],
     ["order-desk/pages/order-list.page.ts", "page", "orderDesk.orderList", "orderList"],
-    ["ordering/policies/send-receipt.policy.ts", "policy", "ordering.sendReceipt", "sendReceipt"],
+    ["ordering/subscribers/send-receipt.subscriber.ts", "subscriber", "ordering.sendReceipt", "sendReceipt"],
   ])("classifies %s as the %s %s, exported as %s", (path, entry, name, exportName) => {
     expect(ContextLayout.classify(path)).toEqual({ kind: "entry", entry, name, exportName });
   });
@@ -194,7 +194,7 @@ describe("ContextLayout", () => {
     ["ordering/operations/placeOrder.op.ts", "operations/<name>.op.ts"],
     ["ordering/operations/nested/place-order.op.ts", "operations/<name>.op.ts"],
     ["ordering/pages/order-list.ts", "pages/<name>.page.ts"],
-    ["ordering/policies/send-receipt.ts", "policies/<name>.policy.ts"],
+    ["ordering/subscribers/send-receipt.ts", "subscribers/<name>.subscriber.ts"],
   ])("classifies %s as misplaced", (path, reason) => {
     expect(ContextLayout.classify(path)).toEqual({
       kind: "misplaced",

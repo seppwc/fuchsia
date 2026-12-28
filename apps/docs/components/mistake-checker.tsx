@@ -50,20 +50,20 @@ import { TicketRepository } from "../ports/ticket-repository.ts";`,
   },
   {
     label: "Reach into another module",
-    file: "src/contexts/notifications/policies/alert-agents.policy.ts",
+    file: "src/contexts/notifications/subscribers/alert-agents.subscriber.ts",
     firstLine: 1,
     line: 2,
     column: 1,
-    source: `import { policy } from "fuchsiajs";
+    source: `import { subscriber } from "fuchsiajs";
 import { TicketOpened } from "../../tickets/domain/ticket-events.ts";
 import { Notifier } from "../ports/notifier.ts";
 
-export const alertAgents = policy({
+export const alertAgents = subscriber({
   on: TicketOpened,`,
     rule: "context-boundary",
     message:
-      'Cross-context import from "notifications/policies" to "tickets/domain" is forbidden; only policies may import another context\'s events.ts.',
-    fix: 'Import only "tickets/events" from a policy file, or duplicate needed read models locally.',
+      'Cross-context import from "notifications/subscribers" to "tickets/domain" is forbidden; only subscribers may import another context\'s events.ts.',
+    fix: 'Import only "tickets/events" from a subscriber file, or duplicate needed read models locally.',
   },
   {
     label: "Forget who may call an endpoint",

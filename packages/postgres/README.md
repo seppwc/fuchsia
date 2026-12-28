@@ -18,7 +18,7 @@ export const application = app({
 });
 ```
 
-- `postgresTransaction(pool)` — runs each command and policy in a transaction. `save()` receives a client of `pool` as `tx`
+- `postgresTransaction(pool)` — runs each command and subscriber in a transaction. `save()` receives a client of `pool` as `tx`
 - `postgresOutbox(pool)` — stores events in the table `fuchsia_outbox`. Create it with [`outbox.sql`](./outbox.sql), for example in a migration
 - `postgresIdempotency()` — remembers commands that were sent with an `Idempotency-Key`, in the table `fuchsia_idempotency`. Create it with [`idempotency.sql`](./idempotency.sql)
 

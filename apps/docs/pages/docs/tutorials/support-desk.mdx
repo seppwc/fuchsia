@@ -1,6 +1,6 @@
 # Build a Support Desk
 
-Customers open tickets, and support staff close them. The app is small, but it uses every main part of FuchsiaJS: an aggregate, ports, roles, a guard, commands, queries, and a policy that connects two contexts. [Core Concepts](/docs/core-concepts) explains these terms.
+Customers open tickets, and support staff close them. The app is small, but it uses every main part of FuchsiaJS: an aggregate, ports, roles, a guard, commands, queries, and a subscriber that connects two contexts. [Core Concepts](/docs/core-concepts) explains these terms.
 
 You will build:
 
@@ -388,12 +388,12 @@ export const StaffNotifier = writePort<{
 }>("StaffNotifier");
 ```
 
-```ts filename="src/contexts/notifications/policies/alert-staff.policy.ts"
-import { policy } from "fuchsiajs";
+```ts filename="src/contexts/notifications/subscribers/alert-staff.subscriber.ts"
+import { subscriber } from "fuchsiajs";
 import { TicketOpened } from "../../tickets/events.ts";
 import { StaffNotifier } from "../ports/staff-notifier.ts";
 
-export const alertStaff = policy({
+export const alertStaff = subscriber({
   on: TicketOpened,
   uses: { staffNotifier: StaffNotifier },
   async run({ event, uses }) {
@@ -403,7 +403,7 @@ export const alertStaff = policy({
 });
 ```
 
-**Why not notify from `openTicket`?** If the email service were down, customers could not open tickets. A policy runs after the ticket is saved, so its failure cannot undo the ticket.
+**Why not notify from `openTicket`?** If the email service were down, customers could not open tickets. A subscriber runs after the ticket is saved, so its failure cannot undo the ticket.
 
 Stop here and run the check. There is no database and no server yet, but the examples already prove the behavior:
 
@@ -585,7 +585,7 @@ curl -X POST http://127.0.0.1:3000/rpc/tickets.openTicket \
 # {"ok":true,"data":{"ticketId":"tkt_..."}}
 ```
 
-The server terminal prints `New ticket tkt_...: Cannot log in`, which is the policy at work. Now act as a staff member, using the ID you received:
+The server terminal prints `New ticket tkt_...: Cannot log in`, which is the subscriber at work. Now act as a staff member, using the ID you received:
 
 ```bash
 curl http://127.0.0.1:3000/rpc/tickets.listOpenTickets \

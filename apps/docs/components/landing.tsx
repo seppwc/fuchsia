@@ -42,7 +42,7 @@ const FEATURES: readonly Feature[] = [
     description:
       "One module announces what happened, and others respond. Neither needs to know how the other works.",
     from: "emit(TicketOpened.create({ ... }))",
-    to: "policy({ on: TicketOpened, ... })",
+    to: "subscriber({ on: TicketOpened, ... })",
   },
 ];
 
