@@ -36,6 +36,36 @@ const orderRepository = adapter(OrderRepository, {
   save: async () => undefined,
 });
 
+const OrderShipped = event("OrderShipped", t.object({ orderId: t.string() }));
+
+const Shipment = aggregate("Shipment", {
+  state: t.object({ id: t.string() }),
+  errors: {},
+  actions: {
+    ship({ state, emit }) {
+      emit(OrderShipped.create({ orderId: state.id }));
+      return state;
+    },
+  },
+});
+
+const ShipmentRepository = repository(Shipment);
+
+const shipmentRepository = adapter(ShipmentRepository, {
+  get: async () => null,
+  save: async () => undefined,
+});
+
+const shipOrder = subscriber({
+  on: OrderPlaced,
+  uses: { shipments: ShipmentRepository },
+  async run({ event, uses }) {
+    const shipment = Shipment.create({ id: event.payload.orderId });
+    shipment.ship();
+    await uses.shipments.save(shipment);
+  },
+});
+
 const placeOrder = command({
   access: "public",
   input: t.object({ id: t.string(), reject: t.optional(t.boolean()) }),
@@ -80,6 +110,56 @@ describe("outbox", () => {
 
     await vi.waitFor(() => expect(received).toEqual([{ orderId: "ord_1", placedAt: PLACED_AT }]));
     await vi.waitFor(() => expect(store.entries).toEqual([]));
+  });
+
+  it("runs the subscribers of an event that another subscriber caused", async () => {
+    const shippedOrderIds: string[] = [];
+    const store = new InMemoryOutbox();
+    const notify = subscriber({
+      on: OrderShipped,
+      uses: {},
+      run: ({ event: { payload } }) => void shippedOrderIds.push(payload.orderId),
+    });
+    const { post } = await startApp({
+      store,
+      subscribers: { "shipping.ship": shipOrder, "mail.notify": notify },
+    });
+
+    await post({ id: "ord_1" });
+
+    await vi.waitFor(() => expect(shippedOrderIds).toEqual(["ord_1"]));
+    await vi.waitFor(() => expect(store.entries).toEqual([]));
+  });
+
+  it("stores no events of a subscriber that fails after it saved", async () => {
+    const store = new InMemoryOutbox();
+    const shipAndFail = subscriber({
+      on: OrderPlaced,
+      uses: { shipments: ShipmentRepository },
+      async run(context) {
+        await shipOrder.run(context);
+        throw new Error("printer is offline");
+      },
+    });
+    const notify = subscriber({ on: OrderShipped, uses: {}, run: () => undefined });
+    await store.add([orderPlacedFor("shipping.ship")]);
+
+    startRelay({ store, subscribers: { "shipping.ship": shipAndFail, "mail.notify": notify } });
+    await vi.waitFor(() => expect(store.retryDelays).toEqual([1000]));
+
+    expect(store.entries.map(({ delivery }) => delivery.subscriber)).toEqual(["shipping.ship"]);
+  });
+
+  it("stores no events of a subscriber when another relay has taken over", async () => {
+    const store = new InMemoryOutbox();
+    const notify = subscriber({ on: OrderShipped, uses: {}, run: () => undefined });
+    store.complete = async () => false;
+    await store.add([orderPlacedFor("shipping.ship")]);
+
+    startRelay({ store, subscribers: { "shipping.ship": shipOrder, "mail.notify": notify } });
+    await vi.waitFor(() => expect(store.retryDelays).toEqual([1000]));
+
+    expect(store.entries.map(({ delivery }) => delivery.subscriber)).toEqual(["shipping.ship"]);
   });
 
   it("does not wait for subscribers before it responds", async () => {
@@ -322,6 +402,7 @@ describe("outbox", () => {
     readonly pollIntervalMs?: number;
   }): OutboxRelay {
     const relay = new OutboxRelay({
+      adapters: [shipmentRepository],
       transaction: directTransaction,
       onError: (error) => reported.push(error),
       ...options,
@@ -342,7 +423,7 @@ describe("outbox", () => {
   }) {
     const server = await serve(app({
       contexts: { operations: { "orders.placeOrder": placeOrder }, subscribers },
-      adapters: [orderRepository],
+      adapters: [orderRepository, shipmentRepository],
       transaction: directTransaction,
       outbox: { store, ...outbox },
     }), { port: 0 });
