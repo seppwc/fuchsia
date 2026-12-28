@@ -49,67 +49,85 @@
   pointer-events: none;
 }
 
-.looseCells g {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.falling g {
+.underside {
   opacity: 0;
-  animation: fall-off 1300ms var(--fall-delay) backwards;
 }
 
-.returning g {
-  animation: fly-back 900ms var(--return-delay) backwards;
+/* A cell lets go shortly before it is fully folded. */
+.falling .peel {
+  animation: peel 600ms var(--fall-delay) both;
+}
+
+.falling .underside {
+  animation: show-underside 600ms var(--fall-delay) both;
+}
+
+.falling .drop {
+  opacity: 0;
+  animation: drop 1000ms calc(var(--fall-delay) + 420ms) both;
+}
+
+/* The same motion backwards: a folded cell flies up to its corner, and is pressed on. */
+.returning .drop {
+  animation: drop 1000ms var(--return-delay) reverse backwards;
+}
+
+.returning .peel {
+  animation: peel 600ms calc(var(--return-delay) + 820ms) reverse backwards;
+}
+
+.returning .underside {
+  animation: show-underside 600ms calc(var(--return-delay) + 820ms) reverse backwards;
+}
+
+/* The top of the cell comes loose and folds down over the lower corner, like a sticker. */
+@keyframes peel {
+  0% {
+    transform: skewX(0deg) scale(1, 1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.6);
+  }
+
+  50% {
+    transform: skewX(var(--curl)) scale(1.12, 0);
+    animation-timing-function: cubic-bezier(0.2, 0.4, 0.4, 1);
+  }
+
+  100% {
+    transform: skewX(0deg) scale(1, -1);
+  }
+}
+
+/* Changes over while the cell is seen edge-on. */
+@keyframes show-underside {
+  0%,
+  49.9% {
+    opacity: 0;
+  }
+
+  50%,
+  100% {
+    opacity: 1;
+  }
 }
 
 /*
  * The first rotation undoes the tilt of the cube, so that the cells fall straight
  * down the screen. The lengths grow with the headline, as the drawing is scaled.
  */
-@keyframes fall-off {
+@keyframes drop {
   0% {
     opacity: 1;
     transform: rotate(-14deg) translate(0, 0) rotate(14deg);
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
-  }
-
-  18% {
-    transform: rotate(-14deg) translate(calc(var(--drift) * 0.3), -16px)
-      rotate(calc(14deg + var(--spin) * 0.12));
     animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
   }
 
-  80% {
+  75% {
     opacity: 1;
   }
 
   100% {
     opacity: 0;
     transform: rotate(-14deg) translate(var(--drift), 900px) rotate(calc(14deg + var(--spin)));
-  }
-}
-
-/* Each cell rises from where it went, passes its place a little, and settles. */
-@keyframes fly-back {
-  0% {
-    opacity: 0;
-    transform: rotate(-14deg) translate(var(--drift), 900px) rotate(calc(14deg + var(--spin)));
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
-  }
-
-  25% {
-    opacity: 1;
-  }
-
-  78% {
-    transform: rotate(-14deg) translate(calc(var(--drift) * -0.04), -9px) rotate(14deg);
-    animation-timing-function: ease-in-out;
-  }
-
-  100% {
-    opacity: 1;
-    transform: rotate(-14deg) translate(0, 0) rotate(14deg);
   }
 }
 
@@ -171,7 +189,7 @@
 
   .snapping,
   .snapping :global(.fuchsia-cube-top-piece),
-  .looseCells g {
+  .looseCells :is(.drop, .peel, .underside) {
     animation: none;
   }
 }
