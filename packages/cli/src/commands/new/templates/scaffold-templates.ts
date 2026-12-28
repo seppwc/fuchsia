@@ -22,7 +22,7 @@ export interface ScaffoldFile {
 
 /** Left unset so that `fuchsia check` fails until someone decides. */
 const ACCESS_DECISION =
-  '// Required: add access: roles.any("<role>"), a guard(), or "public" if anyone may call it.';
+  '// Required: add access: roles.any("<role>") with roles from src/access/roles.ts, a guard(), or "public" if anyone may call it.';
 
 function toCamelCase(kebabName: string): string {
   return kebabName.replace(/-([a-z0-9])/g, (_, char: string) =>
@@ -180,7 +180,7 @@ function renderGuard(name: string): ScaffoldFile[] {
       content: `import { guard, t } from "fuchsiajs";
 
 export const ${toCamelCase(name)} = guard({
-  // Required: add access: roles.any("<role>"), or "public" to run check() for everyone.
+  // Required: add access: roles.any("<role>") with roles from src/access/roles.ts, or "public" to run check() for everyone.
   input: t.object({}),
   uses: {},
   check({ deny }) {
@@ -341,13 +341,16 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 | --- | --- | --- |
 | \`domain/\` | \`aggregate()\`, \`entity()\`, \`factory()\`, \`strategy()\`, \`value()\`, \`event()\` | \`domain\` |
 | \`ports/\` | \`readPort()\`, \`writePort()\`, \`repository()\` | \`domain\`, \`ports\` |
-| \`access/\` | \`defineRoles()\`, \`guard()\` | \`domain\`, \`ports\`, \`access\` |
+| \`access/\` | \`guard()\` | \`domain\`, \`ports\`, \`access\` |
 | \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
 | \`pages/<name>.page.ts\` | \`page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
 | \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`events.ts\` of other contexts |
 | \`sagas/<name>/<name>.saga.ts\` | \`saga()\`, with its state in \`<name>.state.ts\` and each \`step()\` in \`steps/<step>.step.ts\` | \`domain\`, \`ports\`, \`events\`, \`sagas\`, and \`events.ts\` of other contexts |
 | \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, and files outside contexts |
 | \`events.ts\` | Events that other contexts may use | \`domain\` |
+
+Roles are shared by all contexts. Define them in \`src/access/roles.ts\` with \`defineRoles()\`, and
+nowhere else. \`access/\`, \`operations/\`, \`pages/\`, and \`adapters/\` may import that file.
 
 ## Adding a feature
 

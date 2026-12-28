@@ -6,11 +6,13 @@ A bounded context is a directory under `src/contexts/`. File names decide what i
 src/
   app.ts           describes the app, with app()
   server.ts        starts it, with serve()
+  access/
+    roles.ts       the roles of the application, with defineRoles()
   contexts/
     ordering/
       domain/        aggregates, value objects, event definitions
       ports/         writePort(), readPort(), repository()
-      access/        roles and guards
+      access/        guards
       operations/    <name>.op.ts
       pages/         <name>.page.ts, template files, view components
       adapters/      adapter() implementations
@@ -53,7 +55,9 @@ src/
 | `sagas/` | `domain`, `ports`, `events`, `sagas` |
 | `adapters/` | `domain`, `ports`, `adapters` |
 
-Only `adapters/` may import project files outside `src/contexts/`, such as a database client. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
+`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`. It is the only place for [`defineRoles()`](/docs/core/guards-and-ports#roles). Unreleased: in the published version, roles are defined in a context.
+
+Only `adapters/` may import other project files outside `src/contexts/`, such as a database client. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
 
 The only allowed cross-context import is a subscriber or a saga importing another context's `events.ts`.
 
@@ -88,6 +92,8 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 | `parseSagaPath(filePath)` | `{ context, saga, sagaName, slug }` or `null` |
 | `parseStepPath(filePath)` | `{ context, saga, step }` or `null` |
 | `isImportAllowed(from, to, sameContext)` | `boolean` |
+| `isRolesFile(filePath, projectRoot?)` | Whether it is `src/access/roles.ts` |
+| `mayImportRoles(layer)` | Whether that layer may import it |
 | `CONTEXT_FOLDERS`, `SAME_CONTEXT_IMPORTS`, `CROSS_CONTEXT_IMPORTS` | The underlying rule data |
 
 `CONTEXT_FOLDERS` is also exported on its own.

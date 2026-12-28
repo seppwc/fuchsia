@@ -1,5 +1,5 @@
 import { page, t, type Id } from "fuchsiajs";
-import { roles } from "../access/roles.ts";
+import { roles } from "../../../access/roles.ts";
 import type { TicketState } from "../domain/ticket.ts";
 import { NameLookup } from "../ports/name-lookup.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";

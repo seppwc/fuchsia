@@ -19,6 +19,14 @@ function describeViolation(
   targetFile: string,
   ctx: RuleContext,
 ): Violation | null {
+  if (ContextLayout.isRolesFile(targetFile, ctx.projectRoot)) {
+    return ContextLayout.mayImportRoles(from.layer)
+      ? null
+      : {
+          message: `Layer "${from.layer}" in context "${from.context}" cannot import roles.`,
+          fix: "Decide who may do something with the access of an operation or a page, or in a guard().",
+        };
+  }
   const to = ContextLayout.parseLocation(targetFile, ctx.projectRoot);
   if (!to) {
     return from.layer === "adapters" || !isProjectFile(targetFile, ctx)
