@@ -14,6 +14,7 @@ import { portDeclarationRule } from "./port-declaration";
 import { portUsageRule } from "./port-usage";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
+import { useFactoryRule } from "./use-factory";
 
 export { actionResultRule } from "./action-result";
 export { contextBoundaryRule } from "./context-boundary";
@@ -24,6 +25,7 @@ export { portDeclarationRule } from "./port-declaration";
 export { portUsageRule } from "./port-usage";
 export { templateAndPublicRule } from "./template-and-public";
 export { thinRunRule } from "./thin-run";
+export { useFactoryRule } from "./use-factory";
 
 export interface CheckProjectOptions {
   readonly rules?: readonly CheckRule[];
@@ -38,6 +40,7 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   portDeclarationRule,
   portUsageRule,
   actionResultRule,
+  useFactoryRule,
   thinRunRule,
   operationRulesRule,
   templateAndPublicRule,

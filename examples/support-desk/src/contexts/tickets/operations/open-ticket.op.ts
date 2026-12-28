@@ -1,7 +1,7 @@
 import { command, t, type Id } from "fuchsiajs";
 import { roles } from "../access/roles.ts";
 import { TicketOpened } from "../domain/ticket-events.ts";
-import { Ticket } from "../domain/ticket.ts";
+import { TicketFactory } from "../domain/ticket-factory.ts";
 import { Clock } from "../ports/clock.ts";
 import { NameLookup } from "../ports/name-lookup.ts";
 import { TicketIdGenerator } from "../ports/ticket-id-generator.ts";
@@ -20,7 +20,7 @@ export const openTicket = command({
   access: roles.any("customer"),
   input: t.object({ subject: t.string().max(120), body: t.string().max(5000) }),
   output: t.object({ ticketId: t.id("ticket") }),
-  errors: Ticket.errors.pick("notNew", "emptySubject", "emptyMessage"),
+  errors: TicketFactory.errors.pick("emptySubject", "emptyMessage"),
   uses: {
     clock: Clock,
     nameLookup: NameLookup,
@@ -28,23 +28,16 @@ export const openTicket = command({
     ticketRepository: TicketRepository.pick("save"),
   },
   async run({ input, actor, uses, ok }) {
-    const ticket = Ticket.create({
-      id: uses.ticketIdGenerator.next(),
-      requesterId: actor.id,
-      subject: input.subject,
-      status: "new",
-      messages: [],
-    });
-    const result = ticket.open({
+    const opened = TicketFactory.open(uses.ticketIdGenerator.next(), input.subject, {
       authorId: actor.id,
       authorName: await uses.nameLookup.nameOf(actor.id),
       body: input.body,
       sentAt: uses.clock.now(),
     });
-    if (!result.ok) return result;
+    if (!opened.ok) return opened;
 
-    await uses.ticketRepository.save(ticket);
-    return ok({ ticketId: ticket.state.id });
+    await uses.ticketRepository.save(opened.value);
+    return ok({ ticketId: opened.value.state.id });
   },
   examples: [
     {

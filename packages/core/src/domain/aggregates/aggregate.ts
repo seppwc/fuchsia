@@ -1,6 +1,7 @@
 import type { Infer, PlainData, Schema } from "../../schema/t";
 import type { DomainEvent } from "../events/event";
 import { deepFreeze } from "../freeze";
+import { createPickableErrors } from "../results/declared-errors";
 import { createFail, type ErrorSchemas, type Fail } from "../results/failures";
 import { isErr, ok, type Result } from "../results/result";
 import type {
@@ -10,24 +11,17 @@ import type {
   AggregateState,
   AggregateWithActions,
 } from "./aggregate-types";
-import { createPickableErrors, PICK } from "./declared-errors";
 import { AggregateValidationError, checkInvariants } from "./invariants";
 import { drainEvents, recordEvents } from "./pending-events";
 
 /** `then` would make `await repository.get(id)` treat the aggregate as a promise. */
 const RESERVED_INSTANCE_KEYS = new Set(["state", "version", "then"]);
 
-function assertNoReservedNames(
-  aggregateName: string,
-  config: { readonly actions: object; readonly errors: object },
-): void {
-  for (const key of Object.keys(config.actions)) {
+function assertNoReservedActions(aggregateName: string, actions: object): void {
+  for (const key of Object.keys(actions)) {
     if (RESERVED_INSTANCE_KEYS.has(key)) {
       throw new Error(`Aggregate "${aggregateName}" cannot define reserved action "${key}"`);
     }
-  }
-  if (PICK in config.errors) {
-    throw new Error(`Aggregate "${aggregateName}" cannot define reserved error "${PICK}"`);
   }
 }
 
@@ -48,7 +42,8 @@ export function aggregate<
   type State = Infer<StateSchema>;
   type Instance = AggregateWithActions<Name, State, Errors, Actions>;
 
-  assertNoReservedNames(name, config);
+  assertNoReservedActions(name, config.actions);
+  const errors = createPickableErrors(`Aggregate "${name}"`, config.errors);
 
   const stateByInstance = new WeakMap<object, Readonly<State>>();
   const fail: Fail<Errors> = createFail<Errors>(config.errors);
@@ -117,7 +112,7 @@ export function aggregate<
   return {
     name,
     state: config.state as unknown as Schema<State>,
-    errors: createPickableErrors(name, config.errors),
+    errors,
     create: (input: PlainData<State>) => buildInstance(input, 0),
     rehydrate(input: unknown, version: number) {
       if (!Number.isInteger(version) || version < 0) {

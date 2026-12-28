@@ -24,5 +24,6 @@ export {
   portUsageRule,
   templateAndPublicRule,
   thinRunRule,
+  useFactoryRule,
   type CheckProjectOptions,
 } from "./rules/check-project";

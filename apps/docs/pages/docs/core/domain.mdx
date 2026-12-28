@@ -187,7 +187,7 @@ if (result.ok) {
 
 | Member | Behavior |
 | --- | --- |
-| `create(state)` | New instance at `version: 0`. Emits no events, so use an action to emit a "created" event |
+| `create(state)` | New instance at `version: 0`. Emits no events; use a [factory](#factories) to emit a "created" event |
 | `rehydrate(state, version)` | Restores a stored instance; `version` must be a non-negative integer |
 | `errors` | The error schemas, plus `errors.pick(...names)` for reuse in an operation |
 | `owns(value)` | Whether this aggregate produced the instance |
@@ -211,11 +211,99 @@ An instance has:
 
 Invariants run in `create()`, `rehydrate()`, and after every successful action. A broken invariant **throws** `AggregateValidationError` and leaves the instance unchanged, which becomes a `500` in an operation. Use an action error for anything a caller can cause.
 
+## Factories
+
+> **Unreleased.**
+
+`factory(name, config)` defines the ways to create aggregates. Use one when creation has its own rules, emits an event, or comes in several forms. The aggregate protects its state from then on, and does not know how it was made.
+
+```ts filename="src/contexts/payments/domain/payment.ts"
+import { aggregate, t } from "fuchsiajs";
+
+const PaymentStatus = t.enum(["pending", "paid"]);
+
+export const CardPayment = aggregate("CardPayment", {
+  state: t.object({ id: t.id("payment"), last4: t.string(), status: PaymentStatus }),
+  errors: {},
+  actions: {
+    capture: ({ state }) => ({ ...state, status: "paid" }),
+  },
+});
+
+export const BankPayment = aggregate("BankPayment", {
+  state: t.object({ id: t.id("payment"), iban: t.string(), status: PaymentStatus }),
+  errors: {},
+  actions: {
+    confirmTransfer: ({ state }) => ({ ...state, status: "paid" }),
+  },
+});
+```
+
+```ts filename="src/contexts/payments/domain/payment-factory.ts"
+import { event, factory, t, type Id } from "fuchsiajs";
+import { BankPayment, CardPayment } from "./payment.ts";
+
+export const PaymentStarted = event(
+  "PaymentStarted",
+  t.object({ paymentId: t.id("payment") }),
+);
+
+export const PaymentFactory = factory("PaymentFactory", {
+  creates: { CardPayment, BankPayment },
+  errors: { emptyIban: t.object({}) },
+  methods: {
+    byCard({ create, emit }, id: Id<"payment">, last4: string) {
+      emit(PaymentStarted.create({ paymentId: id }));
+      return create.CardPayment({ id, last4, status: "pending" });
+    },
+    byBank({ create, fail, emit }, id: Id<"payment">, iban: string) {
+      if (iban === "") return fail.emptyIban({});
+      emit(PaymentStarted.create({ paymentId: id }));
+      return create.BankPayment({ id, iban, status: "pending" });
+    },
+  },
+});
+```
+
+```ts
+import type { Id } from "fuchsiajs";
+import { PaymentFactory } from "../contexts/payments/domain/payment-factory.ts";
+
+const started = PaymentFactory.byBank("pay_1" as Id<"payment">, "NL91ABNA0417164300");
+if (started.ok) {
+  started.value.state.iban; // "NL91ABNA0417164300"
+} else {
+  started.error; // "emptyIban"
+}
+```
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `creates` | Yes | The aggregates that the methods may create |
+| `errors` | Yes | Map of error name to payload schema; use `{}` for none |
+| `methods` | Yes | Functions that take a context, then any arguments |
+
+The method context contains:
+
+- `create`: the `create()` of each aggregate, as `create.CardPayment(state)`. You must `return` what it gives you.
+- `fail`: builds a typed failure, as in an action.
+- `emit(event)`: adds an event to the new aggregate. It is dispatched once the aggregate is saved.
+
+Keep in mind:
+
+- A method returns `{ ok: true, value }` with the new aggregate, or the failure. In a command, write `if (!started.ok) return started;` and save `started.value`.
+- A broken invariant of the aggregate still throws. Use an error for anything a caller can cause.
+- Let each method create one kind of aggregate. A repository saves one kind, and [`thin-run`](/docs/compiler#thin-run) does not let a command choose between two.
+- Pass times and generated IDs in as arguments, as everywhere in `domain/`.
+- `PaymentFactory.errors.pick(...names)` reuses its errors in an operation.
+- Methods cannot be named `name` or `errors`.
+- When an aggregate has a factory, [`use-factory`](/docs/compiler#rules) rejects its `create()` in the `run()` of a command or subscriber. You can still use it in `examples`.
+
 ## `Result`
 
-`Result<T, E, Data>` is the exported type behind actions and operations:
+`Result<T, E, Data>` is the exported type behind actions, factories, and operations:
 
 - Success: `{ ok: true, value }`
 - Failure: `{ ok: false, error, data }`
 
-Operations recognize only results made by the framework. Return `ok(...)`, `fail.<name>(...)`, or a result from an aggregate action; a hand-written `{ ok: true, value }` object is treated as an internal error.
+Operations recognize only results made by the framework. Return `ok(...)`, `fail.<name>(...)`, or a failed result from an action or a factory; a hand-written `{ ok: true, value }` object is treated as an internal error.

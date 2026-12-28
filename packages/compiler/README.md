@@ -15,6 +15,7 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 - `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and `writePort()`).
 - `single-save` (`portUsageRule`): Limits the `run()` of a `command()` or `subscriber()` to one repository `.save()` call.
 - `checked-action-result` (`actionResultRule`): Requires the `run()` of a `command()` or `subscriber()` to use the result of every aggregate action that can fail. _(unreleased)_
+- `use-factory` (`useFactoryRule`): Forbids `create()` of an aggregate that has a `factory()` in the `run()` of a `command()` or `subscriber()`. _(unreleased)_
 - `thin-run` (`thinRunRule`): Enforces thin coordination in `run()` and `page()` `load()` (at most 15 statements, failure-guard `if` only, no loops, ternaries, arithmetic, `switch`, array logic, or helper functions).
 - `operation-rules` (`operationRulesRule`): Requires `access` and non-empty `examples`, and forbids operation-to-operation calls and `actor.role` inside `run()` and `load()`.
 - `template-and-public` (`templateAndPublicRule`): Requires page template files to exist, validates their markup, checks their expressions against `data`, and requires static `/public/` paths to exist.

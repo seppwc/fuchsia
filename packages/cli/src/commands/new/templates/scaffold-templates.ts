@@ -211,7 +211,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 
 | Folder in \`src/contexts/<context>/\` | Contains | May import |
 | --- | --- | --- |
-| \`domain/\` | \`aggregate()\`, \`value()\`, \`event()\` | \`domain\` |
+| \`domain/\` | \`aggregate()\`, \`factory()\`, \`value()\`, \`event()\` | \`domain\` |
 | \`ports/\` | \`readPort()\`, \`writePort()\`, \`repository()\` | \`domain\`, \`ports\` |
 | \`access/\` | \`defineRoles()\`, \`guard()\` | \`domain\`, \`ports\`, \`access\` |
 | \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
@@ -223,6 +223,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 ## Adding a feature
 
 1. Model the rule in \`domain/\`. An action returns the next state or \`fail.<error>(payload)\`.
+   Creating an aggregate with rules or an event of its own goes in a \`factory()\`.
 2. Declare what it needs in \`ports/\`. Look things up through a \`readPort()\`; load and save an
    aggregate through its \`repository()\`.
 3. Write the operation. Load, call one action, return its failure, save last, return \`ok()\`.

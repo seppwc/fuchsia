@@ -44,13 +44,13 @@ export const TicketClosed = event(
 
 ```ts filename="src/contexts/tickets/domain/ticket.ts"
 import { aggregate, t, type Infer } from "fuchsiajs";
-import { TicketClosed, TicketOpened } from "./ticket-events.ts";
+import { TicketClosed } from "./ticket-events.ts";
 
 const TicketStateSchema = t.object({
   id: t.id("ticket"),
   requesterId: t.string(),
   subject: t.string(),
-  status: t.enum(["new", "open", "closed"]),
+  status: t.enum(["open", "closed"]),
 });
 
 export type TicketState = Infer<typeof TicketStateSchema>;
@@ -58,15 +58,9 @@ export type TicketState = Infer<typeof TicketStateSchema>;
 export const Ticket = aggregate("Ticket", {
   state: TicketStateSchema,
   errors: {
-    notNew: t.object({ ticketId: t.id("ticket") }),
     notOpen: t.object({ ticketId: t.id("ticket") }),
   },
   actions: {
-    open({ state, fail, emit }) {
-      if (state.status !== "new") return fail.notNew({ ticketId: state.id });
-      emit(TicketOpened.create({ ticketId: state.id, subject: state.subject }));
-      return { ...state, status: "open" };
-    },
     close({ state, fail, emit }) {
       if (state.status !== "open") return fail.notOpen({ ticketId: state.id });
       emit(TicketClosed.create({ ticketId: state.id }));
@@ -76,7 +70,27 @@ export const Ticket = aggregate("Ticket", {
 });
 ```
 
-**Why here and not in the endpoint?** The only way to change a ticket is through `open` or `close`, so no endpoint, script, or future feature can skip the check. **Why a `new` status?** `Ticket.create()` emits no events; opening is an action so that it can announce itself.
+**Why here and not in the endpoint?** The only way to change a ticket is through its actions, so no endpoint, script, or future feature can skip the check.
+
+Opening a ticket has a rule and an event of its own. Those belong to a factory, so the ticket does not have to know how it was made:
+
+```ts filename="src/contexts/tickets/domain/ticket-factory.ts"
+import { factory, t, type Id } from "fuchsiajs";
+import { TicketOpened } from "./ticket-events.ts";
+import { Ticket } from "./ticket.ts";
+
+export const TicketFactory = factory("TicketFactory", {
+  creates: { Ticket },
+  errors: { emptySubject: t.object({}) },
+  methods: {
+    open({ create, fail, emit }, id: Id<"ticket">, requesterId: string, subject: string) {
+      if (subject.trim() === "") return fail.emptySubject({});
+      emit(TicketOpened.create({ ticketId: id, subject }));
+      return create.Ticket({ id, requesterId, subject, status: "open" });
+    },
+  },
+});
+```
 
 Events can be imported by other contexts only through `events.ts`. Replace the empty one:
 
@@ -157,7 +171,7 @@ Each operation follows the same steps: load, ask the domain, save, answer. The `
 import { command, t, type Id } from "fuchsiajs";
 import { roles } from "../access/roles.ts";
 import { TicketOpened } from "../domain/ticket-events.ts";
-import { Ticket } from "../domain/ticket.ts";
+import { TicketFactory } from "../domain/ticket-factory.ts";
 import { TicketIdGenerator } from "../ports/ticket-id-generator.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";
 
@@ -167,28 +181,17 @@ export const openTicket = command({
   access: roles.any("customer"),
   input: t.object({ subject: t.string() }),
   output: t.object({ ticketId: t.id("ticket") }),
-  errors: {
-    ...Ticket.errors.pick("notNew"),
-    emptySubject: t.object({}),
-  },
+  errors: TicketFactory.errors.pick("emptySubject"),
   uses: {
     ticketIdGenerator: TicketIdGenerator,
     ticketRepository: TicketRepository.pick("save"),
   },
-  async run({ input, actor, uses, ok, fail }) {
-    if (input.subject.trim() === "") return fail.emptySubject({});
+  async run({ input, actor, uses, ok }) {
+    const opened = TicketFactory.open(uses.ticketIdGenerator.next(), actor.id, input.subject);
+    if (!opened.ok) return opened;
 
-    const ticket = Ticket.create({
-      id: uses.ticketIdGenerator.next(),
-      requesterId: actor.id,
-      subject: input.subject,
-      status: "new",
-    });
-    const result = ticket.open();
-    if (!result.ok) return result;
-
-    await uses.ticketRepository.save(ticket);
-    return ok({ ticketId: ticket.state.id });
+    await uses.ticketRepository.save(opened.value);
+    return ok({ ticketId: opened.value.state.id });
   },
   examples: [
     {
@@ -211,6 +214,7 @@ export const openTicket = command({
       name: "needs a subject",
       actor: { id: "cus_1", role: "customer" },
       input: { subject: " " },
+      given: { ticketIdGenerator: { next: ticketId } },
       expect: { error: "emptySubject" },
     },
   ],
@@ -411,7 +415,7 @@ Stop here and run the check. There is no database and no server yet, but the exa
 npx fuchsia check
 ```
 
-It passes with one warning: no example expects `notNew`. `openTicket` always starts from a new ticket, so that error cannot happen there.
+It passes, and every declared error has an example.
 
 ## 7. Connect SQLite
 
