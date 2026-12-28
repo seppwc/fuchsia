@@ -56,11 +56,11 @@
 
 .falling g {
   opacity: 0;
-  animation: fall-off 1300ms var(--flight-delay) backwards;
+  animation: fall-off 1300ms var(--fall-delay) backwards;
 }
 
 .returning g {
-  animation: fly-back 900ms var(--flight-delay) backwards;
+  animation: fly-back 900ms var(--return-delay) backwards;
 }
 
 /*
