@@ -1,4 +1,5 @@
-import { app as defineApp, type App, type AppOptions, type AppParts } from "../../composition/app";
+import { app as defineApp, type App, type AppOptions } from "../../composition/app";
+import { selectParts, type AppParts, type ServedDefinitions } from "../../composition/app-parts";
 import { createEventDelivery, type EventDelivery } from "../../composition/event-delivery";
 import { OperationExecutor } from "../../application/operations/operation-executor";
 import { buildSchemaDocument } from "../../application/operations/schema-document";
@@ -48,8 +49,10 @@ function assertTemplatePaths(pages: LoadedContexts["pages"]): void {
   }
 }
 
+/** Only `served` has URLs. The other definitions can still be used, such as the error page. */
 function routeApp<TView>(
   { operations, pages }: LoadedContexts,
+  served: ServedDefinitions,
   app: App<TView>,
   { eventDispatcher, eventRecorder }: EventDelivery,
 ): RoutedApp<TView> {
@@ -77,25 +80,27 @@ function routeApp<TView>(
   });
   const failureResponder = new FailureResponder(pageExecutor, pages, app.errorPage);
 
+  const sessionCommands =
+    session && app.sessionCommands
+      ? new SessionCommands(session, app.sessionCommands, operations)
+      : undefined;
+
   const routes = [
     ...(app.schema
       ? [
-          new SchemaRoute(buildSchemaDocument(operations), {
+          new SchemaRoute(buildSchemaDocument(served.operations), {
             access: app.schema.access,
             authenticate,
           }),
         ]
       : []),
     new PublicFileRoute(app.publicDir),
-    new PageRoute(pages, pageExecutor, { failureResponder, session }),
-    new RpcRoute(operations, operationExecutor, {
+    new PageRoute(served.pages, pageExecutor, { failureResponder, session }),
+    new RpcRoute(served.operations, operationExecutor, {
       maxBodyBytes: app.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
       failureResponder,
       session,
-      sessionCommands:
-        session && app.sessionCommands
-          ? new SessionCommands(session, app.sessionCommands)
-          : undefined,
+      sessionCommands,
     }),
   ];
   return { routes, failureResponder, onError };
@@ -129,44 +134,34 @@ async function respond<TView>(
   }
 }
 
-/** Handles requests for `contexts`, delivering events with `eventDelivery`. */
+/** Handles requests for `served`, delivering events with `eventDelivery`. */
 export function handleRequests<TView>(
   app: App<TView>,
   contexts: LoadedContexts,
   eventDelivery: EventDelivery,
+  served: ServedDefinitions = contexts,
 ): RequestHandler {
   assertTemplatePaths(contexts.pages);
-  const routedApp = routeApp(contexts, app, eventDelivery);
+  const routedApp = routeApp(contexts, served, app, eventDelivery);
   return (request) => respond(routedApp, request);
-}
-
-export function assertSessionCommands<TView>(
-  { session, sessionCommands }: App<TView>,
-  { operations }: LoadedContexts,
-): void {
-  if (session && sessionCommands) {
-    new SessionCommands(session, sessionCommands).assertDefinedIn(operations);
-  }
 }
 
 /**
  * Handles requests without a server, for runtimes that bring their own. It never
- * runs an outbox relay. `parts` replaces the contexts of the app with some of
- * them, which may leave out its `errorPage` and `sessionCommands`.
+ * runs an outbox relay. With `parts`, it only serves those parts of the app.
  */
 export async function createRequestHandler<TView = unknown>(
   app: App<TView>,
   parts?: AppParts,
 ): Promise<RequestHandler> {
-  const contexts = await resolveContexts(parts ?? app.contexts);
-  if (!parts) {
-    assertSessionCommands(app, contexts);
-  }
-  const hasErrorPage = app.errorPage !== undefined && contexts.pages[app.errorPage] !== undefined;
-  const handledApp = defineApp({
-    ...app,
-    ...(parts && !hasErrorPage ? { errorPage: undefined } : {}),
-    ...(app.outbox ? { outbox: { ...app.outbox, relay: false } } : {}),
-  });
-  return handleRequests(handledApp, contexts, createEventDelivery(contexts.policies, handledApp));
+  const contexts = await resolveContexts(app.contexts);
+  const handledApp = app.outbox
+    ? defineApp({ ...app, outbox: { ...app.outbox, relay: false } })
+    : app;
+  return handleRequests(
+    handledApp,
+    contexts,
+    createEventDelivery(contexts.policies, handledApp),
+    parts && selectParts(contexts, parts),
+  );
 }

@@ -155,7 +155,8 @@ export {
   loadContexts,
   type LoadedContexts,
 } from "./node/context-loader";
-export { app, type App, type AppOptions, type AppParts, type OutboxOptions } from "./composition/app";
+export { app, type App, type AppOptions, type OutboxOptions } from "./composition/app";
+export type { AppParts } from "./composition/app-parts";
 export {
   serve,
   type FuchsiaServer,

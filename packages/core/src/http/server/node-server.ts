@@ -3,7 +3,7 @@ import type { App } from "../../composition/app";
 import { createEventDelivery } from "../../composition/event-delivery";
 import { resolveContexts } from "../../node/context-loader";
 import { createHttpServer, listen } from "./http-listener";
-import { assertSessionCommands, handleRequests } from "./request-handler";
+import { handleRequests } from "./request-handler";
 
 export interface ListenOptions {
   readonly port?: number;
@@ -26,7 +26,6 @@ export async function serve<TView = unknown>(
   { port: requestedPort = DEFAULT_PORT, hostname = DEFAULT_HOSTNAME }: ListenOptions = {},
 ): Promise<FuchsiaServer> {
   const contexts = await resolveContexts(app.contexts);
-  assertSessionCommands(app, contexts);
   const eventDelivery = createEventDelivery(contexts.policies, app);
   const server = createHttpServer(handleRequests(app, contexts, eventDelivery), app.onError);
   const port = await listen(server, requestedPort, hostname);

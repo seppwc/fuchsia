@@ -8,18 +8,12 @@ Runs a FuchsiaJS app, or part of it, on AWS Lambda.
 // src/lambda/billing.ts
 import { lambda } from "@fuchsiajs/lambda";
 import { application } from "../app.ts";
-import { issueInvoice } from "../contexts/billing/operations/issue-invoice.op.ts";
-import { emailInvoice } from "../contexts/notifications/policies/email-invoice.policy.ts";
 
-export const handler = lambda(application, {
-  operations: { "billing.issueInvoice": issueInvoice },
-  policies: { "notifications.emailInvoice": emailInvoice },
-});
+export const handler = lambda(application, { only: ["billing"] });
 ```
 
 - `lambda(app)` — serves the whole app
-- `lambda(app, { operations, policies, pages? })` — serves only these. List every policy that reacts to their events, because a missing one is not reported
-- `lambda(app, { pages })` — serves only these pages
+- `lambda(app, { only })` — serves only these contexts, such as `billing`, and single operations or pages, such as `billing.issueInvoice`. Policies of other contexts still run
 
 It accepts payload format 2.0, from function URLs and API Gateway HTTP APIs. It stores events in an `outbox`, but never runs a relay.
 

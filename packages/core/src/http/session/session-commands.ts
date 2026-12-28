@@ -25,11 +25,9 @@ export class SessionCommands {
   constructor(
     private readonly session: SessionStore,
     private readonly names: SessionCommandNames,
-  ) {}
-
-  /** Rejects names that are not commands, and a `signIn` that does not return an actor. */
-  assertDefinedIn(operations: Readonly<Record<string, OperationDefinition>>): void {
-    const { signIn, signOut } = this.names;
+    operations: Readonly<Record<string, OperationDefinition>>,
+  ) {
+    const { signIn, signOut } = names;
     for (const name of [signIn, signOut]) {
       if (name !== undefined && operations[name]?.kind !== "command") {
         throw new Error(`App option sessionCommands names "${name}", which is not a command.`);

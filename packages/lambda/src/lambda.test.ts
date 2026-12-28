@@ -2,53 +2,18 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  adapter,
-  aggregate,
   app,
   command,
   createCookieSession,
   defineRoles,
-  event,
   page,
-  policy,
   query,
-  repository,
   t,
 } from "fuchsiajs";
 import { describe, expect, it } from "vitest";
 import { lambda, type LambdaHttpEvent } from "./index";
 
 const roles = defineRoles("member");
-
-const OrderPlaced = event("OrderPlaced", t.object({ orderId: t.string() }));
-
-const Order = aggregate("Order", {
-  state: t.object({ id: t.string() }),
-  errors: {},
-  actions: {
-    place({ state, emit }) {
-      emit(OrderPlaced.create({ orderId: state.id }));
-      return state;
-    },
-  },
-});
-
-const OrderRepository = repository(Order);
-
-const placeOrder = command({
-  access: "public",
-  input: t.object({ id: t.string() }),
-  output: t.object({ id: t.string() }),
-  errors: {},
-  uses: { orders: OrderRepository },
-  async run({ input, uses, ok }) {
-    const order = Order.create({ id: input.id });
-    order.place();
-    await uses.orders.save(order);
-    return ok({ id: input.id });
-  },
-  examples: [{ name: "rejects", input: {} as never, expect: { error: "invalidInput" } }],
-});
 
 const findOrders = query({
   access: "public",
@@ -81,11 +46,6 @@ const account = page({
   examples: [{ name: "denies", input: {}, expect: { error: "unauthenticated" } }],
 });
 
-const orderRepository = adapter(OrderRepository, {
-  get: async () => null,
-  save: async () => undefined,
-});
-
 describe("lambda", () => {
   it("converts the query string of a query", async () => {
     const shop = app({ contexts: { operations: { "orders.findOrders": findOrders } } });
@@ -115,30 +75,11 @@ describe("lambda", () => {
     expect(JSON.parse(result.body)).toEqual({ ok: true, data: { id: "Zoë", role: "member" } });
   });
 
-  it("runs the policies of a command before it responds", async () => {
-    const receipts: string[] = [];
-    const sendReceipt = policy({
-      on: OrderPlaced,
-      uses: {},
-      run: async ({ event: { payload } }) => void receipts.push(payload.orderId),
-    });
-    const shop = app({ contexts: "./not-read", adapters: [orderRepository] });
-    const handler = lambda(shop, {
-      operations: { "orders.placeOrder": placeOrder },
-      policies: { "mail.sendReceipt": sendReceipt },
-    });
-
-    await handler(httpEvent("POST", "/rpc/orders.placeOrder", { body: '{"id":"ord_1"}' }));
-
-    expect(receipts).toEqual(["ord_1"]);
-  });
-
   it("does not serve operations that were left out", async () => {
-    const shop = app({ contexts: { operations: { "accounts.signIn": signIn } } });
-    const handler = lambda(shop, {
-      operations: { "orders.findOrders": findOrders },
-      policies: {},
+    const shop = app({
+      contexts: { operations: { "accounts.signIn": signIn, "orders.findOrders": findOrders } },
     });
+    const handler = lambda(shop, { only: ["orders"] });
 
     const result = await handler(httpEvent("POST", "/rpc/accounts.signIn", { body: "{}" }));
 
@@ -147,13 +88,16 @@ describe("lambda", () => {
 
   it("signs in with cookies, across functions of one app", async () => {
     const shop = app({
-      contexts: {},
+      contexts: {
+        operations: { "accounts.signIn": signIn },
+        pages: { "site.account": account },
+      },
       session: createCookieSession({ secret: "secret" }),
       sessionCommands: { signIn: "accounts.signIn" },
       renderer: { render: (html: string) => html },
     });
-    const accounts = lambda(shop, { operations: { "accounts.signIn": signIn }, policies: {} });
-    const web = lambda(shop, { pages: { "site.account": account } });
+    const accounts = lambda(shop, { only: ["accounts"] });
+    const web = lambda(shop, { only: ["site"] });
 
     const signedIn = await accounts(
       httpEvent("POST", "/rpc/accounts.signIn", { body: '{"id":"usr_1"}' }),

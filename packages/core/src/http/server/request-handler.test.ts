@@ -4,9 +4,9 @@ import {
   aggregate,
   app,
   command,
-  createCookieSession,
   createRequestHandler,
   event,
+  page,
   policy,
   repository,
   serve,
@@ -72,29 +72,82 @@ describe("createRequestHandler", () => {
     expect(response.status).toBe(413);
   });
 
-  it("handles part of an app whose sign-in and error page are elsewhere", async () => {
+  it.each([
+    { only: ["orders"], served: [200, 404] },
+    { only: ["orders.placeOrder"], served: [200, 404] },
+    { only: ["ordersArchive"], served: [404, 200] },
+    { only: ["orders", "ordersArchive"], served: [200, 200] },
+  ])("serves only $only", async ({ only, served }) => {
     const shop = app({
-      contexts: {},
+      contexts: { operations: { ...operations, "ordersArchive.placeOrder": placeOrder } },
       adapters,
-      session: createCookieSession({ secret: "secret" }),
-      sessionCommands: { signIn: "accounts.signIn" },
-      errorPage: "site.error",
     });
-    const handle = await createRequestHandler(shop, { operations, policies: {} });
+    const handle = await createRequestHandler(shop, { only });
 
-    const response = await handle(postOrder('{"id":"ord_1"}'));
+    const order = await handle(postOrder('{"id":"ord_1"}'));
+    const archived = await handle({
+      ...postOrder('{"id":"ord_1"}'),
+      target: "/rpc/ordersArchive.placeOrder",
+    });
 
-    expect(response.status).toBe(200);
+    expect([order.status, archived.status]).toEqual(served);
   });
 
-  it.each([
-    { options: { sessionCommands: { signIn: "accounts.signIn" } }, missing: "accounts.signIn" },
-    { options: { errorPage: "site.error" }, missing: "site.error" },
-  ])("rejects a complete app without the $missing it names", async ({ options, missing }) => {
-    const session = createCookieSession({ secret: "secret" });
-    const shop = app({ contexts: {}, session, ...options });
+  it("rejects a part that the app does not have", async () => {
+    const shop = app({ contexts: { operations }, adapters });
 
-    await expect(createRequestHandler(shop)).rejects.toThrow(missing);
+    await expect(createRequestHandler(shop, { only: ["order"] })).rejects.toThrow(
+      '"order" is not a context, operation, or page of the app.',
+    );
+  });
+
+  it("runs the policies of contexts that it does not serve", async () => {
+    const receipts: string[] = [];
+    const sendReceipt = policy({
+      on: OrderPlaced,
+      uses: {},
+      run: ({ event: { payload } }) => void receipts.push(payload.orderId),
+    });
+    const shop = app({
+      contexts: { operations, policies: { "mail.sendReceipt": sendReceipt } },
+      adapters,
+    });
+    const handle = await createRequestHandler(shop, { only: ["orders"] });
+
+    await handle(postOrder('{"id":"ord_1"}'));
+
+    expect(receipts).toEqual(["ord_1"]);
+  });
+
+  it("shows the error page of a context that it does not serve", async () => {
+    const error = page({
+      access: "public",
+      input: t.object({ status: t.int(), error: t.string() }),
+      data: t.object({ status: t.int() }),
+      errors: {},
+      uses: {},
+      load: ({ input, ok }) => ok({ status: input.status }),
+      view: ({ status }) => `<h1>${status}</h1>`,
+      examples: [
+        { name: "shows", input: { status: 404, error: "x" }, expect: { data: { status: 404 } } },
+      ],
+    });
+    const shop = app({
+      contexts: { operations, pages: { "site.error": error } },
+      adapters,
+      errorPage: "site.error",
+      renderer: { render: (html: string) => html },
+    });
+    const handle = await createRequestHandler(shop, { only: ["orders"] });
+
+    const response = await handle({
+      ...postOrder(""),
+      method: "GET",
+      target: "/site/error?status=200&error=x",
+      headers: { accept: "text/html" },
+    });
+
+    expect(response).toMatchObject({ status: 404, body: "<h1>404</h1>" });
   });
 
   it("stores events in the outbox, and leaves running their policies to a relay", async () => {

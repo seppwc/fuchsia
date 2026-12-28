@@ -12,21 +12,16 @@ npm install @fuchsiajs/cloud-function @google-cloud/functions-framework
 
 ```ts filename="src/functions.ts"
 import { cloudFunction } from "@fuchsiajs/cloud-function";
-import { placeOrder } from "./contexts/ordering/operations/place-order.op.ts";
-import { sendReceipt } from "./contexts/notifications/policies/send-receipt.policy.ts";
 import { orderDesk } from "./app.ts";
 
 /** The whole app. */
 export const everything = cloudFunction(orderDesk);
 
-/** Only part of it. */
-export const ordering = cloudFunction(orderDesk, {
-  operations: { "ordering.placeOrder": placeOrder },
-  policies: { "notifications.sendReceipt": sendReceipt },
-});
+/** Only one context. */
+export const ordering = cloudFunction(orderDesk, { only: ["ordering"] });
 ```
 
-**List every policy that reacts to an event of the operations.** See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
+`only` takes contexts and single operations, such as `ordering.placeOrder`. Policies of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
 
 ## Run and deploy
 
