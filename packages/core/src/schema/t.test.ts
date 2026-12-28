@@ -237,4 +237,114 @@ describe("t schema DSL", () => {
     });
     expect(schema.toIr()).toEqual({ kind: "void" });
   });
+
+  it.each([
+    { schema: t.int().min(2).min(1).max(4).max(5), kind: "int", label: "integer", valid: 3 },
+    { schema: t.number().min(2).min(1).max(4).max(5), kind: "number", label: "number", valid: 2.5 },
+  ])("limits a $label, keeping the strictest limits", ({ schema, kind, label, valid }) => {
+    expect(schema.parse(valid)).toEqual({ ok: true, value: valid });
+    expect(schema.parse(1)).toEqual(issue("too_small", `Expected ${label} >= 2`));
+    expect(schema.parse(5)).toEqual(issue("too_big", `Expected ${label} <= 4`));
+    expect(schema.toIr()).toEqual({ kind, min: 2, max: 4 });
+  });
+
+  it.each([NaN, Infinity, "1.5"])("does not accept %s as a number", (input) => {
+    expect(t.number().parse(input)).toEqual(issue("invalid_type", "Expected number"));
+  });
+
+  it.each([
+    { format: "email", input: "ada.l+x@mail.example.com", accepted: true },
+    { format: "email", input: "ada@", accepted: false },
+    { format: "email", input: "ada@example.com\nbcc:eve@example.com", accepted: false },
+    { format: "uuid", input: "0190F5A8-7C3B-7D2E-9A41-3B6F2C1D0E9F", accepted: true },
+    { format: "uuid", input: "0190f5a87c3b7d2e9a413b6f2c1d0e9f", accepted: false },
+  ] as const)("checks the format $format of $input", ({ format, input, accepted }) => {
+    const schema = t.string().format(format);
+
+    expect(schema.parse(input).ok).toBe(accepted);
+    expect(schema.toIr()).toEqual({ kind: "string", format });
+  });
+
+  it("reports a string that does not match its pattern, with the message of the schema", () => {
+    const schema = t.string().pattern(/^[A-Z]{3}$/u, "Expected a currency code").max(3);
+
+    expect(schema.parse("EUR")).toEqual({ ok: true, value: "EUR" });
+    expect(schema.parse("eur")).toEqual(issue("invalid_format", "Expected a currency code"));
+    expect(schema.toIr()).toEqual({ kind: "string", max: 3, pattern: "^[A-Z]{3}$" });
+  });
+
+  it.each([
+    { label: "a flag that /schema cannot show", create: () => t.string().pattern(/a/i) },
+    { label: "a second pattern", create: () => t.string().pattern(/a/).pattern(/b/) },
+    { label: "a second format", create: () => t.string().format("email").format("uuid") },
+    { label: "a literal without a JSON value", create: () => t.literal(NaN) },
+  ])("rejects $label", ({ create }) => {
+    expect(create).toThrow();
+  });
+
+  it("accepts only the value of a literal", () => {
+    const schema = t.literal(2);
+
+    expectTypeOf<Infer<typeof schema>>().toEqualTypeOf<2>();
+    expect(schema.parse(2)).toEqual({ ok: true, value: 2 });
+    expect(schema.parse("2")).toEqual(issue("invalid_literal", "Expected 2"));
+    expect(schema.toIr()).toEqual({ kind: "literal", value: 2 });
+  });
+
+  it("parses the values of a record under any key", () => {
+    const schema = t.record(t.int());
+
+    expectTypeOf<Infer<typeof schema>>().toEqualTypeOf<Record<string, number>>();
+    expect(schema.parse({ "sku-1": 2, b: 3 })).toEqual({ ok: true, value: { "sku-1": 2, b: 3 } });
+    expect(schema.parse({ a: 1, b: "x" })).toEqual(issue("invalid_type", "Expected integer", ["b"]));
+    expect(schema.parse([1])).toEqual(issue("invalid_type", "Expected object"));
+    expect(schema.toIr()).toEqual({ kind: "record", value: { kind: "int" } });
+  });
+
+  it("does not let a record replace the prototype", () => {
+    const schema = t.record(t.object({ isAdmin: t.boolean() }));
+    const input: unknown = JSON.parse('{ "__proto__": { "isAdmin": true } }');
+
+    const result = schema.parse(input);
+
+    expect(result.ok && Object.getPrototypeOf(result.value)).toBe(Object.prototype);
+  });
+
+  it("reports the issues of the option that the discriminator selects", () => {
+    const schema = t.discriminatedUnion("method", [
+      t.object({ method: t.literal("card"), last4: t.string().min(4) }),
+      t.object({ method: t.enum(["cash", "check"]) }),
+    ]);
+
+    expectTypeOf<Infer<typeof schema>>().toEqualTypeOf<
+      { method: "card"; last4: string } | { method: "cash" | "check" }
+    >();
+    expect(schema.parse({ method: "check" })).toEqual({ ok: true, value: { method: "check" } });
+    expect(schema.parse({ method: "card", last4: "1" })).toEqual(
+      issue("too_small", "Expected at least 4 character(s)", ["last4"]),
+    );
+    expect(schema.parse({ method: "gold" })).toEqual(
+      issue("invalid_enum", "Expected one of: card, cash, check", ["method"]),
+    );
+    expect(schema.toIr()).toMatchObject({ kind: "union", discriminator: "method" });
+  });
+
+  it.each([
+    {
+      label: "an option without the field",
+      options: [t.object({ a: t.literal(1) }), t.object({})],
+      message: /must be an object with a t.literal\(\) or t.enum\(\) field "a"/,
+    },
+    {
+      label: "two options for one value",
+      options: [t.object({ a: t.literal("x") }), t.object({ a: t.enum(["x", "y"]) })],
+      message: /more than one option for "x"/,
+    },
+  ])("rejects a discriminated union with $label", ({ options, message }) => {
+    expect(() => t.discriminatedUnion("a", options as never)).toThrow(message);
+  });
+
+  function issue(code: string, message: string, path: readonly (string | number)[] = []) {
+    return { ok: false, issues: [{ path, code, message }] };
+  }
 });

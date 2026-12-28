@@ -3,10 +3,12 @@ import type { TypeIr } from "./type-ir";
 const URL_VALUE_KINDS: ReadonlySet<TypeIr["kind"]> = new Set([
   "string",
   "int",
+  "number",
   "boolean",
   "date",
   "id",
   "enum",
+  "literal",
 ]);
 
 function fitsInUrl(ir: TypeIr): boolean {

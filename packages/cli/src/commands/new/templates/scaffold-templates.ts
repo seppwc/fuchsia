@@ -391,7 +391,7 @@ may import only \`src/access/roles.ts\`. A page that shows data of a context goe
   \`place-order-v2.op.ts\`, and set \`sunset: "2027-06-01"\` on the old one, with the date you plan
   to delete it.
 - A query is called with \`GET\`, so its input fields must be plain values or arrays of them. Set
-  \`method: "POST"\` for nested objects, \`t.nullable()\`, \`t.union()\`, or private input.
+  \`method: "POST"\` for nested objects, \`t.record()\`, \`t.nullable()\`, \`t.union()\`, or private input.
 - To sign in, write a command whose output has a string \`id\` and \`role\`, and name it in the
   \`sessionCommands\` of \`app()\`. Never set cookies yourself.
 - Use named exports. An operation, page, subscriber, or saga file exports one value, named after the file:

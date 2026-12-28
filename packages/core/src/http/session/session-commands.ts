@@ -13,10 +13,17 @@ export interface SessionCommandNames {
 
 const TEXT_KINDS: ReadonlySet<TypeIr["kind"]> = new Set(["string", "id", "enum"]);
 
+function isText(ir: TypeIr | undefined): boolean {
+  return (
+    ir !== undefined &&
+    (ir.kind === "literal" ? typeof ir.value === "string" : TEXT_KINDS.has(ir.kind))
+  );
+}
+
 function describesActor(output: TypeIr): boolean {
   return (
     output.kind === "object" &&
-    [output.fields.id, output.fields.role].every((field) => field && TEXT_KINDS.has(field.kind))
+    [output.fields.id, output.fields.role].every(isText)
   );
 }
 

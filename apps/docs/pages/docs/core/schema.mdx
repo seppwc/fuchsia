@@ -8,31 +8,28 @@
 | --- | --- | --- |
 | `t.string()` | `string` | Any string, including empty |
 | `t.string().min(n).max(n)` | `string` | Strings of that length, as counted by `String.length`; the strictest limits apply |
+| `t.string().format("email")` _(unreleased)_ | `string` | An email address, as browsers check it, or `"uuid"` for a UUID of any version |
+| `t.string().pattern(regex, message?)` _(unreleased)_ | `string` | Strings that match a [regular expression](#patterns) |
 | `t.int()` | `number` | Integers only |
-| `t.int().min(n)` | `number` | Integers `>= n`; with repeated calls the highest minimum applies |
+| `t.number()` _(unreleased)_ | `number` | Any number except `NaN` and the infinities |
+| `.min(n)` and `.max(n)` | `number` | On `t.int()` and `t.number()`: `n` or more, and `n` or less; the strictest limits apply. `.max()` is unreleased |
 | `t.boolean()` | `boolean` | `true` or `false` |
 | `t.date()` | `Date` | A valid `Date`, or a non-empty string `new Date()` can parse |
 | `t.void()` _(unreleased)_ | `void` | Only `undefined`; for [errors without a payload](#errors-without-a-payload) |
 | `t.id(entity)` | `Id<entity>` | Any non-empty string |
 | `t.enum(values)` | Union of the values | One of the listed strings |
+| `t.literal(value)` _(unreleased)_ | The value | Exactly this string, number, or boolean |
 | `t.object(fields)` | Object | An object whose fields all validate |
 | `t.array(element)` | `T[]` | An array whose elements all validate |
+| `t.record(value)` _(unreleased)_ | `Record<string, T>` | An object with any keys, whose values all validate |
+| `t.discriminatedUnion(key, options)` _(unreleased)_ | Union of the options | Objects that the field `key` [tells apart](#unions) |
 | `t.union(options)` | Union of the options | What one of the options accepts |
 | `t.nullable(inner)` | `T \| null` | `null` or a valid `inner` |
 | `t.optional(inner)` | `T \| undefined` | `undefined` or a valid `inner`; makes an object field optional |
 
-There is no float or record builder. Store fractional amounts as integers (cents, basis points). `null` is rejected everywhere except in `t.nullable()`. A nullable field must still be present; use `t.optional()` for a field that can be left out.
+**Keep money in integers**, such as `t.int()` with an amount in cents. `t.number()` is for measurements: `0.1 + 0.2` is not `0.3` on a computer, and such errors add up.
 
-`t.union()` tries its options in order and uses the first that accepts the input. Unknown object keys are removed rather than rejected, so give each object a field that tells it apart:
-
-```ts
-import { t } from "fuchsiajs";
-
-const Payment = t.union([
-  t.object({ method: t.enum(["card"]), last4: t.string().min(4).max(4) }),
-  t.object({ method: t.enum(["cash"]) }),
-]);
-```
+`null` is rejected everywhere except in `t.nullable()`. A nullable field must still be present; use `t.optional()` for a field that can be left out.
 
 ```ts
 import { t, type Infer } from "fuchsiajs";
@@ -47,6 +44,38 @@ const OrderInput = t.object({
 
 type OrderInput = Infer<typeof OrderInput>;
 ```
+
+## Unions
+
+When a field tells the objects apart, use `t.discriminatedUnion()` _(unreleased)_. That field must be a `t.literal()` or `t.enum()` in every option:
+
+```ts
+import { t } from "fuchsiajs";
+
+const Payment = t.discriminatedUnion("method", [
+  t.object({ method: t.literal("card"), last4: t.string().min(4).max(4) }),
+  t.object({ method: t.literal("cash") }),
+]);
+
+Payment.parse({ method: "card", last4: "1" });
+// issues: [{ path: ["last4"], code: "too_small", message: "Expected at least 4 character(s)" }]
+```
+
+For everything else there is `t.union()`, such as `t.union([t.int(), t.boolean()])`. It uses the first option that accepts the input. If none does, it can only say that, because it does not know which one was meant.
+
+## Patterns
+
+```ts
+import { t } from "fuchsiajs";
+
+const Currency = t.string().pattern(/^[A-Z]{3}$/, "Expected a currency code");
+```
+
+- **Start with `^` and end with `$`**, or a match anywhere in the string is enough.
+- The message is what callers see. Without one, they see the pattern.
+- `u` is the only flag allowed, because `/schema` shows only the pattern itself.
+- Some patterns, such as `/^(a+)+$/`, take very long for certain input, and block the server meanwhile. Set `.max()`, which is checked first.
+- An email address in the right format may still not exist. Only a message sent there can tell.
 
 ## Errors without a payload
 
@@ -84,12 +113,14 @@ if (result.ok) {
 
 | Issue code | Produced by |
 | --- | --- |
-| `invalid_type` | Every builder except `t.enum()` and `t.union()` |
-| `too_small` | `t.int().min()`, `t.string().min()` |
-| `too_big` | `t.string().max()` |
+| `invalid_type` | Every builder except `t.enum()`, `t.literal()`, and `t.union()` |
+| `too_small` | `.min()` |
+| `too_big` | `.max()` |
+| `invalid_format` | `t.string().format()`, `t.string().pattern()` |
+| `invalid_literal` | `t.literal()` |
 | `invalid_date` | `t.date()` |
 | `invalid_id` | `t.id()` with an empty string |
-| `invalid_enum` | `t.enum()` |
+| `invalid_enum` | `t.enum()`, and `t.discriminatedUnion()` when no option has that value |
 | `invalid_union` | `t.union()`, when no option accepts the input |
 | `custom_invariant` | `value().refine()`, `entity().refine()`, and aggregate `invariants` |
 | `duplicate_id` | `entity().list`, when two entities have the same `id` |
