@@ -29,7 +29,7 @@ export interface OutboxStore {
   abandon(delivery: ClaimedDelivery, reason: string): Promise<void>;
 }
 
-/** Stores a delivery for every subscriber of each event when a command commits. */
+/** Stores a delivery for every subscriber of each event when a command or a subscriber commits. */
 export class OutboxRecorder implements EventRecorderPort {
   private readonly subscribers: SubscriberRecord;
   private readonly store: OutboxStore;

@@ -1,6 +1,6 @@
 import type { DomainEvent } from "../../domain/events/event";
 import type { TransactionPort } from "../transaction";
-import type { ClaimedDelivery, OutboxStore } from "./outbox";
+import { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./outbox";
 import { SubscriberRunner, type SubscriberRecord } from "../subscribers/subscriber-runner";
 import type { PortAdapter, PortKind } from "../ports/ports";
 
@@ -56,11 +56,13 @@ function assertPositiveInteger(name: string, value: number): number {
 
 /**
  * Runs subscribers from an outbox, at least once each. Several relays can share an
- * outbox. Changes that a subscriber makes in its transaction happen exactly once.
+ * outbox. Changes that a subscriber makes in its transaction happen exactly once,
+ * and the events of an aggregate it saves go into the outbox in that transaction.
  */
 export class OutboxRelay {
   private readonly subscribers: SubscriberRecord;
   private readonly store: OutboxStore;
+  private readonly recorder: OutboxRecorder;
   private readonly runner: SubscriberRunner;
   private readonly onError?: OutboxRelayOptions["onError"];
   private readonly pollIntervalMs: number;
@@ -75,6 +77,7 @@ export class OutboxRelay {
   constructor(options: OutboxRelayOptions) {
     this.subscribers = options.subscribers;
     this.store = options.store;
+    this.recorder = new OutboxRecorder(options);
     this.runner = new SubscriberRunner(options);
     this.onError = options.onError;
     this.pollIntervalMs = assertPositiveInteger(
@@ -142,10 +145,11 @@ export class OutboxRelay {
       return;
     }
     try {
-      await this.runner.run({ ...delivery, event: this.restoreEvent(delivery) }, async (tx) => {
+      await this.runner.run({ ...delivery, event: this.restoreEvent(delivery) }, async (tx, events) => {
         if (!(await this.store.complete(delivery, tx))) {
           throw new Error(`The lease of delivery ${delivery.id} ended before its subscriber did.`);
         }
+        await this.recorder.record(events, tx);
       });
     } catch (error) {
       if (delivery.attempt === this.maxAttempts) {
