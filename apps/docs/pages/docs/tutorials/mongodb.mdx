@@ -6,13 +6,15 @@ You will add two files and change `app.ts`.
 
 ## 1. Start MongoDB
 
+> `@fuchsiajs/mongo` is **unreleased**.
+
 The current `mongodb` driver (version 8) needs Node.js `>=22.24`.
 
 ```bash
 docker run -d --name support-desk-mongo -p 27017:27017 mongo:8 --replSet rs0
 docker exec support-desk-mongo mongosh --quiet --eval \
   'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
-npm install mongodb
+npm install mongodb @fuchsiajs/mongo
 ```
 
 **Why a replica set with one member?** MongoDB supports transactions only on replica sets. Hosted services such as Atlas already run one. If the second command cannot connect, wait a few seconds for MongoDB to start and repeat it.
@@ -21,7 +23,7 @@ npm install mongodb
 
 ```ts filename="src/database/mongo.ts"
 import { MongoClient } from "mongodb";
-import type { TransactionPort } from "fuchsiajs";
+import { mongoTransaction } from "@fuchsiajs/mongo";
 
 const client = new MongoClient(
   process.env.MONGODB_URL ?? "mongodb://127.0.0.1:27017/support-desk?replicaSet=rs0",
@@ -29,14 +31,12 @@ const client = new MongoClient(
 
 export const database = client.db();
 
-export const mongoTransaction: TransactionPort = {
-  run: (fn) => client.withSession((session) => session.withTransaction(() => fn(session))),
-};
+export const transaction = mongoTransaction(client);
 ```
 
-`withTransaction()` commits when `fn` resolves, and aborts when it rejects.
+`mongoTransaction()` runs each command in a transaction. It rolls back when the command throws, returns `fail`, or hits a save conflict.
 
-It also **runs `fn` again** when MongoDB reports a temporary error, such as two transactions writing the same document. That is safe for loading and saving, because everything from the first try was undone. It is not safe for effects outside the database: a command that sent an email in `run()` could send two. Put such effects in a [subscriber](/docs/core/subscribers), which runs after the commit.
+It also **runs the command again** when MongoDB reports a temporary error, such as two transactions writing the same document. That is safe for loading and saving, because everything from the first try was undone. It is not safe for effects outside the database: a command that sent an email in `run()` could send two. Put such effects in a [subscriber](/docs/core/subscribers), which runs after the commit.
 
 ## 3. Write the adapter
 
@@ -128,7 +128,7 @@ import {
   mongoTicketRepository,
 } from "./contexts/tickets/adapters/mongo-tickets.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
-import { mongoTransaction } from "./database/mongo.ts";
+import { transaction } from "./database/mongo.ts";
 
 export const supportDesk = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -138,7 +138,7 @@ export const supportDesk = app({
     randomTicketIdGenerator,
     consoleStaffNotifier,
   ],
-  transaction: mongoTransaction,
+  transaction,
   authenticate,
   onError: (error, call) => console.error(call.name, error),
 });
@@ -152,6 +152,26 @@ Run `npx fuchsia check` and `npx fuchsia dev`, then repeat the [requests from th
 
 ```bash
 docker exec support-desk-mongo mongosh support-desk --quiet --eval 'db.tickets.find()'
+```
+
+## Deliver events reliably
+
+`mongoOutbox()` stores the events of a command in its transaction, as [Reliable Events](/docs/tutorials/outbox) explains for PostgreSQL. Pass it the `database` from `mongo.ts`:
+
+```ts
+import { mongoOutbox } from "@fuchsiajs/mongo";
+import { MongoClient } from "mongodb";
+
+const database = new MongoClient("mongodb://127.0.0.1:27017/support-desk?replicaSet=rs0").db();
+
+export const outbox = { store: mongoOutbox(database) };
+```
+
+Then add `outbox` to the options of `app()`, and create the index of the outbox:
+
+```bash
+docker exec support-desk-mongo mongosh support-desk --quiet --eval \
+  'db.fuchsia_outbox.createIndex({ abandonedAt: 1, availableAt: 1, position: 1 })'
 ```
 
 ## Next steps

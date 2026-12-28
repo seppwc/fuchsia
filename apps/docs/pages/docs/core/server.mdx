@@ -345,7 +345,7 @@ export const transaction: TransactionPort = {
 
 The handle reaches repository adapters as the second argument of `save()`. Return `fn`'s result and rethrow its errors, because the response depends on both. `fn` also rejects when the command returns `fail`. Queries and pages do not open a transaction.
 
-For PostgreSQL, `postgresTransaction(pool)` from `@fuchsiajs/postgres` _(unreleased)_ does this for you.
+For PostgreSQL, `postgresTransaction(pool)` from `@fuchsiajs/postgres` _(unreleased)_ does this for you. For MongoDB, use `mongoTransaction(client)` from `@fuchsiajs/mongo` _(unreleased)_.
 
 ## Idempotency keys
 
@@ -377,6 +377,8 @@ const server = await serve(app({
 }), { port: 0 });
 await server.close();
 ```
+
+For MongoDB, use `mongoIdempotency(database)` from `@fuchsiajs/mongo`.
 
 - **Use a random key**, such as a UUID, for each thing the user does, and the same key only to repeat it. It can have up to 255 characters.
 - **Only successes are remembered.** A command that failed changed nothing, so it runs again.
