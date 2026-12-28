@@ -1,4 +1,10 @@
-import { EntryPointGate, type Authenticate, type EntryPointCall } from "../entry-point";
+import { createCallContext } from "../call-context";
+import {
+  EntryPointGate,
+  identifyCall,
+  type Authenticate,
+  type EntryPointCall,
+} from "../entry-point";
 import { builtinFailure, toOutcome, type Failure } from "../outcome";
 import type {
   PageDefinition,
@@ -31,31 +37,35 @@ export interface PageExecutorOptions<TView = unknown> {
 /** Runs pages without HTTP. */
 export class PageExecutor<TView = unknown> {
   private readonly gate: EntryPointGate<PageDefinition>;
+  private readonly adapters: AdapterRegistry;
   private readonly options: PageExecutorOptions<TView>;
 
   constructor(options: PageExecutorOptions<TView>) {
+    this.adapters = new AdapterRegistry(options.adapters);
     this.gate = new EntryPointGate({
       label: "Page",
       definitions: options.pages,
-      adapters: new AdapterRegistry(options.adapters),
+      adapters: this.adapters,
       authenticate: options.authenticate,
     });
     this.options = options;
   }
 
   async execute(
-    call: EntryPointCall,
+    request: EntryPointCall,
     context: PageRenderContext = NO_SESSION,
   ): Promise<PageOutcome> {
+    const call = identifyCall(request);
     try {
       const admission = await this.gate.admit(call);
       if (!admission.admitted) {
         return admission.failure;
       }
       const { definition, context: loadContext } = admission;
+      const uses = this.adapters.bindUses(definition.uses, createCallContext(call));
       const outcome = toOutcome(
         { output: definition.data, errors: definition.errors },
-        await definition.load(loadContext),
+        await definition.load({ ...loadContext, uses }),
       );
       if (!outcome.ok) {
         return outcome;

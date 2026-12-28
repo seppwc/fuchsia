@@ -173,7 +173,7 @@ describe("postgresSagas()", () => {
       sagas: { "orders.fulfil": fulfil },
       store: postgresOutbox(pool),
     };
-    await transaction.run((tx) => new OutboxRecorder(options).record(events, tx));
+    await transaction.run((tx) => new OutboxRecorder(options).record(events, tx, "req_1"));
 
     const relay = new OutboxRelay({
       ...options,

@@ -1,4 +1,5 @@
 import type { DomainEvent } from "../../domain/events/event";
+import { startTimedCall } from "../call-context";
 import type { TransactionPort } from "../transaction";
 import { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./outbox";
 import { isSagaDelivery, type SagaDefinitions } from "../sagas/saga-deliveries";
@@ -177,13 +178,14 @@ export class OutboxRelay {
   }
 
   private async deliver(delivery: ClaimedDelivery): Promise<void> {
+    const context = startTimedCall(delivery, this.leaseMs);
     if (isSagaDelivery(delivery)) {
-      await this.sagaRunnerFor(delivery).run(delivery, (tx, output) =>
+      await this.sagaRunnerFor(delivery).run(delivery, context, (tx, output) =>
         this.commit(delivery, tx, output),
       );
       return;
     }
-    await this.runner.run({ ...delivery, event: this.restoreEvent(delivery) }, (tx, events) =>
+    await this.runner.run({ ...delivery, event: this.restoreEvent(delivery) }, context, (tx, events) =>
       this.commit(delivery, tx, { events, deliveries: [] }),
     );
   }
@@ -204,9 +206,13 @@ export class OutboxRelay {
     if (!(await this.store.complete(delivery, tx))) {
       throw new Error(`The lease of delivery ${delivery.id} ended before its subscriber did.`);
     }
-    await this.recorder.record(events, tx);
+    await this.recorder.record(events, tx, delivery.requestId);
     if (deliveries.length > 0) {
-      await this.store.add(deliveries, tx);
+      const { requestId } = delivery;
+      await this.store.add(
+        deliveries.map((caused) => ({ ...caused, requestId })),
+        tx,
+      );
     }
   }
 

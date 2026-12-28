@@ -87,6 +87,8 @@ Each call creates a separate port, even with the same name. Export the port once
 
 `OrderRepository.pick("get")` returns the same port restricted to those methods, in types and at runtime. An adapter for the original port also serves the narrowed one.
 
+That queries, guards, and pages only take read ports is a rule of the types: a cast such as `as any` gets around it, and nothing checks what the methods of a `readPort()` do.
+
 ## Adapters
 
 `adapter(port, implementation)` binds an implementation. Pass adapters to `app()`:
@@ -100,6 +102,38 @@ export const randomOrderIdGenerator = adapter(OrderIdGenerator, {
   next: () => `ord_${randomUUID()}` as Id<"order">,
 });
 ```
+
+### What an adapter knows about a call
+
+An adapter that needs the transaction, or wants to know which request it works for, is a function. It runs once for each command, query, guard, page, subscriber, or saga step that uses the port, and returns the methods _(unreleased)_:
+
+```ts
+import { adapter, readPort } from "fuchsiajs";
+
+const ExchangeRates = readPort<{ today(currency: string): Promise<number> }>("ExchangeRates");
+
+export const httpExchangeRates = adapter(ExchangeRates, ({ requestId, signal }) => ({
+  async today(currency) {
+    const response = await fetch(`https://rates.example.com/${currency}`, {
+      headers: { "x-request-id": requestId },
+      signal,
+    });
+    return Number(await response.text());
+  },
+}));
+```
+
+| Field | Description |
+| --- | --- |
+| `tx` | What your [`transaction`](/docs/core/server#transactions) passes on. `undefined` where there is none: in queries, guards, and pages, and in an app without a `transaction` |
+| `requestId` | The [ID of the request](/docs/core/server#request-ids-and-time-limits). Subscribers and sagas have the ID of the command that caused them |
+| `signal` | An `AbortSignal` that aborts when the client disconnects or the deadline passes. For subscribers and saga steps, only the deadline counts |
+| `deadline` | A `Date`, or `undefined` without a time limit. With an [outbox](/docs/core/subscribers#outbox), subscribers and saga steps have until their lease ends |
+
+- **Use `tx` in every method that reaches the same database**, also to read. A write without it stays when the command fails, and a read without it needs a second connection.
+- **Await one query at a time in a command.** They share one connection.
+- **Keep connections and caches outside the function**, because it runs for every call.
+- An adapter that wraps another one passes the context on, with `source.implement(context)`. The [Redis tutorial](/docs/tutorials/redis) has an example.
 
 A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. Two adapters for the same port make `app()` throw.
 
@@ -119,9 +153,9 @@ The adapter and the operation see different `save` signatures:
 | Method | Adapter implements | Operation calls |
 | --- | --- | --- |
 | `get` | `get(id)` returning an instance or `null` | Same |
-| `save` | `save(instance, tx, events)` | `save(instance)` |
+| `save` | `save(instance, events)` | `save(instance)` |
 
-`tx` is whatever your [`transaction`](/docs/core/server#transactions) passes in (`undefined` without one), and `events` are the aggregate's pending events. `get` does not receive `tx`.
+`events` are the aggregate's pending events. To use the transaction, make the adapter [a function](#what-an-adapter-knows-about-a-call) that takes `{ tx }`. This one has no transaction:
 
 ```ts filename="src/contexts/ordering/adapters/in-memory-orders.ts"
 import { adapter } from "fuchsiajs";
@@ -209,7 +243,7 @@ This lookup returns plain state, not an aggregate, so its fields are read direct
 
 ## `UnitOfWork`
 
-Every command runs in a `UnitOfWork`, which supplies `tx` and `events` to `save()` and buffers saved events for [subscribers](/docs/core/subscribers). You only need the class when binding repositories outside `OperationExecutor`:
+Every command runs in a `UnitOfWork`, which supplies `tx` to adapters and `events` to `save()`, and buffers saved events for [subscribers](/docs/core/subscribers). You only need the class when binding repositories outside `OperationExecutor`:
 
 | Member | Description |
 | --- | --- |

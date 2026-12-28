@@ -2,8 +2,9 @@ import type { OperationDefinition } from "../../application/operations/operation
 import type { OperationExecutor } from "../../application/operations/operation-executor";
 import { builtinFailure, type OperationOutcome } from "../../application/outcome";
 import type { OperationMethod } from "../../schema/type-ir";
-import { readHeader, type HttpRequest, type HttpResponse } from "../http-message";
+import { readHeader, type HttpResponse } from "../http-message";
 import { parseSearchParamsInput, withEmptyArrays } from "../requests/query-input";
+import type { ReceivedRequest } from "../requests/received-request";
 import { readRequestBody } from "../requests/request-body";
 import { isFormUrlEncoded, parseForm, parseJson } from "../requests/rpc-input";
 import type { FailureResponder } from "../responses/failure-responder";
@@ -69,7 +70,7 @@ export class RpcRoute<TView> implements Route {
     operation: OperationDefinition,
     url: URL,
     method: OperationMethod,
-    request: HttpRequest,
+    request: ReceivedRequest,
   ): Promise<HttpResponse> | HttpResponse {
     if (operation.method !== method) {
       return jsonResponse(
@@ -87,7 +88,7 @@ export class RpcRoute<TView> implements Route {
     name: string,
     operation: OperationDefinition,
     url: URL,
-    request: HttpRequest,
+    request: ReceivedRequest,
   ): Promise<HttpResponse> {
     const outcome = await this.executor.execute({
       name,
@@ -96,6 +97,7 @@ export class RpcRoute<TView> implements Route {
         operation.input.toIr(),
       ),
       headers: request.headers,
+      ...request.context,
     });
     return jsonResponse(httpStatusOf(outcome), outcome, NOT_CACHED);
   }
@@ -104,7 +106,7 @@ export class RpcRoute<TView> implements Route {
     name: string,
     operation: OperationDefinition,
     url: URL,
-    request: HttpRequest,
+    request: ReceivedRequest,
   ): Promise<HttpResponse> {
     const body = await readRequestBody(request.body, this.options.maxBodyBytes);
     const isForm = isFormUrlEncoded(readHeader(request.headers, "content-type"));
@@ -126,6 +128,7 @@ export class RpcRoute<TView> implements Route {
           input: parsed.input,
           headers: request.headers,
           idempotencyKey: readHeader(request.headers, "idempotency-key"),
+          ...request.context,
         });
 
     const response = isForm
@@ -137,7 +140,7 @@ export class RpcRoute<TView> implements Route {
 
   private respondToForm(
     url: URL,
-    request: HttpRequest,
+    request: ReceivedRequest,
     outcome: OperationOutcome,
   ): Promise<HttpResponse> | HttpResponse {
     const redirectLocation = resolveFormRedirectLocation(

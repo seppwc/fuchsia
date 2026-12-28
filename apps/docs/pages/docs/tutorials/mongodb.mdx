@@ -65,49 +65,58 @@ function isDuplicateKey(error: unknown): boolean {
   return error instanceof MongoServerError && error.code === DUPLICATE_KEY;
 }
 
-export const mongoTicketRepository = adapter(TicketRepository, {
-  async get(id) {
-    const document = await tickets.findOne({ _id: id });
-    return document ? toTicket(document) : null;
-  },
-  async save({ state, version }, tx) {
-    const session = tx as ClientSession;
-    const { id, ...fields } = state;
-    if (version === 0) {
-      try {
-        await tickets.insertOne(
-          { _id: id, ...fields, version: 1, openedAt: new Date() },
-          { session },
-        );
-        return;
-      } catch (error) {
-        if (isDuplicateKey(error)) return { ok: false, error: "conflict" };
-        throw error;
+export const mongoTicketRepository = adapter(TicketRepository, ({ tx }) => {
+  const session = tx as ClientSession | undefined;
+  return {
+    async get(id) {
+      const document = await tickets.findOne({ _id: id }, { session });
+      return document ? toTicket(document) : null;
+    },
+    async save({ state, version }) {
+      const { id, ...fields } = state;
+      if (version === 0) {
+        try {
+          await tickets.insertOne(
+            { _id: id, ...fields, version: 1, openedAt: new Date() },
+            { session },
+          );
+          return;
+        } catch (error) {
+          if (isDuplicateKey(error)) return { ok: false, error: "conflict" };
+          throw error;
+        }
       }
-    }
-    const { matchedCount } = await tickets.updateOne(
-      { _id: id, version },
-      { $set: fields, $inc: { version: 1 } },
-      { session },
-    );
-    if (matchedCount === 0) return { ok: false, error: "conflict" };
-  },
+      const { matchedCount } = await tickets.updateOne(
+        { _id: id, version },
+        { $set: fields, $inc: { version: 1 } },
+        { session },
+      );
+      if (matchedCount === 0) return { ok: false, error: "conflict" };
+    },
+  };
 });
 
-export const mongoTicketLookup = adapter(TicketLookup, {
-  async findById(ticketId) {
-    const document = await tickets.findOne({ _id: ticketId });
-    return document ? toTicket(document).state : null;
-  },
-  async listOpen() {
-    const documents = await tickets.find({ status: "open" }).sort({ openedAt: 1 }).toArray();
-    return documents.map((document) => toTicket(document).state);
-  },
+export const mongoTicketLookup = adapter(TicketLookup, ({ tx }) => {
+  const session = tx as ClientSession | undefined;
+  return {
+    async findById(ticketId) {
+      const document = await tickets.findOne({ _id: ticketId }, { session });
+      return document ? toTicket(document).state : null;
+    },
+    async listOpen() {
+      const documents = await tickets
+        .find({ status: "open" }, { session })
+        .sort({ openedAt: 1 })
+        .toArray();
+      return documents.map((document) => toTicket(document).state);
+    },
+  };
 });
 ```
 
 - **`{ _id: id, version }` in the filter** is what detects conflicts. If someone else saved first, the version no longer matches and nothing is updated.
-- **`{ session }` on each write** ties it to the transaction. MongoDB does not warn you if you forget it: the write simply happens outside.
+- **`({ tx }) => { ... }`:** An adapter that needs the transaction is a [function](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call. `mongoTransaction()` passes a `ClientSession`. Queries, guards, and pages have no transaction, so there it is `undefined`. This form is **unreleased**.
+- **`{ session }` on each read and write** ties it to the transaction. MongoDB does not warn you if you forget it: a write simply happens outside.
 - **`rehydrate()` matters more here.** MongoDB accepts documents of any shape, so this is where an old or broken one is caught.
 
 `listOpen()` reads the whole collection until you add an index. Create it once, as part of your deployment:

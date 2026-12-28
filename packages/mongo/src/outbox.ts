@@ -9,6 +9,7 @@ interface OutboxDocument {
   readonly eventType: string;
   /** JSON, because field names in an event can have a meaning in MongoDB. */
   readonly payload: string;
+  readonly requestId: string;
   readonly attempt: number;
   readonly availableAt: Date;
   readonly lastError: string | null;
@@ -32,6 +33,7 @@ function toDelivery(document: OutboxDocument): ClaimedDelivery {
       type: document.eventType,
       payload: JSON.parse(document.payload) as unknown,
     },
+    requestId: document.requestId,
     attempt: document.attempt,
   };
 }
@@ -45,13 +47,14 @@ export function mongoOutbox(database: Db): OutboxStore {
   return {
     async add(deliveries, tx) {
       const upserts = deliveries.map(
-        ({ id, subscriber, event, delayMs = 0 }, position) => {
+        ({ id, subscriber, event, requestId, delayMs = 0 }, position) => {
           const document: Omit<OutboxDocument, "availableAt"> = {
             _id: id,
             position,
             subscriber,
             eventType: event.type,
             payload: JSON.stringify(event.payload),
+            requestId,
             attempt: 0,
             lastError: null,
             abandonedAt: null,

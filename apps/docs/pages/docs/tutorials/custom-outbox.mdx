@@ -66,6 +66,7 @@ database.exec(`
     subscriber TEXT NOT NULL,
     event_type TEXT NOT NULL,
     payload TEXT NOT NULL,
+    request_id TEXT NOT NULL,
     attempt INTEGER NOT NULL DEFAULT 0,
     available_at INTEGER NOT NULL,
     last_error TEXT,
@@ -74,7 +75,8 @@ database.exec(`
 `);
 
 const insert = database.prepare(
-  "INSERT INTO outbox (id, subscriber, event_type, payload, available_at) VALUES (?, ?, ?, ?, ?)",
+  `INSERT INTO outbox (id, subscriber, event_type, payload, request_id, available_at)
+   VALUES (?, ?, ?, ?, ?, ?)`,
 );
 const claimNext = database.prepare(`
   UPDATE outbox SET attempt = attempt + 1, available_at = ?
@@ -84,7 +86,7 @@ const claimNext = database.prepare(`
     ORDER BY available_at, rowid
     LIMIT 1
   )
-  RETURNING id, subscriber, event_type, payload, attempt
+  RETURNING id, subscriber, event_type, payload, request_id, attempt
 `);
 const remove = database.prepare(
   "DELETE FROM outbox WHERE id = ? AND attempt = ? AND abandoned_at IS NULL",
@@ -100,9 +102,9 @@ const giveUp = database.prepare(
 
 export const sqliteOutbox: OutboxStore = {
   async add(deliveries) {
-    for (const { id, subscriber, event, delayMs = 0 } of deliveries) {
+    for (const { id, subscriber, event, requestId, delayMs = 0 } of deliveries) {
       const payload = JSON.stringify(event.payload);
-      insert.run(id, subscriber, event.type, payload, Date.now() + delayMs);
+      insert.run(id, subscriber, event.type, payload, requestId, Date.now() + delayMs);
     }
   },
   async claim(leaseMs) {
@@ -113,6 +115,7 @@ export const sqliteOutbox: OutboxStore = {
       id: String(row.id),
       subscriber: String(row.subscriber),
       event: { type: String(row.event_type), payload: JSON.parse(String(row.payload)) },
+      requestId: String(row.request_id),
       attempt: Number(row.attempt),
     };
   },

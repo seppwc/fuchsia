@@ -239,16 +239,16 @@ import { Venue } from "../domain/venue.ts";
 import { VenueLookup } from "../ports/venue-lookup.ts";
 import { VenueRepository } from "../ports/venue-repository.ts";
 
-export const pgVenueRepository = adapter(VenueRepository, {
+export const pgVenueRepository = adapter(VenueRepository, ({ tx }) => ({
   async get(id) {
-    const row = await db.findVenue(id);
+    const row = await db.findVenue(id, tx);
     return row ? Venue.rehydrate(row.state, row.version) : null;
   },
-  async save(venue, tx) {
+  async save(venue) {
     const updated = await db.saveVenueVersioned(venue, tx);
     if (!updated) return { ok: false, error: "conflict" };
   },
-});
+}));
 
 export const pgVenueLookup = adapter(VenueLookup, {
   findSummary: (venueId) => db.findVenueSummary(venueId),

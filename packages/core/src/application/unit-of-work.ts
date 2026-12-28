@@ -1,5 +1,6 @@
 import type { AggregateInstance } from "../domain/aggregates/aggregate-types";
 import type { DomainEvent } from "../domain/events/event";
+import type { CallContext } from "./call-context";
 import { bindPort, type AdapterRegistry } from "./ports/adapter-registry";
 import type { PortUses } from "./ports/ports";
 import {
@@ -82,7 +83,6 @@ export class UnitOfWork {
       const events = repoPort.aggregate.drainEvents(instance);
       const result: SaveResult = await (rawSave as RepositoryMethods<unknown>["save"])(
         instance,
-        this.tx,
         events,
       );
       if (isConflictResult(result)) {
@@ -99,22 +99,21 @@ export class UnitOfWork {
     }) as unknown as TBoundMethods;
   }
 
-  /** Returns `boundUses` with each repository bound to this transaction. */
+  /** Binds ports for a call in this transaction. */
   bindUses(
     uses: PortUses,
-    boundUses: Readonly<Record<string, unknown>>,
     adapters: AdapterRegistry,
+    context: CallContext,
   ): Record<string, unknown> {
-    const transactionalUses = { ...boundUses };
-    for (const [key, targetPort] of Object.entries(uses)) {
-      if (isRepository(targetPort)) {
-        transactionalUses[key] = this.bindRepository(
-          targetPort,
-          adapters.implementationOf(targetPort),
-        );
-      }
-    }
-    return transactionalUses;
+    const implementations = adapters.implementUses(uses, { ...context, tx: this.tx });
+    return Object.fromEntries(
+      Object.entries(uses).map(([key, targetPort]) => [
+        key,
+        isRepository(targetPort)
+          ? this.bindRepository(targetPort, implementations[key])
+          : bindPort(targetPort, implementations[key]),
+      ]),
+    );
   }
 
   private beginSave(repoPort: RepositoryPort<unknown, unknown>, instance: unknown): void {

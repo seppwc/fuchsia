@@ -108,7 +108,7 @@ describe("repository and UnitOfWork", () => {
     expect(() => NarrowedOrderRepository.pick("save" as never)).toThrow(/not available/i);
   });
 
-  it("binds tx to repository.save via UnitOfWork without AsyncLocalStorage", async () => {
+  it("passes the transaction to a repository adapter without AsyncLocalStorage", async () => {
     const OrderRepository = repository(Order);
     const txToken = { txId: "tx_123" };
     let receivedTx: unknown;
@@ -124,15 +124,15 @@ describe("repository and UnitOfWork", () => {
     const executor = new OperationExecutor({
       operations: { "ordering.placeOrder": placeOrder },
       adapters: [
-        adapter(OrderRepository, {
+        adapter(OrderRepository, ({ tx }) => ({
           async get() {
             return null;
           },
-          async save(agg, tx) {
+          async save(agg) {
             receivedTx = tx;
             savedOrderId = agg.state.id;
           },
-        }),
+        })),
       ],
       transaction,
     });
@@ -182,17 +182,17 @@ describe("repository and UnitOfWork", () => {
     const server = await serve(app({
       contexts: { operations: { "ordering.placeOrder": placeOrder } },
       adapters: [
-        adapter(OrderRepository, {
+        adapter(OrderRepository, ({ tx }) => ({
           async get() {
             return null;
           },
-          async save(agg, tx, events) {
+          async save(agg, events) {
             const fakeTx = tx as FakeTx;
             fakeTx.stagedState.set(agg.state.id, agg.state);
             fakeTx.stagedEvents.push(...events);
             return { ok: false, error: "conflict" };
           },
-        }),
+        })),
       ],
       transaction,
     }), { port: 0 });
@@ -244,7 +244,7 @@ describe("repository and UnitOfWork", () => {
       async get() {
         return null;
       },
-      async save(_agg, _tx, events) {
+      async save(_agg, events) {
         savedEvents = events;
       },
     });
