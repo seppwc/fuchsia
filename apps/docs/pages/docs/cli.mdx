@@ -8,7 +8,8 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | --- | --- |
 | `fuchsia new app <name>` | Create an app in a new directory |
 | `fuchsia new context <name>` | Create a context |
-| `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, or `subscriber` |
+| `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, `subscriber`, or `saga` |
+| `fuchsia new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/core/sagas) |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check [--json]` | Run diagnostics and examples |
@@ -29,6 +30,8 @@ fuchsia new command order-desk/place-order
 fuchsia new aggregate order-desk/order
 fuchsia new factory order-desk/order
 fuchsia new strategy order-desk/shipping-cost
+fuchsia new saga order-desk/fulfil-order
+fuchsia new step order-desk/fulfil-order/reserve-stock
 fuchsia new agents
 ```
 
@@ -37,8 +40,9 @@ fuchsia new agents
 - `new context` creates the [standard folders](/docs/core/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
 - Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
 - `new factory` takes the name of the aggregate, and creates `domain/order-factory.ts` for `domain/order.ts` _(unreleased)_. `new entity` and `new strategy` are also unreleased.
+- `new saga` creates the saga and its state. Add each step with `new step`, and list it in the saga. Both are unreleased.
 
-Generated commands, queries, pages, and guards have no `access`, and generated subscribers have no `on`. `fuchsia check` fails until you add them, so nothing becomes public by default.
+Generated commands, queries, pages, and guards have no `access`, generated subscribers and sagas have no `on`, and generated steps have no `undo`. `fuchsia check` fails until you add them, so nothing becomes public by default.
 
 ## `fuchsia dev`
 

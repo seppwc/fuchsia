@@ -171,6 +171,16 @@ describe("ContextLayout", () => {
   });
 
   it.each([
+    [
+      "src/contexts/order-desk/sagas/fulfil-order/steps/reserve-stock.step.ts",
+      { context: "orderDesk", saga: "fulfilOrder", step: "reserveStock" },
+    ],
+    ["src/contexts/order-desk/sagas/fulfil-order/fulfil-order.saga.ts", null],
+  ])("parseStepPath(%s) === %j", (filePath, expected) => {
+    expect(ContextLayout.parseStepPath(filePath)).toEqual(expected);
+  });
+
+  it.each([
     ["ordering/operations/place-order.op.ts", "operation", "ordering.placeOrder", "placeOrder"],
     ["order-desk/pages/order-list.page.ts", "page", "orderDesk.orderList", "orderList"],
     ["ordering/subscribers/send-receipt.subscriber.ts", "subscriber", "ordering.sendReceipt", "sendReceipt"],

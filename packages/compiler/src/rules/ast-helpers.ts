@@ -1,4 +1,5 @@
 import { isAbsolute, relative } from "node:path";
+import { ContextLayout } from "fuchsiajs";
 import ts from "typescript";
 import type { Diagnostic, RuleContext } from "../program";
 
@@ -81,7 +82,7 @@ export function unwrapExpression(expr: ts.Expression): ts.Expression {
   return current;
 }
 
-export type DefinitionKind = "command" | "query" | "page" | "subscriber" | "saga" | "guard";
+export type DefinitionKind = "command" | "query" | "page" | "subscriber" | "saga" | "step" | "guard";
 
 export interface DefinitionCall {
   readonly kind: DefinitionKind;
@@ -102,19 +103,37 @@ export const HANDLER_BY_KIND: Readonly<
   page: "load",
   subscriber: "run",
   saga: "initialState",
+  step: "run",
   guard: "check",
 };
+
+/** The functions that run in a transaction, which saves at most one aggregate. */
+const TRANSACTIONS_BY_KIND: Readonly<Partial<Record<DefinitionKind, readonly string[]>>> = {
+  command: ["run"],
+  subscriber: ["run"],
+  step: ["run", "undo"],
+  saga: ["onFailed"],
+};
+
+/** "step" is a common word, so it only counts in the files where steps belong. */
+function isDefinitionName(name: string, node: ts.Node): name is DefinitionKind {
+  return (
+    Object.hasOwn(HANDLER_BY_KIND, name) &&
+    (name !== "step" || ContextLayout.parseStepPath(node.getSourceFile().fileName) !== null)
+  );
+}
 
 export function toDefinitionCall(node: ts.Node): DefinitionCall | null {
   if (
     !ts.isCallExpression(node) ||
     !ts.isIdentifier(node.expression) ||
-    !Object.hasOwn(HANDLER_BY_KIND, node.expression.text)
+    !isDefinitionName(node.expression.text, node)
   ) {
     return null;
   }
   const kind = node.expression.text as DefinitionKind;
-  const argument = node.arguments[0] && unwrapExpression(node.arguments[0]);
+  const configArgument = node.arguments[kind === "step" ? 1 : 0];
+  const argument = configArgument && unwrapExpression(configArgument);
   const config = argument && ts.isObjectLiteralExpression(argument) ? argument : null;
   return { kind, call: node, config };
 }
@@ -222,6 +241,29 @@ export function getFunctionProperty(
     return prop.initializer;
   }
   return null;
+}
+
+export interface TransactionBody {
+  readonly config: ts.ObjectLiteralExpression;
+  readonly body: ts.ConciseBody;
+}
+
+export function findTransactions(sourceFile: ts.SourceFile): TransactionBody[] {
+  return findDefinitions(sourceFile, ["command", "subscriber", "step", "saga"]).flatMap(
+    ({ kind, config }) =>
+      (TRANSACTIONS_BY_KIND[kind] ?? []).flatMap((name) => {
+        const body = getFunctionProperty(config, name)?.body;
+        return body ? [{ config, body }] : [];
+      }),
+  );
+}
+
+/** The declaration behind a symbol, also when it was imported. */
+export function resolveSymbol(
+  symbol: ts.Symbol | undefined,
+  checker: ts.TypeChecker,
+): ts.Symbol | undefined {
+  return symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 }
 
 export function getPropertyType(

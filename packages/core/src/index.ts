@@ -97,6 +97,7 @@ export {
   type ParsedOperationPath,
   type ParsedPagePath,
   type ParsedSagaPath,
+  type ParsedStepPath,
   type ParsedSubscriberPath,
 } from "./layout/layout";
 export type { Authenticate, EntryPointCall } from "./application/entry-point";

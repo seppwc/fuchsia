@@ -8,7 +8,13 @@ Use one when a process changes several aggregates, calls services that cannot ta
 
 ## Files
 
-A saga has its own folder, with one file for each step:
+A saga has its own folder, with one file for each step. Create them with the [CLI](/docs/cli#fuchsia-new):
+
+```bash
+fuchsia new saga ordering/fulfil-order
+fuchsia new step ordering/fulfil-order/reserve-stock
+fuchsia new step ordering/fulfil-order/charge-card
+```
 
 ```text
 ordering/sagas/fulfil-order/
@@ -112,7 +118,8 @@ export const reserveStock = step("reserveStock", {
 - `ok()` goes on to the next step. `ok({ paymentId })` also merges `paymentId` into the state.
 - `fail.outOfStock()` rolls back the transaction of the step and undoes the steps before it. The step itself is not undone, so return it only if the step had no effect outside the database.
 - **Throwing means "try again"**, not "undo". See [When things go wrong](#when-things-go-wrong).
-- A step saves at most one aggregate, like a command. Its events reach subscribers and other sagas.
+- `run` only coordinates, [like the one of a command](/docs/compiler#thin-run). `undo` and `onFailed` may also use `if`, for example to skip something that does not exist.
+- `run`, `undo`, and `onFailed` each save at most one aggregate, like a command. The events reach subscribers and other sagas.
 - Running sagas store the names of their steps. Do not rename or remove a step while sagas are in it, or have completed it and may still be undone.
 
 ## Waiting for events

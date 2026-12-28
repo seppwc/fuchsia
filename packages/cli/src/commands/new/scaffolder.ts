@@ -4,6 +4,7 @@ import { ContextFileTarget } from "./targets/context-file-target";
 import { ContextTarget } from "./targets/context-target";
 import type { ScaffoldResult } from "./targets/create-files";
 import type { NewTarget } from "./targets/new-target";
+import { StepTarget } from "./targets/step-target";
 import { SCAFFOLD_KINDS } from "./templates/scaffold-templates";
 
 /** Creates the files of new apps, contexts, and definitions. */
@@ -12,6 +13,7 @@ export class Scaffolder {
     new AppTarget(),
     new ContextTarget(),
     ...SCAFFOLD_KINDS.map((kind) => new ContextFileTarget(kind)),
+    new StepTarget(),
     new AgentsTarget(),
   ];
 
