@@ -75,11 +75,15 @@ describe("global roles", () => {
       "defineRoles under another name",
       'import { defineRoles as define } from "fuchsiajs";\nexport const roles = define("staff");\n',
     ],
-  ])("rejects %s in a context", (_, source) => {
-    const messages = check({ "src/contexts/ordering/access/roles.ts": source });
+  ])("rejects %s in a context or a site page", (_, source) => {
+    const messages = check({
+      "src/contexts/ordering/access/roles.ts": source,
+      "src/pages/shared/roles.ts": source,
+    });
 
     expect(messages).toEqual([
-      expect.stringContaining("global-roles: Contexts must not define roles"),
+      expect.stringContaining("global-roles: Roles must be defined in src/access/roles.ts"),
+      expect.stringContaining("global-roles: Roles must be defined in src/access/roles.ts"),
     ]);
   });
 

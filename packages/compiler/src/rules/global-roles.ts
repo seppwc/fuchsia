@@ -1,4 +1,4 @@
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout, SiteLayout } from "fuchsiajs";
 import ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import { createDiagnostic, findModuleReferences, FRAMEWORK_MODULE } from "./ast-helpers";
@@ -18,7 +18,7 @@ function importsDefineRoles(node: ts.Node): boolean {
   );
 }
 
-function checkContextFile(sourceFile: ts.SourceFile): Diagnostic[] {
+function checkNoRoleDefinition(sourceFile: ts.SourceFile): Diagnostic[] {
   return findModuleReferences(sourceFile)
     .filter(({ node, specifier }) => specifier === FRAMEWORK_MODULE && importsDefineRoles(node))
     .map(({ node }) =>
@@ -26,8 +26,8 @@ function checkContextFile(sourceFile: ts.SourceFile): Diagnostic[] {
         sourceFile,
         node,
         RULE_NAME,
-        "Contexts must not define roles, because an actor has one role in the whole application.",
-        "Call defineRoles() in src/access/roles.ts, and import the roles from there.",
+        "Roles must be defined in src/access/roles.ts, because an actor has one role in the whole application.",
+        "Move defineRoles() to that file, and import the roles from there.",
       ),
     );
 }
@@ -51,9 +51,10 @@ function checkFile(sourceFile: ts.SourceFile, { projectRoot }: RuleContext): Dia
   if (ContextLayout.isRolesFile(sourceFile.fileName, projectRoot)) {
     return checkRolesFile(sourceFile);
   }
-  return ContextLayout.parseLocation(sourceFile.fileName, projectRoot)
-    ? checkContextFile(sourceFile)
-    : [];
+  const sharesRoles =
+    ContextLayout.parseLocation(sourceFile.fileName, projectRoot) !== null ||
+    SiteLayout.isSiteFile(sourceFile.fileName, projectRoot);
+  return sharesRoles ? checkNoRoleDefinition(sourceFile) : [];
 }
 
 /** Keeps the roles of the application in `src/access/roles.ts`, where contexts share them. */

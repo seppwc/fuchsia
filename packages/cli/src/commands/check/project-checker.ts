@@ -1,7 +1,9 @@
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkProject, type Diagnostic } from "@fuchsiajs/compiler";
 import {
   loadContexts,
+  loadPages,
   runExamples,
   type LoadedContexts,
   type RunExamplesResult,
@@ -43,7 +45,7 @@ export class ProjectChecker {
       };
     }
 
-    const contexts = await loadContexts(join(this.root, "src/contexts"));
+    const contexts = await this.loadDefinitions();
     const examples = await this.runAllExamples(contexts);
     return {
       ok: examples.ok,
@@ -51,6 +53,13 @@ export class ProjectChecker {
       examples,
       skippedPages: this.findViewPages(contexts),
     };
+  }
+
+  private async loadDefinitions(): Promise<LoadedContexts> {
+    const contexts = await loadContexts(join(this.root, "src/contexts"));
+    const pagesDir = join(this.root, "src/pages");
+    const sitePages = existsSync(pagesDir) ? await loadPages(pagesDir) : {};
+    return { ...contexts, pages: { ...contexts.pages, ...sitePages } };
   }
 
   private async runAllExamples({

@@ -52,7 +52,9 @@ The template lives in its own file:
 </html>
 ```
 
-This page is served at `/ordering/order-detail?orderId=ord_1`. 
+This page is served at `/ordering/order-detail?orderId=ord_1`.
+
+A page that belongs to no context, such as the home page at `/`, goes in [`src/pages/`](/docs/core/layout#site-pages) _(unreleased)_.
 
 ## Configuration
 
@@ -71,9 +73,9 @@ Success responds with `text/html`. Every failure has the same [status and JSON b
 
 ## Template files
 
-`template` is always a reference to a file, never HTML. A relative path is resolved from the page file's directory, and the file can have any name or extension. `loadContexts()`, and so `serve()` with a contexts directory, throws at startup if the file does not exist.
+`template` is always a reference to a file, never HTML. A relative path is resolved from the page file's directory, and the file can have any name or extension. `loadContexts()` and `loadPages()`, and so `serve()` with their directories, throw at startup if the file does not exist.
 
-Pages passed directly to `app({ contexts: { pages } })`, `runExamples()`, or `PageExecutor` have no known location, so a relative path throws. Give them an absolute path or a `file:` URL, such as `template: new URL("./order-detail.html", import.meta.url)`. The URL form also works in a contexts directory. The file is read each time the page renders.
+Pages passed directly to `app()`, `runExamples()`, or `PageExecutor` have no known location, so a relative path throws. Give them an absolute path or a `file:` URL, such as `template: new URL("./order-detail.html", import.meta.url)`. The URL form also works in those directories. The file is read each time the page renders.
 
 ## Templates
 

@@ -1,6 +1,7 @@
 import type { PageDefinition } from "../../application/pages/page";
 import type { PageExecutor } from "../../application/pages/page-executor";
 import { ContextLayout } from "../../layout/layout";
+import { SiteLayout } from "../../layout/site-layout";
 import { parseSearchParamsInput } from "../requests/query-input";
 import type { FailureResponder } from "../responses/failure-responder";
 import { htmlResponse, httpStatusOf, NOT_CACHED } from "../responses/responses";
@@ -8,7 +9,20 @@ import { issueCsrfToken } from "../session/csrf";
 import type { SessionStore } from "../session/session-store";
 import type { Route, RouteMatch } from "./route";
 
-/** `GET /<context>/<page>`, with the kebab-case names of the files. */
+function pageNameOf({ pathname }: URL): string | null {
+  const [, first = "", second, ...rest] = pathname.split("/");
+  if (rest.length > 0) {
+    return null;
+  }
+  return second === undefined
+    ? SiteLayout.pageNameAt(first)
+    : (ContextLayout.parsePagePath(`${first}/pages/${second}.page.ts`)?.pageName ?? null);
+}
+
+/**
+ * `GET /<context>/<page>`, with the kebab-case names of the files. Pages outside
+ * contexts are at `/<page>`, and `index` is at `/`.
+ */
 export class PageRoute<TView> implements Route {
   private readonly pages: ReadonlyMap<string, PageDefinition>;
 
@@ -24,15 +38,9 @@ export class PageRoute<TView> implements Route {
   }
 
   match(method: string, url: URL): RouteMatch | null {
-    const [, contextSlug, pageSlug, ...rest] = url.pathname.split("/");
-    if (method !== "GET" || rest.length > 0) {
-      return null;
-    }
-    const name = ContextLayout.parsePagePath(
-      `${contextSlug}/pages/${pageSlug}.page.ts`,
-    )?.pageName;
-    const definition = name === undefined ? undefined : this.pages.get(name);
-    if (name === undefined || !definition) {
+    const name = method === "GET" ? pageNameOf(url) : null;
+    const definition = name === null ? undefined : this.pages.get(name);
+    if (name === null || !definition) {
       return null;
     }
     return {

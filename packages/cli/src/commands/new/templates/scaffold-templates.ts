@@ -15,7 +15,7 @@ export const SCAFFOLD_KINDS = Object.freeze([
 export type ScaffoldKind = (typeof SCAFFOLD_KINDS)[number];
 
 export interface ScaffoldFile {
-  /** Relative to the context directory. */
+  /** Relative to the context directory, or to `src/` for a page outside contexts. */
   readonly path: string;
   readonly content: string;
 }
@@ -351,6 +351,10 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 
 Roles are shared by all contexts. Define them in \`src/access/roles.ts\` with \`defineRoles()\`, and
 nowhere else. \`access/\`, \`operations/\`, \`pages/\`, and \`adapters/\` may import that file.
+
+Pages that belong to no context go in \`src/pages/<name>.page.ts\`: \`index.page.ts\` is served at \`/\`,
+and \`about.page.ts\` at \`/about\`. Create them with \`fuchsia new page <name>\`. From the project, they
+may import only \`src/access/roles.ts\`. A page that shows data of a context goes in that context.
 
 ## Adding a feature
 

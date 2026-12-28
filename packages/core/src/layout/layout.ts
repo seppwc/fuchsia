@@ -52,14 +52,14 @@ export interface ParsedContextLocation {
 }
 
 /**
- * What a file under `src/contexts/` is. `entry` files are discovered and
+ * What a file under `src/contexts/` or `src/pages/` is. `entry` files are discovered and
  * exposed; `support` files are only imported.
  */
 export type ContextFile =
   | {
       readonly kind: "entry";
       readonly entry: "operation" | "page" | "subscriber" | "saga";
-      /** `<context>.<exportName>`. */
+      /** `<context>.<exportName>`, or only `<exportName>` under `src/pages/`. */
       readonly name: string;
       /** The one value the file must export: its file name in camelCase. */
       readonly exportName: string;
@@ -92,8 +92,8 @@ const STEP_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/sagas\/([a-z][a-z0-9-]*)\/steps\/([a-z][a-z0-9-]*)\.step\.(?:ts|mts|js|mjs)$/;
 
 const CONTEXT_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
-const MODULE_FILE_PATTERN = /\.[cm]?[jt]sx?$/;
-const NON_SOURCE_MODULE_PATTERN = /\.(?:d|test|spec)\.[cm]?[jt]sx?$/;
+export const MODULE_FILE_PATTERN = /\.[cm]?[jt]sx?$/;
+export const NON_SOURCE_MODULE_PATTERN = /\.(?:d|test|spec)\.[cm]?[jt]sx?$/;
 const IDENTIFIER_PATTERN = /^[a-z][A-Za-z0-9]*$/;
 const RESERVED_WORDS = new Set(
   (
@@ -103,7 +103,7 @@ const RESERVED_WORDS = new Set(
     "typeof var void while with yield"
   ).split(" "),
 );
-const SUPPORT_FILE: ContextFile = Object.freeze({ kind: "support" });
+export const SUPPORT_FILE: ContextFile = Object.freeze({ kind: "support" });
 
 const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[]>> = Object.freeze({
   domain: Object.freeze(["domain"] as const),
@@ -130,15 +130,15 @@ const CROSS_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer
     adapters: Object.freeze([] as const),
   });
 
-function kebabToCamel(segment: string): string {
+export function kebabToCamel(segment: string): string {
   return segment.replace(/-([a-z0-9])/g, (_, char: string) => char.toUpperCase());
 }
 
-function normalizePath(filePath: string): string {
+export function normalizePath(filePath: string): string {
   return filePath.replace(/\\/g, "/");
 }
 
-function stripProjectRoot(normalizedFile: string, projectRoot?: string): string | null {
+export function stripProjectRoot(normalizedFile: string, projectRoot?: string): string | null {
   if (!projectRoot) {
     return normalizedFile;
   }
@@ -160,11 +160,11 @@ function stripProjectRoot(normalizedFile: string, projectRoot?: string): string 
   return isAbsolute ? null : normalizedFile;
 }
 
-function misplaced(reason: string): ContextFile {
+export function misplaced(reason: string): ContextFile {
   return { kind: "misplaced", reason };
 }
 
-function classifyEntry(
+export function classifyEntry(
   entry: "operation" | "page" | "subscriber" | "saga",
   name: string | undefined,
   expectedPath: string,

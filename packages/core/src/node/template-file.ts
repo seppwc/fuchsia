@@ -16,7 +16,7 @@ export function resolveTemplatePath(template: string | URL, pageFile?: string): 
   }
   if (pageFile === undefined) {
     throw new Error(
-      `Template "${template}" must be an absolute path or a file: URL, such as new URL("./page.html", import.meta.url). Relative paths only work for pages loaded from a contexts directory.`,
+      `Template "${template}" must be an absolute path or a file: URL, such as new URL("./page.html", import.meta.url). Relative paths only work for pages loaded from a directory.`,
     );
   }
   return resolve(dirname(pageFile), template);
