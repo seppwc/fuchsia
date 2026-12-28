@@ -45,6 +45,7 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 - `packages/cli`: Command-line interface for FuchsiaJS projects (`@fuchsiajs/cli`)
 - `packages/rpc-client`: Typed client for the RPC API (`@fuchsiajs/rpc-client`)
 - `packages/postgres`: PostgreSQL transactions and outbox (`@fuchsiajs/postgres`)
+- `packages/mongo`: MongoDB transactions and outbox (`@fuchsiajs/mongo`). Its tests download MongoDB once. To use one that you have, set `MONGOMS_SYSTEM_BINARY` to the path of `mongod`
 - `packages/lambda`: Handlers for AWS Lambda (`@fuchsiajs/lambda`)
 - `packages/cloud-function`: HTTP functions for Google Cloud (`@fuchsiajs/cloud-function`)
 - `apps/docs`: Documentation site

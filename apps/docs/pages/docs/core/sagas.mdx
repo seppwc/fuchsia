@@ -215,6 +215,8 @@ SELECT saga, id, status, step, failure, updated_at FROM fuchsia_sagas
 WHERE status NOT IN ('done', 'failed') ORDER BY updated_at;
 ```
 
+For MongoDB, `@fuchsiajs/mongo` has `mongoTransaction(client)`, `mongoOutbox(database)`, and `mongoSagas(database)`.
+
 For another database, implement `SagaStore`:
 
 | Method | Must |
