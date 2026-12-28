@@ -11,7 +11,7 @@ src/
   pages/           pages that belong to no context, such as / and /about
   contexts/
     ordering/
-      domain/        aggregates, value objects, event definitions
+      domain/        aggregates, entities, factories, strategies, value objects, event definitions
       ports/         writePort(), readPort(), repository()
       access/        guards
       operations/    <name>.op.ts
@@ -38,7 +38,7 @@ src/
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
 - Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
 - The folder of a [saga](/docs/core/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
-- `fuchsia check` rejects a `command()`, `query()`, `page()`, `subscriber()`, `saga()`, or `aggregate()` anywhere else in the project, such as in `src/app.ts` _(unreleased)_. An app in a single file still runs, but cannot pass the check.
+- `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts` _(unreleased)_. An app in a single file still runs, but cannot pass the check.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
 ## Site pages
