@@ -36,7 +36,7 @@ describe("fuchsia build", () => {
     const { exitCode } = await runCommand(new BuildCommand(), [], projectDir);
 
     expect(exitCode).toBe(0);
-    expect(existsSync(join(projectDir, "dist/app.js"))).toBe(true);
+    expect(existsSync(join(projectDir, "dist/server.js"))).toBe(true);
     expect(
       existsSync(
         join(projectDir, "dist/contexts/greeting/operations/say-hello.op.js"),
@@ -55,7 +55,7 @@ describe("fuchsia build", () => {
     expect(cliResult.stderr).toBe("");
     expect(cliResult.status).toBe(0);
     expect(cliResult.stdout).toContain("Built ");
-    expect(existsSync(join(projectDir, "dist/app.js"))).toBe(true);
+    expect(existsSync(join(projectDir, "dist/server.js"))).toBe(true);
   });
 
   it("supports --out <dir> on fuchsia build CLI subcommand", () => {
@@ -73,7 +73,7 @@ describe("fuchsia build", () => {
     expect(cliResult.stderr).toBe("");
     expect(cliResult.status).toBe(0);
     expect(cliResult.stdout).toContain("custom-out");
-    expect(existsSync(join(projectDir, "custom-out/app.js"))).toBe(true);
+    expect(existsSync(join(projectDir, "custom-out/server.js"))).toBe(true);
   });
 
   function createTempProject(dirs: string[]): string {

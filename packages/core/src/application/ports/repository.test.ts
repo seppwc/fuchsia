@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { aggregate } from "../../domain/aggregates/aggregate";
 import { event, type DomainEvent } from "../../domain/events/event";
+import { app } from "../../composition/app";
 import { serve } from "../../http/server/node-server";
 import { t, type Id } from "../../schema/t";
 import { runExamples } from "../../testing/run-examples";
@@ -178,7 +179,7 @@ describe("repository and UnitOfWork", () => {
       },
     };
 
-    const server = await serve({
+    const server = await serve(app({
       contexts: { operations: { "ordering.placeOrder": placeOrder } },
       adapters: [
         adapter(OrderRepository, {
@@ -194,8 +195,7 @@ describe("repository and UnitOfWork", () => {
         }),
       ],
       transaction,
-      port: 0,
-    });
+    }), { port: 0 });
 
     try {
       const response = await fetch(`${server.url}/rpc/ordering.placeOrder`, {

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { createCookieSession, serve } from "fuchsiajs";
+import { app, createCookieSession } from "fuchsiajs";
 import { demoAccountLookup } from "./contexts/accounts/adapters/demo-account-lookup.ts";
 import { consoleNotifier } from "./contexts/notifications/adapters/console-notifier.ts";
 import { demoNameLookup } from "./contexts/tickets/adapters/demo-name-lookup.ts";
@@ -22,8 +22,8 @@ const session = createCookieSession({
   secure: process.env.NODE_ENV === "production",
 });
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
   publicDir: fileURLToPath(new URL("../public", import.meta.url)),
   adapters: [
     consoleNotifier,
@@ -37,8 +37,5 @@ const server = await serve({
   session,
   sessionCommands: { signIn: "accounts.signIn", signOut: "accounts.signOut" },
   errorPage: "site.error",
-  port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),
 });
-
-console.log(`Open ${server.url}/accounts/sign-in`);

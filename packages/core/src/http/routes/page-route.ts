@@ -3,7 +3,7 @@ import type { PageExecutor } from "../../application/pages/page-executor";
 import { ContextLayout } from "../../layout/layout";
 import { parseSearchParamsInput } from "../requests/query-input";
 import type { FailureResponder } from "../responses/failure-responder";
-import { httpStatusOf, NOT_CACHED, sendHtml } from "../responses/responses";
+import { htmlResponse, httpStatusOf, NOT_CACHED } from "../responses/responses";
 import { issueCsrfToken } from "../session/csrf";
 import type { SessionStore } from "../session/session-store";
 import type { Route, RouteMatch } from "./route";
@@ -37,22 +37,21 @@ export class PageRoute<TView> implements Route {
     }
     return {
       name,
-      respond: async (req, res) => {
+      respond: async (request) => {
         const { failureResponder, session } = this.options;
-        const csrfToken = issueCsrfToken(session, req.headers);
+        const csrfToken = issueCsrfToken(session, request.headers);
         const outcome = await this.executor.execute(
           {
             name,
             input: parseSearchParamsInput(url.searchParams, definition.input.toIr()),
-            headers: req.headers,
+            headers: request.headers,
           },
           { csrfToken },
         );
         if (!outcome.ok) {
-          await failureResponder.send(req, res, httpStatusOf(outcome), outcome);
-          return;
+          return failureResponder.respond(request, httpStatusOf(outcome), outcome);
         }
-        sendHtml(res, 200, outcome.html, csrfToken === null ? {} : NOT_CACHED);
+        return htmlResponse(200, outcome.html, csrfToken === null ? {} : NOT_CACHED);
       },
     };
   }

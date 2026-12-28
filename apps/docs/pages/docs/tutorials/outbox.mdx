@@ -37,9 +37,8 @@ docker exec -i support-desk-postgres psql -U postgres \
 ## 2. Turn on the outbox
 
 ```ts filename="src/app.ts"
-import { fileURLToPath } from "node:url";
 import { postgresOutbox } from "@fuchsiajs/postgres";
-import { serve } from "fuchsiajs";
+import { app } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
@@ -49,8 +48,8 @@ import {
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
 import { transaction, transactionPool } from "./database/postgres.ts";
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
   adapters: [
     postgresTicketRepository,
     postgresTicketLookup,
@@ -60,20 +59,15 @@ const server = await serve({
   transaction,
   outbox: { store: postgresOutbox(transactionPool) },
   authenticate,
-  port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),
 });
-
-console.log(`Listening on ${server.url}`);
-
-process.once("SIGTERM", () => void server.close());
 ```
 
-That is all. The repository and the policies do not change. `serve()` stores the events of each command, and runs a relay next to the HTTP server. If you followed the [Redis tutorial](/docs/tutorials/redis), keep its adapters in the list.
+That is all. The repository and the policies do not change. `serve()` now stores the events of each command, and runs a relay next to the HTTP server. If you followed the [Redis tutorial](/docs/tutorials/redis), keep its adapters in the list.
 
 - **Several app servers can share the table.** Each relay takes a different row.
 - **Responses no longer wait for policies**, so a slow email service does not slow down customers. The other side of that is a short delay: with the Redis cache, a closed ticket can show as open for a moment.
-- **`server.close()`** lets a policy that is running finish. Whatever is left is handled after the next start.
+- **`server.close()`**, in `server.ts`, lets a policy that is running finish. Whatever is left is handled after the next start.
 
 ## 3. Try it
 

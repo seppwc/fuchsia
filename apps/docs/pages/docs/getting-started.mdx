@@ -193,22 +193,29 @@ export const issueInvoice = command({
 
 `t.id("invoice")` infers a branded string, so literal IDs in typed code need `as Id<"invoice">`. Values from HTTP requests are validated and branded for you.
 
-## 7. Create the app entry
+## 7. Describe and start the app
 
-`fuchsia dev` runs `src/app.ts` and passes `--port` through the `PORT` environment variable, so the entry has to read it.
+`app()` connects the ports to their adapters, and `serve()` starts the app. `fuchsia dev` runs `src/server.ts` and passes `--port` through the `PORT` environment variable, so that file has to read it.
 
 ```ts filename="src/app.ts"
-import { fileURLToPath } from "node:url";
-import { serve } from "fuchsiajs";
+import { app } from "fuchsiajs";
 import { inMemoryInvoiceRepository } from "./contexts/billing/adapters/in-memory-invoice-repository.ts";
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const invoicing = app({
+  contexts: new URL("./contexts", import.meta.url),
   adapters: [inMemoryInvoiceRepository],
-  port: Number(process.env.PORT ?? 3000),
 });
+```
+
+```ts filename="src/server.ts"
+import { serve } from "fuchsiajs";
+import { invoicing } from "./app.ts";
+
+const server = await serve(invoicing, { port: Number(process.env.PORT ?? 3000) });
 
 console.log(`Listening on ${server.url}`);
+
+process.once("SIGTERM", () => void server.close());
 ```
 
 ## 8. Check, run, and call it

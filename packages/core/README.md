@@ -31,7 +31,9 @@ Core runtime and framework primitives for FuchsiaJS.
 
 ### HTTP
 
-- `serve(options)` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
+- `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@fuchsiajs/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@fuchsiajs/cloud-function`](../cloud-function/README.md) _(unreleased)_
+- `createRequestHandler(app)` — answers requests without a server, for other runtimes _(unreleased)_
+- `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
 - `loadContexts(directory)` — discovers operations, pages, and policies
 - `createCookieSession(options)` — signed cookie sessions and CSRF tokens; `sessionCommands` names the commands that sign in and out
 - `buildSchemaDocument(operations)` — the document served at `GET /schema`

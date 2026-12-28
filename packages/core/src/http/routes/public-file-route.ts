@@ -1,4 +1,4 @@
-import { servePublicFile } from "../responses/public-files";
+import { readPublicFile } from "../responses/public-files";
 import type { Route, RouteMatch } from "./route";
 
 const PUBLIC_PREFIX = "/public/";
@@ -13,7 +13,7 @@ export class PublicFileRoute implements Route {
     const subpath = url.pathname.slice(PUBLIC_PREFIX.length);
     return {
       name: "public",
-      respond: (_req, res) => servePublicFile(res, subpath, this.publicDir),
+      respond: () => readPublicFile(subpath, this.publicDir),
     };
   }
 }

@@ -1,10 +1,11 @@
 export const COMPILER_VERSION = "0.1.0";
 
+export { findAppEntry } from "./build/app-entry";
 export {
   buildProject,
   type BuildProjectOptions,
   type BuildProjectResult,
-} from "./build-project";
+} from "./build/build-project";
 export {
   createProjectProgram,
   type CheckRule,

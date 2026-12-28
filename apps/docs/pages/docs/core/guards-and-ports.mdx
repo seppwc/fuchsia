@@ -87,7 +87,7 @@ Each call creates a separate port, even with the same name. Export the port once
 
 ## Adapters
 
-`adapter(port, implementation)` binds an implementation. Pass adapters to `serve()`:
+`adapter(port, implementation)` binds an implementation. Pass adapters to `app()`:
 
 ```ts filename="src/contexts/ordering/adapters/random-order-id-generator.ts"
 import { randomUUID } from "node:crypto";
@@ -99,7 +99,7 @@ export const randomOrderIdGenerator = adapter(OrderIdGenerator, {
 });
 ```
 
-A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. Two adapters for the same port are an error too.
+A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. Two adapters for the same port make `app()` throw.
 
 ## Repositories
 

@@ -5,7 +5,7 @@ import { parseSchemaDocument } from "./schema-document-parser";
 const STATUS_HINTS: Readonly<Record<number, string>> = {
   401: ' Pass credentials with --header "<name>: <value>".',
   403: " These credentials may not read the schema.",
-  404: " Turn the endpoint on with serve({ schema: { access } }).",
+  404: " Turn the endpoint on with app({ schema: { access } }).",
 };
 
 function describeError(error: unknown): string {
@@ -15,7 +15,7 @@ function describeError(error: unknown): string {
   return error.cause instanceof Error ? error.cause.message : error.message;
 }
 
-/** Reads the document that `serve({ schema })` publishes at `/schema`. */
+/** Reads the document that `app({ schema })` publishes at `/schema`. */
 export async function requestSchemaDocument(
   url: string,
   headers: Readonly<Record<string, string>>,

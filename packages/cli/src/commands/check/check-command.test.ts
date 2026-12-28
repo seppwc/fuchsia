@@ -157,7 +157,7 @@ describe("fuchsia check", () => {
     const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-check-test-"));
     tempDirs.push(projectDir);
     cpSync(MINIMAL_APP_FIXTURE, projectDir, { recursive: true });
-    rmSync(join(projectDir, "src/app.ts"));
+    rmSync(join(projectDir, "src/server.ts"));
     mkdirSync(join(projectDir, "node_modules"), { recursive: true });
     symlinkSync(
       CORE_PACKAGE_ROOT,

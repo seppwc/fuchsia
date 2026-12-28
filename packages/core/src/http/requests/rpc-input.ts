@@ -1,4 +1,3 @@
-import type { IncomingMessage } from "node:http";
 import type { OperationDefinition } from "../../application/operations/operation";
 import { CSRF_FIELD } from "../../application/pages/page";
 import { parseSearchParamsInput } from "./query-input";
@@ -6,11 +5,6 @@ import { parseSearchParamsInput } from "./query-input";
 interface RpcInput {
   readonly input: unknown;
   readonly csrfToken?: string;
-}
-
-export function readIdempotencyKey(req: IncomingMessage): string | undefined {
-  const header = req.headers["idempotency-key"];
-  return Array.isArray(header) ? header.join(", ") : header;
 }
 
 export function parseForm(

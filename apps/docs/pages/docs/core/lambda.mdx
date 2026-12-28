@@ -1,0 +1,46 @@
+# AWS Lambda
+
+> **Unreleased.**
+
+`lambda(app, parts?)` from `@fuchsiajs/lambda` turns an [app](/docs/core/server#app) into the handler of a Lambda function. URLs, access, sessions, and errors work as they do with `serve()`.
+
+```bash
+npm install @fuchsiajs/lambda
+```
+
+## Serve the whole app
+
+```ts filename="src/lambda/everything.ts"
+import { lambda } from "@fuchsiajs/lambda";
+import { orderDesk } from "../app.ts";
+
+export const handler = lambda(orderDesk);
+```
+
+Run `fuchsia build`, and deploy `dist/` with `node_modules/` and `package.json`. The handler is `dist/lambda/everything.handler`. You can also bundle the built `dist/lambda/everything.js` into one file. If you have pages, deploy their templates next to it, at the same paths as in `dist/`, such as `contexts/ordering/pages/order-detail.html`.
+
+## Serve part of the app
+
+One codebase can have a function for each context, or for each operation. Name what the function serves:
+
+```ts filename="src/lambda/ordering.ts"
+import { lambda } from "@fuchsiajs/lambda";
+import { orderDesk } from "../app.ts";
+
+export const handler = lambda(orderDesk, { contexts: ["ordering"] });
+```
+
+For a single operation, use `operations: ["ordering.placeOrder"]`. Policies of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
+
+Send `/rpc/ordering.placeOrder`, and the other URLs of the context, to this function in your API Gateway routes.
+
+## Triggers
+
+The handler accepts payload format 2.0, which **function URLs** and **API Gateway HTTP APIs** send. Use the `$default` stage of an HTTP API, because other stages add their name to the path. REST APIs and load balancers send another format, which is rejected.
+
+## What is different on Lambda
+
+- **Policies run before the response** if there is no outbox. This makes the command slower, but nothing is cut off.
+- **An outbox needs a relay elsewhere.** Lambda pauses the function between requests, so `lambda()` stores events but never runs a relay. [Run one in its own process](/docs/tutorials/outbox#run-the-relay-in-its-own-process).
+- **Instances share nothing.** Keep state in a database, and give each instance a small connection pool.
+- **`port` and `hostname`** do not apply.

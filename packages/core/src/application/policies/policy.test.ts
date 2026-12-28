@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { aggregate } from "../../domain/aggregates/aggregate";
 import { event, type DomainEvent } from "../../domain/events/event";
+import { app } from "../../composition/app";
 import { serve } from "../../http/server/node-server";
 import { t } from "../../schema/t";
 import { command } from "../operations/operation";
@@ -227,8 +228,7 @@ describe("policy and PolicyDispatcher", () => {
 
     const placeOrder = createPlaceOrderCommand();
 
-    const server = await serve({
-      port: 0,
+    const server = await serve(app({
       contexts: {
         operations: { "orders.placeOrder": placeOrder },
         policies: { "mail.failing": failingPolicy, "mail.succeeding": succeedingPolicy },
@@ -246,7 +246,7 @@ describe("policy and PolicyDispatcher", () => {
       onError(error) {
         reportedErrors.push(error);
       },
-    });
+    }), { port: 0 });
 
     try {
       const response = await fetch(`${server.url}/rpc/orders.placeOrder`, {

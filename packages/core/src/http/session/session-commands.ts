@@ -1,7 +1,7 @@
-import type { IncomingHttpHeaders } from "node:http";
 import type { OperationDefinition } from "../../application/operations/operation";
 import type { OperationOutcome } from "../../application/outcome";
 import type { TypeIr } from "../../schema/type-ir";
+import type { RequestHeaders } from "../http-message";
 import type { SessionStore } from "./session-store";
 
 export interface SessionCommandNames {
@@ -27,14 +27,15 @@ export class SessionCommands {
     private readonly names: SessionCommandNames,
     operations: Readonly<Record<string, OperationDefinition>>,
   ) {
-    for (const name of [names.signIn, names.signOut]) {
+    const { signIn, signOut } = names;
+    for (const name of [signIn, signOut]) {
       if (name !== undefined && operations[name]?.kind !== "command") {
-        throw new Error(`serve() option sessionCommands names "${name}", which is not a command.`);
+        throw new Error(`App option sessionCommands names "${name}", which is not a command.`);
       }
     }
-    if (!describesActor(operations[names.signIn]!.output.toIr())) {
+    if (!describesActor(operations[signIn]!.output.toIr())) {
       throw new Error(
-        `The output of "${names.signIn}" must have a string "id" and "role" to start a session.`,
+        `The output of "${signIn}" must have a string "id" and "role" to start a session.`,
       );
     }
   }
@@ -43,7 +44,7 @@ export class SessionCommands {
    * Whether another site is trying to sign the visitor in, which would let its
    * owner see what the visitor then does. There is no session yet, and so no CSRF token.
    */
-  isForgedSignIn(name: string, headers: IncomingHttpHeaders): boolean {
+  isForgedSignIn(name: string, headers: RequestHeaders): boolean {
     return name === this.names.signIn && headers["sec-fetch-site"] === "cross-site";
   }
 

@@ -1,9 +1,9 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { HttpRequest, HttpResponse } from "../http-message";
 
 export interface RouteMatch {
   /** Identifies the request to `onError`. */
   readonly name: string;
-  respond(req: IncomingMessage, res: ServerResponse): Promise<void> | void;
+  respond(request: HttpRequest): Promise<HttpResponse> | HttpResponse;
 }
 
 export interface Route {

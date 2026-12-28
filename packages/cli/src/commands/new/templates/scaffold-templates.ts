@@ -228,7 +228,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 3. Write the operation. Load, call one action, return its failure, save last, return \`ok()\`.
 4. Add an example for each outcome. For a command that can save, set \`expect.saved\` and
    \`expect.events\`.
-5. Implement the ports in \`adapters/\` and pass the adapters to \`serve()\` in \`src/app.ts\`.
+5. Implement the ports in \`adapters/\` and pass the adapters to \`app()\` in \`src/app.ts\`.
 
 ## Rules
 
@@ -250,7 +250,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 - A query is called with \`GET\`, so its input fields must be plain values or arrays of them. Set
   \`method: "POST"\` for nested objects, \`t.nullable()\`, \`t.union()\`, or private input.
 - To sign in, write a command whose output has a string \`id\` and \`role\`, and name it in the
-  \`sessionCommands\` of \`serve()\`. Never set cookies yourself.
+  \`sessionCommands\` of \`app()\`. Never set cookies yourself.
 - Use named exports. An operation, page, or policy file exports one value, named after the file:
   \`place-order.op.ts\` has \`export const placeOrder = command({ ... })\`.
 - Write definitions inline: no config variables, spreads, or wrapper functions.

@@ -9,6 +9,8 @@ const PACKAGE_JSON_PATHS = [
   "packages/cli/package.json",
   "packages/rpc-client/package.json",
   "packages/postgres/package.json",
+  "packages/lambda/package.json",
+  "packages/cloud-function/package.json",
 ];
 
 const VERSION_SOURCE_PATHS = [
