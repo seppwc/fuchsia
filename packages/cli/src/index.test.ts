@@ -65,6 +65,8 @@ describe("@fuchsiajs/cli", () => {
 
   it.each([
     ["aggregate", ["domain/order.ts", "ports/order-repository.ts"]],
+    ["factory", ["domain/order-factory.ts"]],
+    ["strategy", ["domain/order.ts"]],
     ["port", ["ports/order.ts"]],
     ["guard", ["access/order.ts"]],
     ["command", ["operations/order.op.ts"]],
@@ -156,6 +158,18 @@ describe("@fuchsiajs/cli", () => {
     expect(undecided.stderr).toContain("page() is missing the required 'access' property.");
     expect(decided.stderr).toBe("");
     expect(decided.stdout).toBe("Check passed: 2/2 examples passed\n");
+  });
+
+  it("scaffolds an aggregate, its factory, and a strategy that pass check", async () => {
+    const projectDir = createProjectWithCoreLink(tempDirs);
+    await runNew(["aggregate", "ordering/order"], projectDir);
+    await runNew(["factory", "ordering/order"], projectDir);
+    await runNew(["strategy", "ordering/shipping-cost"], projectDir);
+
+    const { exitCode, stderr } = await runCommand(new CheckCommand(), [], projectDir);
+
+    expect(stderr).toBe("");
+    expect(exitCode).toBe(0);
   });
 
   it("exits non-zero in check command when checkProject reports diagnostics", () => {
