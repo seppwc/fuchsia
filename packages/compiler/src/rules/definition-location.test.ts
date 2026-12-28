@@ -13,22 +13,47 @@ describe("definition location", () => {
     }
   });
 
-  it.each(["aggregate", "command", "query", "subscriber", "saga"])(
-    "rejects %s() outside contexts",
-    (kind) => {
-      const messages = check("src/app.ts", `import { app, ${kind} } from "fuchsiajs";\n`);
+  it.each([
+    ["aggregate", "domain/"],
+    ["entity", "domain/"],
+    ["factory", "domain/"],
+    ["strategy", "domain/"],
+    ["value", "domain/"],
+    ["readPort", "ports/"],
+    ["writePort", "ports/"],
+    ["repository", "ports/"],
+    ["guard", "access/"],
+    ["command", "operations/"],
+    ["query", "operations/"],
+    ["subscriber", "subscribers/"],
+    ["saga", "sagas/"],
+    ["step", "sagas/"],
+    ["adapter", "adapters/"],
+  ])("rejects %s() outside contexts, and names %s", (definition, folder) => {
+    const messages = check("src/app.ts", `import { app, ${definition} } from "fuchsiajs";\n`);
 
-      expect(messages).toEqual([
-        expect.stringContaining(`${kind}() must be used in src/contexts/, because`),
-      ]);
-    },
-  );
+    expect(messages).toEqual([
+      `${definition}() must be used in src/contexts/<context>/${folder}, because the rules for it only apply there.`,
+    ]);
+  });
+
+  it.each([
+    ["command", "src/contexts/ordering/adapters/orders.ts"],
+    ["aggregate", "src/contexts/ordering/adapters/orders.ts"],
+    ["adapter", "src/contexts/ordering/access/orders.ts"],
+    ["command", "src/contexts/ordering/events.ts"],
+    ["command", "src/pages/about.page.ts"],
+  ])("rejects %s() in %s", (definition, path) => {
+    const messages = check(path, `import { ${definition} } from "fuchsiajs";\n`);
+
+    expect(messages).toEqual([expect.stringContaining(`${definition}() must be used in`)]);
+  });
 
   it("names both folders for a page", () => {
     const messages = check("src/app.ts", 'import { page } from "fuchsiajs";\n');
 
     expect(messages).toEqual([
-      expect.stringContaining("page() must be used in src/contexts/ or src/pages/, because"),
+      expect.stringContaining("page() must be used in src/contexts/<context>/pages/ or src/pages/, because"),
     ]);
   });
 
@@ -48,7 +73,8 @@ describe("definition location", () => {
   });
 
   it.each([
-    ["a context", "src/contexts/ordering/operations/a.op.ts", 'import { command } from "fuchsiajs";\n'],
+    ["an operation", "src/contexts/ordering/operations/a.op.ts", 'import { command } from "fuchsiajs";\n'],
+    ["an event in events.ts", "src/contexts/ordering/events.ts", 'import { event } from "fuchsiajs";\n'],
     ["src/pages/", "src/pages/about.page.ts", 'import { page } from "fuchsiajs";\n'],
     ["a test", "src/ordering.test.ts", 'import { command } from "fuchsiajs";\n'],
     ["a type import", "src/app.ts", 'import type { command } from "fuchsiajs";\n'],
