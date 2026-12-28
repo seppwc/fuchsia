@@ -74,6 +74,7 @@ describe("@fuchsiajs/cli", () => {
     ["query", ["operations/order.op.ts"]],
     ["page", ["pages/order.page.ts", "pages/order.html"]],
     ["subscriber", ["subscribers/order.subscriber.ts"]],
+    ["saga", ["sagas/order/order.saga.ts", "sagas/order/order.state.ts"]],
   ])("scaffolds a %s in its layer", async (kind, paths) => {
     const projectDir = createTempDir(tempDirs);
 
@@ -82,6 +83,25 @@ describe("@fuchsiajs/cli", () => {
     expect(stdout).toBe(
       paths.map((path) => `created ${join("src/contexts/ordering", path)}\n`).join(""),
     );
+  });
+
+  it("scaffolds a saga and a step that fail check until they are completed", async () => {
+    const projectDir = createProjectWithCoreLink(tempDirs);
+    await runNew(["saga", "ordering/fulfil-order"], projectDir);
+
+    const { stdout: created } = await runNew(
+      ["step", "ordering/fulfil-order/reserve-stock"],
+      projectDir,
+    );
+    const { exitCode, stdout } = await runCommand(new CheckCommand(), ["--json"], projectDir);
+
+    const sagaDir = "src/contexts/ordering/sagas/fulfil-order";
+    expect(created).toBe(`created ${join(sagaDir, "steps/reserve-stock.step.ts")}\n`);
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain("Property 'on' is missing");
+    expect(stdout).toContain("Property 'undo' is missing");
+    expect(stdout).toContain("saga() must list at least one step inline.");
+    expect(stdout).toContain("No saga runs this step.");
   });
 
   it("does not overwrite an existing file", async () => {
@@ -98,6 +118,7 @@ describe("@fuchsiajs/cli", () => {
     [["command", "ordering"], /Invalid command name/],
     [["command", "ordering/PlaceOrder"], /Invalid command name/],
     [["command", "ordering/delete"], /"delete" cannot be an export name/],
+    [["step", "ordering/reserve-stock"], /Invalid step name/],
     [["service", "ordering/pricing"], /Expected one of: app, context, aggregate/],
   ])("rejects fuchsia new %j", async (args, message) => {
     await expect(runNew(args, createTempDir(tempDirs))).rejects.toThrow(message);

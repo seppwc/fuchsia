@@ -9,6 +9,7 @@ export const SCAFFOLD_KINDS = Object.freeze([
   "query",
   "page",
   "subscriber",
+  "saga",
 ] as const);
 
 export type ScaffoldKind = (typeof SCAFFOLD_KINDS)[number];
@@ -247,6 +248,62 @@ export const ${toCamelCase(name)} = subscriber({
   ];
 }
 
+function renderSaga(name: string): ScaffoldFile[] {
+  const stateName = `${toPascalCase(name)}State`;
+  return [
+    {
+      path: `sagas/${name}/${name}.saga.ts`,
+      content: `import { saga } from "fuchsiajs";
+import { ${stateName} } from "./${name}.state.ts";
+
+export const ${toCamelCase(name)} = saga({
+  // Required: add on: <Event>, imported from an events.ts file, and map its payload to the first state.
+  state: ${stateName},
+  initialState: () => ({ id: "" }),
+  // Required: add steps from steps/, in the order in which they run.
+  // Create them with: fuchsia new step <context>/${name}/<step>
+  steps: [],
+  uses: {},
+  // Required: add an example for each outcome.
+  examples: [],
+});
+`,
+    },
+    {
+      path: `sagas/${name}/${name}.state.ts`,
+      content: `import { t } from "fuchsiajs";
+
+/** What the saga remembers between its steps. */
+export const ${stateName} = t.object({
+  id: t.string(),
+});
+`,
+    },
+  ];
+}
+
+/** Its path is relative to the context directory, like those of `renderScaffold()`. */
+export function renderStep(sagaName: string, name: string): ScaffoldFile {
+  const stateName = `${toPascalCase(sagaName)}State`;
+  const stepName = toCamelCase(name);
+  return {
+    path: `sagas/${sagaName}/steps/${name}.step.ts`,
+    content: `import { step } from "fuchsiajs";
+import { ${stateName} } from "../${sagaName}.state.ts";
+
+export const ${stepName} = step("${stepName}", {
+  state: ${stateName},
+  errors: {},
+  uses: {},
+  async run({ ok }) {
+    return ok();
+  },
+  // Required: add undo, which reverses run(), or undo: "none" if there is nothing to reverse.
+});
+`,
+  };
+}
+
 const SCAFFOLD_RENDERERS: Readonly<
   Record<ScaffoldKind, (name: string) => readonly ScaffoldFile[]>
 > = {
@@ -260,6 +317,7 @@ const SCAFFOLD_RENDERERS: Readonly<
   query: (name) => renderOperation("query", name),
   page: renderPage,
   subscriber: renderSubscriber,
+  saga: renderSaga,
 };
 
 export function renderScaffold(
@@ -276,7 +334,8 @@ all examples. Every diagnostic has a \`fix\`. Do not work around a diagnostic.
 
 ## Where code goes
 
-Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
+Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a saga with
+\`fuchsia new step <context>/<saga>/<name>\`. Names are kebab-case.
 
 | Folder in \`src/contexts/<context>/\` | Contains | May import |
 | --- | --- | --- |
@@ -316,7 +375,10 @@ Create files with \`fuchsia new <kind> <context>/<name>\`. Names are kebab-case.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
 - A command saves one aggregate. Update others from a subscriber, or from
   a saga if they must be undone when a later step fails.
-- A subscriber can run more than once for the same event. Pass the \`idempotencyKey\` that its \`run()\`
+- A saga runs its \`steps\` in order. A step that returns \`fail\` must have had no effect. Throw only for
+  problems that may go away, because the step is then tried again. \`undo\` must be safe to call
+  when there is nothing to reverse. Never change the name in \`step("<name>")\` of a released saga.
+- A subscriber or a step can run more than once for the same event. Pass the \`idempotencyKey\` that its \`run()\`
   receives to any service that accepts one, such as a payment or email service.
 - Do not break callers of an existing operation. Add a second one, such as
   \`place-order-v2.op.ts\`, and set \`sunset: "2027-06-01"\` on the old one, with the date you plan

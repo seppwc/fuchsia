@@ -22,6 +22,7 @@ export {
   operationRulesRule,
   portDeclarationRule,
   portUsageRule,
+  sagaStepsRule,
   singleCreateRule,
   templateAndPublicRule,
   thinRunRule,

@@ -6,7 +6,11 @@ import {
 import type { CliProcess } from "./cli-process";
 import type { McpTool } from "./mcp-server";
 
-const NEW_KINDS: readonly string[] = ["context", ...SCAFFOLD_KINDS];
+const NEW_KINDS: readonly string[] = [
+  "context",
+  ...SCAFFOLD_KINDS,
+  "step",
+];
 
 const NO_ARGUMENTS = {
   type: "object",
@@ -45,7 +49,7 @@ export function createMcpTools(
           name: {
             type: "string",
             description:
-              "In kebab-case: <name> for a context, such as billing, and <context>/<name> for anything else, such as billing/issue-invoice.",
+              "In kebab-case: <name> for a context, such as billing, <context>/<saga>/<name> for a step, and <context>/<name> for anything else, such as billing/issue-invoice.",
           },
         },
         required: ["kind", "name"],

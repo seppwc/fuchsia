@@ -39,6 +39,13 @@ export interface ParsedSagaPath {
   readonly slug: string;
 }
 
+export interface ParsedStepPath {
+  readonly context: string;
+  /** The saga that the step belongs to. */
+  readonly saga: string;
+  readonly step: string;
+}
+
 export interface ParsedContextLocation {
   readonly context: string;
   readonly layer: ContextLayer;
@@ -71,8 +78,9 @@ const SUBSCRIBER_PATH_PATTERN =
 /** The folder and the file have the same name. */
 const SAGA_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/sagas\/([a-z][a-z0-9-]*)\/\2\.saga\.(?:ts|mts|js|mjs)$/;
-const SAGA_SUPPORT_PATTERN =
-  /(?:^|\/)sagas\/([a-z][a-z0-9-]*)\/(?:\1\.state|steps\/[a-z][a-z0-9-]*\.step)\.(?:ts|mts|js|mjs)$/;
+const SAGA_STATE_PATTERN = /(?:^|\/)sagas\/([a-z][a-z0-9-]*)\/\1\.state\.(?:ts|mts|js|mjs)$/;
+const STEP_PATH_PATTERN =
+  /(?:^|\/)([a-z][a-z0-9-]*)\/sagas\/([a-z][a-z0-9-]*)\/steps\/([a-z][a-z0-9-]*)\.step\.(?:ts|mts|js|mjs)$/;
 
 const CONTEXT_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const MODULE_FILE_PATTERN = /\.[cm]?[jt]sx?$/;
@@ -243,7 +251,7 @@ export const ContextLayout = Object.freeze({
           "subscribers/<name>.subscriber.ts",
         );
       case "sagas":
-        if (SAGA_SUPPORT_PATTERN.test(normalized)) {
+        if (SAGA_STATE_PATTERN.test(normalized) || ContextLayout.parseStepPath(normalized)) {
           return SUPPORT_FILE;
         }
         return classifyEntry(
@@ -334,6 +342,18 @@ export const ContextLayout = Object.freeze({
     const saga = kebabToCamel(slug);
 
     return Object.freeze({ context, saga, sagaName: `${context}.${saga}`, slug });
+  },
+
+  parseStepPath(filePath: string): ParsedStepPath | null {
+    const match = STEP_PATH_PATTERN.exec(normalizePath(filePath));
+    if (!match) {
+      return null;
+    }
+    return Object.freeze({
+      context: kebabToCamel(match[1]!),
+      saga: kebabToCamel(match[2]!),
+      step: kebabToCamel(match[3]!),
+    });
   },
 
   isImportAllowed(from: ContextLayer, to: ContextLayer, sameContext: boolean): boolean {

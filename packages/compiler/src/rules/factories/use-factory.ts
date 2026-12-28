@@ -1,17 +1,9 @@
 import ts from "typescript";
 import type { CheckRule } from "../../program";
-import { createDiagnostic, findDefinitions, getFunctionProperty } from "../ast-helpers";
+import { createDiagnostic, findTransactions, resolveSymbol } from "../ast-helpers";
 import { findFactoryCalls, getFactoryObject } from "./factory-calls";
 
 const RULE_NAME = "use-factory";
-
-/** The declaration behind a symbol, also when it was imported. */
-function resolveSymbol(
-  symbol: ts.Symbol | undefined,
-  checker: ts.TypeChecker,
-): ts.Symbol | undefined {
-  return symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-}
 
 function getAggregateSymbol(
   property: ts.ObjectLiteralElementLike,
@@ -41,16 +33,12 @@ function findFactoryByAggregate(
   return factoryByAggregate;
 }
 
-/** `Order.create()` in `run()` would skip the rules and events of the factory for `Order`. */
+/** `Order.create()` in a transaction would skip the rules and events of the factory for `Order`. */
 export const useFactoryRule: CheckRule = ({ sourceFiles, checker }) => {
   const factoryByAggregate = findFactoryByAggregate(sourceFiles, checker);
 
   return sourceFiles.flatMap((sourceFile) =>
-    findDefinitions(sourceFile, ["command", "subscriber"]).flatMap(({ config }) => {
-      const body = getFunctionProperty(config, "run")?.body;
-      if (!body) {
-        return [];
-      }
+    findTransactions(sourceFile).flatMap(({ body }) => {
       return findCreateCalls(body).flatMap(({ call, aggregate }) => {
         const symbol = resolveSymbol(checker.getSymbolAtLocation(aggregate), checker);
         const factoryName = symbol && factoryByAggregate.get(symbol);

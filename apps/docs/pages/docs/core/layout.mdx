@@ -30,7 +30,7 @@ src/
 | `order-desk/subscribers/send-receipt.subscriber.ts` | `orderDesk.sendReceipt` | None: runs on events |
 | `order-desk/sagas/fulfil-order/fulfil-order.saga.ts` | `orderDesk.fulfilOrder` | None: runs on events. Unreleased |
 
-- Each file exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
+- Each of these files, and each step of a saga, exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
 - Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
@@ -86,6 +86,7 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 | `parsePagePath(filePath)` | `{ context, page, pageName, slug }` or `null` |
 | `parseSubscriberPath(filePath)` | `{ context, subscriber, subscriberName, slug }` or `null` |
 | `parseSagaPath(filePath)` | `{ context, saga, sagaName, slug }` or `null` |
+| `parseStepPath(filePath)` | `{ context, saga, step }` or `null` |
 | `isImportAllowed(from, to, sameContext)` | `boolean` |
 | `CONTEXT_FOLDERS`, `SAME_CONTEXT_IMPORTS`, `CROSS_CONTEXT_IMPORTS` | The underlying rule data |
 
