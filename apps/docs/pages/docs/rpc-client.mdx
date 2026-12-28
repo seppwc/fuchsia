@@ -83,6 +83,8 @@ The app needs an [`idempotency` store](/docs/core/server#idempotency-keys).
 | `headers` | Headers for every call: an object, or a function that returns one or a promise of one |
 | `fetch` | Replaces the global `fetch` |
 
+To call the app from a web page on another origin, [allow that origin](/docs/core/server#calls-from-other-sites) in the app _(unreleased)_.
+
 With a [cookie session](/docs/core/server#csrf-protection), commands need an `x-csrf-token` header. Pass it with `headers`.
 
 ## Types
