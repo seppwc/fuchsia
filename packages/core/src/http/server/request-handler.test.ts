@@ -80,7 +80,7 @@ describe("createRequestHandler", () => {
       sessionCommands: { signIn: "accounts.signIn" },
       errorPage: "site.error",
     });
-    const handle = await createRequestHandler(shop, { operations });
+    const handle = await createRequestHandler(shop, { operations, policies: {} });
 
     const response = await handle(postOrder('{"id":"ord_1"}'));
 

@@ -1,6 +1,6 @@
 {
-  "name": "@fuchsiajs/aws-lambda",
-  "description": "Run FuchsiaJS apps on AWS Lambda",
+  "name": "@fuchsiajs/cloud-function",
+  "description": "Run FuchsiaJS apps on Google Cloud Functions",
   "author": "Sepp Wikramaratna-Clarke <phl3bas87@gmail.com>",
   "version": "0.1.0",
   "private": false,
@@ -49,6 +49,7 @@
     "fuchsiajs": "workspace:^"
   },
   "devDependencies": {
+    "@google-cloud/functions-framework": "^4.0.0",
     "@fuchsiajs/eslint-config": "workspace:*",
     "@fuchsiajs/typescript-config": "workspace:*",
     "eslint": "^8.57.1",

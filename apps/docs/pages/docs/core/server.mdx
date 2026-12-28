@@ -55,9 +55,19 @@ It throws if options do not fit together, such as an `outbox` without a `transac
 
 - `serve(orderDesk, { port, hostname })`, to start a server.
 - [`lambda(orderDesk)`](/docs/core/lambda), to run on AWS Lambda.
+- [`cloudFunction(orderDesk)`](/docs/core/cloud-function), to run on Google Cloud Functions.
 - `createRequestHandler(orderDesk)`, for another runtime. It resolves to a function that takes `{ method, target, headers, body }`, and resolves to `{ status, headers, body }`. Header names are lowercase, and `body` can be a stream or bytes. It never runs an outbox relay.
 
 `fuchsia new app` puts the app in `src/app.ts` and the call to `serve()` in `src/server.ts`. `serve({ ...options })` does both at once, for an app that only runs as a server.
+
+### Serve part of an app
+
+One codebase can have a function for each context, or for each operation. `lambda()`, `cloudFunction()`, and `createRequestHandler()` take the parts to serve as their second argument, `{ operations, policies, pages? }`, keyed by `<context>.<name>`.
+
+- **List every policy that reacts to an event of the operations**, also those of other contexts. If one is missing, it does not run, and nothing reports it. Pass `{}` if there are none.
+- With only `pages`, leave out `operations` and `policies`. The `template` of a listed page must be a URL, such as `new URL("./home.html", import.meta.url)`.
+- The app's `errorPage` and `sessionCommands` may belong to another function. Without the error page, failures are JSON.
+- `/schema` describes only the listed operations.
 
 ## Options
 

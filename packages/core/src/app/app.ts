@@ -60,6 +60,23 @@ export interface AppOptions<TView = unknown> {
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
+/** The definitions that one function serves, keyed by `<context>.<name>`. */
+export type AppParts =
+  | {
+      readonly operations: LoadedContexts["operations"];
+      /**
+       * Every policy, of any context, that reacts to an event of these operations.
+       * Required, because an event without its policies is lost without an error.
+       */
+      readonly policies: LoadedContexts["policies"];
+      readonly pages?: LoadedContexts["pages"];
+    }
+  | {
+      readonly pages: LoadedContexts["pages"];
+      readonly operations?: undefined;
+      readonly policies?: undefined;
+    };
+
 /** What an application consists of, whichever way it runs. */
 export interface App<TView = unknown> extends AppOptions<TView> {
   readonly kind: "app";
@@ -87,7 +104,7 @@ function assertCompatibleOptions(options: AppOptions<never>): void {
 
 /**
  * Describes an application, without starting it or loading its contexts. Pass
- * the result to `serve()`, or to `lambda()` from `@fuchsiajs/aws-lambda`.
+ * the result to `serve()`, or to a package for another runtime, such as `@fuchsiajs/lambda`.
  */
 export function app<TView = unknown>(options: AppOptions<TView>): App<TView> {
   assertCompatibleOptions(options as AppOptions<never>);

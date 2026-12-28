@@ -1,4 +1,4 @@
-# `@fuchsiajs/aws-lambda`
+# `@fuchsiajs/lambda`
 
 Runs a FuchsiaJS app, or part of it, on AWS Lambda.
 
@@ -6,7 +6,7 @@ Runs a FuchsiaJS app, or part of it, on AWS Lambda.
 
 ```ts
 // src/lambda/billing.ts
-import { lambda } from "@fuchsiajs/aws-lambda";
+import { lambda } from "@fuchsiajs/lambda";
 import { application } from "../app.ts";
 import { issueInvoice } from "../contexts/billing/operations/issue-invoice.op.ts";
 import { emailInvoice } from "../contexts/notifications/policies/email-invoice.policy.ts";

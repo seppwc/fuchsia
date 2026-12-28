@@ -119,7 +119,8 @@ export const issueInvoice = command({
 | [`@fuchsiajs/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
 | [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, `schema`, `rpc-types`, and `mcp` |
 | [`@fuchsiajs/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, an outbox for reliable events, and idempotency keys _(unreleased)_ |
-| [`@fuchsiajs/aws-lambda`](./packages/aws-lambda/README.md) | Runs an app, or part of it, on AWS Lambda _(unreleased)_ |
+| [`@fuchsiajs/lambda`](./packages/lambda/README.md) | Runs an app, or part of it, on AWS Lambda _(unreleased)_ |
+| [`@fuchsiajs/cloud-function`](./packages/cloud-function/README.md) | Runs an app, or part of it, on Google Cloud Functions _(unreleased)_ |
 | [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
 ## Documentation

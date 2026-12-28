@@ -1,4 +1,4 @@
-import { app as defineApp, type App, type AppOptions } from "../../app/app";
+import { app as defineApp, type App, type AppOptions, type AppParts } from "../../app/app";
 import { OperationExecutor } from "../../application/operations/operation-executor";
 import { buildSchemaDocument } from "../../application/operations/schema-document";
 import { builtinFailure } from "../../application/outcome";
@@ -156,7 +156,7 @@ export function assertSessionCommands<TView>(
  */
 export async function createRequestHandler<TView = unknown>(
   app: App<TView>,
-  parts?: Partial<LoadedContexts>,
+  parts?: AppParts,
 ): Promise<RequestHandler> {
   const contexts = await resolveContexts(parts ?? app.contexts);
   if (!parts) {

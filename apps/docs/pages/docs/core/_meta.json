@@ -8,5 +8,6 @@
   "policies": "Policies",
   "pages": "Pages",
   "server": "HTTP Server",
-  "lambda": "AWS Lambda"
+  "lambda": "AWS Lambda",
+  "cloud-function": "Google Cloud Functions"
 }
