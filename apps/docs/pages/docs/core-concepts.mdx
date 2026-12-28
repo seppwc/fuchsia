@@ -24,7 +24,7 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | Port | An interface to something outside your app | `repository()`, `readPort()`, `writePort()` |
 | Adapter | The code that implements a port | `adapter()` |
 | Repository | The port that loads and saves one kind of aggregate | `repository()` |
-| Operation | One thing a caller can ask for | `command()`, `query()` |
+| Operation | One thing a caller can ask for, also called a use case | `command()`, `query()` |
 | Guard | An access check that has to look at data, such as ownership | `guard()` |
 | Subscriber | "Whenever this event happens, do that" | `subscriber()` |
 
@@ -39,6 +39,22 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | Importing `db` in the handler | A port in `uses`, and an adapter passed to `app()` |
 | `res.status(422).json(...)` | `return fail.notOpen(...)`; the framework picks the status |
 | Tests with mocked modules | `examples`, with the stubs written as data |
+
+### If you know DDD or clean architecture
+
+**An operation is a use case**, so there is no separate layer for them.
+
+| In DDD or clean architecture | In FuchsiaJS |
+| --- | --- |
+| Domain model | The definitions in `domain/` |
+| Use case, or application service, that changes something | `command()` |
+| Use case that reads something | `query()`, or the `load()` of a page |
+| Use case that an event starts | `subscriber()` |
+| Controller | The framework, which turns HTTP requests into calls |
+
+`run()` gets validated input and ports, never a request or a response. It coordinates: it loads, calls the domain, and saves. The business rules stay in `domain/`.
+
+An operation cannot call another one. To share a rule, move it into `domain/`. To share a lookup, use the same `readPort()`. To start something else afterwards, emit an event and handle it in a subscriber.
 
 ## Aggregate or value object?
 
