@@ -37,6 +37,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber | `portUsageRule` |
 | `checked-action-result` | The `run()` of a command or subscriber uses the result of [every action that can fail](#checked-action-result). Unreleased | `actionResultRule` |
 | `use-factory` | The `run()` of a command or subscriber does not call `create()` of an aggregate that has a [factory](/docs/core/domain#factories). Unreleased | `useFactoryRule` |
+| `single-create` | A [factory](/docs/core/domain#factories) method creates one kind of aggregate. Unreleased | `singleCreateRule` |
 | `thin-run` | `run()` and `load()` only coordinate | `thinRunRule` |
 | `operation-rules` | Operations and pages declare `access` and `examples`, do not call operations, and do not read `actor.role` | `operationRulesRule` |
 | `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
