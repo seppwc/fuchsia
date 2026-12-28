@@ -9,7 +9,8 @@ import { resolveDefinitions, type LoadedContexts } from "../../node/context-load
 import { fileTemplateLoader, resolveTemplatePath } from "../../node/template-file";
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
 import { withCors } from "../cors/cors";
-import type { HttpRequest, HttpResponse, RequestHandler } from "../http-message";
+import type { HttpResponse, RequestHandler } from "../http-message";
+import { receiveRequest, REQUEST_ID_HEADER, type ReceivedRequest } from "../requests/received-request";
 import { PayloadTooLargeError } from "../requests/request-body";
 import { parseRequestUrl } from "../requests/request-url";
 import { FailureResponder } from "../responses/failure-responder";
@@ -104,7 +105,7 @@ function routeApp<TView>(
 
 async function respond<TView>(
   { routes, failureResponder, onError }: RoutedApp<TView>,
-  request: HttpRequest,
+  request: ReceivedRequest,
 ): Promise<HttpResponse> {
   let name = "";
   try {
@@ -125,7 +126,7 @@ async function respond<TView>(
     if (error instanceof PayloadTooLargeError) {
       return jsonResponse(PAYLOAD_TOO_LARGE, { ok: false, error: "payloadTooLarge" });
     }
-    onError?.(error, { name, input: undefined, headers: request.headers });
+    onError?.(error, { name, input: undefined, headers: request.headers, ...request.context });
     return internalErrorResponse();
   }
 }
@@ -139,7 +140,14 @@ export function handleRequests<TView>(
 ): RequestHandler {
   assertTemplatePaths(contexts.pages);
   const routedApp = routeApp(contexts, served, app, eventDelivery);
-  const handle: RequestHandler = (request) => respond(routedApp, request);
+  const handle: RequestHandler = async (request) => {
+    const received = receiveRequest(request, app.requestTimeoutMs);
+    const { headers, ...response } = await respond(routedApp, received);
+    return {
+      ...response,
+      headers: { ...headers, [REQUEST_ID_HEADER]: received.context.requestId },
+    };
+  };
   return app.cors ? withCors(handle, app.cors) : handle;
 }
 

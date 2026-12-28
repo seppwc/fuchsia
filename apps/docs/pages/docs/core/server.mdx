@@ -45,7 +45,7 @@ process.once("SIGTERM", () => void server.close());
 - `serve(orderDesk, { port, hostname })`, to start a server.
 - [`lambda(orderDesk)`](/docs/core/lambda), to run on AWS Lambda.
 - [`cloudFunction(orderDesk)`](/docs/core/cloud-function), to run on Google Cloud Functions.
-- `createRequestHandler(orderDesk)`, for another runtime. It resolves to a function that takes `{ method, target, headers, body }`, and resolves to `{ status, headers, body }`. Header names are lowercase, and `body` can be a stream or bytes. It never runs an outbox relay.
+- `createRequestHandler(orderDesk)`, for another runtime. It resolves to a function that takes `{ method, target, headers, body, signal? }`, and resolves to `{ status, headers, body }`. Header names are lowercase, and `body` can be a stream or bytes. Abort `signal` if the client disconnects. It never runs an outbox relay.
 
 ### Serve part of an app
 
@@ -95,9 +95,10 @@ const handle = await createRequestHandler(orderDesk, {
 | `templateRenderer` | Built in | Renders pages that use `template` |
 | `publicDir` | None | Directory served at `/public/` |
 | `maxBodyBytes` | `1048576` | Larger request bodies get a `413` |
+| `requestTimeoutMs` | None | How long adapters have for a request, before their [`signal`](#request-ids-and-time-limits) aborts. Unreleased |
 | `onError` | None | Called with thrown errors and the call. **Without it, errors behind a `500` are not logged** |
 
-For a subscriber error, `call.name` is `subscriber:<EventName>`. For a saga, it is `saga:<context>.<name>`. If the outbox cannot be read, it is `outbox`.
+For a subscriber error, `call.name` is `subscriber:<EventName>`. For a saga, it is `saga:<context>.<name>`. If the outbox cannot be read, it is `outbox`. `call.requestId` says [which request](#request-ids-and-time-limits) it was.
 
 ## `serve()`
 
@@ -370,6 +371,29 @@ With `session` set, a **command** request carrying a valid session cookie must a
 
 [Templates](/docs/core/pages#forms) add the field to the forms of a page. A `view` receives the token as `csrfToken`. A page with a token is sent with `cache-control: no-store`.
 
+## Request IDs and time limits
+
+> **Unreleased.**
+
+Every request has an ID. It is the `X-Request-Id` header if a proxy or client sent one, and a new UUID otherwise. The response has it in the same header.
+
+`authenticate`, `onError`, and [adapters](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call) receive it, also when they work for a subscriber or saga that the request caused, even hours later. Log it, and everything that one request led to can be found:
+
+```ts
+import { app } from "fuchsiajs";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  requestTimeoutMs: 10_000,
+  onError: (error, call) => console.error(call.requestId, call.name, error),
+});
+```
+
+- Clients can send any ID, so use it for logs only. One with spaces, special characters, or more than 128 characters is replaced.
+- `requestTimeoutMs` aborts the `signal` of adapters. So does a client that disconnects, with `serve()`. If an adapter then throws, the command rolls back, and `onError` receives the reason.
+- Work that ignores the signal is not stopped. Pass it on to `fetch()` and other calls that accept one.
+- On AWS Lambda and Google Cloud, set `requestTimeoutMs` a little below the time limit of the function, because a disconnected client is not noticed there.
+
 ## Transactions
 
 `transaction` is an object with one method, `run(fn)`. Call `fn` with your transaction handle, commit when it resolves, and roll back when it rejects:
@@ -402,7 +426,7 @@ export const transaction: TransactionPort = {
 };
 ```
 
-The handle reaches repository adapters as the second argument of `save()`. Return `fn`'s result and rethrow its errors, because the response depends on both. `fn` also rejects when the command returns `fail`. Queries and pages do not open a transaction.
+The handle reaches [adapters](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call) as `tx`. Return `fn`'s result and rethrow its errors, because the response depends on both. `fn` also rejects when the command returns `fail`. Queries and pages do not open a transaction.
 
 For PostgreSQL, `postgresTransaction(pool)` from `@fuchsiajs/postgres` _(unreleased)_ does this for you. For MongoDB, use `mongoTransaction(client)` from `@fuchsiajs/mongo` _(unreleased)_.
 

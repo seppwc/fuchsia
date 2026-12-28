@@ -3,7 +3,8 @@ import { assertRoleAccess, type GuardAccess } from "../../application/access/gua
 import type { Authenticate } from "../../application/entry-point";
 import { builtinFailure } from "../../application/outcome";
 import type { SchemaDocument } from "../../schema/type-ir";
-import type { HttpRequest, HttpResponse } from "../http-message";
+import type { HttpResponse } from "../http-message";
+import type { ReceivedRequest } from "../requests/received-request";
 import { failureResponse, jsonResponse } from "../responses/responses";
 import type { Route, RouteMatch } from "./route";
 
@@ -28,10 +29,10 @@ export class SchemaRoute implements Route {
     return { name: "schema", respond: (request) => this.respond(request) };
   }
 
-  private async respond({ headers }: HttpRequest): Promise<HttpResponse> {
+  private async respond({ headers, context }: ReceivedRequest): Promise<HttpResponse> {
     const { access, authenticate } = this.options;
     const actor =
-      (await authenticate?.({ name: "schema", input: undefined, headers })) ?? null;
+      (await authenticate?.({ name: "schema", input: undefined, headers, ...context })) ?? null;
     const evaluation = evaluateOperationAccess(access, actor);
     if (!evaluation.allowed) {
       return failureResponse(builtinFailure(evaluation.reason));

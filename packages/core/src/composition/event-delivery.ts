@@ -15,8 +15,8 @@ function createSubscriberDispatcher(
     subscribers,
     adapters,
     transaction,
-    onError: (error, domainEvent) =>
-      onError?.(error, { name: `subscriber:${domainEvent.type}`, input: domainEvent }),
+    onError: (error, domainEvent, requestId) =>
+      onError?.(error, { name: `subscriber:${domainEvent.type}`, input: domainEvent, requestId }),
   });
 }
 
@@ -71,6 +71,7 @@ export function createEventDelivery(
       onError?.(error, {
         name: delivery ? nameOf(delivery) : "outbox",
         input: delivery?.event,
+        ...(delivery ? { requestId: delivery.requestId } : {}),
       }),
   });
   return { eventRecorder, eventDispatcher: { dispatch: () => relay.wake() }, relay };

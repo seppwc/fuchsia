@@ -37,6 +37,8 @@ export {
   type Port,
   type PortAdapter,
   type PortKind,
+  type AdapterContext,
+  type AdapterImplementation,
   type PortMethod,
   type PortMethodsConstraint,
   type ReadPort,
@@ -101,6 +103,7 @@ export {
   type ParsedSubscriberPath,
 } from "./layout/layout";
 export { SiteLayout } from "./layout/site-layout";
+export type { CallContext } from "./application/call-context";
 export type { Authenticate, EntryPointCall } from "./application/entry-point";
 export type { BuiltinError, Failure, OperationOutcome, Success } from "./application/outcome";
 export {

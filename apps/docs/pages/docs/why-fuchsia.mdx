@@ -28,7 +28,7 @@ Operations never receive a full database handle. Instead, they declare `uses` wi
 
 ### 3. Explicit `UnitOfWork` Transactions
 
-Each `command()` runs inside a `UnitOfWork`, and inside a database transaction when you configure one. Operations call `.save(aggregate)`; the adapter receives `(aggregate, tx, events)` without ambient `AsyncLocalStorage`. A version conflict returns HTTP `409`, and any failure rolls back the transaction and discards the events.
+Each `command()` runs inside a `UnitOfWork`, and inside a database transaction when you configure one. Operations call `.save(aggregate)`; the adapter receives the transaction as `tx`, without ambient `AsyncLocalStorage`. A version conflict returns HTTP `409`, and any failure rolls back the transaction and discards the events.
 
 ### 4. Events That Survive a Crash _(Unreleased)_
 

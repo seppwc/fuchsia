@@ -257,6 +257,19 @@ describe("sagas", () => {
     await vi.waitFor(() => expect(received).toEqual(["ord_1"]));
   });
 
+  it("traces every step to the request that started the saga", async () => {
+    const requestIds: string[] = [];
+    const { emit, statusOf } = startSagas({
+      requestIds,
+      steps: [simpleStep("first", []), savingStep({ fails: false })],
+    });
+
+    await emit(orderPlaced("ord_1"));
+
+    await vi.waitFor(() => expect(statusOf("ord_1")).toBe("done"));
+    expect(requestIds).toEqual(["req_1"]);
+  });
+
   it("rolls back what a step saved before it failed", async () => {
     const { emit, statusOf, database } = startSagas({ steps: [savingStep({ fails: true })] });
 
@@ -392,12 +405,14 @@ describe("sagas", () => {
     subscribers = {},
     maxAttempts,
     reported = [],
+    requestIds = [],
   }: {
     readonly steps: readonly unknown[];
     readonly onFailed?: (failure: SagaFailure) => unknown;
     readonly subscribers?: SubscriberRecord;
     readonly maxAttempts?: number;
     readonly reported?: unknown[];
+    readonly requestIds?: string[];
   }) {
     const database = new FakeDatabase();
     const sagas = { "orders.fulfil": fulfilOrder({ steps, onFailed }) };
@@ -407,10 +422,13 @@ describe("sagas", () => {
       sagaStore: database.sagaStore,
       transaction: database.transaction,
       adapters: [
-        adapter(ReservationRepository, {
+        adapter(ReservationRepository, ({ requestId }) => ({
           get: async () => null,
-          save: async ({ state }) => void database.reservations.push(state.id),
-        }),
+          save: async ({ state }) => {
+            database.reservations.push(state.id);
+            requestIds.push(requestId);
+          },
+        })),
       ],
       pollIntervalMs: 2,
       maxAttempts,
@@ -426,10 +444,17 @@ describe("sagas", () => {
       emit: (domainEvent: DomainEvent) =>
         domainEvent.type.startsWith("saga:")
           ? database.outboxStore.add(
-              [{ id: "message", subscriber: "saga:orders.fulfil", event: domainEvent }],
+              [
+                {
+                  id: "message",
+                  subscriber: "saga:orders.fulfil",
+                  event: domainEvent,
+                  requestId: "req_1",
+                },
+              ],
               undefined,
             )
-          : recorder.record([domainEvent], undefined),
+          : recorder.record([domainEvent], undefined, "req_1"),
     };
   }
 

@@ -171,7 +171,7 @@ import {
   postgresTicketRepository,
 } from "./contexts/tickets/adapters/postgres-tickets.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
-import { transaction, transactionPool } from "./database/postgres.ts";
+import { transaction, pool } from "./database/postgres.ts";
 import { requireEnvironmentVariable } from "./environment.ts";
 
 export const supportDesk = app({
@@ -184,7 +184,7 @@ export const supportDesk = app({
     snsEventPublisher(requireEnvironmentVariable("EVENTS_TOPIC_ARN")),
   ],
   transaction,
-  outbox: { store: postgresOutbox(transactionPool) },
+  outbox: { store: postgresOutbox(pool) },
   authenticate,
   onError: (error, call) => console.error(call.name, error),
 });

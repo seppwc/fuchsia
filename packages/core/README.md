@@ -24,6 +24,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `defineRoles(...names)` — the roles of the application, in `src/access/roles.ts`, and `roles.any(...)` access sets
 - `guard({ access, input, uses, check })` — data-dependent access that passes a typed `resource` to the operation
 - `writePort<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — interfaces to things outside the application, and their implementations
+- `adapter(port, ({ tx, requestId, signal, deadline }) => methods)` — an implementation that uses the transaction, or knows which request it works for _(unreleased)_
 - `command(config)` / `query(config)` — typed operations with `access`, `input`, `output`, `errors`, `uses`, `run`, and `examples`
 - `subscriber({ on, uses, run })` — reactions to domain events after a command commits
 - `saga(config)` / `step(name, config)` / `SagaStore` — processes of several steps, which are undone if a later one fails, and can wait for events _(unreleased)_
@@ -38,6 +39,7 @@ Core runtime and framework primitives for FuchsiaJS.
 
 - `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@fuchsiajs/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@fuchsiajs/cloud-function`](../cloud-function/README.md) _(unreleased)_
 - `app({ cors: { origins } })` — lets other sites call operations from a browser, without cookies _(unreleased)_
+- `app({ requestTimeoutMs })` — a time limit for adapters. Every request has an ID, from `X-Request-Id` or new, which `onError` and adapters receive _(unreleased)_
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes _(unreleased)_
 - `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts _(unreleased)_, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
 - `loadContexts(directory)` — discovers operations, pages, subscribers, and sagas

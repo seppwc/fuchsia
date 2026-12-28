@@ -70,6 +70,11 @@ export interface AppOptions<TView = unknown> {
   /** Served at `/public/`. */
   readonly publicDir?: string;
   readonly maxBodyBytes?: number;
+  /**
+   * Aborts the `signal` of adapters after this time. It does not stop work that ignores
+   * the signal. There is no limit by default.
+   */
+  readonly requestTimeoutMs?: number;
   /** Without it, the errors behind a `500` are not logged. */
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
@@ -82,6 +87,7 @@ export interface App<TView = unknown> extends AppOptions<TView> {
 function assertCompatibleOptions(options: AppOptions<never>): void {
   const { transaction, outbox, eventDispatcher, sagas, idempotency, session, sessionCommands, cors } =
     options;
+  const { requestTimeoutMs } = options;
   if (outbox && eventDispatcher) {
     throw new Error("An app accepts either outbox or eventDispatcher, not both.");
   }
@@ -96,6 +102,9 @@ function assertCompatibleOptions(options: AppOptions<never>): void {
   }
   if (sessionCommands && !session) {
     throw new Error("App option sessionCommands requires a session.");
+  }
+  if (requestTimeoutMs !== undefined && (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1)) {
+    throw new Error("App option requestTimeoutMs must be a positive integer.");
   }
   if (cors) {
     assertCorsOrigins(cors);

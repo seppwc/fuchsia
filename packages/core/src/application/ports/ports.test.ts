@@ -102,12 +102,13 @@ describe("ports and adapters", () => {
 
   it("creates a frozen PortAdapter via adapter() and binds to picked ports", async () => {
     const Payments = writePort<PaymentMethods>("payments");
-    const paymentAdapter = adapter(Payments, {
+    const payments: PaymentMethods = {
       charge: async () => ({ ok: true }),
       refund: async () => ({ ok: false }),
-    });
+    };
+    const paymentAdapter = adapter(Payments, payments);
 
-    const bound = bindPort(Payments.pick("refund"), paymentAdapter.implementation);
+    const bound = bindPort(Payments.pick("refund"), payments);
 
     expect(Object.isFrozen(paymentAdapter)).toBe(true);
     expect(paymentAdapter.kind).toBe("adapter");
@@ -135,7 +136,7 @@ describe("ports and adapters", () => {
       const Payments = writePort<PaymentMethods>("payments");
 
       expect(() => adapter(Payments, invalidImpl as unknown as PaymentMethods)).toThrow(
-        /implementation object/i,
+        /requires an object/i,
       );
     },
   );

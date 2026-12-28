@@ -302,11 +302,11 @@ describe("subscriber and SubscriberDispatcher", () => {
         },
       },
       adapters: [
-        adapter(AnalyticsRepo, {
+        adapter(AnalyticsRepo, ({ tx }) => ({
           async get() {
             return null;
           },
-          async save(_agg, tx, events) {
+          async save(_agg, events) {
             receivedTxs.push(tx);
             savedEvents.push([...events]);
             if (receivedTxs.length === 2) {
@@ -314,7 +314,7 @@ describe("subscriber and SubscriberDispatcher", () => {
             }
             return undefined;
           },
-        }),
+        })),
       ],
       onError(error) {
         reportedErrors.push(error);
@@ -324,7 +324,7 @@ describe("subscriber and SubscriberDispatcher", () => {
     await dispatcher.dispatch([
       OrderPlaced.create({ orderId: "ord_1", email: "a@example.com" }),
       OrderPlaced.create({ orderId: "ord_2", email: "b@example.com" }),
-    ]);
+    ], "req_1");
 
     expect(receivedTxs).toEqual([{ txId: "subscriber_tx_1" }, { txId: "subscriber_tx_1" }]);
     expect(savedEvents).toEqual([

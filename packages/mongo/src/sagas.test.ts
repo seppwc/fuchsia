@@ -216,7 +216,7 @@ describe("mongoSagas()", () => {
       sagas: { "orders.fulfil": fulfil },
       store: mongoOutbox(database),
     };
-    await run((tx) => new OutboxRecorder(options).record(events, tx));
+    await run((tx) => new OutboxRecorder(options).record(events, tx, "req_1"));
 
     const relay = new OutboxRelay({
       ...options,

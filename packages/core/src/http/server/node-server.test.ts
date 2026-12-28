@@ -351,7 +351,7 @@ describe("serve (node:http)", () => {
     });
     let statusCode = 0;
     let rawResponse = "";
-    const fakeRes = {
+    const fakeRes = Object.assign(new EventEmitter(), {
       headersSent: false,
       writeHead(status: number) {
         statusCode = status;
@@ -360,7 +360,7 @@ describe("serve (node:http)", () => {
       end(chunk?: string) {
         if (chunk) rawResponse = chunk;
       },
-    } as unknown as import("node:http").ServerResponse;
+    }) as unknown as import("node:http").ServerResponse;
 
     const emitPromise = new Promise<void>((resolveDone) => {
       const originalEnd = fakeRes.end.bind(fakeRes);

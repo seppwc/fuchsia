@@ -1,9 +1,12 @@
 import type { DomainEvent } from "../../domain/events/event";
+import { createCallContext } from "../call-context";
 import {
   EntryPointGate,
+  identifyCall,
   type Admission,
   type Authenticate,
   type EntryPointCall,
+  type IdentifiedCall,
 } from "../entry-point";
 import { executeOnce, findKeyProblem, type IdempotencyStore } from "./idempotency";
 import type { OperationDefinition } from "./operation";
@@ -77,16 +80,19 @@ export class OperationExecutor {
     this.onError = options.onError;
   }
 
-  async execute(call: EntryPointCall): Promise<OperationOutcome> {
+  async execute(request: EntryPointCall): Promise<OperationOutcome> {
+    const call = identifyCall(request);
     try {
       const admission = await this.gate.admit(call);
       if (!admission.admitted) {
         return admission.failure;
       }
       const { definition, context } = admission;
-      return definition.kind === "command"
-        ? await this.executeCommand(call, admission)
-        : toOutcome(definition, await definition.run(context));
+      if (definition.kind === "command") {
+        return await this.executeCommand(call, admission);
+      }
+      const uses = this.adapters.bindUses(definition.uses, createCallContext(call));
+      return toOutcome(definition, await definition.run({ ...context, uses }));
     } catch (error) {
       this.onError?.(error, call);
       return builtinFailure("internal");
@@ -94,7 +100,7 @@ export class OperationExecutor {
   }
 
   private async executeCommand(
-    call: EntryPointCall,
+    call: IdentifiedCall,
     { definition, context }: AdmittedOperation,
   ): Promise<OperationOutcome> {
     const keyProblem = findKeyProblem(call, this.idempotency);
@@ -105,13 +111,13 @@ export class OperationExecutor {
 
     const runCommand = async (tx: unknown): Promise<Success> => {
       unitOfWork = new UnitOfWork(tx);
-      const uses = unitOfWork.bindUses(definition.uses, context.uses, this.adapters);
+      const uses = unitOfWork.bindUses(definition.uses, this.adapters, createCallContext(call));
       const outcome = toOutcome(definition, await definition.run({ ...context, uses }));
       if (!outcome.ok) {
         throw new CommandFailedError(outcome);
       }
       if (unitOfWork.events.length > 0) {
-        await this.eventRecorder?.record(unitOfWork.events, tx);
+        await this.eventRecorder?.record(unitOfWork.events, tx, call.requestId);
       }
       return outcome;
     };
@@ -154,14 +160,14 @@ export class OperationExecutor {
 
   /** The command has committed, so a dispatch error is reported, not returned. */
   private async dispatchEvents(
-    call: EntryPointCall,
+    call: IdentifiedCall,
     events: readonly DomainEvent[],
   ): Promise<void> {
     if (!this.eventDispatcher || events.length === 0) {
       return;
     }
     try {
-      await this.eventDispatcher.dispatch(events);
+      await this.eventDispatcher.dispatch(events, call.requestId);
     } catch (error) {
       this.onError?.(error, call);
     }

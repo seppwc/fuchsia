@@ -1,6 +1,12 @@
 import type { AggregateInstance } from "../domain/aggregates/aggregate-types";
 import type { DomainEvent } from "../domain/events/event";
-import type { Port, PortAdapter, PortKind, PortUses } from "../application/ports/ports";
+import {
+  adapter,
+  type Port,
+  type PortAdapter,
+  type PortKind,
+  type PortUses,
+} from "../application/ports/ports";
 import { isRepository, type RepositoryAggregateLike } from "../application/ports/repository";
 
 export type PortStubs = Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>;
@@ -69,11 +75,10 @@ export class ExampleAdapters {
     for (const [useName, targetPort] of Object.entries(uses)) {
       if (!this.adaptersByToken.has(targetPort.token)) {
         const fake = this.createFake(targetPort, stubs[useName]);
-        this.adaptersByToken.set(targetPort.token, {
-          kind: "adapter",
-          port: targetPort,
-          implementation: failOnUnstubbedCalls(fake, useName),
-        });
+        this.adaptersByToken.set(
+          targetPort.token,
+          adapter(targetPort, failOnUnstubbedCalls(fake, useName)),
+        );
       }
     }
   }
@@ -90,10 +95,9 @@ export class ExampleAdapters {
     const stubbedSave = fake.save as ((...args: unknown[]) => unknown) | undefined;
     const save = async (
       instance: AggregateInstance<unknown>,
-      tx: unknown,
       events: readonly DomainEvent[],
     ): Promise<unknown> => {
-      const result = await stubbedSave?.(instance, tx, events);
+      const result = await stubbedSave?.(instance, events);
       this.recordedSave = { state: instance.state, events };
       return result;
     };
