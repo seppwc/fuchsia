@@ -1,13 +1,13 @@
-import type { EventDispatcherPort, EventRecorderPort } from "../../application/events/event-ports";
-import { OutboxRecorder } from "../../application/events/outbox";
-import { OutboxRelay } from "../../application/events/outbox-relay";
-import { PolicyDispatcher } from "../../application/policies/policy-dispatcher";
-import type { LoadedContexts } from "../../node/context-loader";
-import type { ServeOptions } from "./serve-options";
+import type { EventDispatcherPort, EventRecorderPort } from "../application/events/event-ports";
+import { OutboxRecorder } from "../application/events/outbox";
+import { OutboxRelay } from "../application/events/outbox-relay";
+import { PolicyDispatcher } from "../application/policies/policy-dispatcher";
+import type { LoadedContexts } from "../node/context-loader";
+import type { AppOptions } from "./app";
 
 function createPolicyDispatcher(
   policies: LoadedContexts["policies"],
-  { adapters, transaction, onError }: Pick<ServeOptions, "adapters" | "transaction" | "onError">,
+  { adapters, transaction, onError }: Pick<AppOptions, "adapters" | "transaction" | "onError">,
 ): PolicyDispatcher {
   return new PolicyDispatcher({
     policies,
@@ -27,19 +27,14 @@ export interface EventDelivery {
 export function createEventDelivery(
   policies: LoadedContexts["policies"],
   options: Pick<
-    ServeOptions,
+    AppOptions,
     "adapters" | "transaction" | "onError" | "eventDispatcher" | "outbox"
   >,
 ): EventDelivery {
   const { adapters, transaction, onError, eventDispatcher, outbox } = options;
-  if (!outbox) {
+  // `app()` rejects an outbox without a transaction.
+  if (!outbox || !transaction) {
     return { eventDispatcher: eventDispatcher ?? createPolicyDispatcher(policies, options) };
-  }
-  if (eventDispatcher) {
-    throw new Error("serve() accepts either outbox or eventDispatcher, not both.");
-  }
-  if (!transaction) {
-    throw new Error("serve() option outbox requires a transaction.");
   }
 
   const { store } = outbox;

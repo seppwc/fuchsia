@@ -21,4 +21,4 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ## `buildProject({ projectRoot, outDir? })`
 
-Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.
+Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Generates `manifest.js`, which imports every operation, page, and policy _(unreleased)_. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.

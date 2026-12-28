@@ -7,7 +7,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
+  app,
   buildSchemaDocument,
   defineRoles,
   query,
@@ -238,15 +240,14 @@ export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcCl
   async function startApp(
     access: GuardAccess | undefined,
   ): Promise<FuchsiaServer> {
-    const server = await serve({
-      contexts: join(MINIMAL_APP, "src/contexts"),
-      port: 0,
+    const server = await serve(app({
+      contexts: pathToFileURL(join(MINIMAL_APP, "src/contexts")),
       authenticate: ({ headers }) =>
         headers?.["x-role"] === "developer"
           ? { id: "dev_1", role: "developer" }
           : null,
       ...(access === undefined ? {} : { schema: { access } }),
-    });
+    }), { port: 0 });
     servers.push(server);
     return server;
   }

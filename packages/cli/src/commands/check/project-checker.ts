@@ -11,7 +11,7 @@ export interface ProjectCheckResult {
   readonly ok: boolean;
   readonly diagnostics: readonly Diagnostic[];
   readonly examples: RunExamplesResult;
-  /** View pages. Their renderer is only known to the app's `serve()` call. */
+  /** View pages. Their renderer is only known to the `app()` call. */
   readonly skippedPages: readonly string[];
 }
 

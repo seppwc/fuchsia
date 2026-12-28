@@ -1,6 +1,6 @@
 import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ContextLayout } from "../layout/layout";
 import { isOperation, type OperationDefinition } from "../application/operations/operation";
 import { isPage, type PageDefinition } from "../application/pages/page";
@@ -97,5 +97,16 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
     }
   }
 
+  return { operations, pages, policies };
+}
+
+/** Loads contexts from a directory, or completes ones that are already loaded. */
+export async function resolveContexts(
+  contexts: URL | Partial<LoadedContexts>,
+): Promise<LoadedContexts> {
+  if (contexts instanceof URL) {
+    return loadContexts(fileURLToPath(contexts));
+  }
+  const { operations = {}, pages = {}, policies = {} } = contexts;
   return { operations, pages, policies };
 }

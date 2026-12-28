@@ -33,7 +33,7 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | Authentication middleware | `authenticate`, then the required `access` of each operation |
 | An ownership check in the handler | A guard |
 | Validating `req.body` | The `input` schema, checked before your code runs |
-| Importing `db` in the handler | A port in `uses`, and an adapter passed to `serve()` |
+| Importing `db` in the handler | A port in `uses`, and an adapter passed to `app()` |
 | `res.status(422).json(...)` | `return fail.notOpen(...)`; the framework picks the status |
 | Tests with mocked modules | `examples`, with the stubs written as data |
 
@@ -85,11 +85,11 @@ export const sqliteTicketRepository = adapter(TicketRepository, {
 });
 ```
 
-**3. `serve()` connects them.** If an operation needs a port that has no adapter, the app does not start.
+**3. `app()` connects them.** If an operation needs a port that has no adapter, the app does not start.
 
 ```ts
 // app.ts
-await serve({ contexts, adapters: [sqliteTicketRepository /* , ... */] });
+export const supportDesk = app({ contexts, adapters: [sqliteTicketRepository /* , ... */] });
 ```
 
 **4. The operation uses the port.** It never imports the adapter.

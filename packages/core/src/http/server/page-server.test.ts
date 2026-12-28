@@ -1,8 +1,10 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  app,
   adapter,
   defineRoles,
   page,
@@ -153,10 +155,7 @@ describe("serve pages and /public/*", () => {
     );
     await writeFile(join(pagesDir, "welcome.html"), "<p>Welcome {{ user }}</p>", "utf8");
 
-    const server = await serve({
-      contexts: root,
-      port: 0,
-    });
+    const server = await serve(app({ contexts: pathToFileURL(root) }), { port: 0 });
     activeServers.push(server);
 
     const res = await fetch(`${server.url}/site-info/welcome-page?user=Grace`);
@@ -214,7 +213,7 @@ describe("serve pages and /public/*", () => {
       render: (node) => `<${node.tag}>${node.body}</${node.tag}>`,
     };
 
-    const server = await serve({
+    const server = await serve(app({
       contexts: {
         pages: { "site.hello": helloPage, "admin.summary": summaryPage },
       },
@@ -226,8 +225,7 @@ describe("serve pages and /public/*", () => {
         }
         return null;
       },
-      port: 0,
-    });
+    }), { port: 0 });
     activeServers.push(server);
     return server;
   }
@@ -240,11 +238,10 @@ describe("serve pages and /public/*", () => {
     await writeFile(join(publicDir, "nested", "app.js"), 'console.log("ok");', "utf8");
     await writeFile(join(root, "secret.txt"), "TOP_SECRET", "utf8");
 
-    const server = await serve({
+    const server = await serve(app({
       contexts: {},
       publicDir,
-      port: 0,
-    });
+    }), { port: 0 });
     activeServers.push(server);
     return server;
   }

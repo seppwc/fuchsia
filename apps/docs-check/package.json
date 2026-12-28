@@ -12,6 +12,8 @@
     "@aws-sdk/client-sns": "^3.0.0",
     "@aws-sdk/client-sqs": "^3.0.0",
     "@fuchsiajs/cli": "workspace:*",
+    "@fuchsiajs/cloud-function": "workspace:*",
+    "@fuchsiajs/lambda": "workspace:*",
     "@fuchsiajs/postgres": "workspace:*",
     "@google-cloud/pubsub": "^6.0.0",
     "@types/node": "^22.0.0",

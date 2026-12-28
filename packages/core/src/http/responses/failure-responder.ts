@@ -1,14 +1,14 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Failure } from "../../application/outcome";
 import type { PageDefinition } from "../../application/pages/page";
 import type { PageExecutor } from "../../application/pages/page-executor";
-import { sendHtml, sendJson } from "./responses";
+import { readHeader, type HttpRequest, type HttpResponse } from "../http-message";
+import { htmlResponse, jsonResponse } from "./responses";
 
 const SAMPLE_INPUT = { status: 404, error: "notFound" };
 
 function assertErrorPage(name: string, page: PageDefinition | undefined): void {
   if (!page) {
-    throw new Error(`serve() option errorPage names "${name}", which is not a page.`);
+    throw new Error(`App option errorPage names "${name}", which is not a page.`);
   }
   if (page.access !== "public") {
     throw new Error(`Error page "${name}" must have access: "public".`);
@@ -32,23 +32,21 @@ export class FailureResponder<TView> {
     }
   }
 
-  async send(
-    req: IncomingMessage,
-    res: ServerResponse,
+  async respond(
+    { headers }: HttpRequest,
     status: number,
     failure: Failure,
-  ): Promise<void> {
-    if (this.errorPage !== undefined && req.headers.accept?.includes("text/html")) {
+  ): Promise<HttpResponse> {
+    if (this.errorPage !== undefined && readHeader(headers, "accept")?.includes("text/html")) {
       const outcome = await this.executor.execute({
         name: this.errorPage,
         input: { status, error: failure.error },
-        headers: req.headers,
+        headers,
       });
       if (outcome.ok) {
-        sendHtml(res, status, outcome.html);
-        return;
+        return htmlResponse(status, outcome.html);
       }
     }
-    sendJson(res, status, failure);
+    return jsonResponse(status, failure);
   }
 }

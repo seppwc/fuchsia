@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aggregate } from "../../domain/aggregates/aggregate";
 import { event } from "../../domain/events/event";
+import { app, type AppOptions } from "../../composition/app";
 import { serve } from "../../http/server/node-server";
-import type { ServeOptions } from "../../http/server/serve-options";
 import { t } from "../../schema/t";
 import { command } from "../operations/operation";
 import { OperationExecutor } from "../operations/operation-executor";
@@ -282,24 +282,6 @@ describe("outbox", () => {
     expect(store.entries).toEqual([]);
   });
 
-  it.each([
-    { options: { transaction: undefined }, message: /outbox requires a transaction/ },
-    {
-      options: { eventDispatcher: { dispatch: () => undefined } },
-      message: /either outbox or eventDispatcher/,
-    },
-  ])("rejects serve() options with $message", async ({ options, message }) => {
-    const server = serve({
-      port: 0,
-      contexts: {},
-      transaction: directTransaction,
-      outbox: { store: new InMemoryOutbox() },
-      ...options,
-    });
-
-    await expect(server).rejects.toThrow(message);
-  });
-
   it("does not record events without a transaction", () => {
     const eventRecorder = { record: async () => undefined };
 
@@ -322,7 +304,7 @@ describe("outbox", () => {
 
   const directTransaction: TransactionPort = { run: (fn) => fn(undefined) };
 
-  type Policies = NonNullable<Exclude<ServeOptions["contexts"], string>["policies"]>;
+  type Policies = NonNullable<Exclude<AppOptions["contexts"], URL>["policies"]>;
 
   function orderPlacedFor(policyName: string): PolicyDelivery {
     const payload = { orderId: "ord_1", placedAt: PLACED_AT };
@@ -356,15 +338,14 @@ describe("outbox", () => {
   }: {
     readonly store?: OutboxStore;
     readonly policies: Policies;
-    readonly outbox?: Omit<NonNullable<ServeOptions["outbox"]>, "store">;
+    readonly outbox?: Omit<NonNullable<AppOptions["outbox"]>, "store">;
   }) {
-    const server = await serve({
-      port: 0,
+    const server = await serve(app({
       contexts: { operations: { "orders.placeOrder": placeOrder }, policies },
       adapters: [orderRepository],
       transaction: directTransaction,
       outbox: { store, ...outbox },
-    });
+    }), { port: 0 });
     cleanups.push(() => server.close());
     const post = (input: object) =>
       fetch(`${server.url}/rpc/orders.placeOrder`, {

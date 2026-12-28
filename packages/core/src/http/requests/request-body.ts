@@ -1,4 +1,5 @@
-import type { IncomingMessage } from "node:http";
+import type { Readable } from "node:stream";
+import type { HttpRequest } from "../http-message";
 
 export class PayloadTooLargeError extends Error {
   constructor(maxBodyBytes: number) {
@@ -7,15 +8,25 @@ export class PayloadTooLargeError extends Error {
   }
 }
 
-export function readRequestBody(
-  req: IncomingMessage,
+export async function readRequestBody(
+  body: HttpRequest["body"],
   maxBodyBytes: number,
 ): Promise<string> {
+  if (!(body instanceof Uint8Array)) {
+    return readStream(body, maxBodyBytes);
+  }
+  if (body.byteLength > maxBodyBytes) {
+    throw new PayloadTooLargeError(maxBodyBytes);
+  }
+  return Buffer.from(body).toString("utf8");
+}
+
+function readStream(stream: Readable, maxBodyBytes: number): Promise<string> {
   return new Promise((resolveBody, rejectBody) => {
     const chunks: Buffer[] = [];
     let totalBytes = 0;
 
-    req.on("data", (chunk: Buffer | string) => {
+    stream.on("data", (chunk: Buffer | string) => {
       if (totalBytes > maxBodyBytes) {
         return;
       }
@@ -28,7 +39,7 @@ export function readRequestBody(
       }
       chunks.push(buffer);
     });
-    req.on("end", () => resolveBody(Buffer.concat(chunks).toString("utf8")));
-    req.on("error", rejectBody);
+    stream.on("end", () => resolveBody(Buffer.concat(chunks).toString("utf8")));
+    stream.on("error", rejectBody);
   });
 }

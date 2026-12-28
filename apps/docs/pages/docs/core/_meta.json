@@ -7,5 +7,7 @@
   "operations": "Operations",
   "policies": "Policies",
   "pages": "Pages",
-  "server": "HTTP Server"
+  "server": "HTTP Server",
+  "lambda": "AWS Lambda",
+  "cloud-function": "Google Cloud Functions"
 }

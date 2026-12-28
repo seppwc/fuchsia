@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import { createDocumentedApp } from "./documented-app.js";
 
 const API_PAGES = [
+  "core/cloud-function",
   "core/domain",
   "core/guards-and-ports",
+  "core/lambda",
   "core/layout",
   "core/operations",
   "core/pages",

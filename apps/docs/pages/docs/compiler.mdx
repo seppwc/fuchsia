@@ -155,8 +155,8 @@ checkProject(process.cwd(), { extraRules: [noDefaultPort] });
 | Field | Description |
 | --- | --- |
 | `outDir` | Absolute path of the output directory |
-| `emittedFiles` | Compiled modules and other copied source files |
+| `emittedFiles` | Compiled modules, the generated `manifest.js`, and other copied source files |
 | `copiedTemplates` | Copied `.html` files |
 | `copiedAssets` | Files copied from `public/` |
 
-It throws if there is no `src/app.ts`, a file has a syntax error, or the output directory is not safe to replace.
+It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory as shown in [`fuchsia build`](/docs/cli#fuchsia-build), a file in it does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.

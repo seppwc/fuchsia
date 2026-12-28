@@ -300,16 +300,14 @@ export const smtpMailer = adapter(Mailer, {
   {
     path: "src/app.ts",
     layer: "Composition Root",
-    source: `import { fileURLToPath } from "node:url";
-import { serve } from "fuchsiajs";
+    source: `import { app } from "fuchsiajs";
 import { smtpMailer } from "./contexts/notifications/adapters/smtp-mailer.ts";
 import { pgVenueLookup, pgVenueRepository } from "./contexts/ticketing/adapters/pg-venues.ts";
 import { verifySession } from "./infra/auth.ts";
 import { pgTransaction } from "./infra/postgres.ts";
 
-await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
-  port: 3000,
+export const ticketing = app({
+  contexts: new URL("./contexts", import.meta.url),
   authenticate: verifySession,
   transaction: pgTransaction,
   adapters: [pgVenueRepository, pgVenueLookup, smtpMailer],

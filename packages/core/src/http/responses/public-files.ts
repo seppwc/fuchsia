@@ -1,7 +1,7 @@
 import { readFile, realpath, stat } from "node:fs/promises";
-import type { ServerResponse } from "node:http";
 import { extname, isAbsolute, relative, resolve } from "node:path";
-import { sendJson } from "./responses";
+import type { HttpResponse } from "../http-message";
+import { jsonResponse } from "./responses";
 
 const PUBLIC_CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".css": "text/css; charset=utf-8",
@@ -19,30 +19,26 @@ const PUBLIC_CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-function sendPublicError(
-  res: ServerResponse,
+function publicErrorResponse(
   status: number,
   error: "notFound" | "invalidInput" | "forbidden",
-): void {
-  sendJson(res, status, { ok: false, error });
+): HttpResponse {
+  return jsonResponse(status, { ok: false, error });
 }
 
-export async function servePublicFile(
-  res: ServerResponse,
+export async function readPublicFile(
   rawSubpath: string,
   publicDir: string | undefined,
-): Promise<void> {
+): Promise<HttpResponse> {
   if (!publicDir) {
-    sendPublicError(res, 404, "notFound");
-    return;
+    return publicErrorResponse(404, "notFound");
   }
 
   let decodedSubpath: string;
   try {
     decodedSubpath = decodeURIComponent(rawSubpath);
   } catch {
-    sendPublicError(res, 400, "invalidInput");
-    return;
+    return publicErrorResponse(400, "invalidInput");
   }
 
   if (
@@ -50,22 +46,19 @@ export async function servePublicFile(
     decodedSubpath.includes("\0") ||
     decodedSubpath.includes("\\")
   ) {
-    sendPublicError(res, 403, "forbidden");
-    return;
+    return publicErrorResponse(403, "forbidden");
   }
 
   const normalizedSegments = decodedSubpath.split("/");
   if (normalizedSegments.some((segment) => segment === "..")) {
-    sendPublicError(res, 403, "forbidden");
-    return;
+    return publicErrorResponse(403, "forbidden");
   }
 
   const publicRoot = resolve(publicDir);
   const candidatePath = resolve(publicRoot, decodedSubpath);
   const rel = relative(publicRoot, candidatePath);
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
-    sendPublicError(res, 403, "forbidden");
-    return;
+    return publicErrorResponse(403, "forbidden");
   }
 
   let realRoot: string;
@@ -74,31 +67,31 @@ export async function servePublicFile(
     realRoot = await realpath(publicRoot);
     realTarget = await realpath(candidatePath);
   } catch {
-    sendPublicError(res, 404, "notFound");
-    return;
+    return publicErrorResponse(404, "notFound");
   }
 
   const realRel = relative(realRoot, realTarget);
   if (!realRel || realRel.startsWith("..") || isAbsolute(realRel)) {
-    sendPublicError(res, 403, "forbidden");
-    return;
+    return publicErrorResponse(403, "forbidden");
   }
 
   try {
     const fileStat = await stat(realTarget);
     if (!fileStat.isFile()) {
-      sendPublicError(res, 404, "notFound");
-      return;
+      return publicErrorResponse(404, "notFound");
     }
     const content = await readFile(realTarget);
     const contentType =
       PUBLIC_CONTENT_TYPES[extname(realTarget).toLowerCase()] ?? "application/octet-stream";
-    res.writeHead(200, {
-      "content-type": contentType,
-      "content-length": content.byteLength,
-    });
-    res.end(content);
+    return {
+      status: 200,
+      headers: {
+        "content-type": contentType,
+        "content-length": String(content.byteLength),
+      },
+      body: content,
+    };
   } catch {
-    sendPublicError(res, 404, "notFound");
+    return publicErrorResponse(404, "notFound");
   }
 }

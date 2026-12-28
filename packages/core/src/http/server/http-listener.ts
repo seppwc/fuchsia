@@ -1,52 +1,27 @@
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { builtinFailure } from "../../application/outcome";
-import { PayloadTooLargeError } from "../requests/request-body";
-import { sendJson } from "../responses/responses";
-import type { RequestHandlers } from "./request-handlers";
-import type { ServeOptions } from "./serve-options";
+import type { HttpResponse, RequestHandler } from "../http-message";
+import { internalErrorResponse, type OnError } from "./request-handler";
 
-const PAYLOAD_TOO_LARGE = 413;
-
-/** Accepts the origin form (`/path`) and the absolute form that proxies send. */
-function parseRequestUrl(target: string): URL | null {
-  const absoluteUrl = target.startsWith("/") ? `http://localhost${target}` : target;
-  return URL.canParse(absoluteUrl) ? new URL(absoluteUrl) : null;
+function writeResponse(res: ServerResponse, { status, headers, body }: HttpResponse): void {
+  res.writeHead(status, headers);
+  // Node leaves out the body of a response to `HEAD`.
+  res.end(body);
 }
 
-/** Node leaves out the body of a response to `HEAD`. */
-function toRouteMethod(method = "GET"): string {
-  return method === "HEAD" ? "GET" : method;
-}
-
-export function createHttpServer<TView>(
-  { routes, failureResponder }: RequestHandlers<TView>,
-  onError: ServeOptions["onError"],
-): Server {
-  return createServer(async (req, res) => {
-    let name = "";
+export function createHttpServer(handle: RequestHandler, onError: OnError): Server {
+  return createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    const response = await handle({
+      method: req.method ?? "GET",
+      target: req.url ?? "/",
+      headers: req.headers,
+      body: req,
+    });
     try {
-      const url = parseRequestUrl(req.url ?? "/");
-      if (!url) {
-        sendJson(res, 400, builtinFailure("invalidInput"));
-        return;
-      }
-      for (const route of routes) {
-        const match = route.match(toRouteMethod(req.method), url);
-        if (match) {
-          name = match.name;
-          await match.respond(req, res);
-          return;
-        }
-      }
-      await failureResponder.send(req, res, 404, builtinFailure("notFound"));
+      writeResponse(res, response);
     } catch (error) {
-      if (error instanceof PayloadTooLargeError) {
-        sendJson(res, PAYLOAD_TOO_LARGE, { ok: false, error: "payloadTooLarge" });
-        return;
-      }
-      onError?.(error, { name, input: undefined, headers: req.headers });
-      sendJson(res, 500, builtinFailure("internal"));
+      onError?.(error, { name: "", input: undefined, headers: req.headers });
+      writeResponse(res, internalErrorResponse());
     }
   });
 }

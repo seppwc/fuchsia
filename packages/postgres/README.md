@@ -7,12 +7,12 @@ PostgreSQL transactions, outbox, and idempotency keys for FuchsiaJS.
 ```ts
 import pg from "pg";
 import { postgresOutbox, postgresTransaction } from "@fuchsiajs/postgres";
-import { serve } from "fuchsiajs";
+import { app } from "fuchsiajs";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
-await serve({
-  contexts: "./src/contexts",
+export const application = app({
+  contexts: new URL("./contexts", import.meta.url),
   transaction: postgresTransaction(pool),
   outbox: { store: postgresOutbox(pool) },
 });

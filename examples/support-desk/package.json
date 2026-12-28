@@ -11,7 +11,7 @@
     "dev": "fuchsia dev",
     "check": "fuchsia check",
     "build": "fuchsia build",
-    "start": "node dist/app.js"
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "fuchsiajs": "workspace:*"

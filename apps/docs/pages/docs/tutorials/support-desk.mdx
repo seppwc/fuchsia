@@ -517,7 +517,7 @@ export const consoleStaffNotifier = adapter(StaffNotifier, {
 
 ## 8. Put it together
 
-`app.ts` is the only place that knows both the ports and the technology behind them. Authentication gets its own file, because the later tutorials change `app.ts`:
+`app.ts` is the only place that knows both the ports and the technology behind them. Authentication gets its own file, because the later tutorials change `app.ts`. `server.ts` starts the app, and stays the same:
 
 ```ts filename="src/authenticate.ts"
 import type { Actor, EntryPointCall } from "fuchsiajs";
@@ -535,8 +535,7 @@ export function authenticate({ headers }: EntryPointCall): Actor | null {
 ```
 
 ```ts filename="src/app.ts"
-import { fileURLToPath } from "node:url";
-import { serve } from "fuchsiajs";
+import { app } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
@@ -545,8 +544,8 @@ import {
   sqliteTicketRepository,
 } from "./contexts/tickets/adapters/sqlite-tickets.ts";
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
   adapters: [
     sqliteTicketRepository,
     sqliteTicketLookup,
@@ -554,11 +553,19 @@ const server = await serve({
     consoleStaffNotifier,
   ],
   authenticate,
-  port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),
 });
+```
+
+```ts filename="src/server.ts"
+import { serve } from "fuchsiajs";
+import { supportDesk } from "./app.ts";
+
+const server = await serve(supportDesk, { port: Number(process.env.PORT ?? 3000) });
 
 console.log(`Listening on ${server.url}`);
+
+process.once("SIGTERM", () => void server.close());
 ```
 
 ## 9. Try it
@@ -608,7 +615,7 @@ Things to try:
 ```ts
 import { roles } from "./contexts/tickets/access/roles.ts";
 
-const server = await serve({
+export const supportDesk = app({
   // ...
   schema: { access: roles.any("staff") },
 });

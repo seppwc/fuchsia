@@ -111,8 +111,7 @@ That is acceptable for display, but not for decisions. Commands always load thro
 ## 4. Wire it up
 
 ```ts filename="src/app.ts"
-import { fileURLToPath } from "node:url";
-import { serve } from "fuchsiajs";
+import { app } from "fuchsiajs";
 import { authenticate } from "./authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
@@ -126,8 +125,8 @@ import {
 } from "./contexts/tickets/adapters/redis-ticket-cache.ts";
 import { transaction } from "./database/postgres.ts";
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
   adapters: [
     postgresTicketRepository,
     cachedTicketLookup(postgresTicketLookup.implementation),
@@ -137,11 +136,8 @@ const server = await serve({
   ],
   transaction,
   authenticate,
-  port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),
 });
-
-console.log(`Listening on ${server.url}`);
 ```
 
 `getTicket` and its guard are unchanged. They still ask `TicketLookup`, and do not know that a cache answers.

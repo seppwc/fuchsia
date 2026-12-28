@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { t } from "../../schema/t";
 import { runExamples } from "../../testing/run-examples";
+import { app } from "../../composition/app";
 import { serve } from "../../http/server/node-server";
 import { fileTemplateLoader } from "../../node/template-file";
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
@@ -285,7 +286,7 @@ describe("page", () => {
     async (template) => {
       const pages = { "site.hello": createHelloPage(template) };
 
-      await expect(serve({ contexts: { pages }, port: 0 })).rejects.toThrow(
+      await expect(serve(app({ contexts: { pages } }), { port: 0 })).rejects.toThrow(
         /absolute path or a file: URL/,
       );
     },

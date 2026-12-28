@@ -177,7 +177,7 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     cpSync(join(CLI_PACKAGE_ROOT, "test/fixtures/minimal-app"), projectDir, {
       recursive: true,
     });
-    rmSync(join(projectDir, "src/app.ts"));
+    rmSync(join(projectDir, "src/server.ts"));
     mkdirSync(join(projectDir, "node_modules"), { recursive: true });
     symlinkSync(
       resolve(CLI_PACKAGE_ROOT, "../core"),

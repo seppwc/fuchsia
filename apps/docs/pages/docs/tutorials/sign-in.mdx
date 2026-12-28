@@ -253,8 +253,7 @@ export const error = page({
 
 ```ts filename="src/app.ts"
 import { randomBytes } from "node:crypto";
-import { fileURLToPath } from "node:url";
-import { createCookieSession, serve } from "fuchsiajs";
+import { app, createCookieSession } from "fuchsiajs";
 import { inMemoryCredentialChecker } from "./contexts/accounts/adapters/in-memory-credential-checker.ts";
 
 const session = createCookieSession({
@@ -264,17 +263,25 @@ const session = createCookieSession({
   secure: process.env.NODE_ENV === "production",
 });
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const members = app({
+  contexts: new URL("./contexts", import.meta.url),
   adapters: [inMemoryCredentialChecker],
   session,
   sessionCommands: { signIn: "accounts.signIn", signOut: "accounts.signOut" },
   errorPage: "site.error",
-  port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),
 });
+```
+
+```ts filename="src/server.ts"
+import { serve } from "fuchsiajs";
+import { members } from "./app.ts";
+
+const server = await serve(members, { port: Number(process.env.PORT ?? 3000) });
 
 console.log(`Listening on ${server.url}`);
+
+process.once("SIGTERM", () => void server.close());
 ```
 
 `sessionCommands` is the only link between the commands and the cookie. When `accounts.signIn` succeeds, its output becomes the session, and its `id` and `role` become the actor of the requests that follow. When `accounts.signOut` succeeds, the cookie is removed.

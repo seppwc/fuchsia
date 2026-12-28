@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  app,
   command,
   createCookieSession,
   defineRoles,
@@ -10,7 +11,7 @@ import {
   serve,
   t,
   type FuchsiaServer,
-  type ServeOptions,
+  type AppOptions,
 } from "../../index";
 
 const roles = defineRoles("member");
@@ -163,7 +164,7 @@ describe("serve sign-in, page forms, and error pages", () => {
     expect(await anonymousRes.text()).toBe("null");
   });
 
-  it.each<[string, Partial<ServeOptions>, RegExp]>([
+  it.each<[string, Partial<AppOptions>, RegExp]>([
     ["an unknown command", { sessionCommands: { signIn: "accounts.nope" } }, /not a command/],
     [
       "a command without an actor",
@@ -177,7 +178,7 @@ describe("serve sign-in, page forms, and error pages", () => {
     await expect(startServer(options)).rejects.toThrow(message);
   });
 
-  async function startServer(options: Partial<ServeOptions> = {}): Promise<FuchsiaServer> {
+  async function startServer(options: Partial<AppOptions> = {}): Promise<FuchsiaServer> {
     const dir = await mkdtemp(join(tmpdir(), "fuchsia-sign-in-"));
     tempDirs.push(dir);
     const homeTemplate = join(dir, "home.html");
@@ -188,7 +189,7 @@ describe("serve sign-in, page forms, and error pages", () => {
     );
     await writeFile(errorTemplate, "<h1>{{ status }} {{ error }}</h1>");
 
-    const server = await serve({
+    const server = await serve(app({
       contexts: {
         operations: { "accounts.signIn": createSignIn(), "accounts.signOut": createSignOut() },
         pages: {
@@ -222,9 +223,8 @@ describe("serve sign-in, page forms, and error pages", () => {
       },
       session: createCookieSession({ secret: "test-secret" }),
       sessionCommands: { signIn: "accounts.signIn", signOut: "accounts.signOut" },
-      port: 0,
       ...options,
-    });
+    }), { port: 0 });
     activeServers.push(server);
     return server;
   }

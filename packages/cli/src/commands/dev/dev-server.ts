@@ -1,9 +1,7 @@
-import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { findAppEntry } from "@fuchsiajs/compiler";
 import { AppProcess } from "./app-process";
 import { watchDirectory, type DirectoryWatcher } from "./dev-watcher";
-
-const APP_ENTRY = "src/app.ts";
 
 export interface DevServerOptions {
   /** Passed to the app as the `PORT` environment variable. */
@@ -12,7 +10,7 @@ export interface DevServerOptions {
   readonly onReload?: (changedFile: string) => void;
 }
 
-/** Runs `src/app.ts` of a project, and restarts it when files in `src/` change. */
+/** Runs `src/server.ts` of a project, and restarts it when files in `src/` change. */
 export class DevServer {
   private readonly root: string;
   private readonly app: AppProcess;
@@ -24,7 +22,7 @@ export class DevServer {
   ) {
     this.root = resolve(projectRoot);
     this.app = new AppProcess(
-      this.resolveEntryPath(),
+      findAppEntry(this.root),
       this.root,
       this.createEnv(),
     );
@@ -40,14 +38,6 @@ export class DevServer {
   async stop(): Promise<void> {
     this.watcher?.close();
     await this.app.stop();
-  }
-
-  private resolveEntryPath(): string {
-    const entryPath = join(this.root, APP_ENTRY);
-    if (!existsSync(entryPath) || !statSync(entryPath).isFile()) {
-      throw new Error(`Could not find app entry "${entryPath}".`);
-    }
-    return entryPath;
   }
 
   private createEnv(): NodeJS.ProcessEnv {

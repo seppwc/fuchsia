@@ -4,7 +4,8 @@ A bounded context is a directory under `src/contexts/`. File names decide what i
 
 ```text
 src/
-  app.ts
+  app.ts           describes the app, with app()
+  server.ts        starts it, with serve()
   contexts/
     ordering/
       domain/        aggregates, value objects, event definitions

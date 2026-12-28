@@ -61,14 +61,24 @@ export function bindPort<TMethods, TKind extends PortKind>(
   }) as unknown as TMethods;
 }
 
+export function assertOneAdapterPerPort(
+  adapters: readonly PortAdapter<unknown, PortKind>[],
+): void {
+  const seenPorts = new Set<symbol>();
+  for (const { port: targetPort } of adapters) {
+    if (seenPorts.has(targetPort.token)) {
+      throw new Error(`Port "${targetPort.name}" has more than one adapter.`);
+    }
+    seenPorts.add(targetPort.token);
+  }
+}
+
 export class AdapterRegistry {
   private readonly implementationsByToken = new Map<symbol, unknown>();
 
   constructor(adapters: readonly PortAdapter<unknown, PortKind>[] = []) {
+    assertOneAdapterPerPort(adapters);
     for (const { port: targetPort, implementation } of adapters) {
-      if (this.implementationsByToken.has(targetPort.token)) {
-        throw new Error(`Port "${targetPort.name}" has more than one adapter.`);
-      }
       this.implementationsByToken.set(targetPort.token, implementation);
     }
   }
