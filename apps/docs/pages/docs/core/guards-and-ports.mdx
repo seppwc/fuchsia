@@ -193,6 +193,16 @@ export const OrderLookup = readPort<{
 }>("OrderLookup");
 ```
 
+This lookup returns plain state, not an aggregate, so its fields are read directly:
+
+| You call | You get | Read a field | Can change it? |
+| --- | --- | --- | --- |
+| `orderLookup.findById(id)` | The state, or `null` | `order.customerId` | No |
+| `orderRepository.get(id)` | The aggregate, or `null` | `order.state.customerId` | Yes, with its [actions](/docs/core/domain#using-an-aggregate) |
+
+- Neither returns a `Result`, so check for `null`, not `ok`. Only actions, such as `order.place()`, return a `Result`.
+- A `readPort()` returns whatever you declare. It can also be a summary with only the fields that a page needs.
+
 `get` takes the type of the aggregate's `id`, so passing another entity's ID is a type error.
 
 ## `UnitOfWork`
