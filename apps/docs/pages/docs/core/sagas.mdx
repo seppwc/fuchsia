@@ -184,23 +184,36 @@ An example in which a stub throws fails, because it is not tried again.
 
 ## Setup
 
-Sagas need an [outbox](/docs/core/subscribers#outbox) and a store for their progress. An app that has sagas does not start without them:
+Sagas need an [outbox](/docs/core/subscribers#outbox) and a store for their progress, both in the database of your `transaction`. An app that has sagas does not start without them. `@fuchsiajs/postgres` has everything for PostgreSQL:
 
-```ts
-app({
-  contexts: new URL("./contexts/", import.meta.url),
-  transaction,
-  outbox: { store: outboxStore },
-  sagas: { store: sagaStore },
+```ts filename="src/app.ts"
+import { postgresOutbox, postgresSagas, postgresTransaction } from "@fuchsiajs/postgres";
+import { app } from "fuchsiajs";
+import { pool } from "./database.ts";
+
+export const shop = app({
+  contexts: new URL("./contexts", import.meta.url),
+  transaction: postgresTransaction(pool),
+  outbox: { store: postgresOutbox(pool) },
+  sagas: { store: postgresSagas() },
 });
 ```
 
-There is no ready-made store yet. Implement `SagaStore` in the database of the outbox:
+Create the tables with `outbox.sql` and `sagas.sql` from the package, for example in a migration. [Reliable Events](/docs/tutorials/outbox) explains the outbox step by step. If you run the [relay in its own process](/docs/tutorials/outbox#run-the-relay-in-its-own-process), pass it `sagas` and `sagaStore` too.
+
+To see which sagas have not finished:
+
+```sql
+SELECT saga, id, status, step, failure, updated_at FROM fuchsia_sagas
+WHERE status NOT IN ('done', 'failed') ORDER BY updated_at;
+```
+
+For another database, implement `SagaStore`:
 
 | Method | Must |
 | --- | --- |
 | `load(saga, id, tx)` | Return the record, or `null`, and lock it until `tx` ends |
-| `create(record, tx)` | Store a new record. Return `false`, and store nothing, if there is one with the same `saga` and `id` |
+| `create(record, tx)` | Store a new record. Return `false`, and store nothing, if there is one with the same `saga` and `id`. Wait for a transaction that is creating it, so that `load` finds it afterwards |
 | `save(record, tx)` | Replace the record with the same `saga` and `id` |
 
 A `SagaRecord` can be stored as JSON. Its `status` is `notStarted`, `running`, `waiting`, `undoing`, `done`, or `failed`. Records of finished sagas stay, so that a repeated event does not start the process again. If you delete them, wait until that can no longer happen.

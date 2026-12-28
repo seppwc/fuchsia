@@ -209,6 +209,22 @@ describe("sagas", () => {
     await vi.waitFor(() => expect(statusOf("ord_1")).toBe("done"));
   });
 
+  it("continues with a saga that another transaction creates at the same moment", async () => {
+    const reported: unknown[] = [];
+    const { emit, statusOf, database } = startSagas({ steps: [chargeStep([])], reported });
+    database.hiddenLoads = 1;
+    database.sagas.push({
+      ...recordInStep("ord_1", "charge"),
+      status: "notStarted",
+      earlyEvents: [PaymentTaken.create({ orderId: "ord_1", paymentId: "pay_1" })],
+    });
+
+    await emit(orderPlaced("ord_1"));
+
+    await vi.waitFor(() => expect(statusOf("ord_1")).toBe("done"));
+    expect(reported).toEqual([]);
+  });
+
   it("starts one saga for each id, however often the event arrives", async () => {
     const log: string[] = [];
     const { emit, statusOf, database } = startSagas({ steps: [simpleStep("reserve", log)] });
@@ -449,6 +465,8 @@ class FakeDatabase {
   sagas: SagaRecord[] = [];
   reservations: string[] = [];
   readonly abandoned: string[] = [];
+  /** How many loads miss a saga, as if it were created right after them. */
+  hiddenLoads = 0;
 
   readonly transaction: TransactionPort = {
     run: async (fn) => {
@@ -495,8 +513,15 @@ class FakeDatabase {
   };
 
   readonly sagaStore: SagaStore = {
-    load: async (_saga, id) => this.sagas.find((record) => record.id === id) ?? null,
+    load: async (_saga, id) => {
+      if (this.hiddenLoads > 0) {
+        this.hiddenLoads -= 1;
+        return null;
+      }
+      return this.sagas.find((record) => record.id === id) ?? null;
+    },
     create: async (record) => {
+      if (this.sagas.some(({ id }) => id === record.id)) return false;
       this.sagas.push(throughJson(record));
       return true;
     },

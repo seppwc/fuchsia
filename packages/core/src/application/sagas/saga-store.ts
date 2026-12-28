@@ -30,7 +30,10 @@ export interface SagaRecord {
 export interface SagaStore {
   /** Locks the saga until `tx` ends, so that no other transaction loads it meanwhile. */
   load(saga: string, id: string, tx: unknown): Promise<SagaRecord | null>;
-  /** Returns `false`, and stores nothing, if the saga exists. */
+  /**
+   * Returns `false`, and stores nothing, if the saga exists. If another transaction is
+   * creating it, this waits for that one, and `load` finds the saga afterwards.
+   */
   create(record: SagaRecord, tx: unknown): Promise<boolean>;
   /** Replaces the saga with the same `saga` and `id`. */
   save(record: SagaRecord, tx: unknown): Promise<void>;
