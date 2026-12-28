@@ -396,7 +396,7 @@ may import only \`src/access/roles.ts\`. A page that shows data of a context goe
   \`sessionCommands\` of \`app()\`. Never set cookies yourself.
 - Use named exports. An operation, page, subscriber, or saga file exports one value, named after the file:
   \`place-order.op.ts\` has \`export const placeOrder = command({ ... })\`.
-- Never put a definition in \`src/app.ts\` or another file outside these folders.
+- Put each definition in its folder from the table, never in \`src/app.ts\` or another folder.
 - Write definitions inline: no config variables, spreads, or wrapper functions.
 - Error names such as \`notFound\`, \`forbidden\`, and \`conflict\` belong to the framework. Name
   your own specifically, such as \`orderNotFound\`.
