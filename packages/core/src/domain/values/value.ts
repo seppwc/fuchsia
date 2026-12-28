@@ -73,20 +73,25 @@ export interface ValueDefinition<Name extends string, T, Methods = NoMethods>
   ): ValueDefinition<Name, T, Methods>;
 }
 
-function assertMethods(valueName: string, schema: Schema<unknown>, methodNames: string[]): void {
+/** `owner` names the definition in messages, such as `Value "Money"`. */
+export function assertMethods(
+  owner: string,
+  schema: Schema<unknown>,
+  methodNames: readonly string[],
+): void {
   if (methodNames.length === 0) {
     return;
   }
   const ir = schema.toIr();
   if (ir.kind !== "object") {
-    throw new Error(`Value "${valueName}" needs a t.object() schema to have methods.`);
+    throw new Error(`${owner} needs a t.object() schema to have methods.`);
   }
   for (const methodName of methodNames) {
     if (RESERVED_METHOD_NAMES.has(methodName)) {
-      throw new Error(`Value "${valueName}" cannot define reserved method "${methodName}"`);
+      throw new Error(`${owner} cannot define reserved method "${methodName}"`);
     }
     if (Object.hasOwn(ir.fields, methodName)) {
-      throw new Error(`Value "${valueName}" has both a field and a method named "${methodName}"`);
+      throw new Error(`${owner} has both a field and a method named "${methodName}"`);
     }
   }
 }
@@ -180,6 +185,6 @@ export function value<
   Methods extends ValueMethods<Infer<S>>,
 >(name: Name, schema: S, methods?: Methods): ValueDefinition<Name, Infer<S>, Methods> {
   const resolvedMethods = (methods ?? {}) as Methods;
-  assertMethods(name, schema, Object.keys(resolvedMethods));
+  assertMethods(`Value "${name}"`, schema, Object.keys(resolvedMethods));
   return buildValueDefinition(name, schema as Schema<Infer<S>>, resolvedMethods, []);
 }

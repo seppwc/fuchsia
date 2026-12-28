@@ -16,6 +16,7 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | --- | --- | --- |
 | Bounded context | One area of the business, with its own folder and its own meaning for words | A folder in `src/contexts/` |
 | Aggregate | One thing the business cares about, and the only actions that may change it | `aggregate()` |
+| Entity | Something with its own identity inside an aggregate, such as a line of an order. Unreleased | `entity()` |
 | Factory | The ways to create an aggregate, with the rules that apply only then. Unreleased | `factory()` |
 | Strategy | One decision that can be made in several ways, such as what shipping costs. Unreleased | `strategy()` |
 | Value object | A small piece of data that checks itself, such as money or a date range | `value()` |
@@ -45,6 +46,8 @@ Ask whether you care **which one** it is.
 
 - Two tickets with the same subject are still different tickets. A ticket has an identity, so it is an **aggregate**, and its state needs an `id`.
 - Any 5 dollars is as good as any other 5 dollars. Money has no identity, so it is a **value object**.
+
+Something with an identity that only exists as part of an aggregate, such as a line of an order, is an [**entity**](/docs/core/domain#entities) _(unreleased)_.
 
 Aggregates can contain value objects. A value definition is also a schema, so you use it as a field, such as `total: Money`. Its rules are checked again whenever the aggregate is created, loaded, or changed.
 

@@ -11,7 +11,7 @@ import {
 } from "./ast-helpers";
 
 const RULE_NAME = "no-domain-io";
-const DOMAIN_PRIMITIVES = new Set(["t", "value", "event", "aggregate", "factory", "strategy"]);
+const DOMAIN_PRIMITIVES = new Set(["t", "value", "event", "aggregate", "factory", "strategy", "entity"]);
 
 const TIME_FIX =
   "Pass the current time as a parameter from the operation or a clock port.";
