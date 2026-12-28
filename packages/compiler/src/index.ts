@@ -19,6 +19,7 @@ export {
   contextLayoutRule,
   DEFAULT_CHECK_RULES,
   domainPurityRule,
+  globalRolesRule,
   operationRulesRule,
   portDeclarationRule,
   portUsageRule,

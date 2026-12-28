@@ -8,8 +8,9 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ### Built-in rules (`DEFAULT_CHECK_RULES`)
 
-- `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, and definitions to be written inline, with one named export that matches the file name.
-- `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` and `sagas/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`.
+- `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, every module in `src/pages/` to be a page or in a subfolder, and definitions to be written inline, with one named export that matches the file name.
+- `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` and `sagas/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`. Pages in `src/pages/` may import only `src/access/roles.ts` and each other _(unreleased)_.
+- `global-roles` (`globalRolesRule`): Requires `defineRoles()` to be in `src/access/roles.ts`, which contexts share. Unreleased
 - `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`.
 - `port-declaration` (`portDeclarationRule`): Allows only `readPort()`, `writePort()`, and `repository()` declarations and types in `ports/`, and imports only from `fuchsiajs` and the same context.
 - `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and `writePort()`).

@@ -100,6 +100,7 @@ export {
   type ParsedStepPath,
   type ParsedSubscriberPath,
 } from "./layout/layout";
+export { SiteLayout } from "./layout/site-layout";
 export type { Authenticate, EntryPointCall } from "./application/entry-point";
 export type { BuiltinError, Failure, OperationOutcome, Success } from "./application/outcome";
 export {
@@ -182,6 +183,7 @@ export {
   loadContexts,
   type LoadedContexts,
 } from "./node/context-loader";
+export { loadPages } from "./node/page-loader";
 export { app, type App, type AppOptions, type OutboxOptions } from "./composition/app";
 export type { AppParts } from "./composition/app-parts";
 export {

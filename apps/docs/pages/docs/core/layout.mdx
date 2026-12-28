@@ -6,11 +6,14 @@ A bounded context is a directory under `src/contexts/`. File names decide what i
 src/
   app.ts           describes the app, with app()
   server.ts        starts it, with serve()
+  access/
+    roles.ts       the roles of the application, with defineRoles()
+  pages/           pages that belong to no context, such as / and /about
   contexts/
     ordering/
       domain/        aggregates, value objects, event definitions
       ports/         writePort(), readPort(), repository()
-      access/        roles and guards
+      access/        guards
       operations/    <name>.op.ts
       pages/         <name>.page.ts, template files, view components
       adapters/      adapter() implementations
@@ -37,6 +40,24 @@ src/
 - The folder of a [saga](/docs/core/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
+## Site pages
+
+> **Unreleased.**
+
+Pages that belong to no context, such as a home page or an error page, go in `src/pages/`:
+
+| File | Name | Endpoint |
+| --- | --- | --- |
+| `src/pages/index.page.ts` | `index` | `GET /` |
+| `src/pages/about-us.page.ts` | `aboutUs` | `GET /about-us` |
+
+- Pass the directory to [`app()`](/docs/core/server#options) as `pages: new URL("./pages", import.meta.url)`. Without it, the pages are not served.
+- They are ordinary [pages](/docs/core/pages), and export one definition named after the file.
+- Page files are not in subfolders. Subfolders may hold components for `view`.
+- `rpc`, `public`, and `schema` are not allowed as names, because the framework uses those URLs.
+- From the project, they may import only `src/access/roles.ts` and other files in `src/pages/`. A page that shows something of a context belongs in that context.
+- Contexts cannot import them.
+
 ## Import rules
 
 `fuchsia check` enforces these through the [`context-boundary`](/docs/compiler#rules) rule. They cover static and dynamic imports, re-exports, and import types.
@@ -53,7 +74,9 @@ src/
 | `sagas/` | `domain`, `ports`, `events`, `sagas` |
 | `adapters/` | `domain`, `ports`, `adapters` |
 
-Only `adapters/` may import project files outside `src/contexts/`, such as a database client. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
+`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`. It is the only place for [`defineRoles()`](/docs/core/guards-and-ports#roles). Unreleased: in the published version, roles are defined in a context.
+
+Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
 
 The only allowed cross-context import is a subscriber or a saga importing another context's `events.ts`.
 
@@ -88,6 +111,10 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 | `parseSagaPath(filePath)` | `{ context, saga, sagaName, slug }` or `null` |
 | `parseStepPath(filePath)` | `{ context, saga, step }` or `null` |
 | `isImportAllowed(from, to, sameContext)` | `boolean` |
+| `isRolesFile(filePath, projectRoot?)` | Whether it is `src/access/roles.ts` |
+| `mayImportRoles(layer)` | Whether that layer may import it |
 | `CONTEXT_FOLDERS`, `SAME_CONTEXT_IMPORTS`, `CROSS_CONTEXT_IMPORTS` | The underlying rule data |
 
 `CONTEXT_FOLDERS` is also exported on its own.
+
+`SiteLayout` has the rules for `src/pages/` _(unreleased)_: `classify(path)`, `isSiteFile(filePath, projectRoot?)`, and `pageNameAt(slug)`, which returns the name of the page at `/<slug>`.

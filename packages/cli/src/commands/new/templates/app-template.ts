@@ -56,6 +56,7 @@ const APP_DEFINITION = `import { app } from "fuchsiajs";
 
 export const application = app({
   contexts: new URL("./contexts", import.meta.url),
+  pages: new URL("./pages", import.meta.url),
   adapters: [],
   onError: (error, call) => console.error(call.name, error),
 });
@@ -95,7 +96,42 @@ export const sayHello = query({
 });
 `;
 
-/** A runnable app with one public query, to replace with your own contexts. */
+const HOME_PAGE = `import { page, t } from "fuchsiajs";
+
+export const index = page({
+  access: "public",
+  input: t.object({}),
+  data: t.object({}),
+  errors: {},
+  uses: {},
+  load: ({ ok }) => ok({}),
+  template: "./index.html",
+  examples: [
+    {
+      name: "links to the first query",
+      input: {},
+      expect: { contains: "/rpc/greeting.sayHello?name=Ada" },
+    },
+  ],
+});
+`;
+
+function renderHomeTemplate(appName: string): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>${appName}</title>
+  </head>
+  <body>
+    <h1>${appName}</h1>
+    <p><a href="/rpc/greeting.sayHello?name=Ada">Say hello to Ada</a></p>
+  </body>
+</html>
+`;
+}
+
+/** A runnable app with a home page and one public query, to replace with your own. */
 export function renderApp(appName: string): readonly AppFile[] {
   return [
     { path: "package.json", content: renderManifest(appName) },
@@ -103,6 +139,8 @@ export function renderApp(appName: string): readonly AppFile[] {
     { path: ".gitignore", content: GITIGNORE },
     { path: "src/app.ts", content: APP_DEFINITION },
     { path: "src/server.ts", content: SERVER_ENTRY },
+    { path: "src/pages/index.page.ts", content: HOME_PAGE },
+    { path: "src/pages/index.html", content: renderHomeTemplate(appName) },
     { path: "src/contexts/greeting/operations/say-hello.op.ts", content: SAY_HELLO },
   ];
 }

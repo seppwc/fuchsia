@@ -56,6 +56,29 @@ describe("serve pages and /public/*", () => {
     expect(html).toBe("<main><h1>Hello, Ada</h1></main>");
   });
 
+  it.each([
+    ["/", "<h1>Home</h1>"],
+    ["/about-us", "<h1>About us</h1>"],
+  ])("serves the site page at %s", async (path, html) => {
+    const server = await startSiteServer();
+
+    const res = await fetch(`${server.url}${path}`);
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(html);
+  });
+
+  it.each(["/index", "/aboutUs", "/about-us/", "/unknown"])(
+    "answers 404 at %s, which is not the URL of a page",
+    async (path) => {
+      const server = await startSiteServer();
+
+      const res = await fetch(`${server.url}${path}`);
+
+      expect(res.status).toBe(404);
+    },
+  );
+
   it("serves a custom Renderer<View> page when authenticated", async () => {
     const server = await startPageServer();
 
@@ -225,6 +248,27 @@ describe("serve pages and /public/*", () => {
         }
         return null;
       },
+    }), { port: 0 });
+    activeServers.push(server);
+    return server;
+  }
+
+  async function startSiteServer(): Promise<FuchsiaServer> {
+    const titled = (title: string) =>
+      page({
+        access: "public",
+        input: t.object({}),
+        data: t.object({}),
+        errors: {},
+        uses: {},
+        load: ({ ok }) => ok({}),
+        view: () => `<h1>${title}</h1>`,
+        examples: [{ name: "loads", input: {}, expect: { data: {} } }],
+      });
+    const server = await serve(app({
+      contexts: {},
+      pages: { index: titled("Home"), aboutUs: titled("About us") },
+      renderer: { render: (html: string) => html },
     }), { port: 0 });
     activeServers.push(server);
     return server;

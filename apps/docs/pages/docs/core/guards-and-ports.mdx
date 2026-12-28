@@ -2,9 +2,9 @@
 
 ## Roles
 
-`defineRoles(...names)` declares the roles in your application. `roles.any(...)` selects the ones allowed to do something.
+`defineRoles(...names)` declares the roles in your application, in `src/access/roles.ts`. `roles.any(...)` selects the ones allowed to do something.
 
-```ts filename="src/contexts/ordering/access/roles.ts"
+```ts filename="src/access/roles.ts"
 import { defineRoles } from "fuchsiajs";
 
 export const roles = defineRoles("customer", "staff");
@@ -13,6 +13,8 @@ export const roles = defineRoles("customer", "staff");
 - `roles.names` lists every role. `roles.any("staff")` returns a role set for use as `access`.
 - Role names must be unique and non-empty, and `"public"` is reserved.
 - `roles.any()` with no arguments allows nobody.
+- An actor has one role in the whole application, so contexts share this file. `fuchsia check` rejects `defineRoles()` in a context _(unreleased)_.
+- A role that only applies to one thing, such as the owner of an order, is not a role here. Check it in a [guard](#guards).
 
 An actor is `{ id: string, role: string }`. You supply it through [`authenticate` or `session`](/docs/core/server#authentication).
 
@@ -23,7 +25,7 @@ Use `guard()` when access depends on data, such as ownership. Whatever `check` r
 ```ts filename="src/contexts/ordering/access/can-view-order.ts"
 import { guard, t } from "fuchsiajs";
 import { OrderLookup } from "../ports/order-lookup.ts";
-import { roles } from "./roles.ts";
+import { roles } from "../../../access/roles.ts";
 
 export const canViewOrder = guard({
   access: roles.any("customer", "staff"),

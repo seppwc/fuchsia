@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { ContextLayout, type ContextFile } from "fuchsiajs";
+import { ContextLayout, SiteLayout, type ContextFile } from "fuchsiajs";
 import ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {
@@ -139,6 +139,10 @@ function checkDefinitionIsInline(
       ];
 }
 
+function describeMisplacedFile(filePath: string, reason: string, fix: string): Diagnostic {
+  return { file: filePath, rule: RULE_NAME, message: `Unexpected file. ${reason}`, fix };
+}
+
 function checkContextFile(
   contextsDir: string,
   path: string,
@@ -149,12 +153,11 @@ function checkContextFile(
   switch (file.kind) {
     case "misplaced":
       return [
-        {
-          file: filePath,
-          rule: RULE_NAME,
-          message: `Unexpected file. ${file.reason}`,
-          fix: "Rename or move the file; every module in a context belongs to one layer.",
-        },
+        describeMisplacedFile(
+          filePath,
+          file.reason,
+          "Rename or move the file; every module in a context belongs to one layer.",
+        ),
       ];
     case "entry":
       return checkOnlyExport(filePath, file.exportName, KINDS_BY_ENTRY[file.entry], ctx);
@@ -163,6 +166,29 @@ function checkContextFile(
       return step ? checkOnlyExport(filePath, step.step, ["step"], ctx) : [];
     }
   }
+}
+
+function checkSiteFile(pagesDir: string, path: string, ctx: RuleContext): Diagnostic[] {
+  const filePath = join(pagesDir, path);
+  const file = SiteLayout.classify(path);
+  switch (file.kind) {
+    case "misplaced":
+      return [
+        describeMisplacedFile(
+          filePath,
+          file.reason,
+          "Rename or move the file; src/pages/ has only pages, and subfolders for what they use.",
+        ),
+      ];
+    case "entry":
+      return checkOnlyExport(filePath, file.exportName, KINDS_BY_ENTRY[file.entry], ctx);
+    case "support":
+      return [];
+  }
+}
+
+function listPaths(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" }).sort();
 }
 
 export const contextLayoutRule: CheckRule = (ctx) => {
@@ -179,17 +205,17 @@ export const contextLayoutRule: CheckRule = (ctx) => {
     ];
   }
 
-  const paths = readdirSync(contextsDir, {
-    recursive: true,
-    encoding: "utf8",
-  }).sort();
-  const contextSourceFiles = ctx.sourceFiles.filter(
+  const pagesDir = join(ctx.projectRoot, "src/pages");
+  const sitePaths = existsSync(pagesDir) ? listPaths(pagesDir) : [];
+  const checkedSourceFiles = ctx.sourceFiles.filter(
     ({ fileName }) =>
-      ContextLayout.parseLocation(fileName, ctx.projectRoot) !== null,
+      ContextLayout.parseLocation(fileName, ctx.projectRoot) !== null ||
+      SiteLayout.isSiteFile(fileName, ctx.projectRoot),
   );
   return [
-    ...paths.flatMap((path) => checkContextFile(contextsDir, path, ctx)),
-    ...contextSourceFiles.flatMap((sourceFile) =>
+    ...listPaths(contextsDir).flatMap((path) => checkContextFile(contextsDir, path, ctx)),
+    ...sitePaths.flatMap((path) => checkSiteFile(pagesDir, path, ctx)),
+    ...checkedSourceFiles.flatMap((sourceFile) =>
       findDefinitionCalls(sourceFile).flatMap((definition) =>
         checkDefinitionIsInline(sourceFile, definition),
       ),

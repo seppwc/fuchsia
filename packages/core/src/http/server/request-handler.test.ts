@@ -181,6 +181,35 @@ describe("createRequestHandler", () => {
     expect(response).toMatchObject({ status: 404, body: "<h1>404</h1>" });
   });
 
+  it("serves only the named site pages, next to the pages of a context", async () => {
+    const empty = page({
+      access: "public",
+      input: t.object({}),
+      data: t.object({}),
+      errors: {},
+      uses: {},
+      load: ({ ok }) => ok({}),
+      view: () => "",
+      examples: [{ name: "loads", input: {}, expect: { data: {} } }],
+    });
+    const shop = app({
+      contexts: { operations, pages: { "orders.list": empty } },
+      pages: { index: empty, about: empty },
+      adapters,
+      renderer: { render: (html: string) => html },
+    });
+    const handle = await createRequestHandler(shop, { contexts: ["orders"], pages: ["index"] });
+
+    const statuses = await Promise.all(
+      ["/orders/list", "/", "/about"].map(async (target) => {
+        const response = await handle({ ...postOrder(""), method: "GET", target });
+        return response.status;
+      }),
+    );
+
+    expect(statuses).toEqual([200, 200, 404]);
+  });
+
   it("stores events in the outbox, and leaves running their subscribers to a relay", async () => {
     const stored: string[] = [];
     let subscriberRuns = 0;

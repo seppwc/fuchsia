@@ -9,6 +9,7 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia new app <name>` | Create an app in a new directory |
 | `fuchsia new context <name>` | Create a context |
 | `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, `subscriber`, or `saga` |
+| `fuchsia new page <name>` | Create a [page that belongs to no context](/docs/core/layout#site-pages) _(unreleased)_ |
 | `fuchsia new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/core/sagas) |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
@@ -30,15 +31,17 @@ fuchsia new command order-desk/place-order
 fuchsia new aggregate order-desk/order
 fuchsia new factory order-desk/order
 fuchsia new strategy order-desk/shipping-cost
+fuchsia new page about
 fuchsia new saga order-desk/fulfil-order
 fuchsia new step order-desk/fulfil-order/reserve-stock
 fuchsia new agents
 ```
 
 - Names must be kebab-case: lowercase letters, digits, and hyphens, starting with a letter.
-- `new app` creates a directory with a `package.json`, `tsconfig.json`, `AGENTS.md`, `src/app.ts`, `src/server.ts`, and one public query to try. It does not install packages, and refuses a directory that has files.
+- `new app` creates a directory with a `package.json`, `tsconfig.json`, `AGENTS.md`, `src/app.ts`, `src/server.ts`, one public query to try, and a home page _(unreleased)_. It does not install packages, and refuses a directory that has files.
 - `new context` creates the [standard folders](/docs/core/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
 - Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
+- `new page about` creates `src/pages/about.page.ts`, which is served at `/about`. If the app has no site pages yet, add `pages: new URL("./pages", import.meta.url)` to `app()`. Unreleased.
 - `new factory` takes the name of the aggregate, and creates `domain/order-factory.ts` for `domain/order.ts` _(unreleased)_. `new entity` and `new strategy` are also unreleased.
 - `new saga` creates the saga and its state. Add each step with `new step`, and list it in the saga. Both are unreleased.
 
@@ -55,7 +58,7 @@ Runs `src/server.ts` using Node's built-in TypeScript support.
 ## `fuchsia check`
 
 1. Runs every [compiler rule](/docs/compiler#rules), including type checking.
-2. If there are no diagnostics, loads `src/contexts/` and runs the [examples](/docs/testing/examples) of every operation and template page.
+2. If there are no diagnostics, loads `src/contexts/` and `src/pages/`, and runs the [examples](/docs/testing/examples) of every operation and template page.
 
 ```text
 Check passed: 8/8 examples passed
@@ -110,7 +113,7 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`.
 
-- **`dist/manifest.js` is generated.** It imports every operation, page, subscriber, and saga, keyed by name, and the built app uses it instead of reading `contexts/` when it starts _(unreleased)_:
+- **`dist/manifest.js` is generated.** It imports every operation, page, subscriber, and saga, keyed by name, and the built app uses it instead of reading `contexts/` and `pages/` when it starts _(unreleased)_:
 
   ```js
   import { placeOrder as operation_orderDesk_placeOrder } from "./contexts/order-desk/operations/place-order.op.js";
@@ -123,9 +126,11 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
     subscribers: {},
     sagas: {},
   };
+
+  export const sitePages = {};
   ```
 
-- For this, `src/app.ts` has to contain `contexts: new URL("./contexts", import.meta.url)`, written like that. Otherwise the build fails.
+- For this, `src/app.ts` has to contain `contexts: new URL("./contexts", import.meta.url)`, written like that. If there is a `src/pages/`, it also has to contain `pages: new URL("./pages", import.meta.url)`. Otherwise the build fails.
 - TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten.
 - Other files under `src/`, including page templates, are copied to the same relative path. Templates outside `src/` are not copied.
 - `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/core/server#static-files) at whichever copy you deploy.

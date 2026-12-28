@@ -3,6 +3,16 @@ import { ContextLayout, type ContextLayer } from "./layout";
 
 describe("ContextLayout", () => {
   it.each([
+    { filePath: "src/access/roles.ts", expected: true },
+    { filePath: "/workspace/app/src/access/roles.ts", expected: true },
+    { filePath: "/workspace/other/src/access/roles.ts", expected: false },
+    { filePath: "src/access/authenticate.ts", expected: false },
+    { filePath: "src/contexts/ordering/access/roles.ts", expected: false },
+  ])("tells whether $filePath defines the roles", ({ filePath, expected }) => {
+    expect(ContextLayout.isRolesFile(filePath, "/workspace/app")).toBe(expected);
+  });
+
+  it.each([
     {
       filePath: "ordering/operations/place-order.op.ts",
       expected: "ordering.placeOrder",

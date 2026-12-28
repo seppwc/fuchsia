@@ -134,10 +134,9 @@ export const VenueLookup = readPort<{
   {
     path: "src/contexts/ticketing/access/can-reserve.ts",
     layer: "Access Guard",
-    source: `import { defineRoles, guard, t } from "fuchsiajs";
+    source: `import { guard, t } from "fuchsiajs";
+import { roles } from "../../../access/roles.ts";
 import { VenueLookup } from "../ports/venue-lookup.ts";
-
-export const roles = defineRoles("guest", "member");
 
 export const canReserve = guard({
   access: roles.any("guest", "member"),

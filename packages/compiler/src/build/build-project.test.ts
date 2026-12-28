@@ -81,6 +81,28 @@ console.log(JSON.stringify(site.contexts));`,
     });
   });
 
+  it("gives the app a manifest of the pages outside contexts", () => {
+    const projectRoot = createProject({
+      "src/app.ts": `export const site = {
+  pages: new URL("./pages", import.meta.url),
+  contexts: new URL("./contexts", import.meta.url),
+};`,
+      "src/server.ts": `import { site } from "./app.ts";
+console.log(JSON.stringify([Object.keys(site.contexts.pages), site.pages]));`,
+      "src/contexts/desk/pages/index.page.ts": "export const index = {};",
+      "src/pages/index.page.ts": 'export const index = { template: "./index.html" };',
+      "src/pages/components/header.ts": "export {};",
+    });
+
+    const { outDir } = buildProject({ projectRoot });
+
+    const run = spawnSync(process.execPath, [join(outDir, "server.js")], { encoding: "utf8" });
+    expect(JSON.parse(run.stdout)).toEqual([
+      ["desk.index"],
+      { index: { template: pathToFileURL(join(outDir, "pages/index.html")).href } },
+    ]);
+  });
+
   it("resolves the template of a page in the manifest from the file of the page", () => {
     const projectRoot = createProject({
       "src/app.ts": APP,
@@ -102,6 +124,10 @@ console.log(site.contexts.pages["site.home"].template.href);`,
     {
       files: { "src/app.ts": 'const dir = "./contexts";\nexport const site = { contexts: dir };' },
       message: 'must pass `contexts: new URL("./contexts", import.meta.url)`',
+    },
+    {
+      files: { "src/app.ts": APP, "src/pages/index.page.ts": "export const index = {};" },
+      message: 'must pass `pages: new URL("./pages", import.meta.url)`',
     },
     { files: { "src/app.ts": APP, "src/manifest.ts": "export {};" }, message: "Rename src/manifest.ts" },
     {

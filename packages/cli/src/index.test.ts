@@ -118,6 +118,8 @@ describe("@fuchsiajs/cli", () => {
     [["command", "ordering"], /Invalid command name/],
     [["command", "ordering/PlaceOrder"], /Invalid command name/],
     [["command", "ordering/delete"], /"delete" cannot be an export name/],
+    [["page", "schema"], /"\/schema" belongs to the framework/],
+    [["page", "AboutUs"], /Invalid page name/],
     [["step", "ordering/reserve-stock"], /Invalid step name/],
     [["service", "ordering/pricing"], /Expected one of: app, context, aggregate/],
   ])("rejects fuchsia new %j", async (args, message) => {
@@ -135,7 +137,7 @@ describe("@fuchsiajs/cli", () => {
 
     expect(stderr).toBe("");
     expect(exitCode).toBe(0);
-    expect(stdout).toBe("Check passed: 2/2 examples passed\n");
+    expect(stdout).toBe("Check passed: 3/3 examples passed\n");
   });
 
   it("does not scaffold an app in a directory that has files", async () => {
@@ -159,6 +161,7 @@ describe("@fuchsiajs/cli", () => {
     const projectDir = createProjectWithCoreLink(tempDirs);
     await runNew(["command", "ordering/place-order"], projectDir);
     await runNew(["page", "ordering/order-list"], projectDir);
+    await runNew(["page", "about-us"], projectDir);
     await runNew(["aggregate", "ordering/order"], projectDir);
     await runNew(["port", "ordering/order-lookup"], projectDir);
 
@@ -166,6 +169,7 @@ describe("@fuchsiajs/cli", () => {
     for (const file of [
       "src/contexts/ordering/operations/place-order.op.ts",
       "src/contexts/ordering/pages/order-list.page.ts",
+      "src/pages/about-us.page.ts",
     ]) {
       const source = readFileSync(join(projectDir, file), "utf8");
       writeFileSync(
@@ -179,7 +183,7 @@ describe("@fuchsiajs/cli", () => {
     expect(undecided.stderr).toContain("command() is missing the required 'access' property.");
     expect(undecided.stderr).toContain("page() is missing the required 'access' property.");
     expect(decided.stderr).toBe("");
-    expect(decided.stdout).toBe("Check passed: 2/2 examples passed\n");
+    expect(decided.stdout).toBe("Check passed: 3/3 examples passed\n");
   });
 
   it("scaffolds an aggregate, an entity, a factory, and a strategy that pass check", async () => {
