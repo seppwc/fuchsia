@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import screenshot from "../../../examples/support-desk/screenshot.png";
@@ -79,6 +79,29 @@ const AGENT_TOOLS: readonly AgentTool[] = [
   },
 ];
 
+/** The cube in the headline. A click plays its animation again. */
+function HeadlineMark() {
+  const [replayCount, setReplayCount] = useState(0);
+  const className =
+    replayCount === 0 ? styles.headlineMark : `${styles.headlineMark} ${styles.replayedMark}`;
+
+  return (
+    <span
+      className={styles.replayTrigger}
+      onClick={() => setReplayCount((previousCount) => previousCount + 1)}
+    >
+      {/* A new key mounts a new cube, which starts its CSS animations from the beginning. */}
+      <FuchsiaCubeMark
+        key={replayCount}
+        gradientId="fuchsia-headline-shade"
+        className={className}
+        outlined
+        splitTop
+      />
+    </span>
+  );
+}
+
 export function Landing() {
   return (
     <main className={styles.page}>
@@ -87,12 +110,7 @@ export function Landing() {
           Check{" "}
           <span className={styles.markedWord}>
             your
-            <FuchsiaCubeMark
-              gradientId="fuchsia-headline-shade"
-              className={styles.headlineMark}
-              outlined
-              splitTop
-            />
+            <HeadlineMark />
           </span>{" "}
           <span className={styles.headlineHighlight}>architecture</span> like you check your types
         </h1>

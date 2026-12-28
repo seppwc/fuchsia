@@ -65,6 +65,16 @@
   animation: snap-piece var(--snap-timing);
 }
 
+/* Starts at once, so that the cube responds to the click. */
+.replayedMark {
+  --snap-timing: 1400ms backwards;
+}
+
+.replayTrigger {
+  cursor: pointer;
+  user-select: none;
+}
+
 /* The piece slides out of the logo, hangs for a moment, shoots back in, and stops dead. */
 @keyframes snap-piece {
   0% {
@@ -120,6 +130,10 @@
   .headlineMark,
   .headlineMark :global(.fuchsia-cube-top-piece) {
     animation: none;
+  }
+
+  .replayTrigger {
+    cursor: auto;
   }
 }
 
