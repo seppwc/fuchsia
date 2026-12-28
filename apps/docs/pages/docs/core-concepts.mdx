@@ -16,6 +16,7 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | --- | --- | --- |
 | Bounded context | One area of the business, with its own folder and its own meaning for words | A folder in `src/contexts/` |
 | Aggregate | One thing the business cares about, and the only actions that may change it | `aggregate()` |
+| Factory | The ways to create an aggregate, with the rules that apply only then. Unreleased | `factory()` |
 | Value object | A small piece of data that checks itself, such as money or a date range | `value()` |
 | Domain event | A record that something happened, named in the past tense | `event()` |
 | Port | An interface to something outside your app | `repository()`, `readPort()`, `writePort()` |
@@ -162,7 +163,7 @@ POST /rpc/tickets.openTicket
   1. access          Who is calling, and do they have the role?      401, 403
   2. input           Does the input match the schema?                400
   3. guard           If there is one: is this caller allowed to?     401, 403, 404
-  4. run             ticket.open() applies the rule                  422
+  4. run             TicketFactory.open() applies the rule           422
   5. save            The repository's adapter stores the ticket      409
   6. subscribers     alertStaff hears TicketOpened
   7. response        { "ok": true, "data": { "ticketId": "tkt_..." } }
@@ -177,6 +178,7 @@ By default, step 6 happens in memory: a subscriber that fails is not tried again
 | You are writing | Put it in |
 | --- | --- |
 | A rule that is true however the app is called | An aggregate action or value object in `domain/` |
+| A rule for creating something, or a "created" event | A factory in `domain/` |
 | "Only staff can do this" | `access: roles.any("staff")` |
 | "Only the owner can see this" | A guard in `access/` |
 | "The subject must be text" | The `input` schema of the operation |
