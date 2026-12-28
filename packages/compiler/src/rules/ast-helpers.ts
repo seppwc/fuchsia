@@ -211,6 +211,63 @@ export function findModuleReferences(sourceFile: ts.SourceFile): ModuleReference
   return references;
 }
 
+export interface FrameworkImport {
+  readonly node: ts.Node;
+  /** The name in `fuchsiajs`, also when the file uses another one. */
+  readonly importedName: string;
+}
+
+/** Finds `namespace.<name>` for an `import * as namespace`. */
+function findNamespaceMembers(
+  sourceFile: ts.SourceFile,
+  namespaceName: string,
+): FrameworkImport[] {
+  const members: FrameworkImport[] = [];
+  forEachDescendant(sourceFile, (node) => {
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === namespaceName
+    ) {
+      members.push({ node, importedName: node.name.text });
+    }
+  });
+  return members;
+}
+
+/** Finds what a file imports or re-exports from `fuchsiajs`, without types. */
+export function findFrameworkImports(sourceFile: ts.SourceFile): FrameworkImport[] {
+  return sourceFile.statements.flatMap((statement) => {
+    if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) {
+      return [];
+    }
+    const { moduleSpecifier } = statement;
+    const clause = ts.isImportDeclaration(statement) ? statement.importClause : statement;
+    if (
+      !moduleSpecifier ||
+      !ts.isStringLiteral(moduleSpecifier) ||
+      moduleSpecifier.text !== FRAMEWORK_MODULE ||
+      !clause ||
+      clause.isTypeOnly
+    ) {
+      return [];
+    }
+    const bindings = ts.isImportClause(clause) ? clause.namedBindings : clause.exportClause;
+    if (!bindings) {
+      return [];
+    }
+    if (ts.isNamespaceImport(bindings)) {
+      return findNamespaceMembers(sourceFile, bindings.name.text);
+    }
+    if (ts.isNamespaceExport(bindings)) {
+      return [];
+    }
+    return [...bindings.elements]
+      .filter(({ isTypeOnly }) => !isTypeOnly)
+      .map((node) => ({ node, importedName: (node.propertyName ?? node.name).text }));
+  });
+}
+
 export function getPropertyByName(
   obj: ts.ObjectLiteralExpression,
   name: string,

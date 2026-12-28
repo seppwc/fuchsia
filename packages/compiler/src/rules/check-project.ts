@@ -8,6 +8,7 @@ import {
 import { actionResultRule } from "./action-result";
 import { contextBoundaryRule } from "./context-boundary";
 import { contextLayoutRule } from "./context-layout";
+import { definitionLocationRule } from "./definition-location";
 import { domainPurityRule } from "./domain-purity";
 import { singleCreateRule } from "./factories/single-create";
 import { useFactoryRule } from "./factories/use-factory";
@@ -22,6 +23,7 @@ import { thinRunRule } from "./thin-run";
 export { actionResultRule } from "./action-result";
 export { contextBoundaryRule } from "./context-boundary";
 export { contextLayoutRule } from "./context-layout";
+export { definitionLocationRule } from "./definition-location";
 export { domainPurityRule } from "./domain-purity";
 export { singleCreateRule } from "./factories/single-create";
 export { useFactoryRule } from "./factories/use-factory";
@@ -41,6 +43,7 @@ export interface CheckProjectOptions {
 
 export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   contextLayoutRule,
+  definitionLocationRule,
   contextBoundaryRule,
   globalRolesRule,
   domainPurityRule,
