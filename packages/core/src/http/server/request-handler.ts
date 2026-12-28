@@ -1,4 +1,5 @@
 import { app as defineApp, type App, type AppOptions, type AppParts } from "../../composition/app";
+import { createEventDelivery, type EventDelivery } from "../../composition/event-delivery";
 import { OperationExecutor } from "../../application/operations/operation-executor";
 import { buildSchemaDocument } from "../../application/operations/schema-document";
 import { builtinFailure } from "../../application/outcome";
@@ -17,7 +18,6 @@ import { RpcRoute } from "../routes/rpc-route";
 import { SchemaRoute } from "../routes/schema-route";
 import { authenticateWithSession } from "../session/session-authentication";
 import { SessionCommands } from "../session/session-commands";
-import { createEventDelivery, type EventDelivery } from "./event-delivery";
 
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
 const PAYLOAD_TOO_LARGE = 413;

@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import { app as defineApp, isApp, type App, type AppOptions } from "../../composition/app";
+import { createEventDelivery } from "../../composition/event-delivery";
 import { resolveContexts } from "../../node/context-loader";
-import { createEventDelivery } from "./event-delivery";
 import { createHttpServer, listen } from "./http-listener";
 import { assertSessionCommands, handleRequests } from "./request-handler";
 

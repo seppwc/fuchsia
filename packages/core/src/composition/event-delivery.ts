@@ -1,9 +1,9 @@
-import type { AppOptions } from "../../composition/app";
-import type { EventDispatcherPort, EventRecorderPort } from "../../application/events/event-ports";
-import { OutboxRecorder } from "../../application/events/outbox";
-import { OutboxRelay } from "../../application/events/outbox-relay";
-import { PolicyDispatcher } from "../../application/policies/policy-dispatcher";
-import type { LoadedContexts } from "../../node/context-loader";
+import type { EventDispatcherPort, EventRecorderPort } from "../application/events/event-ports";
+import { OutboxRecorder } from "../application/events/outbox";
+import { OutboxRelay } from "../application/events/outbox-relay";
+import { PolicyDispatcher } from "../application/policies/policy-dispatcher";
+import type { LoadedContexts } from "../node/context-loader";
+import type { AppOptions } from "./app";
 
 function createPolicyDispatcher(
   policies: LoadedContexts["policies"],
