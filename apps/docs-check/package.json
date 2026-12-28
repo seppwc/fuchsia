@@ -13,6 +13,7 @@
     "@aws-sdk/client-sqs": "^3.0.0",
     "@fuchsiajs/cli": "workspace:*",
     "@fuchsiajs/cloud-function": "workspace:*",
+    "@fuchsiajs/jwt": "workspace:*",
     "@fuchsiajs/lambda": "workspace:*",
     "@fuchsiajs/mongo": "workspace:*",
     "@fuchsiajs/postgres": "workspace:*",
