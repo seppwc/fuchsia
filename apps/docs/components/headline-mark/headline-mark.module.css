@@ -1,0 +1,177 @@
+/*
+ * The negative margins let the cube rise above its line without adding to the
+ * line height. They include the free space of 0.447em above and below the cube.
+ */
+.trigger {
+  /* Above the page content, so that the cells fall in front of it. */
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  width: 1.9em;
+  margin: -1.647em 0 -0.447em 0.3em;
+  vertical-align: -0.22em;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mark {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 0.12em 0.2em rgb(107 10 85 / 0.3));
+}
+
+.snapping {
+  /* Shared, so that the cube jolts at the moment the piece lands. */
+  --snap-timing: 1400ms backwards;
+
+  animation: take-impact var(--snap-timing);
+}
+
+/* Waits for the visitor to look at the page. A replay starts at once. */
+.firstSnap {
+  --snap-timing: 1400ms 400ms backwards;
+}
+
+.snapping :global(.fuchsia-cube-top-piece) {
+  animation: snap-piece var(--snap-timing);
+}
+
+/* Lies over the empty hexagon, without a filter that could cut off the falling cells. */
+.looseCells {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(14deg);
+  pointer-events: none;
+}
+
+.looseCells g {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.falling g {
+  opacity: 0;
+  animation: fall-off 1300ms var(--flight-delay) backwards;
+}
+
+.returning g {
+  animation: fly-back 900ms var(--flight-delay) backwards;
+}
+
+/*
+ * The first rotation undoes the tilt of the cube, so that the cells fall straight
+ * down the screen. The lengths grow with the headline, as the drawing is scaled.
+ */
+@keyframes fall-off {
+  0% {
+    opacity: 1;
+    transform: rotate(-14deg) translate(0, 0) rotate(14deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+
+  18% {
+    transform: rotate(-14deg) translate(calc(var(--drift) * 0.3), -16px)
+      rotate(calc(14deg + var(--spin) * 0.12));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(-14deg) translate(var(--drift), 900px) rotate(calc(14deg + var(--spin)));
+  }
+}
+
+/* Each cell rises from where it went, passes its place a little, and settles. */
+@keyframes fly-back {
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) translate(var(--drift), 900px) rotate(calc(14deg + var(--spin)));
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  78% {
+    transform: rotate(-14deg) translate(calc(var(--drift) * -0.04), -9px) rotate(14deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  100% {
+    opacity: 1;
+    transform: rotate(-14deg) translate(0, 0) rotate(14deg);
+  }
+}
+
+/* The piece slides out of the logo, hangs for a moment, shoots back in, and stops dead. */
+@keyframes snap-piece {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  38% {
+    transform: translateY(-26px);
+    animation-timing-function: ease-in-out;
+  }
+
+  51% {
+    transform: translateY(-30px);
+    animation-timing-function: cubic-bezier(0.7, 0, 1, 0.6);
+  }
+
+  60%,
+  100% {
+    transform: none;
+  }
+}
+
+/* The cube is knocked away from the piece, springs back past its place, and settles. */
+@keyframes take-impact {
+  0%,
+  60% {
+    transform: rotate(14deg);
+    animation-timing-function: cubic-bezier(0, 0.6, 0.4, 1);
+  }
+
+  66% {
+    transform: translate(-0.05em, 0.11em) rotate(7deg) scale(0.93);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+
+  79% {
+    transform: translate(0.01em, -0.03em) rotate(17deg) scale(1.04);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+  }
+
+  90% {
+    transform: rotate(13deg) scale(0.99);
+    animation-timing-function: ease-out;
+  }
+
+  100% {
+    transform: rotate(14deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    cursor: auto;
+  }
+
+  .snapping,
+  .snapping :global(.fuchsia-cube-top-piece),
+  .looseCells g {
+    animation: none;
+  }
+}

@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import screenshot from "../../../examples/support-desk/screenshot.png";
 import { HeroEditor } from "./hero-editor";
-import { FuchsiaCubeMark } from "./logo";
+import { HeadlineMark } from "./headline-mark/headline-mark";
 import styles from "./landing.module.css";
 import { MistakeChecker } from "./mistake-checker";
 
@@ -78,29 +78,6 @@ const AGENT_TOOLS: readonly AgentTool[] = [
     description: "Explains where code goes and how to add a feature.",
   },
 ];
-
-/** The cube in the headline. A click plays its animation again. */
-function HeadlineMark() {
-  const [replayCount, setReplayCount] = useState(0);
-  const className =
-    replayCount === 0 ? styles.headlineMark : `${styles.headlineMark} ${styles.replayedMark}`;
-
-  return (
-    <span
-      className={styles.replayTrigger}
-      onClick={() => setReplayCount((previousCount) => previousCount + 1)}
-    >
-      {/* A new key mounts a new cube, which starts its CSS animations from the beginning. */}
-      <FuchsiaCubeMark
-        key={replayCount}
-        gradientId="fuchsia-headline-shade"
-        className={className}
-        outlined
-        splitTop
-      />
-    </span>
-  );
-}
 
 export function Landing() {
   return (
