@@ -11,6 +11,7 @@
   "devDependencies": {
     "@aws-sdk/client-sns": "^3.0.0",
     "@aws-sdk/client-sqs": "^3.0.0",
+    "@fuchsiajs/aws-lambda": "workspace:*",
     "@fuchsiajs/cli": "workspace:*",
     "@fuchsiajs/postgres": "workspace:*",
     "@google-cloud/pubsub": "^6.0.0",

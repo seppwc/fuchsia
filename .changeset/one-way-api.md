@@ -15,4 +15,4 @@ Leave one way to write each thing, and reject code that the checks cannot read.
 - Examples of commands that can save declare `expect.saved` and `expect.events`.
 - `fuchsia check` adds the `context-layout` rule and closes gaps in the others.
 - `fuchsia new` scaffolds every kind of definition and an agent guide, and leaves `access` for you to decide.
-- The app entry is always `src/app.ts`.
+- The app entry is `src/server.ts`, or `src/app.ts` without one.

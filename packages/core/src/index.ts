@@ -155,8 +155,20 @@ export {
   loadContexts,
   type LoadedContexts,
 } from "./node/context-loader";
-export { serve, type FuchsiaServer } from "./http/server/node-server";
-export type { OutboxOptions, ServeOptions } from "./http/server/serve-options";
+export { app, type App, type AppOptions, type OutboxOptions } from "./app/app";
+export {
+  serve,
+  type FuchsiaServer,
+  type ListenOptions,
+  type ServeOptions,
+} from "./http/server/node-server";
+export { createRequestHandler } from "./http/server/request-handler";
+export type {
+  HttpRequest,
+  HttpResponse,
+  RequestHandler,
+  RequestHeaders,
+} from "./http/http-message";
 export type { SessionCommandNames } from "./http/session/session-commands";
 export {
   createCookieSession,

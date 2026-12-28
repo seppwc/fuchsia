@@ -72,6 +72,9 @@ importers:
       '@aws-sdk/client-sqs':
         specifier: ^3.0.0
         version: 3.1197.0
+      '@fuchsiajs/aws-lambda':
+        specifier: workspace:*
+        version: link:../../packages/aws-lambda
       '@fuchsiajs/cli':
         specifier: workspace:*
         version: link:../../packages/cli
@@ -121,6 +124,27 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/aws-lambda:
+    devDependencies:
+      '@fuchsiajs/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@fuchsiajs/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      fuchsiajs:
+        specifier: workspace:*
+        version: link:../core
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      unbuild:
+        specifier: ^2.0.0
+        version: 2.0.0(typescript@5.9.3)
 
   packages/cli:
     dependencies:

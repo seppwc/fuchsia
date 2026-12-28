@@ -6,6 +6,7 @@ import { createDocumentedApp } from "./documented-app.js";
 const API_PAGES = [
   "core/domain",
   "core/guards-and-ports",
+  "core/lambda",
   "core/layout",
   "core/operations",
   "core/pages",

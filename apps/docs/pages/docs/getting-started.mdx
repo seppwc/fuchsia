@@ -195,7 +195,7 @@ export const issueInvoice = command({
 
 ## 7. Create the app entry
 
-`fuchsia dev` runs `src/app.ts` and passes `--port` through the `PORT` environment variable, so the entry has to read it.
+`fuchsia dev` runs `src/app.ts` and passes `--port` through the `PORT` environment variable, so the entry has to read it. To also run on [AWS Lambda](/docs/core/lambda), split it into [`app()` and `serve()`](/docs/core/server#app), as `fuchsia new app` does.
 
 ```ts filename="src/app.ts"
 import { fileURLToPath } from "node:url";

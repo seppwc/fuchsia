@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aggregate } from "../../domain/aggregates/aggregate";
 import { event } from "../../domain/events/event";
-import { serve } from "../../http/server/node-server";
-import type { ServeOptions } from "../../http/server/serve-options";
+import { serve, type ServeOptions } from "../../http/server/node-server";
 import { t } from "../../schema/t";
 import { command } from "../operations/operation";
 import { OperationExecutor } from "../operations/operation-executor";
@@ -322,7 +321,7 @@ describe("outbox", () => {
 
   const directTransaction: TransactionPort = { run: (fn) => fn(undefined) };
 
-  type Policies = NonNullable<Exclude<ServeOptions["contexts"], string>["policies"]>;
+  type Policies = NonNullable<Exclude<ServeOptions["contexts"], string | URL>["policies"]>;
 
   function orderPlacedFor(policyName: string): PolicyDelivery {
     const payload = { orderId: "ord_1", placedAt: PLACED_AT };

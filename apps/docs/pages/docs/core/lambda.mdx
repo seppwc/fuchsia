@@ -1,0 +1,55 @@
+# AWS Lambda
+
+> **Unreleased.**
+
+`lambda(app, parts?)` from `@fuchsiajs/aws-lambda` turns an [app](/docs/core/server#app) into the handler of a Lambda function. URLs, access, sessions, and errors work as they do with `serve()`.
+
+```bash
+npm install @fuchsiajs/aws-lambda
+```
+
+## Serve the whole app
+
+```ts filename="src/lambda/everything.ts"
+import { lambda } from "@fuchsiajs/aws-lambda";
+import { orderDesk } from "../order-desk.ts";
+
+export const handler = lambda(orderDesk);
+```
+
+Run `fuchsia build`, and deploy `dist/` with `node_modules/` and `package.json`. The handler is `dist/lambda/everything.handler`. Do not bundle it into one file, because it finds your operations by reading the contexts directory.
+
+## Serve part of the app
+
+One codebase can have a function for each context, or for each operation. List what the function serves, keyed by `<context>.<name>`:
+
+```ts filename="src/lambda/ordering.ts"
+import { lambda } from "@fuchsiajs/aws-lambda";
+import { placeOrder } from "../contexts/ordering/operations/place-order.op.ts";
+import { sendReceipt } from "../contexts/notifications/policies/send-receipt.policy.ts";
+import { orderDesk } from "../order-desk.ts";
+
+export const handler = lambda(orderDesk, {
+  operations: { "ordering.placeOrder": placeOrder },
+  policies: { "notifications.sendReceipt": sendReceipt },
+});
+```
+
+- **List every policy that reacts to an event of these operations**, also those of other contexts. If one is missing, it does not run, and nothing reports it. Pass `{}` if there are none.
+- Pages go in `pages`. A function with only pages needs no `policies`. The `template` of a listed page must be a URL, such as `new URL("./home.html", import.meta.url)`.
+- The app's `errorPage` and `sessionCommands` may belong to another function. Without the error page, failures are JSON.
+- `/schema` describes only the listed operations.
+- These functions can be bundled into one file each. All adapters of the app are included.
+
+Send `POST /rpc/ordering.placeOrder` to this function in your API Gateway routes.
+
+## Triggers
+
+The handler accepts payload format 2.0, which **function URLs** and **API Gateway HTTP APIs** send. Use the `$default` stage of an HTTP API, because other stages add their name to the path. REST APIs and load balancers send another format, which is rejected.
+
+## What is different on Lambda
+
+- **Policies run before the response** if there is no outbox. This makes the command slower, but nothing is cut off.
+- **An outbox needs a relay elsewhere.** Lambda pauses the function between requests, so `lambda()` stores events but never runs a relay. [Run one in its own process](/docs/tutorials/outbox#run-the-relay-in-its-own-process).
+- **Instances share nothing.** Keep state in a database, and give each instance a small connection pool.
+- **`port` and `hostname`** do not apply.

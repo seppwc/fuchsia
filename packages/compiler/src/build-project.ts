@@ -10,11 +10,11 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
+import { findAppEntry } from "./app-entry";
 import { IGNORED_DIRS, loadCompilerConfig } from "./program";
 
 const DEFAULT_OUT_DIR = "dist";
-const ENTRY_SOURCE = "app.ts";
-const ENTRY_OUTPUT = "app.js";
+const ENTRY_OUTPUTS = ["server.js", "app.js"];
 const TYPESCRIPT_FILE = /\.([cm]?)tsx?$/;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
@@ -40,14 +40,6 @@ function isWithin(parentDir: string, candidate: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
-function findSourceDir(projectRoot: string): string {
-  const sourceDir = join(projectRoot, "src");
-  if (!existsSync(join(sourceDir, ENTRY_SOURCE))) {
-    throw new Error(`Could not find src/${ENTRY_SOURCE} in "${projectRoot}".`);
-  }
-  return sourceDir;
-}
-
 function assertSafeOutDir(
   outDir: string,
   sourceDir: string,
@@ -65,9 +57,10 @@ function assertSafeOutDir(
   if (!statSync(outDir).isDirectory()) {
     throw new Error(`Output path "${outDir}" is not a directory.`);
   }
-  if (readdirSync(outDir).length > 0 && !existsSync(join(outDir, ENTRY_OUTPUT))) {
+  const hasPreviousBuild = ENTRY_OUTPUTS.some((entry) => existsSync(join(outDir, entry)));
+  if (readdirSync(outDir).length > 0 && !hasPreviousBuild) {
     throw new Error(
-      `Output directory "${outDir}" is not empty and has no ${ENTRY_OUTPUT} from a previous build. Empty it or choose another directory.`,
+      `Output directory "${outDir}" is not empty and has no ${ENTRY_OUTPUTS.join(" or ")} from a previous build. Empty it or choose another directory.`,
     );
   }
 }
@@ -115,7 +108,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
   const projectRoot = resolve(options.projectRoot);
   const outDir = resolve(projectRoot, options.outDir ?? DEFAULT_OUT_DIR);
   const publicDir = join(projectRoot, "public");
-  const sourceDir = findSourceDir(projectRoot);
+  const sourceDir = dirname(findAppEntry(projectRoot));
   assertSafeOutDir(outDir, sourceDir, publicDir);
 
   const compilerOptions: ts.CompilerOptions = {

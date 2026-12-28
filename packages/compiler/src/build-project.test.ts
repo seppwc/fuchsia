@@ -22,10 +22,10 @@ describe("buildProject", () => {
     }
   });
 
-  it("rejects a project whose entry is not src/app.ts", () => {
+  it("rejects a project without an entry in src/", () => {
     const projectRoot = createProject({ "app.ts": "export {};" });
 
-    expect(() => buildProject({ projectRoot })).toThrow("Could not find src/app.ts");
+    expect(() => buildProject({ projectRoot })).toThrow("Could not find src/server.ts or src/app.ts");
   });
 
   it("compiles modules whose .ts imports run as JavaScript", () => {
@@ -38,6 +38,15 @@ describe("buildProject", () => {
 
     const run = spawnSync(process.execPath, [join(outDir, "app.js")], { encoding: "utf8" });
     expect(run.stdout).toBe("Hello, Ada\n");
+  });
+
+  it("rebuilds a project that starts from src/server.ts", () => {
+    const projectRoot = createProject({ "src/server.ts": "export {};" });
+    buildProject({ projectRoot });
+
+    const { outDir, emittedFiles } = buildProject({ projectRoot });
+
+    expect(emittedFiles).toEqual([join(outDir, "server.js")]);
   });
 
   it("copies templates and public files to matching paths", () => {

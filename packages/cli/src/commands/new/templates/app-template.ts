@@ -20,7 +20,7 @@ function renderManifest(appName: string): string {
       dev: "fuchsia dev",
       check: "fuchsia check",
       build: "fuchsia build",
-      start: "node dist/app.js",
+      start: "node dist/server.js",
     },
     dependencies: { fuchsiajs: `^${VERSION}` },
     devDependencies: {
@@ -52,15 +52,19 @@ dist/
 .env
 `;
 
-const APP_ENTRY = `import { fileURLToPath } from "node:url";
-import { serve } from "fuchsiajs";
+const APP_DEFINITION = `import { app } from "fuchsiajs";
 
-const server = await serve({
-  contexts: fileURLToPath(new URL("./contexts", import.meta.url)),
+export const application = app({
+  contexts: new URL("./contexts", import.meta.url),
   adapters: [],
-  port: Number(process.env.PORT ?? 3000),
   onError: (error, call) => console.error(call.name, error),
 });
+`;
+
+const SERVER_ENTRY = `import { serve } from "fuchsiajs";
+import { application } from "./app.ts";
+
+const server = await serve(application, { port: Number(process.env.PORT ?? 3000) });
 
 console.log(\`Listening on \${server.url}\`);
 
@@ -97,7 +101,8 @@ export function renderApp(appName: string): readonly AppFile[] {
     { path: "package.json", content: renderManifest(appName) },
     { path: "tsconfig.json", content: TSCONFIG },
     { path: ".gitignore", content: GITIGNORE },
-    { path: "src/app.ts", content: APP_ENTRY },
+    { path: "src/app.ts", content: APP_DEFINITION },
+    { path: "src/server.ts", content: SERVER_ENTRY },
     { path: "src/contexts/greeting/operations/say-hello.op.ts", content: SAY_HELLO },
   ];
 }

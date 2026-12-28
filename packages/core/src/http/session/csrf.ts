@@ -1,10 +1,10 @@
-import type { IncomingHttpHeaders } from "node:http";
+import type { RequestHeaders } from "../http-message";
 import type { SessionStore } from "./session-store";
 
 /** A token for the forms of a page, or `null` without a valid session. */
 export function issueCsrfToken(
   session: SessionStore | undefined,
-  headers: IncomingHttpHeaders,
+  headers: RequestHeaders,
 ): string | null {
   const sessionToken = session?.readRawSessionToken(headers);
   return session && sessionToken && session.readSession(headers) !== null
@@ -14,7 +14,7 @@ export function issueCsrfToken(
 
 export function verifyCookieCsrf(
   session: SessionStore,
-  headers: IncomingHttpHeaders,
+  headers: RequestHeaders,
   formCsrfToken: string | undefined,
 ): boolean {
   const rawSessionToken = session.readRawSessionToken(headers);

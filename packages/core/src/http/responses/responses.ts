@@ -1,5 +1,5 @@
-import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import type { BuiltinError, Failure } from "../../application/outcome";
+import type { HttpResponse } from "../http-message";
 
 /** For responses that can differ for each visitor. */
 export const NOT_CACHED = { "cache-control": "no-store" };
@@ -26,44 +26,43 @@ export function httpStatusOf(outcome: { readonly ok: true } | Failure): number {
     : (BUILTIN_STATUSES.get(outcome.error) ?? UNPROCESSABLE_CONTENT);
 }
 
-function send(
-  res: ServerResponse,
+function textResponse(
   status: number,
   contentType: string,
   body: string,
-  headers: OutgoingHttpHeaders = {},
-): void {
-  res.writeHead(status, {
-    ...headers,
-    "content-type": `${contentType}; charset=utf-8`,
-    "content-length": Buffer.byteLength(body),
-  });
-  res.end(body);
+  headers: HttpResponse["headers"] = {},
+): HttpResponse {
+  return {
+    status,
+    headers: {
+      ...headers,
+      "content-type": `${contentType}; charset=utf-8`,
+      "content-length": String(Buffer.byteLength(body)),
+    },
+    body,
+  };
 }
 
-export function sendHtml(
-  res: ServerResponse,
+export function htmlResponse(
   status: number,
   html: string,
-  headers?: OutgoingHttpHeaders,
-): void {
-  send(res, status, "text/html", html, headers);
+  headers?: HttpResponse["headers"],
+): HttpResponse {
+  return textResponse(status, "text/html", html, headers);
 }
 
-export function sendJson(
-  res: ServerResponse,
+export function jsonResponse(
   status: number,
   body: unknown,
-  headers?: OutgoingHttpHeaders,
-): void {
-  send(res, status, "application/json", JSON.stringify(body), headers);
+  headers?: HttpResponse["headers"],
+): HttpResponse {
+  return textResponse(status, "application/json", JSON.stringify(body), headers);
 }
 
-export function sendFailure(res: ServerResponse, failure: Failure): void {
-  sendJson(res, httpStatusOf(failure), failure);
+export function failureResponse(failure: Failure): HttpResponse {
+  return jsonResponse(httpStatusOf(failure), failure);
 }
 
-export function sendRedirect(res: ServerResponse, location: string): void {
-  res.writeHead(303, { location });
-  res.end();
+export function redirectResponse(location: string): HttpResponse {
+  return { status: 303, headers: { location }, body: "" };
 }

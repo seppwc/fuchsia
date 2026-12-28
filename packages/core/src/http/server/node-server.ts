@@ -1,10 +1,16 @@
 import type { Server } from "node:http";
-import { loadContexts, type LoadedContexts } from "../../node/context-loader";
-import { resolveTemplatePath } from "../../node/template-file";
+import { app as defineApp, isApp, type App, type AppOptions } from "../../app/app";
+import { resolveContexts } from "../../node/context-loader";
 import { createEventDelivery } from "./event-delivery";
 import { createHttpServer, listen } from "./http-listener";
-import { createRequestHandlers } from "./request-handlers";
-import type { ServeOptions } from "./serve-options";
+import { assertSessionCommands, handleRequests } from "./request-handler";
+
+export interface ListenOptions {
+  readonly port?: number;
+  readonly hostname?: string;
+}
+
+export interface ServeOptions<TView = unknown> extends AppOptions<TView>, ListenOptions {}
 
 export interface FuchsiaServer {
   readonly port: number;
@@ -15,29 +21,34 @@ export interface FuchsiaServer {
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_HOSTNAME = "127.0.0.1";
-const NO_CONTEXTS: LoadedContexts = { operations: {}, pages: {}, policies: {} };
 
-/** Starts a `node:http` server for the operations, pages, and policies in `contexts`. */
+/** Starts a `node:http` server for the operations, pages, and policies of an app. */
+export async function serve<TView = unknown>(
+  app: App<TView>,
+  options?: ListenOptions,
+): Promise<FuchsiaServer>;
+/** Describes an app and starts it, for apps that only run as a server. */
 export async function serve<TView = unknown>(
   options: ServeOptions<TView>,
+): Promise<FuchsiaServer>;
+export async function serve<TView>(
+  appOrOptions: App<TView> | ServeOptions<TView>,
+  listenOptions: ListenOptions = {},
 ): Promise<FuchsiaServer> {
-  const contexts =
-    typeof options.contexts === "string"
-      ? await loadContexts(options.contexts)
-      : { ...NO_CONTEXTS, ...options.contexts };
-  for (const { template } of Object.values(contexts.pages)) {
-    if (template !== undefined) {
-      resolveTemplatePath(template);
-    }
-  }
+  return isApp(appOrOptions)
+    ? startServer(appOrOptions, listenOptions)
+    : startServer(defineApp(appOrOptions), appOrOptions);
+}
 
-  const eventDelivery = createEventDelivery(contexts.policies, options);
-  const server = createHttpServer(
-    createRequestHandlers(contexts, options, eventDelivery),
-    options.onError,
-  );
-  const hostname = options.hostname ?? DEFAULT_HOSTNAME;
-  const port = await listen(server, options.port ?? DEFAULT_PORT, hostname);
+async function startServer<TView>(
+  app: App<TView>,
+  { port: requestedPort = DEFAULT_PORT, hostname = DEFAULT_HOSTNAME }: ListenOptions,
+): Promise<FuchsiaServer> {
+  const contexts = await resolveContexts(app.contexts);
+  assertSessionCommands(app, contexts);
+  const eventDelivery = createEventDelivery(contexts.policies, app);
+  const server = createHttpServer(handleRequests(app, contexts, eventDelivery), app.onError);
+  const port = await listen(server, requestedPort, hostname);
   eventDelivery.relay?.start();
 
   return {

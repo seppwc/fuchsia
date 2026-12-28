@@ -29,11 +29,41 @@ console.log(`Listening on ${server.url}`);
 process.once("SIGTERM", () => void server.close());
 ```
 
+## `app()`
+
+> **Unreleased.**
+
+`app(options)` describes your application without starting it, so that it can run in more than one way. It takes all the options below, except `port` and `hostname`:
+
+```ts filename="src/order-desk.ts"
+import { app } from "fuchsiajs";
+import { consoleMailer } from "./contexts/notifications/adapters/console-mailer.ts";
+import {
+  inMemoryOrderLookup,
+  inMemoryOrderRepository,
+} from "./contexts/ordering/adapters/in-memory-orders.ts";
+import { randomOrderIdGenerator } from "./contexts/ordering/adapters/random-order-id-generator.ts";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  adapters: [inMemoryOrderRepository, inMemoryOrderLookup, randomOrderIdGenerator, consoleMailer],
+  onError: (error, call) => console.error(call.name, error),
+});
+```
+
+It throws if options do not fit together, such as an `outbox` without a `transaction`, or two adapters for one port. Pass the result to:
+
+- `serve(orderDesk, { port, hostname })`, to start a server.
+- [`lambda(orderDesk)`](/docs/core/lambda), to run on AWS Lambda.
+- `createRequestHandler(orderDesk)`, for another runtime. It resolves to a function that takes `{ method, target, headers, body }`, and resolves to `{ status, headers, body }`. Header names are lowercase, and `body` can be a stream or bytes. It never runs an outbox relay.
+
+`fuchsia new app` puts the app in `src/app.ts` and the call to `serve()` in `src/server.ts`. `serve({ ...options })` does both at once, for an app that only runs as a server.
+
 ## Options
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `contexts` | Required | A directory path, or `{ operations?, pages?, policies? }` as returned by [`loadContexts()`](#loadcontexts) |
+| `contexts` | Required | A directory path or `file:` URL, or `{ operations?, pages?, policies? }` as returned by [`loadContexts()`](#loadcontexts) |
 | `adapters` | `[]` | Exactly one adapter for every port used by operations, guards, pages, and policies |
 | `authenticate` | None | Resolves the actor for a request |
 | `session` | None | A cookie session; provides the actor and enables CSRF protection |
