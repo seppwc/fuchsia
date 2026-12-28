@@ -78,7 +78,8 @@ if (result.ok) {
 | `invalid_id` | `t.id()` with an empty string |
 | `invalid_enum` | `t.enum()` |
 | `invalid_union` | `t.union()`, when no option accepts the input |
-| `custom_invariant` | `value().refine()` and aggregate `invariants` |
+| `custom_invariant` | `value().refine()`, `entity().refine()`, and aggregate `invariants` |
+| `duplicate_id` | `entity().list`, when two entities have the same `id` |
 
 ## Branded IDs
 

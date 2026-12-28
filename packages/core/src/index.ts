@@ -12,6 +12,7 @@ export {
 export type { OperationMethod, OperationSchemaEntry, SchemaDocument, TypeIr } from "./schema/type-ir";
 export { buildSchemaDocument } from "./application/operations/schema-document";
 export { value, ValueValidationError } from "./domain/values/value";
+export { entity, EntityValidationError } from "./domain/entities/entity";
 export { event, EventValidationError, type DomainEvent } from "./domain/events/event";
 export { aggregate } from "./domain/aggregates/aggregate";
 export { factory } from "./domain/factories/factory";

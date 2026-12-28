@@ -65,6 +65,7 @@ describe("@fuchsiajs/cli", () => {
 
   it.each([
     ["aggregate", ["domain/order.ts", "ports/order-repository.ts"]],
+    ["entity", ["domain/order.ts"]],
     ["factory", ["domain/order-factory.ts"]],
     ["strategy", ["domain/order.ts"]],
     ["port", ["ports/order.ts"]],
@@ -160,9 +161,10 @@ describe("@fuchsiajs/cli", () => {
     expect(decided.stdout).toBe("Check passed: 2/2 examples passed\n");
   });
 
-  it("scaffolds an aggregate, its factory, and a strategy that pass check", async () => {
+  it("scaffolds an aggregate, an entity, a factory, and a strategy that pass check", async () => {
     const projectDir = createProjectWithCoreLink(tempDirs);
     await runNew(["aggregate", "ordering/order"], projectDir);
+    await runNew(["entity", "ordering/order-line"], projectDir);
     await runNew(["factory", "ordering/order"], projectDir);
     await runNew(["strategy", "ordering/shipping-cost"], projectDir);
 

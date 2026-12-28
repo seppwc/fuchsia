@@ -211,6 +211,79 @@ An instance has:
 
 Invariants run in `create()`, `rehydrate()`, and after every successful action. A broken invariant **throws** `AggregateValidationError` and leaves the instance unchanged, which becomes a `500` in an operation. Use an action error for anything a caller can cause.
 
+## Entities
+
+> **Unreleased.**
+
+`entity(name, schema, methods?)` defines something with its own identity inside an aggregate, such as a line of an order. It works like a value object, but its schema needs an `id`, which never changes. `fuchsia new entity ordering/cart-line` creates one.
+
+```ts filename="src/contexts/ordering/domain/cart-line.ts"
+import { entity, t } from "fuchsiajs";
+
+export const CartLine = entity(
+  "CartLine",
+  t.object({
+    id: t.id("cart-line"),
+    productId: t.string(),
+    priceCents: t.int().min(0),
+    quantity: t.int().min(1),
+  }),
+  {
+    changeQuantity: ({ update }, quantity: number) => update({ quantity }),
+    totalCents: ({ entity: line }) => line.priceCents * line.quantity,
+  },
+);
+```
+
+Use `CartLine.list` as a field of the aggregate, and change a line in an action:
+
+```ts filename="src/contexts/ordering/domain/cart.ts"
+import { aggregate, t, type Id } from "fuchsiajs";
+import { CartLine } from "./cart-line.ts";
+
+export const Cart = aggregate("Cart", {
+  state: t.object({ id: t.id("cart"), lines: CartLine.list }),
+  errors: {
+    lineNotFound: t.object({ lineId: t.id("cart-line") }),
+    invalidQuantity: t.object({}),
+  },
+  actions: {
+    changeQuantity({ state, fail }, lineId: Id<"cart-line">, quantity: number) {
+      const line = CartLine.find(state.lines, lineId);
+      if (!line) return fail.lineNotFound({ lineId });
+      if (quantity < 1) return fail.invalidQuantity({});
+      return { ...state, lines: CartLine.replace(state.lines, line.changeQuantity(quantity)) };
+    },
+    removeLine({ state, fail }, lineId: Id<"cart-line">) {
+      if (!CartLine.find(state.lines, lineId)) return fail.lineNotFound({ lineId });
+      return { ...state, lines: CartLine.remove(state.lines, lineId) };
+    },
+  },
+});
+```
+
+| Member | Behavior |
+| --- | --- |
+| `create(input)` | Returns the frozen entity, or throws `EntityValidationError` |
+| `list` | Schema for an array of these entities. Rejects two with the same `id` |
+| `find(entities, id)` | The entity with that `id`, or `undefined` |
+| `replace(entities, entity)` | A new array, with `entity` in the place of the one that has its `id` |
+| `remove(entities, id)` | A new array without the entity that has that `id` |
+| `parse(input)`, `refine(...)`, `toIr()`, `name`, `schema` | As for [value objects](#value-objects) |
+
+The first parameter of a method is its context, and the caller passes the rest:
+
+- `entity`: the frozen data.
+- `update(changes)`: returns the same entity with other data. It validates the result, and keeps the `id`.
+
+Keep in mind:
+
+- An entity never changes in place. `line.changeQuantity(3)` returns a new one, and nothing happens until an action puts it in the next state.
+- Only the aggregate has actions, so only it can `fail` or `emit`. Check what a caller can get wrong before you call a method that would throw.
+- `replace()` and `remove()` throw if no entity has that `id`. Call `find()` first, and return a failure.
+- Add one with `[...state.lines, line]`. Pass its `id` in as an argument.
+- An entity is stored with its aggregate, and has no repository. If something has to be loaded or changed on its own, make it an aggregate.
+
 ## Factories
 
 > **Unreleased.**
@@ -372,6 +445,9 @@ In *Domain-Driven Design*, Eric Evans calls this pattern Policy.
 
 | You have | Use |
 | --- | --- |
+| Something that is loaded and saved on its own | An [aggregate](#aggregates) |
+| Something with an identity inside an aggregate | An [entity](#entities) |
+| Data without an identity, such as money | A [value object](#value-objects) |
 | A rule that changes one aggregate | An [action](#aggregates) |
 | Rules for creating an aggregate | A [factory](#factories) |
 | One decision that can be made in several ways | A [strategy](#strategies) |
