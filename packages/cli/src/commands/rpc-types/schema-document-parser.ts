@@ -23,6 +23,13 @@ function parseString(value: unknown, path: string): string {
   return value;
 }
 
+function parseLiteral(value: unknown, path: string): string | number | boolean {
+  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+    throw invalid(path, "a string, number, or boolean");
+  }
+  return value;
+}
+
 function parseArray<Element>(
   value: unknown,
   path: string,
@@ -45,13 +52,14 @@ function parseTypes(value: unknown, path: string): Record<string, TypeIr> {
   );
 }
 
-/** Leaves out limits such as `min`, which types cannot express. */
+/** Leaves out limits such as `min` or `format`, which types cannot express. */
 function parseType(value: unknown, path: string): TypeIr {
   const type = parseObject(value, path);
   const kind = type.kind as TypeIr["kind"];
   switch (kind) {
     case "string":
     case "int":
+    case "number":
     case "boolean":
     case "date":
     case "void":
@@ -63,10 +71,14 @@ function parseType(value: unknown, path: string): TypeIr {
         kind,
         values: parseArray(type.values, `${path}.values`, parseString),
       };
+    case "literal":
+      return { kind, value: parseLiteral(type.value, `${path}.value`) };
     case "object":
       return { kind, fields: parseTypes(type.fields, `${path}.fields`) };
     case "array":
       return { kind, element: parseType(type.element, `${path}.element`) };
+    case "record":
+      return { kind, value: parseType(type.value, `${path}.value`) };
     case "union":
       return {
         kind,

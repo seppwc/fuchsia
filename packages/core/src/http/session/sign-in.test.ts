@@ -233,7 +233,7 @@ describe("serve sign-in, page forms, and error pages", () => {
     return command({
       access: "public",
       input: t.object({ password: t.string() }),
-      output: t.object({ id: t.string(), role: t.string() }),
+      output: t.object({ id: t.string(), role: t.literal("member") }),
       errors: { wrongPassword: t.object({}) },
       uses: {},
       run({ input, ok, fail }) {

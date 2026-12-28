@@ -40,6 +40,7 @@ function renderType(ir: TypeIr, direction: Direction, indent: string): string {
     case "id":
       return "string";
     case "int":
+    case "number":
       return "number";
     case "boolean":
       return "boolean";
@@ -49,6 +50,8 @@ function renderType(ir: TypeIr, direction: Direction, indent: string): string {
       return "undefined";
     case "enum":
       return ir.values.map((value) => JSON.stringify(value)).join(" | ");
+    case "literal":
+      return JSON.stringify(ir.value);
     case "object":
       return renderBlock(
         Object.entries(ir.fields).map(([name, field]) =>
@@ -58,6 +61,8 @@ function renderType(ir: TypeIr, direction: Direction, indent: string): string {
       );
     case "array":
       return `Array<${renderType(ir.element, direction, indent)}>`;
+    case "record":
+      return `Record<string, ${renderType(ir.value, direction, indent)}>`;
     case "union":
       return ir.options
         .map((option) => renderType(option, direction, indent))

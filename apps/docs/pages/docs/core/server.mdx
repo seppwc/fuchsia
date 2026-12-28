@@ -165,9 +165,9 @@ Others get a `401` or a `403`. [`fuchsia rpc-types`](/docs/rpc-client) reads it 
 
 Query strings of pages and queries, and `application/x-www-form-urlencoded` posts, arrive as strings, so they are converted using the `input` schema before parsing:
 
-- `t.int()` fields become numbers, and `t.boolean()` fields accept `true` and `false`.
+- `t.int()` and `t.number()` fields become numbers, and `t.boolean()` fields accept `true` and `false`. A `t.literal()` is converted to the type of its value.
 - `t.array()` fields collect repeated keys: `?tag=a&tag=b`.
-- A field inside `t.nullable()` or `t.optional()` is converted like the field itself. `t.union()` fields stay strings.
+- A field inside `t.nullable()` or `t.optional()` is converted like the field itself. The fields of a union stay strings.
 - Only top-level fields are supported, so nested objects need a JSON body.
 - A query that is called with `GET` gets `[]` for a missing `t.array()` field. If the field is optional, it is left out instead.
 
