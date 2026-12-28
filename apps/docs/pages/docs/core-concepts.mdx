@@ -17,6 +17,7 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | Bounded context | One area of the business, with its own folder and its own meaning for words | A folder in `src/contexts/` |
 | Aggregate | One thing the business cares about, and the only actions that may change it | `aggregate()` |
 | Factory | The ways to create an aggregate, with the rules that apply only then. Unreleased | `factory()` |
+| Strategy | One decision that can be made in several ways, such as what shipping costs. Unreleased | `strategy()` |
 | Value object | A small piece of data that checks itself, such as money or a date range | `value()` |
 | Domain event | A record that something happened, named in the past tense | `event()` |
 | Port | An interface to something outside your app | `repository()`, `readPort()`, `writePort()` |
@@ -179,6 +180,7 @@ By default, step 6 happens in memory: a subscriber that fails is not tried again
 | --- | --- |
 | A rule that is true however the app is called | An aggregate action or value object in `domain/` |
 | A rule for creating something, or a "created" event | A factory in `domain/` |
+| A decision that differs per customer or plan | A strategy in `domain/` |
 | "Only staff can do this" | `access: roles.any("staff")` |
 | "Only the owner can see this" | A guard in `access/` |
 | "The subject must be text" | The `input` schema of the operation |
