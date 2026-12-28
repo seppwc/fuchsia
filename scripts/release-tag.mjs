@@ -12,6 +12,7 @@ const PACKAGE_JSON_PATHS = [
   "packages/mongo/package.json",
   "packages/lambda/package.json",
   "packages/cloud-function/package.json",
+  "packages/jwt/package.json",
 ];
 
 const VERSION_SOURCE_PATHS = [
