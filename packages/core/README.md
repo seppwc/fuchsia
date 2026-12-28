@@ -6,7 +6,8 @@ Core runtime and framework primitives for FuchsiaJS.
 
 ### Schema (`t`)
 
-- `t.string()` (with `.min(n)` and `.max(n)`), `t.int()` (with `.min(n)`), `t.boolean()`, `t.date()`, `t.void()` _(unreleased)_, `t.id(entity)`, `t.enum(values)`
+- `t.string()` (with `.min(n)` and `.max(n)`), `t.int()` (with `.min(n)` and, _unreleased_, `.max(n)`), `t.boolean()`, `t.date()`, `t.void()` _(unreleased)_, `t.id(entity)`, `t.enum(values)`
+- `t.string().format("email" | "uuid")`, `t.string().pattern(regex, message?)`, `t.number()`, `t.literal(value)`, `t.record(value)`, `t.discriminatedUnion(key, options)` _(unreleased)_
 - `t.object(fields)`, `t.array(element)`, `t.union(options)`, `t.nullable(inner)`, `t.optional(inner)`
 - `.parse(input)` returns a `ValidationResult` without throwing, and `.toIr()` returns a serializable `TypeIr`
 

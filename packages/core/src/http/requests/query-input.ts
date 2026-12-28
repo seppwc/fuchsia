@@ -9,7 +9,8 @@ function coerceQueryScalar(raw: string, fieldIr: TypeIr | undefined): unknown {
     return raw;
   }
   const inner = unwrapIr(fieldIr);
-  if (inner.kind === "int") {
+  const type = inner.kind === "literal" ? typeof inner.value : inner.kind;
+  if (type === "int" || type === "number") {
     if (raw.trim().length > 0) {
       const parsed = Number(raw);
       if (!Number.isNaN(parsed)) {
@@ -18,7 +19,7 @@ function coerceQueryScalar(raw: string, fieldIr: TypeIr | undefined): unknown {
     }
     return raw;
   }
-  if (inner.kind === "boolean") {
+  if (type === "boolean") {
     if (raw === "true") return true;
     if (raw === "false") return false;
     return raw;

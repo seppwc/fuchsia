@@ -21,6 +21,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { runCommand, type CommandRun } from "../../testing/run-command";
 import { RpcTypesCommand } from "./rpc-types-command";
+import { parseSchemaDocument } from "./schema-document-parser";
 import { renderRpcTypes } from "./rpc-types-renderer";
 
 const MINIMAL_APP = join(__dirname, "../../../test/fixtures/minimal-app");
@@ -116,6 +117,37 @@ export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcCl
   return createRpcClient({ ...options, api });
 }
 `);
+  });
+
+  it("renders records, literals, and discriminated unions from a requested document", () => {
+    const quote = query({
+      access: "public",
+      input: t.object({ ratio: t.number(), version: t.literal(2) }),
+      output: t.object({
+        prices: t.record(t.date()),
+        payment: t.discriminatedUnion("method", [
+          t.object({ method: t.literal("card") }),
+          t.object({ method: t.literal("cash") }),
+        ]),
+      }),
+      errors: {},
+      uses: {},
+      run: ({ ok }) => ok({ prices: {}, payment: { method: "cash" } }),
+      examples: [{ name: "invalid", input: {} as never, expect: { error: "invalidInput" } }],
+    });
+    const document: unknown = JSON.parse(
+      JSON.stringify(buildSchemaDocument({ "ordering.quote": quote })),
+    );
+
+    const types = renderRpcTypes(parseSchemaDocument(document));
+
+    expect(types).toContain("ratio: number;\n        version: 2;");
+    expect(types).toContain("prices: Record<string, string>;");
+    expect(types).toContain(`payment: {
+          method: "card";
+        } | {
+          method: "cash";
+        };`);
   });
 
   it("marks an operation with a sunset as deprecated", () => {
