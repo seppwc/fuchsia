@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { EntryPointCall } from "../entry-point";
-import type { OperationSchema } from "./operation";
+import type { OperationSchema } from "./operation-schema";
 import { builtinFailure, type Failure, type Success } from "../outcome";
 import type { Actor } from "../access/roles";
 

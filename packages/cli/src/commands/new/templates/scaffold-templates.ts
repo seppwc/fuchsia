@@ -345,12 +345,14 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 | \`domain/\` | \`aggregate()\`, \`entity()\`, \`factory()\`, \`strategy()\`, \`value()\`, \`event()\` | \`domain\` |
 | \`ports/\` | \`readPort()\`, \`writePort()\`, \`repository()\` | \`domain\`, \`ports\` |
 | \`access/\` | \`guard()\` | \`domain\`, \`ports\`, \`access\` |
-| \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\` |
+| \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\`, \`export\` |
 | \`pages/<name>.page.ts\` | \`page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
-| \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`events.ts\` of other contexts |
-| \`sagas/<name>/<name>.saga.ts\` | \`saga()\`, with its state in \`<name>.state.ts\` and each \`step()\` in \`steps/<step>.step.ts\` | \`domain\`, \`ports\`, \`events\`, \`sagas\`, and \`events.ts\` of other contexts |
-| \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, and files outside contexts |
+| \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`index.ts\` or \`events.ts\` of other contexts |
+| \`sagas/<name>/<name>.saga.ts\` | \`saga()\`, with its state in \`<name>.state.ts\` and each \`step()\` in \`steps/<step>.step.ts\` | \`domain\`, \`ports\`, \`events\`, \`sagas\`, and \`index.ts\` or \`events.ts\` of other contexts |
+| \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, \`index.ts\` of other contexts, and files outside contexts |
 | \`events.ts\` | Events that other contexts may use | \`domain\` |
+| \`export.ts\` | Schemas of the queries that other contexts may call | Nothing |
+| \`index.ts\` | One \`module()\` that offers both to other contexts | \`export\`, \`events\` |
 
 Roles are shared by all contexts. Define them in \`src/access/roles.ts\` with \`defineRoles()\`, and
 nowhere else. \`access/\`, \`operations/\`, \`pages/\`, and \`adapters/\` may import that file.
@@ -375,6 +377,16 @@ may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows d
 4. Add an example for each outcome, and at least one that succeeds. For a command that can save, set \`expect.saved\` and
    \`expect.events\`.
 5. Implement the ports in \`adapters/\` and pass the adapters to \`app()\` in \`src/app.ts\`.
+
+## Asking another context for data
+
+1. In the context that answers, define \`{ input, output, errors }\` in \`export.ts\`. Use it as the \`schema\` of a
+   query with \`access: "internal"\`, and as a method in \`index.ts\`:
+   \`export const Accounts = module("accounts", { methods: { find: findAccountSchema } })\`.
+2. In the context that asks, declare a \`readPort()\` in its own words.
+3. Connect them in an adapter: \`adapter(NameLookup, { uses: { accounts: Accounts.pick("find") } },
+   ({ uses }) => ({ ... }))\`, which calls \`uses.accounts.find({ ... })\`. Never import a module in an operation.
+4. Two contexts must not ask each other. To react to something or to cause a change, use an event.
 
 ## Rules
 

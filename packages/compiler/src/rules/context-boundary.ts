@@ -57,8 +57,8 @@ function describeContextViolation(
         fix: `Move shared types or logic to an allowed layer for "${from.layer}", or pass dependencies through ports.`,
       }
     : {
-        message: `Cross-context import from "${from.context}/${from.layer}" to "${to.context}/${to.layer}" is forbidden; only subscribers and sagas may import another context's events.ts.`,
-        fix: `Import only "${to.context}/events" from a subscriber or saga file, or duplicate needed read models locally.`,
+        message: `Cross-context import from "${from.context}/${from.layer}" to "${to.context}/${to.layer}" is forbidden; only adapters, subscribers, and sagas may import another context, and only its index.ts.`,
+        fix: `To get data, declare a port in "${from.context}", and call the module() of "${to.context}" from its adapter. To react to something, subscribe to an event of that module().`,
       };
 }
 

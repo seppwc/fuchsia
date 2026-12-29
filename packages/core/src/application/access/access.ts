@@ -2,7 +2,11 @@ import type { Port, PortKind } from "../ports/ports";
 import { isGuard, type GuardAccess, type GuardDefinition } from "./guard";
 import { isRoleSet, matchesAccess, type Actor, type PublicAccess, type RoleSet } from "./roles";
 
-export type OperationAccess<
+/** For queries that only other contexts call, through a `module()`. They have no URL. */
+export type InternalAccess = "internal";
+
+/** Who may call something over HTTP. */
+export type CallerAccess<
   TGuardInput = unknown,
   TResource = unknown,
   TGuardUses = Record<string, Port<unknown, PortKind>>,
@@ -11,6 +15,13 @@ export type OperationAccess<
   | PublicAccess
   | RoleSet<string>
   | GuardDefinition<TRoles, TGuardInput, TResource, TGuardUses>;
+
+export type OperationAccess<
+  TGuardInput = unknown,
+  TResource = unknown,
+  TGuardUses = Record<string, Port<unknown, PortKind>>,
+  TRoles extends GuardAccess = GuardAccess,
+> = CallerAccess<TGuardInput, TResource, TGuardUses, TRoles> | InternalAccess;
 
 export type GuardInputOf<TAccess> =
   TAccess extends GuardDefinition<GuardAccess, infer TGuardInput, unknown, Record<string, Port<unknown, PortKind>>>
@@ -28,7 +39,9 @@ export type ResourceOf<TAccess> =
     : undefined;
 
 export type ActorOf<TAccess> =
-  TAccess extends PublicAccess
+  TAccess extends InternalAccess
+    ? null
+    : TAccess extends PublicAccess
     ? Actor | null
     : TAccess extends GuardDefinition<infer TRoles, unknown, unknown, Record<string, Port<unknown, PortKind>>>
       ? TRoles extends PublicAccess
@@ -41,7 +54,7 @@ export type AccessEvaluationResult =
   | { readonly allowed: false; readonly reason: "unauthenticated" | "forbidden" };
 
 export function evaluateOperationAccess(
-  access: OperationAccess,
+  access: CallerAccess,
   actor: Actor | null | undefined,
 ): AccessEvaluationResult {
   if (access === "public") {

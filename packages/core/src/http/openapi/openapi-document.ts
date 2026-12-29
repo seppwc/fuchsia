@@ -178,6 +178,7 @@ export function buildOpenApiDocument(
   { name: title, version }: AppInfo,
 ): OpenApiDocument {
   const paths = Object.entries(operations)
+    .filter(([, { access }]) => access !== "internal")
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, operation]) => {
       const description = describeOperation(name, operation);

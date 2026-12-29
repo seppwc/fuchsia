@@ -10,7 +10,8 @@ export const CONTEXT_FOLDERS = Object.freeze([
 ] as const);
 
 export type ContextFolder = (typeof CONTEXT_FOLDERS)[number];
-export type ContextLayer = ContextFolder | "events";
+/** `index` is the `module()` of a context, and `export` the schemas that it offers. */
+export type ContextLayer = ContextFolder | "events" | "export" | "index";
 
 export interface ParsedOperationPath {
   readonly context: string;
@@ -58,10 +59,10 @@ export interface ParsedContextLocation {
 export type ContextFile =
   | {
       readonly kind: "entry";
-      readonly entry: "operation" | "page" | "subscriber" | "saga";
-      /** `<context>.<exportName>`, or only `<exportName>` under `src/pages/`. */
+      readonly entry: "operation" | "page" | "subscriber" | "saga" | "module";
+      /** `<context>.<exportName>`, only `<exportName>` under `src/pages/`, or `<context>` for a module. */
       readonly name: string;
-      /** The one value the file must export: its file name in camelCase. */
+      /** The one value the file must export: its file name in camelCase, or its context in PascalCase. */
       readonly exportName: string;
     }
   | { readonly kind: "support" }
@@ -79,7 +80,8 @@ const LAYERS_WITH_ROLES: ReadonlySet<ContextLayer> = new Set([
 ]);
 
 const CONTEXT_FOLDER_SET = new Set<string>(CONTEXT_FOLDERS);
-const EVENTS_FILE_PATTERN = /^events\.(?:ts|mts|js|mjs)$/;
+/** The files that belong directly inside a context. */
+const ROOT_FILE_PATTERN = /^(events|export|index)\.(?:ts|mts|js|mjs)$/;
 const OPERATION_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/operations\/([a-z][a-z0-9-]*)\.op\.(?:ts|mts|js|mjs)$/;
 const PAGE_PATH_PATTERN =
@@ -110,9 +112,11 @@ export const SUPPORT_FILE: ContextFile = Object.freeze({ kind: "support" });
 const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[]>> = Object.freeze({
   domain: Object.freeze(["domain"] as const),
   events: Object.freeze(["domain", "events"] as const),
+  export: Object.freeze([] as const),
+  index: Object.freeze(["events", "export"] as const),
   ports: Object.freeze(["domain", "ports"] as const),
   access: Object.freeze(["domain", "ports", "access"] as const),
-  operations: Object.freeze(["domain", "ports", "access", "events"] as const),
+  operations: Object.freeze(["domain", "ports", "access", "events", "export"] as const),
   pages: Object.freeze(["domain", "ports", "access", "pages"] as const),
   subscribers: Object.freeze(["domain", "ports", "events"] as const),
   sagas: Object.freeze(["domain", "ports", "events", "sagas"] as const),
@@ -123,13 +127,15 @@ const CROSS_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer
   Object.freeze({
     domain: Object.freeze([] as const),
     events: Object.freeze([] as const),
+    export: Object.freeze([] as const),
+    index: Object.freeze([] as const),
     ports: Object.freeze([] as const),
     access: Object.freeze([] as const),
     operations: Object.freeze([] as const),
     pages: Object.freeze([] as const),
-    subscribers: Object.freeze(["events"] as const),
-    sagas: Object.freeze(["events"] as const),
-    adapters: Object.freeze([] as const),
+    subscribers: Object.freeze(["events", "index"] as const),
+    sagas: Object.freeze(["events", "index"] as const),
+    adapters: Object.freeze(["index"] as const),
   });
 
 export function kebabToCamel(segment: string): string {
@@ -181,6 +187,24 @@ export function classifyEntry(
   return { kind: "entry", entry, name, exportName };
 }
 
+type RootLayer = Extract<ContextLayer, "events" | "export" | "index">;
+
+function parseRootLayer(fileName: string): RootLayer | null {
+  return (ROOT_FILE_PATTERN.exec(fileName)?.[1] as RootLayer | undefined) ?? null;
+}
+
+function classifyRootFile(contextName: string, layer: RootLayer | null): ContextFile {
+  if (layer === null) {
+    return misplaced("Only index.ts, export.ts, and events.ts may be directly inside a context.");
+  }
+  if (layer !== "index") {
+    return SUPPORT_FILE;
+  }
+  const name = kebabToCamel(contextName);
+  const exportName = name.charAt(0).toUpperCase() + name.slice(1);
+  return { kind: "entry", entry: "module", name, exportName };
+}
+
 export const ContextLayout = Object.freeze({
   CONTEXT_FOLDERS,
   SAME_CONTEXT_IMPORTS,
@@ -207,8 +231,9 @@ export const ContextLayout = Object.freeze({
     const contextName = segments[0]!;
     const second = segments[1]!;
 
-    if (segments.length === 2 && EVENTS_FILE_PATTERN.test(second)) {
-      return Object.freeze({ context: contextName, layer: "events" });
+    const rootLayer = segments.length === 2 ? parseRootLayer(second) : null;
+    if (rootLayer) {
+      return Object.freeze({ context: contextName, layer: rootLayer });
     }
 
     if (CONTEXT_FOLDER_SET.has(second)) {
@@ -233,9 +258,7 @@ export const ContextLayout = Object.freeze({
       return misplaced(`Context name "${contextName}" must be kebab-case.`);
     }
     if (rest.length === 0) {
-      return EVENTS_FILE_PATTERN.test(layer)
-        ? SUPPORT_FILE
-        : misplaced("Only events.ts may be directly inside a context.");
+      return classifyRootFile(contextName, parseRootLayer(layer));
     }
 
     switch (layer) {

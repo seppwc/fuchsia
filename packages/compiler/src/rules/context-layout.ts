@@ -7,6 +7,7 @@ import {
   createDiagnostic,
   findDefinitionCalls,
   FRAMEWORK_MODULE,
+  getFrameworkFunctionName,
   getFunctionProperty,
   HANDLER_BY_KIND,
   isFrameworkImport,
@@ -20,9 +21,10 @@ import { findUncheckedFiles } from "./unchecked-files";
 const RULE_NAME = "context-layout";
 
 type EntryFile = Extract<ContextFile, { kind: "entry" }>;
+type DefinitionEntry = Exclude<EntryFile["entry"], "module">;
 
 const KINDS_BY_ENTRY: Readonly<
-  Record<EntryFile["entry"], readonly DefinitionKind[]>
+  Record<DefinitionEntry, readonly DefinitionKind[]>
 > = {
   operation: ["command", "query"],
   page: ["page"],
@@ -51,12 +53,11 @@ function listValueExports(
     .map((symbol) => symbol.name);
 }
 
-/** Finds the definition in `export const <exportName> = <kind>({ ... })`. */
-function findExportedDefinition(
+/** Finds the value in `export const <exportName> = <value>`. */
+function findExportedValue(
   sourceFile: ts.SourceFile,
   exportName: string,
-  ctx: RuleContext,
-): DefinitionCall | null {
+): ts.Expression | null {
   const declaration = sourceFile.statements
     .filter(ts.isVariableStatement)
     .filter((statement) =>
@@ -66,9 +67,7 @@ function findExportedDefinition(
     )
     .flatMap((statement) => [...statement.declarationList.declarations])
     .find(({ name }) => ts.isIdentifier(name) && name.text === exportName);
-  return declaration?.initializer
-    ? toDefinitionCall(unwrapExpression(declaration.initializer), ctx)
-    : null;
+  return declaration?.initializer ? unwrapExpression(declaration.initializer) : null;
 }
 
 function checkOnlyExport(
@@ -83,7 +82,8 @@ function checkOnlyExport(
     return [];
   }
 
-  const definition = findExportedDefinition(sourceFile, exportName, ctx);
+  const value = findExportedValue(sourceFile, exportName);
+  const definition = value && toDefinitionCall(value, ctx);
   const isOnlyExport =
     listValueExports(sourceFile, ctx.program.getTypeChecker()).length === 1;
   if (definition && kinds.includes(definition.kind) && isOnlyExport) {
@@ -97,6 +97,62 @@ function checkOnlyExport(
       RULE_NAME,
       `This file must export only "${exportName}", defined with ${expected}.`,
       `Write "export const ${exportName} = ${kinds.map(describeCall)[0]}", matching the file name, and export nothing else.`,
+    ),
+  ];
+}
+
+/** Whether an expression is `module("<name>", { ... })`, with everything written inline. */
+function isInlineModule(value: ts.Expression | null, name: string, ctx: RuleContext): boolean {
+  if (
+    !value ||
+    !ts.isCallExpression(value) ||
+    getFrameworkFunctionName(value.expression, ctx) !== "module" ||
+    !isFrameworkImport(value.expression, ctx)
+  ) {
+    return false;
+  }
+  const [moduleName, config] = value.arguments;
+  const objects = [
+    config,
+    ...(config && ts.isObjectLiteralExpression(config)
+      ? config.properties.map((property) =>
+          ts.isPropertyAssignment(property) ? property.initializer : undefined,
+        )
+      : []),
+  ];
+  return (
+    moduleName !== undefined &&
+    ts.isStringLiteralLike(moduleName) &&
+    moduleName.text === name &&
+    objects.every(
+      (object) =>
+        object !== undefined &&
+        ts.isObjectLiteralExpression(object) &&
+        !object.properties.some(ts.isSpreadAssignment),
+    )
+  );
+}
+
+function checkModuleFile(
+  filePath: string,
+  { name, exportName }: EntryFile,
+  ctx: RuleContext,
+): Diagnostic[] {
+  const sourceFile = ctx.program.getSourceFile(filePath);
+  if (!sourceFile) {
+    return [];
+  }
+  const isOnlyExport = listValueExports(sourceFile, ctx.checker).length === 1;
+  if (isOnlyExport && isInlineModule(findExportedValue(sourceFile, exportName), name, ctx)) {
+    return [];
+  }
+  return [
+    createDiagnostic(
+      sourceFile,
+      sourceFile,
+      RULE_NAME,
+      `This file must export only "${exportName}", defined with module("${name}", { ... }).`,
+      `Write "export const ${exportName} = module("${name}", { methods: { ... }, events: { ... } })", with every method and event inline, and export nothing else but types.`,
     ),
   ];
 }
@@ -169,7 +225,9 @@ function checkContextFile(
         ),
       ];
     case "entry":
-      return checkOnlyExport(filePath, file.exportName, KINDS_BY_ENTRY[file.entry], ctx);
+      return file.entry === "module"
+        ? checkModuleFile(filePath, file, ctx)
+        : checkOnlyExport(filePath, file.exportName, KINDS_BY_ENTRY[file.entry], ctx);
     case "support": {
       const step = ContextLayout.parseStepPath(path);
       return step ? checkOnlyExport(filePath, step.step, ["step"], ctx) : [];
@@ -190,7 +248,7 @@ function checkSiteFile(pagesDir: string, path: string, ctx: RuleContext): Diagno
         ),
       ];
     case "entry":
-      return checkOnlyExport(filePath, file.exportName, KINDS_BY_ENTRY[file.entry], ctx);
+      return checkOnlyExport(filePath, file.exportName, ["page"], ctx);
     case "support":
       return [];
   }

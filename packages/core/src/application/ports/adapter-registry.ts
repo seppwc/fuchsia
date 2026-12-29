@@ -85,6 +85,12 @@ export class AdapterRegistry {
 
   constructor(adapters: readonly PortAdapter<unknown, PortKind>[] = []) {
     assertOneAdapterPerPort(adapters);
+    const unconnected = adapters.find(({ uses }) => uses !== undefined);
+    if (unconnected) {
+      throw new Error(
+        `The adapter for port "${unconnected.port.name}" calls another context. Pass the adapters through connectModules() first.`,
+      );
+    }
     this.adaptersByToken = new Map(adapters.map((entry) => [entry.port.token, entry]));
   }
 

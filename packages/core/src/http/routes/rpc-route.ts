@@ -42,7 +42,9 @@ export class RpcRoute<TView> implements Route {
       readonly sessionCommands?: SessionCommands;
     },
   ) {
-    this.operations = new Map(Object.entries(operations));
+    this.operations = new Map(
+      Object.entries(operations).filter(([, { access }]) => access !== "internal"),
+    );
   }
 
   match(method: string, url: URL): RouteMatch | null {

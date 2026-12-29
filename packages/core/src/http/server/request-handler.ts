@@ -1,5 +1,6 @@
 import { app as defineApp, type App, type AppOptions } from "../../composition/app";
 import { selectParts, type AppParts, type ServedDefinitions } from "../../composition/app-parts";
+import { connectApp } from "../../composition/connect-app";
 import { createEventDelivery, type EventDelivery } from "../../composition/event-delivery";
 import { OperationExecutor } from "../../application/operations/operation-executor";
 import { builtinFailure } from "../../application/outcome";
@@ -194,10 +195,11 @@ export function handleRequests<TView>(
  * runs an outbox relay. With `parts`, it only serves those parts of the app.
  */
 export async function createRequestHandler<TView = unknown>(
-  app: App<TView>,
+  definedApp: App<TView>,
   parts?: AppParts,
 ): Promise<RequestHandler> {
-  const contexts = await resolveDefinitions(app);
+  const contexts = await resolveDefinitions(definedApp);
+  const app = connectApp(definedApp, contexts);
   const handledApp = app.outbox
     ? defineApp({ ...app, outbox: { ...app.outbox, relay: false } })
     : app;

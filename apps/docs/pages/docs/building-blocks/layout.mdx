@@ -21,6 +21,8 @@ src/
       subscribers/   <name>.subscriber.ts
       sagas/         <name>/<name>.saga.ts, with its state and steps
       events.ts      events other contexts may subscribe to
+      export.ts      schemas of the queries other contexts may call
+      index.ts       module(), which offers both to other contexts
 ```
 
 ## Discovery and naming
@@ -65,10 +67,12 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 | From | May import from the same context |
 | --- | --- |
 | `domain/` | `domain` |
+| `export.ts` | Nothing |
+| `index.ts` | `export`, `events` |
 | `events.ts` | `domain` |
 | `ports/` | `domain`, `ports` |
 | `access/` | `domain`, `ports`, `access` |
-| `operations/` | `domain`, `ports`, `access`, `events` |
+| `operations/` | `domain`, `ports`, `access`, `events`, `export` |
 | `pages/` | `domain`, `ports`, `access`, `pages` |
 | `subscribers/` | `domain`, `ports`, `events` |
 | `sagas/` | `domain`, `ports`, `events`, `sagas` |
@@ -80,7 +84,14 @@ Every layer may import [`src/shared/`](#shared-code).
 
 Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. Only they may import files outside the project by a relative path, such as those of another app in a monorepo. Only `adapters/` may import [packages](#packages) too.
 
-The only allowed cross-context import is a subscriber or a saga importing another context's `events.ts`.
+Three layers may import something from another context, and only this:
+
+| From | May import from another context |
+| --- | --- |
+| `adapters/` | `index.ts`, to call its [module](/docs/building-blocks/modules) |
+| `subscribers/`, `sagas/` | `index.ts` or `events.ts`, for its events |
+
+`export.ts` and `index.ts` are part of what other contexts see, so they have the limits of `domain/`: no I/O and no packages. `export.ts` may use only `t` from `fuchsiajs`, and `index.ts` only `module`. Modules are not released yet.
 
 Because `domain/` cannot import `events.ts`, define events in `domain/` and re-export the public ones:
 

@@ -174,7 +174,16 @@ export const alertStaff = subscriber({
 });
 ```
 
-`TicketOpened` comes from `tickets/events.ts`, the only file that another context may import, and only from a subscriber. Everything else in `tickets` can change without breaking `notifications`.
+`TicketOpened` comes from `tickets/events.ts`. Everything that `tickets` does not offer on purpose can change without breaking `notifications`.
+
+Sometimes a context needs an answer, not news. Then it asks through a port, like it asks a database. The adapter of that port calls the [module](/docs/building-blocks/modules) of the other context, in its `index.ts`:
+
+```text
+tickets                                     accounts
+operation  ->  port  <-  adapter  ->  module  <-  query
+```
+
+Modules are not released yet.
 
 ## One request from start to finish
 

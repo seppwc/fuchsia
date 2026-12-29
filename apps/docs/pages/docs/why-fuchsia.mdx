@@ -8,7 +8,7 @@ FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so bo
 
 | Risk | Typical Backend Failure | FuchsiaJS Guardrail |
 | --- | --- | --- |
-| Leaked module internals | Services query another module's tables directly | `context-boundary` allows cross-context imports only from `events.ts` inside `subscribers/`. |
+| Leaked module internals | Services query another module's tables directly | `context-boundary` allows imports only of what another context offers, and only in `adapters/`, `subscribers/`, and `sagas/`. |
 | Hidden side effects in domain | Entities call `fetch`, `Date.now()`, `Math.random()`, or `node:fs` | `no-domain-io` blocks I/O, clocks, network APIs, and randomness in `domain/`. |
 | Mutations inside read paths | A read endpoint writes to storage through a shared service | `read-port-only` limits `query()`, `guard()`, and `page()` `uses` to `readPort()`. |
 | Split-brain writes | One handler saves two aggregates without atomicity | `single-save` limits each `command()` to one repository `.save()`, in the compiler and at run time. |
@@ -20,7 +20,7 @@ FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so bo
 
 ### 1. Fixed Context Layout
 
-Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `access/`, `operations/`, `pages/`, `subscribers/`, and `adapters/`. Cross-context communication flows through `events.ts` and post-commit subscribers rather than direct imports.
+Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `access/`, `operations/`, `pages/`, `subscribers/`, and `adapters/`. Contexts react to each other's events in subscribers that run after a commit, and ask each other for data through a port and a [module](/docs/building-blocks/modules) (not released yet).
 
 ### 2. Least-Privilege Ports
 

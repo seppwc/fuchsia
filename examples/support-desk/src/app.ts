@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { app, createCookieSession } from "fuchsiajs";
 import { demoAccountLookup } from "./contexts/accounts/adapters/demo-account-lookup.ts";
 import { consoleNotifier } from "./contexts/notifications/adapters/console-notifier.ts";
-import { demoNameLookup } from "./contexts/tickets/adapters/demo-name-lookup.ts";
+import { accountsNameLookup } from "./contexts/tickets/adapters/accounts-name-lookup.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
 import { createSampleTickets } from "./contexts/tickets/adapters/sample-tickets.ts";
 import {
@@ -25,9 +25,9 @@ export const supportDesk = app({
   pages: new URL("./pages", import.meta.url),
   publicDir: fileURLToPath(new URL("../public", import.meta.url)),
   adapters: [
+    accountsNameLookup,
     consoleNotifier,
     demoAccountLookup,
-    demoNameLookup,
     randomTicketIdGenerator,
     sqliteTicketLookup,
     sqliteTicketRepository,

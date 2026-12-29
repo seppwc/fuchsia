@@ -1,0 +1,161 @@
+# Modules
+
+A module is what a context offers to the other contexts: the questions they may ask, and the events they may react to. Everything else in the context stays private, and can change without breaking them.
+
+> Modules are not released yet. They come with the next version after 0.1.0.
+
+## Offer something
+
+First, describe the question in `export.ts`. The `schema` says what goes in and what comes out:
+
+```ts filename="src/contexts/ordering/export.ts"
+import { t } from "fuchsiajs";
+
+export const findOrderSchema = {
+  input: t.object({ orderId: t.id("order") }),
+  output: t.nullable(t.object({ status: t.enum(["draft", "placed", "cancelled"]) })),
+  errors: {},
+};
+```
+
+Then write the query that answers it, with that schema:
+
+```ts filename="src/contexts/ordering/operations/find-order.op.ts"
+import { query, type Id } from "fuchsiajs";
+import { findOrderSchema } from "../export.ts";
+import { OrderLookup } from "../ports/order-lookup.ts";
+
+export const findOrder = query({
+  schema: findOrderSchema,
+  access: "internal",
+  uses: { orderLookup: OrderLookup },
+  async run({ input, uses, ok }) {
+    const order = await uses.orderLookup.findById(input.orderId);
+    return ok(order && { status: order.status });
+  },
+  examples: [
+    {
+      name: "returns nothing for an unknown order",
+      input: { orderId: "ord_1" as Id<"order"> },
+      given: { orderLookup: { findById: null } },
+      expect: { output: null },
+    },
+  ],
+});
+```
+
+Last, put the schema in the module, under the name that other contexts will call:
+
+```ts filename="src/contexts/ordering/index.ts"
+import { module } from "fuchsiajs";
+import { OrderCancelled, OrderPlaced } from "./events.ts";
+import { findOrderSchema } from "./export.ts";
+
+export const Ordering = module("ordering", {
+  methods: { find: findOrderSchema },
+  events: { OrderCancelled, OrderPlaced },
+});
+```
+
+| Field | Description |
+| --- | --- |
+| `methods` | A name for the `schema` of each query that other contexts may call |
+| `events` | The [events](/docs/building-blocks/domain#events) that their subscribers and sagas may react to |
+
+- **The schema is the link.** The query and the module must have the same object. A copy with the same fields is not linked.
+- **One query answers each method**, and it belongs to the same context.
+- **The module has the name of the context**: `order-desk/index.ts` has `export const OrderDesk = module("orderDesk", { ... })`. The file exports nothing else, except types.
+- **Only queries.** To let another context cause a change, publish an event and react to it in a [subscriber](/docs/building-blocks/subscribers) or a [saga](/docs/building-blocks/sagas).
+
+### Who may call the query
+
+Contexts call each other without an actor, so `access` must be one of these:
+
+| `access` | Other contexts | Browsers and API clients |
+| --- | --- | --- |
+| `"internal"` | Yes | No. It has no URL, and is not in the OpenAPI document |
+| `"public"` | Yes | Anyone |
+
+If staff may ask the same over HTTP, write a second query with its own schema and `access: roles.any("staff")`. The calling context decides who may see what it does with an answer.
+
+## Ask another context
+
+The context that asks declares a [port](/docs/building-blocks/guards-and-ports#ports) of its own, in its own words. `notifications` does not care about the status of an order. It wants to know if a receipt still makes sense:
+
+```ts filename="src/contexts/notifications/ports/order-progress.ts"
+import { readPort } from "fuchsiajs";
+
+export const OrderProgress = readPort<{
+  isCancelled(orderId: string): Promise<boolean>;
+}>("OrderProgress");
+```
+
+An adapter connects that port to the module, and translates between the two. Name the methods it needs in `uses`:
+
+```ts filename="src/contexts/notifications/adapters/ordering-order-progress.ts"
+import { adapter, t } from "fuchsiajs";
+import { Ordering } from "../../ordering/index.ts";
+import { OrderProgress } from "../ports/order-progress.ts";
+
+const OrderId = t.id("order");
+
+export const orderingOrderProgress = adapter(
+  OrderProgress,
+  { uses: { ordering: Ordering.pick("find") } },
+  ({ uses }) => ({
+    async isCancelled(orderId) {
+      const id = OrderId.parse(orderId);
+      const order = id.ok ? await uses.ordering.find({ orderId: id.value }) : null;
+      return order?.status === "cancelled";
+    },
+  }),
+);
+```
+
+Pass it to `app()` like any other adapter. The function also gets [what an adapter knows about a call](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call), such as `signal`.
+
+```text
+notifications                               ordering
+subscriber  ->  port  <-  adapter  ->  module  <-  query
+```
+
+The subscriber knows only its own port. If `ordering` changes, or becomes a separate service, only the adapter changes.
+
+### What a call returns
+
+- **A schema without errors** returns the output, as above.
+- **A schema with errors** returns a result, so check it: `if (!result.ok) return null;`. After that, `result.value` is the output.
+- **Input that does not match the schema throws**, and so does a query that throws.
+
+### What to know about calls
+
+- **They read committed data.** The query runs outside the transaction of the caller, so it does not see what the calling command has not saved yet.
+- **They run in the same process**, without HTTP. The query has the same [request ID and time limit](/docs/production/logs#request-ids-and-time-limits) as the caller, and [`onActivity`](/docs/production/logs#logs-and-errors) reports it.
+- **They must not go in a loop.** If `ordering` asks `payments`, then `payments` cannot ask `ordering`. Let one of them react to an event instead.
+
+A method without a query, or with two, is reported by [`fuchsia check`](/docs/tools/architecture-rules#module-contract) and makes `serve()` reject at startup.
+
+## `connectModules()`
+
+`serve()` and `createRequestHandler()` connect the modules to the adapters for you. If you create an `OperationExecutor`, or an `OutboxRelay` in a separate process, do it yourself:
+
+```ts
+const { subscribers, ...contexts } = await loadContexts("./src/contexts");
+
+const relay = new OutboxRelay({
+  subscribers,
+  adapters: connectModules([consoleMailer, orderingOrderProgress], contexts),
+  store,
+  transaction,
+});
+```
+
+The first argument must have the adapters of the called queries too. The optional third argument takes `onActivity`, `tracing`, and `reportError`.
+
+## Ask or react?
+
+| Situation | Use |
+| --- | --- |
+| You need a fact now, to decide or to show something | A method |
+| Something happened, and you want to do something about it | An event |
+| You need the fact often, or while the other context may be down | An event, and keep a copy of the data in your context |

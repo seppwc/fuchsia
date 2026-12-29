@@ -1,4 +1,4 @@
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout, type ContextLayer } from "fuchsiajs";
 import ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {
@@ -56,15 +56,26 @@ interface PureCode {
 }
 
 const DOMAIN: PureCode = {
-  name: "Domain",
+  name: "Domain modules",
   primitives: new Set(["t", "value", "event", "aggregate", "factory", "strategy", "entity"]),
   ownFiles: "files in their own domain/ or in src/shared/",
 };
 /** Domain concepts, such as value objects and aggregates, belong to one context. */
 const SHARED: PureCode = {
-  name: "Shared",
+  name: "Shared modules",
   primitives: new Set(["t"]),
   ownFiles: "other files in src/shared/",
+};
+
+const PURE_LAYERS: Readonly<Partial<Record<ContextLayer, PureCode>>> = {
+  domain: DOMAIN,
+  // Other contexts import both, so they must not lead to anything else in the context.
+  export: { name: "export.ts", primitives: new Set(["t"]), ownFiles: "files in src/shared/" },
+  index: {
+    name: "index.ts",
+    primitives: new Set(["module"]),
+    ownFiles: "export.ts and events.ts of its context",
+  },
 };
 
 export interface Impurity {
@@ -168,7 +179,7 @@ function checkImport(
           sourceFile,
           node,
           RULE_NAME,
-          `${codeName} modules must not import "${name}" from "${FRAMEWORK_MODULE}".`,
+          `${codeName} must not import "${name}" from "${FRAMEWORK_MODULE}".`,
           `Import only ${[...primitives].join(", ")}, and types.`,
         ),
       );
@@ -181,8 +192,8 @@ function checkImport(
           sourceFile,
           node,
           RULE_NAME,
-          `${codeName} modules must not import "${specifier}".`,
-          `${codeName} modules may import only "${FRAMEWORK_MODULE}" and ${ownFiles}. ${PACKAGE_FIX}`,
+          `${codeName} must not import "${specifier}".`,
+          `${codeName} may import only "${FRAMEWORK_MODULE}" and ${ownFiles}. ${PACKAGE_FIX}`,
         ),
       ];
 }
@@ -210,10 +221,11 @@ function findPureCode({ fileName }: ts.SourceFile, { projectRoot }: RuleContext)
   if (ContextLayout.isSharedFile(fileName, projectRoot)) {
     return SHARED;
   }
-  return ContextLayout.parseLocation(fileName, projectRoot)?.layer === "domain" ? DOMAIN : null;
+  const layer = ContextLayout.parseLocation(fileName, projectRoot)?.layer;
+  return (layer && PURE_LAYERS[layer]) ?? null;
 }
 
-/** Keeps `domain/` and `src/shared/` free of I/O, clocks, randomness, and outside dependencies. */
+/** Keeps `domain/`, `src/shared/`, and what a context offers to others free of I/O, clocks, randomness, and outside dependencies. */
 export const domainPurityRule: CheckRule = (ctx) => {
   const diagnostics: Diagnostic[] = [];
 
@@ -232,7 +244,7 @@ export const domainPurityRule: CheckRule = (ctx) => {
           sourceFile,
           node,
           RULE_NAME,
-          `${pureCode.name} modules must not use ${name}.`,
+          `${pureCode.name} must not use ${name}.`,
           fix,
         ),
       );

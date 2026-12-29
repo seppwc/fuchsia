@@ -2,6 +2,7 @@ import { readPort } from "fuchsiajs";
 
 export interface Account {
   readonly id: string;
+  readonly name: string;
   readonly role: string;
 }
 

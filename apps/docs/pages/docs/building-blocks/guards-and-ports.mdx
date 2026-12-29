@@ -135,6 +135,14 @@ export const httpExchangeRates = adapter(ExchangeRates, ({ requestId, signal }) 
 - **Keep connections and caches outside the function**, because it runs for every call.
 - An adapter that wraps another one passes the context on, with `source.implement(context)`. The [Redis tutorial](/docs/tutorials/redis) has an example.
 
+### Asking another context
+
+An adapter can get its data from another context instead of a database. Name the methods of its [module](/docs/building-blocks/modules#ask-another-context) in `uses`. This is not released yet:
+
+```ts
+adapter(OrderProgress, { uses: { ordering: Ordering.pick("find") } }, ({ uses }) => ({ ... }));
+```
+
 A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. Two adapters for the same port make `app()` throw.
 
 ## Repositories

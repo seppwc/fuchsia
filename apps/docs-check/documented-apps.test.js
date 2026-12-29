@@ -7,6 +7,7 @@ const REFERENCE_PAGES = [
   "building-blocks/domain",
   "building-blocks/guards-and-ports",
   "building-blocks/layout",
+  "building-blocks/modules",
   "building-blocks/operations",
   "building-blocks/pages",
   "building-blocks/subscribers",

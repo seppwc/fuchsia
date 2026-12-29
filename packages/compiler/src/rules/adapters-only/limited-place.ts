@@ -3,7 +3,13 @@ import type ts from "typescript";
 import type { RuleContext } from "../../program";
 
 /** `adapters/` may reach anything. The rules no-domain-io and port-declaration check the rest. */
-const LAYERS_WITH_OTHER_LIMITS: ReadonlySet<ContextLayer> = new Set(["adapters", "domain", "ports"]);
+const LAYERS_WITH_OTHER_LIMITS: ReadonlySet<ContextLayer> = new Set([
+  "adapters",
+  "domain",
+  "ports",
+  "export",
+  "index",
+]);
 
 /** A place that reaches the outside of the application only through ports. */
 export interface LimitedPlace {
