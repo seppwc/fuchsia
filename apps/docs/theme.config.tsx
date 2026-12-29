@@ -10,7 +10,8 @@ const config: DocsThemeConfig = {
   logo: <Logo className="fuchsia-nav-logo" />,
   logoLink: "/",
   banner: {
-    dismissible: false,
+    // The browser remembers under this key that a reader dismissed the notice.
+    key: "unreleased-notice",
     text: "FuchsiaJS is currently unreleased.",
   },
   project: {
