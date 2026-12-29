@@ -27,6 +27,7 @@ describe("SiteLayout", () => {
     ["company/about.page.ts", "<name>.page.ts"],
     ["new.page.ts", '"new" cannot be an export name'],
     ["rpc.page.ts", '"/rpc" belongs to the framework'],
+    ["openapi.page.ts", '"/openapi" belongs to the framework'],
     ["public.page.ts", '"/public" belongs to the framework'],
   ])("rejects %s", (path, reason) => {
     expect(SiteLayout.classify(path)).toEqual({

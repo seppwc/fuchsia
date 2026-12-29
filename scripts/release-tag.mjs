@@ -14,6 +14,7 @@ const PACKAGE_JSON_PATHS = [
   "packages/cloud-function/package.json",
   "packages/jwt/package.json",
   "packages/opentelemetry/package.json",
+  "packages/swagger/package.json",
 ];
 
 const VERSION_SOURCE_PATHS = [

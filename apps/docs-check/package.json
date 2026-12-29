@@ -21,6 +21,7 @@
     "@fuchsiajs/mongo": "workspace:*",
     "@fuchsiajs/opentelemetry": "workspace:*",
     "@fuchsiajs/postgres": "workspace:*",
+    "@fuchsiajs/swagger": "workspace:*",
     "@google-cloud/pubsub": "^6.0.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.0.0",
