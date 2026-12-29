@@ -6,8 +6,8 @@ A command saves one aggregate. So make **what you change together** the aggregat
 
 ```text
 CustomerTickets       the aggregate: one get, one save
-  CustomerTicket      an entity
-  CustomerTicket
+  ListedTicket        an entity
+  ListedTicket
 ```
 
 The adapter decides how to store it. Here, one `UPDATE` changes every row.
@@ -16,22 +16,28 @@ The adapter decides how to store it. Here, one `UPDATE` changes every row.
 
 ## 1. Model it
 
-```ts filename="src/contexts/tickets/domain/customer-tickets.ts"
-import { aggregate, entity, t } from "fuchsiajs";
-import { TicketClosed } from "./ticket-events.ts";
+```ts filename="src/contexts/tickets/domain/listed-ticket.ts"
+import { entity, t } from "fuchsiajs";
 
-export const CustomerTicket = entity(
-  "CustomerTicket",
+/** What it takes to close a ticket as part of a list. */
+export const ListedTicket = entity(
+  "ListedTicket",
   t.object({ id: t.id("ticket"), status: t.enum(["open", "closed"]) }),
   {
     isOpen: ({ entity: ticket }) => ticket.status === "open",
     close: ({ update }) => update({ status: "closed" }),
   },
 );
+```
+
+```ts filename="src/contexts/tickets/domain/customer-tickets.ts"
+import { aggregate, t } from "fuchsiajs";
+import { ListedTicket } from "./listed-ticket.ts";
+import { TicketClosed } from "./ticket-events.ts";
 
 /** The open tickets of one customer. Its ID is that of the customer. */
 export const CustomerTickets = aggregate("CustomerTickets", {
-  state: t.object({ id: t.id("customer"), tickets: CustomerTicket.list }),
+  state: t.object({ id: t.id("customer"), tickets: ListedTicket.list }),
   errors: {},
   actions: {
     closeAll({ state, emit }) {
