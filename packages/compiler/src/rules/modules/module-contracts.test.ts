@@ -135,6 +135,19 @@ describe("modules", () => {
     ]);
   });
 
+  it("rejects an .adapter.ts file without an adapter, which the app would not start with", () => {
+    const { "tickets/adapters/names.ts": names, ...project } = PROJECT;
+    const diagnostics = check({
+      ...project,
+      "tickets/adapters/names.adapter.ts": names,
+      "tickets/adapters/rows.adapter.ts": "export const toRow = (name: string) => ({ name });",
+    });
+
+    expect(diagnostics).toEqual([
+      "context-layout: A file named <name>.adapter.ts must export at least one adapter().",
+    ]);
+  });
+
   it("rejects an adapter that reaches another context through files outside the contexts", () => {
     const diagnostics = check({
       ...PROJECT,

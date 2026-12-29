@@ -58,7 +58,6 @@ const APP_DEFINITION = `import { app } from "fuchsiajs";
 export const application = app({
   contexts: new URL("./contexts", import.meta.url),
   pages: new URL("./pages", import.meta.url),
-  adapters: [],
   onError: (error, call) => console.error(call.name, error),
 });
 `;

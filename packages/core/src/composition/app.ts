@@ -22,6 +22,7 @@ import {
 import type { SessionCommandNames } from "../http/session/session-commands";
 import type { SessionStore } from "../http/session/session-store";
 import type { AppInfo } from "../node/app-info";
+import type { AdapterFile } from "../node/adapter-loader";
 import type { LoadedContexts } from "../node/context-loader";
 
 export interface OutboxOptions {
@@ -36,15 +37,25 @@ export interface OpenApiOptions extends Partial<AppInfo> {
   readonly ui?: OpenApiUi;
 }
 
+/** Contexts that are already loaded, as in the manifest that `fuchsia build` generates. */
+export interface AppContexts extends Partial<LoadedContexts> {
+  /** The exports of each `adapters/<name>.adapter.ts` file. */
+  readonly adapterFiles?: readonly AdapterFile[];
+}
+
 export interface AppOptions<TView = unknown> extends ActivityHooks {
   /** The `file:` URL of the contexts directory, or contexts that are already loaded. */
-  readonly contexts: URL | Partial<LoadedContexts>;
+  readonly contexts: URL | AppContexts;
   /**
    * The `file:` URL of the directory with the pages that belong to no context, or pages
    * that are already loaded. `index` is served at `/`, and `about` at `/about`.
    */
   readonly pages?: URL | LoadedContexts["pages"];
-  /** Exactly one for every port in use. */
+  /**
+   * At most one for each port. With a URL for `contexts`, the adapters in
+   * `adapters/<name>.adapter.ts` files are found, so list only the others here. One in this
+   * list replaces the one that was found for its port.
+   */
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   /** Resolves the actor. Defaults to the actor stored in `session`. */
   readonly authenticate?: Authenticate;

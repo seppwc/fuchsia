@@ -33,7 +33,7 @@ export async function serve<TView = unknown>(
   { port: requestedPort = DEFAULT_PORT, hostname = DEFAULT_HOSTNAME }: ListenOptions = {},
 ): Promise<FuchsiaServer> {
   const contexts = await resolveDefinitions(definedApp);
-  const app = connectApp(definedApp, contexts);
+  const app = await connectApp(definedApp, contexts);
   const eventDelivery = createEventDelivery(contexts, app);
   const { health: healthOptions, onError } = app;
   const health = healthOptions && new HealthChecks(healthOptions, onError);

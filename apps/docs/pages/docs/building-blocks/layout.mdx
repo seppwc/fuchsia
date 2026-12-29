@@ -17,7 +17,7 @@ src/
       access/        guards
       operations/    <name>.op.ts
       pages/         <name>.page.ts, template files, view components
-      adapters/      adapter() implementations
+      adapters/      <name>.adapter.ts, and files that they use
       subscribers/   <name>.subscriber.ts
       sagas/         <name>/<name>.saga.ts, with its state and steps
       events.ts      the events of the context that others may know
@@ -39,6 +39,7 @@ src/
 - Each of these files, and each step of a saga, exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
+- [Adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) are found in `adapters/<name>.adapter.ts`, also in subfolders (not released yet). Such a file may export several, under any name.
 - Subfolders of `pages/` may hold components for [`view`](/docs/building-blocks/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
 - The folder of a [saga](/docs/building-blocks/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
 - `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts`. An app in a single file still runs, but cannot pass the check.
@@ -202,6 +203,7 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 | `parseSagaPath(filePath)` | `{ context, saga, sagaName, slug }` or `null` |
 | `parseStepPath(filePath)` | `{ context, saga, step }` or `null` |
 | `isImportAllowed(from, to, sameContext)` | `boolean` |
+| `isAdapterFile(filePath)` | Whether it is an `adapters/<name>.adapter.ts` |
 | `isRolesFile(filePath, projectRoot?)` | Whether it is `src/access/roles.ts` |
 | `mayImportRoles(layer)` | Whether that layer may import it |
 | `isSharedFile(filePath, projectRoot?)` | Whether it is in `src/shared/`, and not a test |

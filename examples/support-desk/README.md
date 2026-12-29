@@ -35,10 +35,10 @@ Tickets are saved in `desk.db`. Delete that file to start again.
 | The rules for opening a ticket | `src/contexts/tickets/domain/ticket-factory.ts` |
 | Customers only seeing their own tickets | `src/contexts/tickets/access/can-view-ticket.ts` |
 | A form that posts to a command, and explains what went wrong | `src/contexts/tickets/pages/conversation.html` |
-| One context asking another for data | `src/contexts/accounts/index.ts` and `src/contexts/tickets/adapters/accounts-name-lookup.ts` |
+| One context asking another for data | `src/contexts/accounts/index.ts` and `src/contexts/tickets/adapters/accounts-name-lookup.adapter.ts` |
 | One context reacting to another | `src/contexts/notifications/subscribers/` |
-| Two staff members changing a ticket at the same time | `src/contexts/tickets/adapters/sqlite-tickets.ts` |
-| Cookies, the error page, and all adapters | `src/app.ts` |
+| Two staff members changing a ticket at the same time | `src/contexts/tickets/adapters/sqlite-tickets.adapter.ts` |
+| Cookies and the error page | `src/app.ts` |
 
 `pnpm check` type-checks the app, enforces the architecture rules, and runs the examples in every operation and page.
 

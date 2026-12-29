@@ -91,7 +91,7 @@ That queries, guards, and pages only take read ports is a rule of the types: a c
 
 ## Adapters
 
-`adapter(port, implementation)` binds an implementation. Pass adapters to `app()`:
+`adapter(port, implementation)` binds an implementation. Export it from an `.adapter.ts` file, or [pass it to `app()`](#choosing-an-adapter):
 
 ```ts filename="src/contexts/ordering/adapters/random-order-id-generator.ts"
 import { randomUUID } from "node:crypto";
@@ -102,6 +102,29 @@ export const randomOrderIdGenerator = adapter(OrderIdGenerator, {
   next: () => `ord_${randomUUID()}` as Id<"order">,
 });
 ```
+
+### Choosing an adapter
+
+The app uses the adapters in files named `adapters/<name>.adapter.ts`, so most of them need no wiring. This is not released yet. In 0.1.0, list every adapter in `app()`.
+
+```text
+adapters/
+  sqlite-orders.adapter.ts     found: every adapter() that it exports is used
+  postgres-orders.ts           not found: only used if app() lists it
+```
+
+List an adapter in `app()` when there is a choice to make. It replaces the one that was found for the same port:
+
+```ts
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  adapters: process.env.DATABASE_URL ? [postgresOrderRepository] : [],
+});
+```
+
+- A file can export several adapters, and helpers. `fuchsia check` rejects an `.adapter.ts` file without any.
+- The app also imports a file whose adapters are replaced. Connect to a database on first use, not when the file is imported.
+- `fuchsia check` does not run adapters, so their files can need settings that a build server does not have.
 
 ### What an adapter knows about a call
 
@@ -143,7 +166,7 @@ An adapter can get its data from another context instead of a database. Name the
 adapter(OrderProgress, { uses: { ordering: Ordering.pick("find") } }, ({ uses }) => ({ ... }));
 ```
 
-A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. Two adapters for the same port make `app()` throw.
+A missing adapter makes `serve()` reject at startup, with an error naming the port and the operation that needs it. So do two files with an adapter for the same port. Two in the `adapters` of `app()` make it throw.
 
 ## Repositories
 

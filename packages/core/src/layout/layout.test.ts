@@ -219,6 +219,7 @@ describe("ContextLayout", () => {
     "ordering/sagas/fulfil-order/fulfil-order.state.ts",
     "ordering/sagas/fulfil-order/steps/reserve-stock.step.ts",
     "ordering/export.ts",
+    "ordering/adapters/sql-orders.adapter.ts",
   ])("classifies %s as a support file", (path) => {
     expect(ContextLayout.classify(path)).toEqual({ kind: "support" });
   });
@@ -235,6 +236,7 @@ describe("ContextLayout", () => {
   it.each([
     ["roles.ts", "Files must be inside a context"],
     ["Ordering/domain/order.ts", "must be kebab-case"],
+    ["ordering/adapters/SqlOrders.adapter.ts", "adapters/<name>.adapter.ts"],
     ["ordering/helpers.ts", "Only index.ts, export.ts, and events.ts"],
     ["ordering/services/pricing.ts", 'Unknown folder "services"'],
     ["ordering/operations/placeOrder.op.ts", "operations/<name>.op.ts"],

@@ -9,6 +9,7 @@ import {
   FRAMEWORK_MODULE,
   getFrameworkFunctionName,
   getFunctionProperty,
+  getPropertyType,
   HANDLER_BY_KIND,
   isFrameworkImport,
   toDefinitionCall,
@@ -157,6 +158,32 @@ function checkModuleFile(
   ];
 }
 
+/** The app finds adapters by what the file exports, so a file without one is a mistake. */
+function checkAdapterFile(filePath: string, { program, checker }: RuleContext): Diagnostic[] {
+  const sourceFile = program.getSourceFile(filePath);
+  const moduleSymbol = sourceFile && checker.getSymbolAtLocation(sourceFile);
+  if (!sourceFile) {
+    return [];
+  }
+  const exportsAdapter = (moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : []).some(
+    (symbol) => {
+      const kind = getPropertyType(checker.getTypeOfSymbol(symbol), "kind", checker);
+      return kind?.isStringLiteral() && kind.value === "adapter";
+    },
+  );
+  return exportsAdapter
+    ? []
+    : [
+        createDiagnostic(
+          sourceFile,
+          sourceFile,
+          RULE_NAME,
+          "A file named <name>.adapter.ts must export at least one adapter().",
+          "Export the adapter, or remove .adapter from the name if the file only has helpers.",
+        ),
+      ];
+}
+
 function describeCall(kind: DefinitionKind): string {
   return kind === "step" ? 'step("<name>", { ... })' : `${kind}({ ... })`;
 }
@@ -230,7 +257,10 @@ function checkContextFile(
         : checkOnlyExport(filePath, file.exportName, KINDS_BY_ENTRY[file.entry], ctx);
     case "support": {
       const step = ContextLayout.parseStepPath(path);
-      return step ? checkOnlyExport(filePath, step.step, ["step"], ctx) : [];
+      if (step) {
+        return checkOnlyExport(filePath, step.step, ["step"], ctx);
+      }
+      return ContextLayout.isAdapterFile(path) ? checkAdapterFile(filePath, ctx) : [];
     }
   }
 }

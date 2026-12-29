@@ -121,7 +121,7 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`.
 
-- **`dist/manifest.js` is generated.** It imports every operation, page, subscriber, and saga, keyed by name, and the built app uses it instead of reading `contexts/` and `pages/` when it starts:
+- **`dist/manifest.js` is generated.** It imports every operation, page, subscriber, saga, module, and adapter file, and the built app uses it instead of reading `contexts/` and `pages/` when it starts:
 
   ```js
   import { placeOrder as operation_orderDesk_placeOrder } from "./contexts/order-desk/operations/place-order.op.js";
@@ -133,6 +133,8 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
     pages: {},
     subscribers: {},
     sagas: {},
+    modules: {},
+    adapterFiles: [],
   };
 
   export const sitePages = {};
