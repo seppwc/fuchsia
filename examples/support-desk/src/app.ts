@@ -18,8 +18,6 @@ addTicketsIfEmpty(createSampleTickets());
 const session = createCookieSession({
   // Without a fixed secret, restarting the app signs everyone out.
   secret: process.env.SESSION_SECRET ?? randomBytes(32).toString("hex"),
-  maxAgeSeconds: 60 * 60 * 24,
-  secure: process.env.NODE_ENV === "production",
 });
 
 export const supportDesk = app({

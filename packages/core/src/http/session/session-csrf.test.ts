@@ -5,11 +5,12 @@ import { t } from "../../schema/t";
 import { app } from "../../composition/app";
 import { serve, type FuchsiaServer } from "../server/node-server";
 import { createCookieSession } from "./cookie-session";
+import { hmacSign } from "./signature";
 
 const roles = defineRoles("customer");
 
 describe("createCookieSession", () => {
-  it("creates an HttpOnly SameSite=Lax session cookie and reads the verified payload", () => {
+  it("creates a cookie for HTTPS that ends after a day, and reads the verified payload", () => {
     const session = createCookieSession<{ id: string; role: string }>({
       secret: "test-signing-secret",
       cookieName: "sid",
@@ -19,9 +20,9 @@ describe("createCookieSession", () => {
     const rawToken = cookieHeader.split(";")[0]!.slice("sid=".length);
     const verified = session.readSession({ cookie: `sid=${rawToken}` });
 
-    expect(cookieHeader).toContain("sid=");
-    expect(cookieHeader).toContain("HttpOnly");
-    expect(cookieHeader).toContain("SameSite=Lax");
+    expect(cookieHeader).toBe(
+      `sid=${rawToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400; Secure`,
+    );
     expect(verified).toEqual({ id: "u1", role: "customer" });
   });
 
@@ -50,6 +51,27 @@ describe("createCookieSession", () => {
     const cleared = session.clearSessionCookie();
 
     expect(cleared).toBe("sid=; Path=/app; HttpOnly; SameSite=Strict; Max-Age=0; Secure");
+  });
+
+  it("leaves out Secure for development without HTTPS", () => {
+    const session = createCookieSession({ secret: "test-signing-secret", secure: false });
+
+    expect(session.createSessionCookie({ id: "u1" })).not.toContain("Secure");
+  });
+
+  it("rejects a signed token without an expiry", () => {
+    const session = createCookieSession({ secret: "test-signing-secret" });
+    const encoded = Buffer.from(JSON.stringify({ data: { id: "u1" } })).toString("base64url");
+
+    const verified = session.verify(`${encoded}.${hmacSign("test-signing-secret", encoded)}`);
+
+    expect(verified).toBeNull();
+  });
+
+  it.each([0, -1, 1.5, Infinity])("rejects a maxAgeSeconds of %d", (maxAgeSeconds) => {
+    expect(() => createCookieSession({ secret: "test-signing-secret", maxAgeSeconds })).toThrow(
+      /maxAgeSeconds must be a positive integer/,
+    );
   });
 
   it("expires signed session tokens after maxAgeSeconds using injected now clock", () => {
