@@ -1,6 +1,7 @@
 import type { DomainEvent } from "../../domain/events/event";
 import type { EventDispatcherPort } from "../events/event-ports";
 import { createCallContext } from "../call-context";
+import { observeWork, type Observe } from "../observation";
 import type { TransactionPort } from "../transaction";
 import { planDeliveries, SubscriberRunner, type SubscriberRecord } from "./subscriber-runner";
 import type { PortAdapter, PortKind } from "../ports/ports";
@@ -10,6 +11,7 @@ export interface SubscriberDispatcherOptions {
   readonly subscribers: SubscriberRecord;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   readonly transaction?: TransactionPort;
+  readonly observe?: Observe;
   readonly onError?: (error: unknown, event: DomainEvent, requestId: string) => void;
 }
 
@@ -17,11 +19,13 @@ export interface SubscriberDispatcherOptions {
 export class SubscriberDispatcher implements EventDispatcherPort {
   private readonly subscribers: SubscriberRecord;
   private readonly runner: SubscriberRunner;
+  private readonly observe?: Observe;
   private readonly onError?: (error: unknown, event: DomainEvent, requestId: string) => void;
 
-  constructor({ onError, ...options }: SubscriberDispatcherOptions) {
+  constructor({ observe, onError, ...options }: SubscriberDispatcherOptions) {
     this.subscribers = options.subscribers;
     this.runner = new SubscriberRunner(options);
+    this.observe = observe;
     this.onError = onError;
   }
 
@@ -29,10 +33,17 @@ export class SubscriberDispatcher implements EventDispatcherPort {
   async dispatch(events: readonly DomainEvent[], requestId: string): Promise<void> {
     const context = createCallContext({ requestId });
     for (const delivery of planDeliveries(this.subscribers, events, requestId)) {
+      const { subscriber: name, event } = delivery;
+      const reportError = (error: unknown) => this.onError?.(error, event, requestId);
       try {
-        await this.runner.run(delivery, context);
+        await observeWork(
+          { observe: this.observe, reportError },
+          { kind: "subscriber", name, requestId, event: event.type },
+          () => this.runner.run(delivery, context),
+          () => "ok",
+        );
       } catch (error) {
-        this.onError?.(error, delivery.event, requestId);
+        reportError(error);
       }
     }
   }

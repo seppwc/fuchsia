@@ -4,7 +4,9 @@ import {
   identifyCall,
   type Authenticate,
   type EntryPointCall,
+  type IdentifiedCall,
 } from "../entry-point";
+import { observeWork, outcomeOf, type Observe } from "../observation";
 import { builtinFailure, toOutcome, type Failure } from "../outcome";
 import type {
   PageDefinition,
@@ -31,6 +33,7 @@ export interface PageExecutorOptions<TView = unknown> {
   readonly templateRenderer?: TemplateRenderer;
   /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
+  readonly observe?: Observe;
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
@@ -56,26 +59,40 @@ export class PageExecutor<TView = unknown> {
     context: PageRenderContext = NO_SESSION,
   ): Promise<PageOutcome> {
     const call = identifyCall(request);
+    const { name, requestId, headers } = call;
+    const reportError = (error: unknown) => this.options.onError?.(error, call);
     try {
-      const admission = await this.gate.admit(call);
-      if (!admission.admitted) {
-        return admission.failure;
-      }
-      const { definition, context: loadContext } = admission;
-      const uses = this.adapters.bindUses(definition.uses, createCallContext(call));
-      const outcome = toOutcome(
-        { output: definition.data, errors: definition.errors },
-        await definition.load({ ...loadContext, uses }),
+      return await observeWork(
+        { observe: this.options.observe, reportError },
+        { kind: "page", name, requestId, headers },
+        () => this.admitAndRender(call, context),
+        outcomeOf,
       );
-      if (!outcome.ok) {
-        return outcome;
-      }
-      const html = await this.renderPage(call.name, definition, outcome.data, context);
-      return { ok: true, html, data: outcome.data };
     } catch (error) {
-      this.options.onError?.(error, call);
+      reportError(error);
       return builtinFailure("internal");
     }
+  }
+
+  private async admitAndRender(
+    call: IdentifiedCall,
+    context: PageRenderContext,
+  ): Promise<PageOutcome> {
+    const admission = await this.gate.admit(call);
+    if (!admission.admitted) {
+      return admission.failure;
+    }
+    const { definition, context: loadContext } = admission;
+    const uses = this.adapters.bindUses(definition.uses, createCallContext(call));
+    const outcome = toOutcome(
+      { output: definition.data, errors: definition.errors },
+      await definition.load({ ...loadContext, uses }),
+    );
+    if (!outcome.ok) {
+      return outcome;
+    }
+    const html = await this.renderPage(call.name, definition, outcome.data, context);
+    return { ok: true, html, data: outcome.data };
   }
 
   private async renderPage(

@@ -62,7 +62,7 @@ function routeApp<TView>(
   app: App<TView>,
   { eventDispatcher, eventRecorder }: EventDelivery,
 ): RoutedApp<TView> {
-  const { adapters, session, transaction, onError } = app;
+  const { adapters, session, transaction, observe, onError } = app;
   const authenticate = app.authenticate ?? (session ? authenticateWithSession(session) : undefined);
 
   const operationExecutor = new OperationExecutor({
@@ -73,6 +73,7 @@ function routeApp<TView>(
     eventDispatcher,
     eventRecorder,
     idempotency: app.idempotency,
+    observe,
     onError,
   });
   const pageExecutor = new PageExecutor<TView>({
@@ -82,6 +83,7 @@ function routeApp<TView>(
     templateLoader: fileTemplateLoader,
     templateRenderer: app.templateRenderer ?? new HtmlTemplateRenderer(),
     renderer: app.renderer,
+    observe,
     onError,
   });
   const failureResponder = new FailureResponder(pageExecutor, pages, app.errorPage);

@@ -3,6 +3,7 @@ import { aggregate } from "../../domain/aggregates/aggregate";
 import { event, type DomainEvent } from "../../domain/events/event";
 import { t, type Infer } from "../../schema/t";
 import { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "../events/outbox";
+import type { Observe } from "../observation";
 import { DeliveryAbandonedError, OutboxRelay } from "../events/outbox-relay";
 import { adapter } from "../ports/ports";
 import { repository } from "../ports/repository";
@@ -73,6 +74,31 @@ describe("sagas", () => {
     await vi.waitFor(() => expect(statusOf("ord_1")).toBe("done"));
     expect(log).toEqual(["reserve", "charge", "confirm pay_1 2026-01-02T03:04:05.000Z"]);
     expect(database.outbox.map(({ delivery }) => delivery.event.type)).toEqual(["saga:timeout"]);
+  });
+
+  it("lets observe wrap every step, undo, and onFailed", async () => {
+    const observed: unknown[] = [];
+    const { emit, statusOf } = startSagas({
+      steps: [simpleStep("reserve", []), simpleStep("charge", [], { fails: true })],
+      onFailed: () => undefined,
+      observe: async ({ kind, name, event, step: stepName }, run) => {
+        await run();
+        observed.push([kind, name, event, stepName]);
+      },
+    });
+
+    await emit(orderPlaced("ord_1"));
+
+    await vi.waitFor(() => expect(statusOf("ord_1")).toBe("failed"));
+    await vi.waitFor(() =>
+      expect(observed).toEqual([
+        ["saga", "orders.fulfil", "OrderPlaced", undefined],
+        ["saga", "orders.fulfil", "saga:run", "reserve"],
+        ["saga", "orders.fulfil", "saga:run", "charge"],
+        ["saga", "orders.fulfil", "saga:undo", "reserve"],
+        ["saga", "orders.fulfil", "saga:onFailed", undefined],
+      ]),
+    );
   });
 
   it("undoes earlier steps from last to first when a step fails, and then runs onFailed", async () => {
@@ -404,6 +430,7 @@ describe("sagas", () => {
     onFailed,
     subscribers = {},
     maxAttempts,
+    observe,
     reported = [],
     requestIds = [],
   }: {
@@ -411,6 +438,7 @@ describe("sagas", () => {
     readonly onFailed?: (failure: SagaFailure) => unknown;
     readonly subscribers?: SubscriberRecord;
     readonly maxAttempts?: number;
+    readonly observe?: Observe;
     readonly reported?: unknown[];
     readonly requestIds?: string[];
   }) {
@@ -432,6 +460,7 @@ describe("sagas", () => {
       ],
       pollIntervalMs: 2,
       maxAttempts,
+      observe,
       onError: (error) => reported.push(error),
     });
     relay.start();

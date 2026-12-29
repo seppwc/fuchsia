@@ -101,7 +101,8 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 | `pollIntervalMs` | `1000` | How often to look for deliveries from other processes |
 | `leaseMs` | `60000` | How long a subscriber may take before another relay may run it too |
 | `maxAttempts` | `15` | When to give up |
-| `onError` | None | Called with the error and the delivery for every failed attempt, or without a delivery if the store fails |
+| `observe` | None | Wraps every attempt, as for [`app()`](/docs/core/server#logs-metrics-and-traces) |
+| `onError` | Writes to stderr | Called with the error and the delivery for every failed attempt, or without a delivery if the store fails |
 
 A relay runs one subscriber at a time. Start more of them to handle more events.
 
@@ -126,6 +127,7 @@ const eventDispatcher = new SubscriberDispatcher({
 | `subscribers` | Record of subscribers, keyed by `<context>.<name>` |
 | `adapters` | Exactly one adapter for each of their ports; a missing or duplicate one throws in the constructor |
 | `transaction` | Optional `TransactionPort`, used once per subscriber run |
-| `onError` | Called with the error and the event |
+| `observe` | Wraps every subscriber run, as for [`app()`](/docs/core/server#logs-metrics-and-traces). Unreleased |
+| `onError` | Called with the error and the event. Without it, they are not logged |
 
 Passing your own `eventDispatcher` to `app()` replaces this dispatcher, so discovered subscribers no longer run unless yours calls them.
