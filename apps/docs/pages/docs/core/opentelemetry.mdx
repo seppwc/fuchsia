@@ -1,0 +1,160 @@
+# OpenTelemetry
+
+> **Unreleased.**
+
+[OpenTelemetry](https://opentelemetry.io) records what happens inside each request, and sends it to a tool such as Jaeger, Grafana, Honeycomb, or Datadog. There you can see which part was slow:
+
+```
+POST                                48 ms
+└─ ordering.placeOrder              45 ms
+   ├─ pg.query:SELECT                3 ms
+   └─ pg.query:INSERT               38 ms
+```
+
+Each line is a **span**, and together they are a **trace**. FuchsiaJS adds the operations, pages, subscribers, and saga steps. OpenTelemetry adds HTTP requests, and the queries of common database clients.
+
+If you only want a log line for each request, use [`onActivity`](/docs/core/server#logs-and-errors) instead.
+
+## Set it up
+
+```bash
+npm install @fuchsiajs/opentelemetry @opentelemetry/api \
+  @opentelemetry/instrumentation @opentelemetry/auto-instrumentations-node
+```
+
+Pass `openTelemetryTracing()` to the app:
+
+```ts
+import { openTelemetryTracing } from "@fuchsiajs/opentelemetry";
+import { app } from "fuchsiajs";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  tracing: openTelemetryTracing(),
+});
+```
+
+Then build the app, and load OpenTelemetry before it:
+
+```bash
+npx fuchsia build
+
+OTEL_SERVICE_NAME=order-desk \
+OTEL_TRACES_EXPORTER=console \
+OTEL_METRICS_EXPORTER=none \
+OTEL_LOGS_EXPORTER=none \
+node --experimental-loader=@opentelemetry/instrumentation/hook.mjs \
+  --import @opentelemetry/auto-instrumentations-node/register dist/server.js
+```
+
+Each request now prints its spans.
+
+- **`--import` loads OpenTelemetry before the app**, because it changes libraries such as `pg` while they load. Without it, `openTelemetryTracing()` does nothing.
+- **`--experimental-loader` lets it change ES modules.** Without it, incoming HTTP requests may have no span of their own. Node.js prints a warning about this flag, which you can ignore. A [file of your own](#configure-it-in-code) does not need it.
+
+## Configure it
+
+Most settings are environment variables, so they can differ between development and production without a change to the code. They belong to OpenTelemetry, and FuchsiaJS does not read them. Most have the same names in every language and framework, so the instructions of your provider apply as they are:
+
+| Variable | Description |
+| --- | --- |
+| `OTEL_SERVICE_NAME` | The name of your app in the tool |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send the data. Defaults to `http://localhost:4318` |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Usually the key of your provider, such as `x-api-key=...` |
+| `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` | `otlp` sends the data, `console` prints it, and `none` turns it off |
+| `OTEL_TRACES_SAMPLER=parentbased_traceidratio` with `OTEL_TRACES_SAMPLER_ARG=0.1` | Keeps one in ten traces |
+| `OTEL_NODE_DISABLED_INSTRUMENTATIONS=dns,net` | Leaves out spans that you do not need |
+
+OpenTelemetry lists [all of them](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/).
+
+### See traces on your machine
+
+Jaeger shows traces in a browser:
+
+```bash
+docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/jaeger
+```
+
+Set `OTEL_TRACES_EXPORTER=otlp`, use the app, and open `http://localhost:16686`. Jaeger does not accept metrics or logs, so leave those at `none`.
+
+### Configure it in code
+
+For anything else, such as an exporter of your own, start OpenTelemetry in a separate file instead:
+
+```bash
+npm install @opentelemetry/sdk-node @opentelemetry/sdk-trace
+```
+
+```ts
+// src/instrumentation.ts
+import { register } from "node:module";
+import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { ParentBasedSampler, TraceIdRatioBasedSampler } from "@opentelemetry/sdk-trace";
+
+register("@opentelemetry/instrumentation/hook.mjs", import.meta.url);
+
+const sdk = new NodeSDK({
+  serviceName: "order-desk",
+  sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }),
+  instrumentations: [
+    getNodeAutoInstrumentations({ "@opentelemetry/instrumentation-dns": { enabled: false } }),
+  ],
+});
+
+sdk.start();
+process.once("SIGTERM", () => void sdk.shutdown());
+```
+
+```bash
+node --import ./dist/instrumentation.js dist/server.js
+```
+
+- **Why not in `app.ts`?** By the time `app.ts` runs, the libraries that OpenTelemetry has to change are already loaded.
+- **What does `register()` do?** It does the same as `--experimental-loader` above, so you can leave out that flag.
+- **What does `shutdown()` do?** It sends what is still waiting. Without it, the last spans before a deployment are lost.
+
+The environment variables still work for everything that you do not set in code. Keep keys, such as `OTEL_EXPORTER_OTLP_HEADERS`, out of the code.
+
+## Add your own attributes and spans
+
+`openTelemetryTracing()` returns a function, so you can wrap it. This adds the tenant to every span, and leaves `site.ping` out:
+
+```ts
+import { openTelemetryTracing } from "@fuchsiajs/opentelemetry";
+import { trace } from "@opentelemetry/api";
+import type { Tracing } from "fuchsiajs";
+
+const openTelemetry = openTelemetryTracing();
+
+export const tracing: Tracing = (activity, run) => {
+  if (activity.name === "site.ping") return;
+
+  return openTelemetry(activity, () => {
+    trace.getActiveSpan()?.setAttribute("tenant", activity.headers?.["x-tenant"] ?? "none");
+    return run();
+  });
+};
+```
+
+`run` does the actual work, inside the span. What you leave out still runs, and `onActivity` still hears about it.
+
+To time something inside an adapter, such as a call to a service that OpenTelemetry does not know, create a span there with [`startActiveSpan()`](https://opentelemetry.io/docs/languages/js/instrumentation/#create-spans).
+
+## What is recorded
+
+Every span is named `<context>.<name>`, and has these attributes:
+
+| Attribute | Value |
+| --- | --- |
+| `fuchsia.kind` | `operation`, `page`, `subscriber`, or `saga` |
+| `fuchsia.name` | `<context>.<name>` |
+| `fuchsia.outcome` | `ok`, or the name of the error |
+| `fuchsia.request_id` | The same for a command and everything that it causes |
+| `fuchsia.event`, `fuchsia.step`, `fuchsia.attempt` | For subscribers and sagas, where they apply |
+
+- **Only thrown errors mark a span as failed.** A refusal such as `forbidden`, or an error that you declared, is an answer, and only shows in `fuchsia.outcome`.
+- **A span continues the trace of the caller**, from the `traceparent` header.
+- **With an outbox, subscribers and sagas start a new trace**, because they can run much later, in another process. Find them with `fuchsia.request_id`.
+
+There is one metric: `fuchsia.activity.duration`, a histogram in seconds, with `fuchsia.kind`, `fuchsia.name`, and `fuchsia.outcome`. Its count tells how often something ran.

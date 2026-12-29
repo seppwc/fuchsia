@@ -2,7 +2,7 @@ import type { GuardAccess } from "../application/access/guard";
 import type { Authenticate, EntryPointCall } from "../application/entry-point";
 import type { EventDispatcherPort } from "../application/events/event-ports";
 import { logError } from "../application/error-log";
-import type { Observe } from "../application/observation";
+import type { ActivityHooks } from "../application/activity";
 import type { OutboxStore } from "../application/events/outbox";
 import type { RelaySettings } from "../application/events/outbox-relay";
 import type { SagaStore } from "../application/sagas/saga-store";
@@ -27,7 +27,7 @@ export interface OutboxOptions {
   readonly relay?: RelaySettings | false;
 }
 
-export interface AppOptions<TView = unknown> {
+export interface AppOptions<TView = unknown> extends ActivityHooks {
   /** The `file:` URL of the contexts directory, or contexts that are already loaded. */
   readonly contexts: URL | Partial<LoadedContexts>;
   /**
@@ -93,11 +93,6 @@ export interface AppOptions<TView = unknown> {
    * the signal. There is no limit by default.
    */
   readonly requestTimeoutMs?: number;
-  /**
-   * Wraps every operation, page, subscriber, and saga step, with its name, outcome, and
-   * duration. Use it for logs, metrics, and traces.
-   */
-  readonly observe?: Observe;
   /** Receives everything that is thrown. By default, errors are written to stderr. */
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }

@@ -1,7 +1,7 @@
 import type { DomainEvent } from "../../domain/events/event";
 import { startTimedCall } from "../call-context";
 import { logError } from "../error-log";
-import { observeWork, type Activity, type Observe } from "../observation";
+import { runActivity, type Activity, type ActivityHooks } from "../activity";
 import type { TransactionPort } from "../transaction";
 import { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./outbox";
 import {
@@ -24,7 +24,7 @@ export interface RelaySettings {
   readonly maxAttempts?: number;
 }
 
-export interface OutboxRelayOptions extends RelaySettings {
+export interface OutboxRelayOptions extends RelaySettings, ActivityHooks {
   /** Keyed by `<context>.<name>`, as returned by `loadContexts()`. */
   readonly subscribers: SubscriberRecord;
   /** Keyed by `<context>.<name>`, as returned by `loadContexts()`. */
@@ -34,8 +34,6 @@ export interface OutboxRelayOptions extends RelaySettings {
   readonly sagaStore?: SagaStore;
   readonly transaction: TransactionPort;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
-  /** Wraps every attempt at a delivery. */
-  readonly observe?: Observe;
   /**
    * Called for every failed attempt, and without a delivery when the store fails. By
    * default, errors are written to stderr.
@@ -110,7 +108,7 @@ export class OutboxRelay {
   private readonly recorder: OutboxRecorder;
   private readonly runner: SubscriberRunner;
   private readonly sagaRunner?: SagaRunner;
-  private readonly observe?: Observe;
+  private readonly activityHooks: ActivityHooks;
   private readonly onError: NonNullable<OutboxRelayOptions["onError"]>;
   private readonly pollIntervalMs: number;
   private readonly leaseMs: number;
@@ -127,7 +125,7 @@ export class OutboxRelay {
     this.recorder = new OutboxRecorder(options);
     this.runner = new SubscriberRunner(options);
     this.sagaRunner = createSagaRunner(options);
-    this.observe = options.observe;
+    this.activityHooks = options;
     this.onError = options.onError ?? logDeliveryError;
     this.pollIntervalMs = assertPositiveInteger(
       "pollIntervalMs",
@@ -194,11 +192,9 @@ export class OutboxRelay {
       return;
     }
     try {
-      await observeWork(
-        {
-          observe: this.observe,
-          reportError: (error) => this.onError(error, delivery),
-        },
+      await runActivity(
+        this.activityHooks,
+        (error) => this.onError(error, delivery),
         describeAttempt(delivery),
         () => this.deliver(delivery),
         () => "ok",
