@@ -37,7 +37,8 @@
       },
       "types": "./dist/index.d.ts",
       "default": "./dist/index.mjs"
-    }
+    },
+    "./aliases": "./dist/aliases.mjs"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",

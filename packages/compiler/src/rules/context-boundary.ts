@@ -58,7 +58,7 @@ function describeContextViolation(
       }
     : {
         message: `Cross-context import from "${from.context}/${from.layer}" to "${to.context}/${to.layer}" is forbidden; only subscribers and sagas may import another context's events.ts.`,
-        fix: `Import only "${to.context}/events" from a subscriber or saga file, or duplicate needed read models locally.`,
+        fix: `Import only "@/${to.context}/events.ts" from a subscriber or saga file, or duplicate needed read models locally.`,
       };
 }
 

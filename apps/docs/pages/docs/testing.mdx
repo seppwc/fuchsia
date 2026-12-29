@@ -4,7 +4,7 @@ Operations and pages carry their own `examples`: executable specifications that 
 
 ```ts filename="src/contexts/ordering/operations/cancel-order.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 import { OrderCancelled } from "../domain/order-events.ts";
 import { Order } from "../domain/order.ts";
 import { OrderRepository } from "../ports/order-repository.ts";
@@ -187,3 +187,5 @@ const result = order.cancel("changed my mind");
 
 assert.equal(result.ok, false);
 ```
+
+If the files you test use the [import aliases](/docs/building-blocks/layout#outside-the-fuchsia-command) `@/` and `~/`, run them with `node --import @fuchsiajs/cli/aliases --test`. The same goes for a script that calls `loadContexts()`.

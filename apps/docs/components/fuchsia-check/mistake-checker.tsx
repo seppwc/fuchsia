@@ -15,8 +15,8 @@ const MISTAKES: readonly LabelledMistake[] = [
     line: 2,
     column: 1,
     source: `import { command, t, type Id } from "fuchsiajs";
-import { database } from "../../../database/sqlite.ts";
-import { roles } from "../../../access/roles.ts";
+import { database } from "~/database/sqlite.ts";
+import { roles } from "~/access/roles.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";`,
     rule: "context-boundary",
@@ -46,7 +46,7 @@ import { TicketRepository } from "../ports/ticket-repository.ts";`,
     line: 2,
     column: 1,
     source: `import { subscriber } from "fuchsiajs";
-import { TicketOpened } from "../../tickets/domain/ticket-events.ts";
+import { TicketOpened } from "@/tickets/domain/ticket-events.ts";
 import { Notifier } from "../ports/notifier.ts";
 
 export const alertAgents = subscriber({
@@ -54,7 +54,7 @@ export const alertAgents = subscriber({
     rule: "context-boundary",
     message:
       'Cross-context import from "notifications/subscribers" to "tickets/domain" is forbidden; only subscribers and sagas may import another context\'s events.ts.',
-    fix: 'Import only "tickets/events" from a subscriber file, or duplicate needed read models locally.',
+    fix: 'Import only "@/tickets/events.ts" from a subscriber or saga file, or duplicate needed read models locally.',
   },
   {
     label: "Forget who may call an endpoint",

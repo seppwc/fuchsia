@@ -32,6 +32,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `context-layout` | Files follow the [layout](/docs/building-blocks/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
 | `definition-location` | Each definition, such as `command()` or `adapter()`, is in [its folder](/docs/building-blocks/layout), except in tests | `definitionLocationRule` |
 | `context-boundary` | The [import rules](/docs/building-blocks/layout#import-rules) between layers and contexts, and for [site pages](/docs/building-blocks/layout#site-pages) and [shared code](/docs/building-blocks/layout#shared-code) | `contextBoundaryRule` |
+| `import-paths` | [Import paths](#import-paths) use `@/` and `~/` instead of long relative paths | `importPathsRule` |
 | `package-imports` | In a context, only `adapters/` import [packages](#package-imports) | `packageImportsRule` |
 | `adapter-io` | In a context, only `adapters/` make [network requests or use `process`](#adapter-io) | `adapterIoRule` |
 | `global-roles` | [Roles](/docs/building-blocks/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts. That file has no functions, classes, I/O, or settings | `globalRolesRule` |
@@ -59,6 +60,22 @@ The other rules read definitions from source, so a definition they cannot read i
 - `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline. Call them as imported from `fuchsiajs`, under any name, and not through a variable or a wrapper.
 
 The rules look at what a name refers to, so your own function named `query()` or `page()` is not a definition.
+
+### `import-paths`
+
+> Unreleased: this rule is not in a published version yet.
+
+[`@/` is `src/contexts/`, and `~/` is `src/`](/docs/building-blocks/layout#import-paths). In `src/`, except in tests, these are rejected:
+
+| Rejected | Instead |
+| --- | --- |
+| More than one `../`, such as `"../../../access/roles.ts"` | `"~/access/roles.ts"` |
+| A relative path out of a context, such as `"../ordering/events.ts"` in `billing/events.ts` | `"@/ordering/events.ts"` |
+| `"~/contexts/ordering/events.ts"` | `"@/ordering/events.ts"` |
+| `.` or `..` after an alias, such as `"@/ordering/../../database.ts"` | `"~/database.ts"` |
+| Another way to name a file in `src/`, such as an alias of your own | A relative path, `@/`, or `~/` |
+
+It also reports an alias that `tsconfig.json` does not resolve to the right folder. Relative imports of files outside `src/`, such as `package.json`, are not limited.
 
 ### `package-imports`
 

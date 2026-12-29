@@ -1,12 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { ImportAliases } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../index";
 
 const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
 const ROLES = 'import { defineRoles } from "fuchsiajs";\nexport const roles = defineRoles("staff");\n';
-const IMPORT_ROLES = 'export { roles } from "../../../access/roles";\n';
+const IMPORT_ROLES = 'export { roles } from "~/access/roles";\n';
 
 describe("global roles", () => {
   const tempDirs: string[] = [];
@@ -31,7 +32,7 @@ describe("global roles", () => {
       "src/access/roles.ts": ROLES,
       "src/contexts/ordering/operations/count-orders.op.ts": `
         import { query, t } from "fuchsiajs";
-        import { roles } from "../../../access/roles";
+        import { roles } from "~/access/roles";
         export const countOrders = query({
           access: roles.any("staff"),
           schema: {
@@ -55,7 +56,7 @@ describe("global roles", () => {
     const messages = check({
       "src/access/roles.ts": ROLES,
       [`src/contexts/ordering/${layer}/staff.ts`]:
-        'import type { roles } from "../../../access/roles";\nexport type Roles = typeof roles;\n',
+        'import type { roles } from "~/access/roles";\nexport type Roles = typeof roles;\n',
     });
 
     expect(messages).toEqual([
@@ -67,7 +68,7 @@ describe("global roles", () => {
     const messages = check({
       "src/access/authenticate.ts": "export const roles = {};\n",
       "src/contexts/ordering/access/staff.ts":
-        'export { roles } from "../../../access/authenticate";\n',
+        'export { roles } from "~/access/authenticate";\n',
     });
 
     expect(messages).toEqual([expect.stringContaining("outside the context layout")]);
@@ -112,7 +113,7 @@ describe("global roles", () => {
         strict: true,
         skipLibCheck: true,
         noEmit: true,
-        paths: { fuchsiajs: [CORE_ENTRY] },
+        paths: { ...ImportAliases.tsconfigPaths, fuchsiajs: [CORE_ENTRY] },
       },
       include: ["src"],
     });

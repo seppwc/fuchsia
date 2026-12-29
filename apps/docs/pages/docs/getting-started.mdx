@@ -33,13 +33,19 @@ Node strips types but does not rewrite import paths, so relative imports need th
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/contexts/*"],
+      "~/*": ["./src/*"]
+    }
   },
   "include": ["src"]
 }
 ```
 
 `verbatimModuleSyntax` makes TypeScript flag type imports that are missing the `type` keyword. Without it, they fail when Node runs the file.
+
+`paths` adds two [import aliases](/docs/building-blocks/layout#import-paths): `@/` for `src/contexts/`, and `~/` for `src/`.
 
 ## 3. Scaffold a context and a command
 

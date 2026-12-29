@@ -64,7 +64,7 @@ It loads, changes, and saves, like any other:
 
 ```ts filename="src/contexts/tickets/operations/close-customer-tickets.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 import { CustomerTickets } from "../domain/customer-tickets.ts";
 import { TicketClosed } from "../domain/ticket-events.ts";
 import { CustomerTicketsRepository } from "../ports/customer-tickets-repository.ts";
@@ -138,7 +138,7 @@ export const closeCustomerTickets = command({
 
 ```ts filename="src/contexts/tickets/adapters/postgres-customer-tickets.ts"
 import { adapter } from "fuchsiajs";
-import { connectionOf } from "../../../database/postgres.ts";
+import { connectionOf } from "~/database/postgres.ts";
 import { CustomerTickets } from "../domain/customer-tickets.ts";
 import { CustomerTicketsRepository } from "../ports/customer-tickets-repository.ts";
 

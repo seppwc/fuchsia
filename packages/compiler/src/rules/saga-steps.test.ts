@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { ImportAliases } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../index";
 
@@ -62,7 +63,7 @@ describe("rules for sagas", () => {
       "fulfil-order.saga.ts": sagaSource({ steps: "[reserveStock]", from: "../refund/steps" }),
       "../refund/steps/reserve-stock.step.ts": stepSource({
         name: "reserveStock",
-        stateFrom: "../../fulfil-order/fulfil-order.state",
+        stateFrom: "@/ordering/sagas/fulfil-order/fulfil-order.state",
       }),
     });
 
@@ -183,7 +184,7 @@ describe("rules for sagas", () => {
           moduleResolution: "Bundler",
           strict: true,
           skipLibCheck: true,
-          paths: { fuchsiajs: [CORE_ENTRY] },
+          paths: { ...ImportAliases.tsconfigPaths, fuchsiajs: [CORE_ENTRY] },
         },
         include: ["src"],
       }),
@@ -208,9 +209,9 @@ describe("rules for sagas", () => {
   }): string {
     return `
       import { saga, step } from "fuchsiajs";
-      import { Order } from "../../domain/order";
-      import { OrderPlaced } from "../../events";
-      import { OrderRepository } from "../../ports/order-repository";
+      import { Order } from "@/ordering/domain/order";
+      import { OrderPlaced } from "@/ordering/events";
+      import { OrderRepository } from "@/ordering/ports/order-repository";
       import { OrderState } from "./fulfil-order.state";
       import { reserveStock } from "${from}/reserve-stock.step";
       const inlineStep = step("inlineStep", {
@@ -248,9 +249,9 @@ describe("rules for sagas", () => {
   }): string {
     return `
       import { step } from "fuchsiajs";
-      import { Order } from "../../../domain/order";
-      import { OrderShipped } from "../../../events";
-      import { OrderRepository } from "../../../ports/order-repository";
+      import { Order } from "@/ordering/domain/order";
+      import { OrderShipped } from "@/ordering/events";
+      import { OrderRepository } from "@/ordering/ports/order-repository";
       import { OrderState } from "${stateFrom}";
       export const ${name} = step("${name}", {
         state: OrderState,
