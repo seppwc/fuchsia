@@ -23,6 +23,7 @@ function renderPage({ title, csrfToken }: OpenApiPage): string {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">${csrfMeta}
     <title>${escapeHtml(title)}</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="openapi/swagger-ui.css">
   </head>
   <body>
