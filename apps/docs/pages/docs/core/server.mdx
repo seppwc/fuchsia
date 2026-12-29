@@ -98,7 +98,8 @@ const handle = await createRequestHandler(orderDesk, {
 | `maxBodyBytes` | `1048576` | Larger request bodies get a `413` |
 | `requestTimeoutMs` | None | How long adapters have for a request, before their [`signal`](#request-ids-and-time-limits) aborts. Unreleased |
 | `rateLimit` | None | Answers [too many requests](#rate-limits) with a `429`. Unreleased |
-| `onError` | None | Called with thrown errors and the call. **Without it, errors behind a `500` are not logged** |
+| `observe` | None | Wraps [everything that runs](#logs-metrics-and-traces), with its outcome and duration. Unreleased |
+| `onError` | Writes to stderr | Called with thrown errors and the call. **Released versions log nothing by default** |
 
 For a subscriber error, `call.name` is `subscriber:<EventName>`. For a saga, it is `saga:<context>.<name>`. If the outbox cannot be read, it is `outbox`. `call.requestId` says [which request](#request-ids-and-time-limits) it was.
 
@@ -488,6 +489,53 @@ export const orderDesk = app({
 - `requestTimeoutMs` aborts the `signal` of adapters. So does a client that disconnects, with `serve()`. If an adapter then throws, the command rolls back, and `onError` receives the reason.
 - Work that ignores the signal is not stopped. Pass it on to `fetch()` and other calls that accept one.
 - On AWS Lambda and Google Cloud, set `requestTimeoutMs` a little below the time limit of the function, because a disconnected client is not noticed there.
+
+## Logs, metrics, and traces
+
+> **Unreleased.**
+
+`observe` wraps every operation, page, subscriber, and saga step. This example writes one line of JSON for each:
+
+```ts
+import { app, type Observe } from "fuchsiajs";
+
+const logActivity: Observe = async ({ kind, name, requestId }, run) => {
+  const { outcome, durationMs } = await run();
+  console.log(JSON.stringify({ kind, name, requestId, outcome, durationMs }));
+};
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  observe: logActivity,
+});
+// {"kind":"operation","name":"ordering.placeOrder","requestId":"req_1","outcome":"ok","durationMs":4.2}
+```
+
+The first argument says what runs:
+
+| Field | Description |
+| --- | --- |
+| `kind` | `operation`, `page`, `subscriber`, or `saga` |
+| `name` | `<context>.<name>` |
+| `requestId` | [The same](#request-ids-and-time-limits) for a command and everything that it causes |
+| `headers` | The request headers, for operations and pages. They can contain secrets, so do not log them all |
+| `event` | The type of the event, for subscribers and sagas. A saga sends itself `saga:run`, `saga:undo`, `saga:timeout`, and `saga:onFailed` |
+| `step` | The step of a saga |
+| `attempt` | `1` for the first attempt, with an outbox |
+
+`run()` does the work, and never rejects. It resolves to:
+
+| Field | Description |
+| --- | --- |
+| `outcome` | `ok`, or the name of the error, such as `forbidden` or one that you declared. `internal` if something was thrown |
+| `durationMs` | How long the work took. A command includes its transaction, and its subscribers if there is no outbox |
+| `thrown` | What was thrown, if anything. `onError` receives it too |
+
+- **The response waits for `observe`**, so hand slow work, such as sending metrics, to something that runs in the background.
+- **It cannot break a request.** If it throws, `onError` receives the error, and the work still runs once.
+- Requests that never reach an operation or page are left out: public files, unknown paths, and those refused by `rateLimit` or a CSRF check.
+
+Without `onError`, errors are written to stderr with the name and request ID, but without the input, which can contain secrets.
 
 ## Transactions
 

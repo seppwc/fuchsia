@@ -1,8 +1,15 @@
 import type { DomainEvent } from "../../domain/events/event";
 import { startTimedCall } from "../call-context";
+import { logError } from "../error-log";
+import { observeWork, type Activity, type Observe } from "../observation";
 import type { TransactionPort } from "../transaction";
 import { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "./outbox";
-import { isSagaDelivery, type SagaDefinitions } from "../sagas/saga-deliveries";
+import {
+  isSagaDelivery,
+  readMessage,
+  sagaNameOf,
+  type SagaDefinitions,
+} from "../sagas/saga-deliveries";
 import { SagaRunner, type SagaOutput } from "../sagas/saga-runner";
 import type { SagaStore } from "../sagas/saga-store";
 import { SubscriberRunner, type SubscriberRecord } from "../subscribers/subscriber-runner";
@@ -27,7 +34,12 @@ export interface OutboxRelayOptions extends RelaySettings {
   readonly sagaStore?: SagaStore;
   readonly transaction: TransactionPort;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
-  /** Called for every failed attempt, and without a delivery when the store fails. */
+  /** Wraps every attempt at a delivery. */
+  readonly observe?: Observe;
+  /**
+   * Called for every failed attempt, and without a delivery when the store fails. By
+   * default, errors are written to stderr.
+   */
   readonly onError?: (error: unknown, delivery?: ClaimedDelivery) => void;
 }
 
@@ -62,6 +74,20 @@ function assertPositiveInteger(name: string, value: number): number {
   return value;
 }
 
+function logDeliveryError(error: unknown, delivery?: ClaimedDelivery): void {
+  logError(error, { name: delivery?.subscriber ?? "outbox", requestId: delivery?.requestId });
+}
+
+function describeAttempt(delivery: ClaimedDelivery): Activity {
+  const { subscriber, event, requestId, attempt } = delivery;
+  const about = { requestId, event: event.type, attempt };
+  if (!isSagaDelivery(delivery)) {
+    return { kind: "subscriber", name: subscriber, ...about };
+  }
+  const step = readMessage(delivery)?.step;
+  return { kind: "saga", name: sagaNameOf(delivery), ...about, ...(step ? { step } : {}) };
+}
+
 function createSagaRunner(options: OutboxRelayOptions): SagaRunner | undefined {
   const { sagas = {}, sagaStore, adapters, transaction } = options;
   if (Object.keys(sagas).length === 0) {
@@ -84,7 +110,8 @@ export class OutboxRelay {
   private readonly recorder: OutboxRecorder;
   private readonly runner: SubscriberRunner;
   private readonly sagaRunner?: SagaRunner;
-  private readonly onError?: OutboxRelayOptions["onError"];
+  private readonly observe?: Observe;
+  private readonly onError: NonNullable<OutboxRelayOptions["onError"]>;
   private readonly pollIntervalMs: number;
   private readonly leaseMs: number;
   private readonly maxAttempts: number;
@@ -100,7 +127,8 @@ export class OutboxRelay {
     this.recorder = new OutboxRecorder(options);
     this.runner = new SubscriberRunner(options);
     this.sagaRunner = createSagaRunner(options);
-    this.onError = options.onError;
+    this.observe = options.observe;
+    this.onError = options.onError ?? logDeliveryError;
     this.pollIntervalMs = assertPositiveInteger(
       "pollIntervalMs",
       options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
@@ -154,7 +182,7 @@ export class OutboxRelay {
       await this.attempt(delivery);
       return true;
     } catch (error) {
-      this.onError?.(error);
+      this.onError(error);
       return false;
     }
   }
@@ -166,13 +194,21 @@ export class OutboxRelay {
       return;
     }
     try {
-      await this.deliver(delivery);
+      await observeWork(
+        {
+          observe: this.observe,
+          reportError: (error) => this.onError(error, delivery),
+        },
+        describeAttempt(delivery),
+        () => this.deliver(delivery),
+        () => "ok",
+      );
     } catch (error) {
       if (delivery.attempt === this.maxAttempts) {
         await this.giveUp(delivery, error);
         return;
       }
-      this.onError?.(error, delivery);
+      this.onError(error, delivery);
       await this.store.retry(delivery, retryDelayMs(delivery.attempt), String(error));
     }
   }
@@ -217,7 +253,7 @@ export class OutboxRelay {
   }
 
   private async giveUp(delivery: ClaimedDelivery, cause: unknown): Promise<void> {
-    this.onError?.(new DeliveryAbandonedError(delivery, cause), delivery);
+    this.onError(new DeliveryAbandonedError(delivery, cause), delivery);
     const isSagaUndone =
       this.sagaRunner !== undefined &&
       isSagaDelivery(delivery) &&

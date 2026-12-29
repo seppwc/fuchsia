@@ -417,6 +417,64 @@ describe("outbox", () => {
     expect(store.entries).toEqual([]);
   });
 
+  it("lets observe wrap every attempt at a delivery", async () => {
+    const store = new InMemoryOutbox({ retryImmediately: true });
+    const attempts: unknown[] = [];
+    let runs = 0;
+    const flaky = subscriber({
+      on: OrderPlaced,
+      uses: {},
+      run() {
+        runs += 1;
+        if (runs === 1) throw new Error("mail server is down");
+      },
+    });
+    await store.add([orderPlacedFor("mail.flaky")]);
+
+    startRelay({
+      store,
+      subscribers: { "mail.flaky": flaky },
+      observe: async ({ attempt, ...activity }, run) => {
+        const { outcome, thrown } = await run();
+        attempts.push({ attempt, activity, outcome, thrown });
+      },
+    });
+
+    const activity = {
+      kind: "subscriber",
+      name: "mail.flaky",
+      requestId: "req_1",
+      event: "OrderPlaced",
+    };
+    await vi.waitFor(() =>
+      expect(attempts).toEqual([
+        { attempt: 1, activity, outcome: "internal", thrown: new Error("mail server is down") },
+        { attempt: 2, activity, outcome: "ok", thrown: undefined },
+      ]),
+    );
+  });
+
+  it("writes errors to stderr without onError", async () => {
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = new InMemoryOutbox();
+    const failing = subscriber({
+      on: OrderPlaced,
+      uses: {},
+      run() {
+        throw new Error("mail server is down");
+      },
+    });
+    await store.add([orderPlacedFor("mail.failing")]);
+
+    startRelay({ store, subscribers: { "mail.failing": failing }, onError: undefined });
+
+    await vi.waitFor(() => expect(written).toHaveBeenCalled());
+    expect(written.mock.calls).toEqual([
+      ["[fuchsia] mail.failing failed (request req_1):", new Error("mail server is down")],
+    ]);
+    written.mockRestore();
+  });
+
   it("does not record events without a transaction", () => {
     const eventRecorder = { record: async () => undefined };
 
@@ -457,6 +515,8 @@ describe("outbox", () => {
     readonly transaction?: TransactionPort;
     readonly pollIntervalMs?: number;
     readonly leaseMs?: number;
+    readonly observe?: AppOptions["observe"];
+    readonly onError?: undefined;
     readonly adapters?: AppOptions["adapters"];
   }): OutboxRelay {
     const relay = new OutboxRelay({
