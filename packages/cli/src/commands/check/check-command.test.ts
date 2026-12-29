@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { CheckRule } from "@fuchsiajs/compiler";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCommand } from "../../testing/run-command";
 import { CheckCommand } from "./check-command";
@@ -21,6 +22,15 @@ const MINIMAL_APP_FIXTURE = resolve(
   CLI_PACKAGE_ROOT,
   "test/fixtures/minimal-app",
 );
+
+const HOME_DIAGNOSTIC = {
+  file: "home.ts",
+  line: 3,
+  rule: "no-home",
+  message: "Do not write a home page.",
+  fix: "Delete it.",
+};
+const warnAboutHome: CheckRule = () => [{ ...HOME_DIAGNOSTIC, failsFrom: "999.0.0" }];
 
 describe("fuchsia check", () => {
   const tempDirs: string[] = [];
@@ -123,6 +133,57 @@ describe("fuchsia check", () => {
         }),
       ]),
     });
+  });
+
+  it("passes and runs the examples if rules only warn", async () => {
+    const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
+    const command = new CheckCommand({ extraRules: [warnAboutHome] });
+
+    const { exitCode, stdout, stderr } = await runCommand(command, [], projectDir);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("Check passed: 2/2 examples passed\n");
+    expect(stderr).toBe(
+      "warning: home.ts:3:1 [no-home] Do not write a home page.\n" +
+        "  fix: Delete it.\n" +
+        "  This will fail from version 999.0.0.\n",
+    );
+  });
+
+  it("prints warnings as JSON with the version that they fail from", async () => {
+    const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
+    const command = new CheckCommand({ extraRules: [warnAboutHome] });
+
+    const { stdout } = await runCommand(command, ["--json"], projectDir);
+
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: true,
+      diagnostics: [{ rule: "no-home", failsFrom: "999.0.0" }],
+      examples: { passed: 2 },
+    });
+  });
+
+  it("fails if the version of a warning has been reached", async () => {
+    const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
+    const expired: CheckRule = () => [{ ...HOME_DIAGNOSTIC, failsFrom: "0.0.1" }];
+    const command = new CheckCommand({ extraRules: [expired] });
+
+    const { exitCode, stderr } = await runCommand(command, [], projectDir);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toBe("home.ts:3:1 [no-home] Do not write a home page.\n  fix: Delete it.\n");
+  });
+
+  it("fails if there is an error next to a warning", async () => {
+    const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
+    const failHome: CheckRule = () => [{ ...HOME_DIAGNOSTIC, rule: "fail-home" }];
+    const command = new CheckCommand({ extraRules: [warnAboutHome, failHome] });
+
+    const { exitCode, stdout, stderr } = await runCommand(command, [], projectDir);
+
+    expect(exitCode).toBe(1);
+    expect(stdout).toBe("");
+    expect(stderr).toMatch(/^warning: .*\[no-home\][^]*^home\.ts:3:1 \[fail-home\]/m);
   });
 
   it("keeps what the project prints out of the JSON", () => {

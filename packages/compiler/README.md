@@ -4,7 +4,7 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ## `checkProject(projectRoot, options?)`
 
-`checkProject` loads one TypeScript `Program` for `projectRoot`, runs pre-emit type-checking, and executes all `CheckRule` functions. Options: `rules`, `extraRules`, and `typeCheck`.
+`checkProject` loads one TypeScript `Program` for `projectRoot`, runs pre-emit type-checking, and executes all `CheckRule` functions. Options: `rules`, `extraRules`, and `typeCheck`. A diagnostic with `failsFrom` is a warning until that version of FuchsiaJS, and fails from then on _(unreleased)_.
 
 ### Built-in rules (`DEFAULT_CHECK_RULES`)
 

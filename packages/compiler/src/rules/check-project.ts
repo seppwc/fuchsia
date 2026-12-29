@@ -5,6 +5,7 @@ import {
   type Diagnostic,
   type RuleContext,
 } from "../program";
+import { COMPILER_VERSION } from "../version";
 import { actionResultRule } from "./action-result";
 import { contextBoundaryRule } from "./context-boundary";
 import { contextLayoutRule } from "./context-layout";
@@ -19,6 +20,7 @@ import { portUsageRule } from "./port-usage";
 import { sagaStepsRule } from "./saga-steps";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
+import { expireWarning } from "./warnings";
 
 export { actionResultRule } from "./action-result";
 export { contextBoundaryRule } from "./context-boundary";
@@ -98,7 +100,7 @@ export function checkProject(
   }
 
   for (const rule of rules) {
-    diagnostics.push(...rule(ctx));
+    diagnostics.push(...rule(ctx).map((found) => expireWarning(found, COMPILER_VERSION)));
   }
 
   return diagnostics;

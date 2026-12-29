@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { checkProject, type Diagnostic } from "@fuchsiajs/compiler";
+import { checkProject, type CheckProjectOptions, type Diagnostic } from "@fuchsiajs/compiler";
 import {
   loadContexts,
   loadPages,
@@ -11,6 +11,7 @@ import {
 
 export interface ProjectCheckResult {
   readonly ok: boolean;
+  /** Those with `failsFrom` are warnings, which do not affect `ok`. */
   readonly diagnostics: readonly Diagnostic[];
   readonly examples: RunExamplesResult;
   /** View pages. Their renderer is only known to the `app()` call. */
@@ -26,17 +27,20 @@ const NO_EXAMPLES: RunExamplesResult = {
   uncoveredErrors: [],
 };
 
-/** Runs the compiler rules on a project and, if there are no diagnostics, its examples. */
+/** Runs the compiler rules on a project and, if there are only warnings, its examples. */
 export class ProjectChecker {
   private readonly root: string;
 
-  constructor(projectRoot: string) {
+  constructor(
+    projectRoot: string,
+    private readonly options: CheckProjectOptions = {},
+  ) {
     this.root = resolve(projectRoot);
   }
 
   async check(): Promise<ProjectCheckResult> {
-    const diagnostics = checkProject(this.root);
-    if (diagnostics.length > 0) {
+    const diagnostics = checkProject(this.root, this.options);
+    if (diagnostics.some(({ failsFrom }) => failsFrom === undefined)) {
       return {
         ok: false,
         diagnostics,

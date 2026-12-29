@@ -18,7 +18,7 @@ const PACKAGE_JSON_PATHS = [
 
 const VERSION_SOURCE_PATHS = [
   "packages/core/src/index.ts",
-  "packages/compiler/src/index.ts",
+  "packages/compiler/src/version.ts",
   "packages/cli/src/index.ts",
 ];
 

@@ -1,3 +1,4 @@
+import type { CheckProjectOptions, Diagnostic } from "@fuchsiajs/compiler";
 import {
   EXIT_FAILURE,
   EXIT_SUCCESS,
@@ -10,17 +11,35 @@ import { ProjectChecker, type ProjectCheckResult } from "./project-checker";
 
 const JSON_SWITCH = "--json";
 
+function renderDiagnostic({
+  file,
+  line,
+  column,
+  rule,
+  message,
+  fix,
+  failsFrom,
+}: Diagnostic): string {
+  const location = line ? `:${line}:${column ?? 1}` : "";
+  const problem = `${file}${location} [${rule}] ${message}\n  fix: ${fix}\n`;
+  return failsFrom === undefined
+    ? problem
+    : `warning: ${problem}  This will fail from version ${failsFrom}.\n`;
+}
+
 export class CheckCommand implements CliCommand {
   readonly names = ["check"];
   readonly usage = [`check [${JSON_SWITCH}]`];
   readonly options = [];
   readonly switches = [JSON_SWITCH];
 
+  constructor(private readonly checkOptions: CheckProjectOptions = {}) {}
+
   async run(
     args: CommandArguments,
     { projectRoot, stdout, stderr }: CommandContext,
   ): Promise<number> {
-    const checker = new ProjectChecker(projectRoot);
+    const checker = new ProjectChecker(projectRoot, this.checkOptions);
     if (args.hasSwitch(JSON_SWITCH)) {
       const { ok } = await printJson(stdout, () => checker.check());
       return ok ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -42,10 +61,7 @@ export class CheckCommand implements CliCommand {
     skippedPages,
   }: ProjectCheckResult): string {
     return [
-      ...diagnostics.map(({ file, line, column, rule, message, fix }) => {
-        const location = line ? `:${line}:${column ?? 1}` : "";
-        return `${file}${location} [${rule}] ${message}\n  fix: ${fix}\n`;
-      }),
+      ...diagnostics.map(renderDiagnostic),
       ...examples.failures.map(
         ({ operationName, exampleName, message }) =>
           `${operationName} (${exampleName}): ${message}\n`,

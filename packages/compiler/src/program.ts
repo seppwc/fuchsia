@@ -2,6 +2,8 @@ import { readdirSync } from "node:fs";
 import { join, normalize, relative, resolve } from "node:path";
 import ts from "typescript";
 
+export type Version = `${number}.${number}.${number}`;
+
 export interface Diagnostic {
   readonly file: string;
   readonly line?: number;
@@ -9,6 +11,11 @@ export interface Diagnostic {
   readonly rule: string;
   readonly message: string;
   readonly fix: string;
+  /**
+   * The version of FuchsiaJS from which this fails `fuchsia check`, such as `"2.0.0"`. Until
+   * then, it only warns. `checkProject()` leaves it out once that version is reached.
+   */
+  readonly failsFrom?: Version;
 }
 
 export interface RuleContext {

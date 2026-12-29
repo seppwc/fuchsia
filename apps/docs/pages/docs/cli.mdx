@@ -58,7 +58,7 @@ Runs `src/server.ts` using Node's built-in TypeScript support.
 ## `fuchsia check`
 
 1. Runs every [compiler rule](/docs/compiler#rules), including type checking.
-2. If there are no diagnostics, loads `src/contexts/` and `src/pages/`, and runs the [examples](/docs/testing/examples) of every operation and template page.
+2. If nothing fails, loads `src/contexts/` and `src/pages/`, and runs the [examples](/docs/testing/examples) of every operation and template page.
 
 ```text
 Check passed: 8/8 examples passed
@@ -69,6 +69,14 @@ Problems are printed with a suggested fix:
 ```text
 /app/src/contexts/ordering/domain/order.ts:12:20 [no-domain-io] Domain modules must not call Date.now(); inject time as an input.
   fix: Pass the current timestamp as a parameter from the operation or a clock port.
+```
+
+New rules only warn until the next major version of FuchsiaJS _(unreleased)_. A warning does not fail the check, and says when it will:
+
+```text
+warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is wrong.
+  fix: How to solve it.
+  This will fail from version 2.0.0.
 ```
 
 Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
@@ -104,7 +112,8 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
 }
 ```
 
-- The exit status is the same as without `--json`. Use the outer `ok`: `examples.ok` is also `true` when diagnostics kept the examples from running.
+- The exit status is the same as without `--json`. Use the outer `ok`: `examples.ok` is also `true` when a failure kept the examples from running.
+- A diagnostic with `failsFrom`, such as `"2.0.0"`, is a warning. `ok` can be `true` when there are only warnings.
 - `line` and `column` are left out if a diagnostic is about a whole file.
 - What your modules print while they are checked goes to standard error.
 - If a module throws while it is loaded, there is no JSON, only the message of the error on standard error.

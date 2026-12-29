@@ -330,7 +330,8 @@ export function renderScaffold(
 export const AGENTS_GUIDE = `# FuchsiaJS project guide
 
 Run \`fuchsia check\` after every change. It type-checks, enforces the rules below, and runs
-all examples. Every diagnostic has a \`fix\`. Do not work around a diagnostic.
+all examples. Every diagnostic has a \`fix\`. Do not work around a diagnostic,
+and fix warnings too, because they fail in a later version.
 
 ## Where code goes
 

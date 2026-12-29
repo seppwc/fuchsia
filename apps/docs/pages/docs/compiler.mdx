@@ -14,7 +14,7 @@ for (const { file, line, rule, message, fix } of diagnostics) {
 }
 ```
 
-`checkProject(projectRoot, options?)` is synchronous and returns an array of diagnostics, empty when the project passes. It uses the project's `tsconfig.json`, or every `.ts` and `.tsx` file in strict mode if there is none.
+`checkProject(projectRoot, options?)` is synchronous and returns an array of diagnostics, empty when there is nothing to report. It uses the project's `tsconfig.json`, or every `.ts` and `.tsx` file in strict mode if there is none.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ for (const { file, line, rule, message, fix } of diagnostics) {
 | `extraRules` | `[]` | Adds rules after them |
 | `typeCheck` | `true` | Set to `false` to skip TypeScript errors |
 
-Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`.
+Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`. One with `failsFrom`, such as `"2.0.0"`, is a warning: `fuchsia check` passes until that version of FuchsiaJS, and fails from then on _(unreleased)_.
 
 ## Rules
 
