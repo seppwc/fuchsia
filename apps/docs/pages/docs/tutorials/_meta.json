@@ -7,6 +7,7 @@
   "bulk-changes": "Change Many Things at Once",
   "redis": "Redis Cache",
   "files": "File Uploads (S3)",
+  "scheduled-work": "Scheduled Work (Cron)",
   "outbox": "Reliable Events (Outbox)",
   "custom-outbox": "Write Your Own Outbox",
   "aws-sns-sqs": "AWS SNS & SQS",

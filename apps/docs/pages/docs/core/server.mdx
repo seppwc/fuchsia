@@ -667,7 +667,7 @@ For MongoDB, use `mongoIdempotency(database)` from `@fuchsiajs/mongo`.
 - **A key belongs to one command and one actor.** Everyone who is not signed in shares theirs, so there the key must be impossible to guess.
 - **Access is checked every time.** If the first request took away the actor's access, repeating it returns that failure.
 
-The store keeps the output of each command. Delete old rows on a schedule, after the longest time in which a client may try again:
+The store keeps the output of each command. Delete old rows [on a schedule](/docs/tutorials/scheduled-work#cleaning-up-tables), after the longest time in which a client may try again:
 
 ```sql
 DELETE FROM fuchsia_idempotency WHERE created_at < now() - interval '1 day';

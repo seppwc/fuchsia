@@ -1,0 +1,239 @@
+# Scheduled Work (Cron)
+
+Every night, close the tickets that have been open for more than 30 days. This tutorial continues from [PostgreSQL](/docs/tutorials/postgres).
+
+FuchsiaJS has no scheduler of its own. Use the one your platform has, and let it call the app like any other client:
+
+```text
+scheduler  -- every night -->  script  -- which tickets are stale? -->  app
+                                       -- close this one ------------>
+                                       -- close that one ------------>
+```
+
+**Why not a timer in `server.ts`?** With three servers, it would run three times, and a deployment at 3:00 would skip it. A scheduler outside the app starts the work once, keeps a history, and can tell you when it fails.
+
+## 1. Find the work
+
+```ts filename="src/contexts/tickets/ports/stale-ticket-lookup.ts"
+import { readPort, type Id } from "fuchsiajs";
+
+export const StaleTicketLookup = readPort<{
+  /** Returns the oldest open tickets first, and not more than one run can handle. */
+  listOpenFor(days: number): Promise<readonly Id<"ticket">[]>;
+}>("StaleTicketLookup");
+```
+
+```ts filename="src/contexts/tickets/adapters/postgres-stale-tickets.ts"
+import { adapter, type Id } from "fuchsiajs";
+import { connectionOf } from "../../../database/postgres.ts";
+import { StaleTicketLookup } from "../ports/stale-ticket-lookup.ts";
+
+const MAX_TICKETS_PER_RUN = 500;
+
+export const postgresStaleTicketLookup = adapter(StaleTicketLookup, ({ tx }) => ({
+  async listOpenFor(days) {
+    const { rows } = await connectionOf(tx).query<{ id: Id<"ticket"> }>(
+      `SELECT id FROM tickets
+       WHERE status = 'open' AND opened_at < now() - make_interval(days => $1)
+       ORDER BY opened_at
+       LIMIT ${MAX_TICKETS_PER_RUN}`,
+      [days],
+    );
+    return rows.map(({ id }) => id);
+  },
+}));
+```
+
+```ts filename="src/contexts/tickets/operations/list-stale-tickets.op.ts"
+import { query, t, type Id } from "fuchsiajs";
+import { roles } from "../../../access/roles.ts";
+import { StaleTicketLookup } from "../ports/stale-ticket-lookup.ts";
+
+const ticketId = "tkt_1" as Id<"ticket">;
+
+export const listStaleTickets = query({
+  access: roles.any("staff"),
+  input: t.object({ openForDays: t.int().min(1) }),
+  output: t.object({ ticketIds: t.array(t.id("ticket")) }),
+  errors: {},
+  uses: { staleTicketLookup: StaleTicketLookup },
+  run: async ({ input, uses, ok }) =>
+    ok({ ticketIds: [...(await uses.staleTicketLookup.listOpenFor(input.openForDays))] }),
+  examples: [
+    {
+      name: "lists tickets that have been open for too long",
+      actor: { id: "scheduler", role: "staff" },
+      input: { openForDays: 30 },
+      given: { staleTicketLookup: { listOpenFor: [ticketId] } },
+      expect: { output: { ticketIds: [ticketId] } },
+    },
+  ],
+});
+```
+
+**Why ask for everything older than 30 days, and not for tickets that turned 30 days old today?** If a night is missed, the next one catches up by itself.
+
+The command already exists. `closeTicket` closes one ticket, checks the rules, and emits `TicketClosed`, whoever calls it.
+
+**Why not one command that closes all of them?** [A command saves one aggregate](/docs/core/operations#execution-order). That helps here: if one ticket cannot be closed, the others still are.
+
+## 2. Give the scheduler an identity
+
+It signs in like everyone else, with a token of its own:
+
+```ts filename="src/access/authenticate.ts"
+import type { Actor, EntryPointCall } from "fuchsiajs";
+
+// Demo only: replace with real credential checks.
+const actorsByAuthorization = new Map<unknown, Actor>([
+  ["Bearer customer", { id: "cus_1", role: "customer" }],
+  ["Bearer other-customer", { id: "cus_2", role: "customer" }],
+  ["Bearer staff", { id: "stf_1", role: "staff" }],
+  ["Bearer scheduler", { id: "scheduler", role: "staff" }],
+]);
+
+export function authenticate({ headers }: EntryPointCall): Actor | null {
+  return actorsByAuthorization.get(headers?.authorization) ?? null;
+}
+```
+
+**Why an actor of its own?** You can tell its work from a person's, and take its access away alone. If it should do less than your staff, give it [its own role](/docs/core/guards-and-ports#roles).
+
+Add the adapter:
+
+```ts filename="src/app.ts"
+import { app } from "fuchsiajs";
+import { authenticate } from "./access/authenticate.ts";
+import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
+import { postgresStaleTicketLookup } from "./contexts/tickets/adapters/postgres-stale-tickets.ts";
+import {
+  postgresTicketLookup,
+  postgresTicketRepository,
+} from "./contexts/tickets/adapters/postgres-tickets.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import { transaction } from "./database/postgres.ts";
+
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  adapters: [
+    postgresTicketRepository,
+    postgresTicketLookup,
+    postgresStaleTicketLookup,
+    randomTicketIdGenerator,
+    consoleStaffNotifier,
+  ],
+  transaction,
+  authenticate,
+  onError: (error, call) => console.error(call.name, error),
+});
+```
+
+## 3. Write the script
+
+```ts filename="scripts/close-stale-tickets.ts"
+const APP_URL = process.env.APP_URL ?? "http://127.0.0.1:3000";
+const TOKEN = process.env.SCHEDULER_TOKEN ?? "scheduler";
+const OPEN_FOR_DAYS = 30;
+const TIMEOUT_MS = 30_000;
+
+/** Someone else closed or changed the ticket first, so there is nothing to do now. */
+const HARMLESS_ERRORS = ["notOpen", "conflict"];
+
+async function call(path: string, init: RequestInit = {}) {
+  const response = await fetch(`${APP_URL}/rpc/tickets.${path}`, {
+    ...init,
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  return response.json();
+}
+
+async function closeTicket(ticketId: string): Promise<boolean> {
+  try {
+    const result = await call("closeTicket", {
+      method: "POST",
+      body: JSON.stringify({ ticketId }),
+    });
+    if (result.ok || HARMLESS_ERRORS.includes(result.error)) return true;
+    console.error(ticketId, result);
+  } catch (error) {
+    console.error(ticketId, error);
+  }
+  return false;
+}
+
+const stale = await call(`listStaleTickets?openForDays=${OPEN_FOR_DAYS}`);
+if (!stale.ok) throw new Error(`listStaleTickets failed: ${JSON.stringify(stale)}`);
+
+let failures = 0;
+for (const ticketId of stale.data.ticketIds) {
+  if (!(await closeTicket(ticketId))) failures += 1;
+}
+console.log(`Checked ${stale.data.ticketIds.length} stale tickets, ${failures} failed`);
+process.exitCode = failures > 0 ? 1 : 0;
+```
+
+- **The exit code tells the scheduler** whether the run failed, so that it can alert you or try again.
+- **Running it twice is safe.** A ticket that is already closed answers `notOpen`.
+- **One after the other** keeps the load low. Nobody is waiting for this.
+
+## 4. Try it
+
+Run `npx fuchsia check` and `npx fuchsia dev`. Open a ticket [as before](/docs/tutorials/support-desk#9-try-it), and make it look old:
+
+```bash
+docker exec support-desk-postgres psql -U postgres \
+  -c "UPDATE tickets SET opened_at = now() - interval '31 days'"
+
+node scripts/close-stale-tickets.ts
+# Checked 1 stale tickets, 0 failed
+node scripts/close-stale-tickets.ts
+# Checked 0 stale tickets, 0 failed
+```
+
+## 5. Schedule it
+
+With cron on a server, every night at 3:17:
+
+```text
+17 3 * * * cd /srv/support-desk && SCHEDULER_TOKEN=... node scripts/close-stale-tickets.ts
+```
+
+Kubernetes has `CronJob`, and most hosting platforms and CI systems have scheduled jobs that run a command like this one. Times are often in UTC.
+
+If there is only one thing to do, you need no script. Call the command with `curl --fail`, or with a scheduler that sends HTTP requests, such as Google Cloud Scheduler.
+
+## When running twice is not safe
+
+Closing a ticket twice does nothing. Issuing an invoice twice does. If a response gets lost, the script cannot know whether the invoice exists.
+
+Send an [idempotency key](/docs/core/server#idempotency-keys) _(unreleased)_ that names what is due, and not the attempt:
+
+```ts
+const month = "2026-12"; // The month that is due, and not the time of this run.
+
+await fetch("http://127.0.0.1:3000/rpc/billing.issueInvoice", {
+  method: "POST",
+  headers: {
+    authorization: "Bearer scheduler",
+    "content-type": "application/json",
+    "idempotency-key": `invoice-cus_1-${month}`,
+  },
+  body: JSON.stringify({ customerId: "cus_1", month }),
+});
+```
+
+However often this runs, the customer gets one invoice for December. The key only protects for as long as the app keeps it, so delete old keys later than you would ever run the same month again. For money, also let the domain refuse a second invoice.
+
+## Cleaning up tables
+
+Deleting old rows is not a decision of your domain, so it needs no operation. Run the SQL on a schedule:
+
+```text
+47 3 * * * psql "$DATABASE_URL" -c "DELETE FROM fuchsia_idempotency WHERE created_at < now() - interval '1 day'"
+```
+
+## Next steps
+
+- [Sagas](/docs/core/sagas): for a process that waits for an event, instead of a time of day.
+- [Reliable Events](/docs/tutorials/outbox): make sure that the subscribers of `TicketClosed` run even after a crash.
