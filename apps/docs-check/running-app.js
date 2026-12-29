@@ -13,10 +13,10 @@ export function createDatabaseFile() {
   };
 }
 
-/** Runs `src/server.ts` on a free port, and waits until it prints its URL. */
-export async function startApp(appDir, databaseFile) {
+/** Runs `entry` on a free port, and waits until it prints its URL. */
+export async function startApp(appDir, databaseFile, entry = "src/server.ts") {
   // Node.js 22.6 needs the flag for node:sqlite. Later versions ignore it.
-  const child = spawn(process.execPath, ["--experimental-sqlite", "src/server.ts"], {
+  const child = spawn(process.execPath, ["--experimental-sqlite", entry], {
     cwd: appDir,
     env: { ...process.env, PORT: "0", DATABASE_FILE: databaseFile },
   });

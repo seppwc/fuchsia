@@ -19,7 +19,7 @@ type EntryKind = Extract<ContextFile, { kind: "entry" }>["entry"];
 
 interface ManifestEntry {
   readonly kind: EntryKind;
-  /** `<context>.<exportName>`, or only `<exportName>` for a page of the site. */
+  /** `<context>.<exportName>`, `<exportName>` for a page of the site, or `<context>` for a module. */
   readonly name: string;
   readonly exportName: string;
   /** Unique in the manifest, because names in camelCase have no underscore. */
@@ -92,7 +92,7 @@ function renderRecord(
   return lines.length === 0 ? "{}" : `{\n${lines.join("")}${indent}}`;
 }
 
-/** Renders a module that imports every operation, page, subscriber, and saga, keyed by name. */
+/** Renders a module that imports every operation, page, subscriber, saga, and module, keyed by name. */
 export function renderManifest(sourceDir: string, sourceFiles: readonly string[]): string {
   const entries = findEntries(sourceDir, "contexts", sourceFiles);
   const siteEntries = findEntries(sourceDir, "pages", sourceFiles);
@@ -109,6 +109,7 @@ export const manifest = {
   pages: ${renderRecord(entries, "page")},
   subscribers: ${renderRecord(entries, "subscriber")},
   sagas: ${renderRecord(entries, "saga")},
+  modules: ${renderRecord(entries, "module")},
 };
 
 export const sitePages = ${renderRecord(siteEntries, "page", "")};
