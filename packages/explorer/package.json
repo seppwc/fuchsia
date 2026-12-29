@@ -1,5 +1,5 @@
 {
-  "name": "@fuchsiajs/api-explorer",
+  "name": "@fuchsiajs/explorer",
   "description": "A page to read and try the operations of a FuchsiaJS app",
   "author": "Sepp Wikramaratna-Clarke <phl3bas87@gmail.com>",
   "version": "0.1.0",

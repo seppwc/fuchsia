@@ -81,15 +81,15 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.0.0
         version: 3.1198.0
-      '@fuchsiajs/api-explorer':
-        specifier: workspace:*
-        version: link:../../packages/api-explorer
       '@fuchsiajs/cli':
         specifier: workspace:*
         version: link:../../packages/cli
       '@fuchsiajs/cloud-function':
         specifier: workspace:*
         version: link:../../packages/cloud-function
+      '@fuchsiajs/explorer':
+        specifier: workspace:*
+        version: link:../../packages/explorer
       '@fuchsiajs/jwt':
         specifier: workspace:*
         version: link:../../packages/jwt
@@ -151,27 +151,6 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
-
-  packages/api-explorer:
-    devDependencies:
-      '@fuchsiajs/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
-        specifier: workspace:*
-        version: link:../typescript-config
-      eslint:
-        specifier: ^8.57.1
-        version: 8.57.1
-      fuchsiajs:
-        specifier: workspace:*
-        version: link:../core
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      unbuild:
-        specifier: ^2.0.0
-        version: 2.0.0(typescript@5.9.3)
 
   packages/cli:
     dependencies:
@@ -288,6 +267,27 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/explorer:
+    devDependencies:
+      '@fuchsiajs/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@fuchsiajs/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      fuchsiajs:
+        specifier: workspace:*
+        version: link:../core
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      unbuild:
+        specifier: ^2.0.0
+        version: 2.0.0(typescript@5.9.3)
 
   packages/jwt:
     dependencies:

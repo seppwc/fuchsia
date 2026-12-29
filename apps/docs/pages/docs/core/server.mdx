@@ -182,22 +182,22 @@ Two packages show the operations at `/openapi`, and let you call them there:
 
 | Package | `ui` | Use it for |
 | --- | --- | --- |
-| `@fuchsiajs/api-explorer` | `apiExplorer()` | A small page made for FuchsiaJS, without dependencies. It has a field for a token |
+| `@fuchsiajs/explorer` | `explorer()` | A small page made for FuchsiaJS, without dependencies. It has a field for a token |
 | `@fuchsiajs/swagger` | `swaggerUi()` | [Swagger UI](https://swagger.io/tools/swagger-ui/), which many developers know |
 
 ```bash
-npm install @fuchsiajs/api-explorer
+npm install @fuchsiajs/explorer
 ```
 
 ```ts
-import { apiExplorer } from "@fuchsiajs/api-explorer";
+import { explorer } from "@fuchsiajs/explorer";
 import { app, defineRoles, serve } from "fuchsiajs";
 
 const roles = defineRoles("developer");
 
 const server = await serve(app({
   contexts: {},
-  openapi: { access: roles.any("developer"), ui: apiExplorer() },
+  openapi: { access: roles.any("developer"), ui: explorer() },
 }), { port: 0 });
 await server.close();
 ```
@@ -206,10 +206,11 @@ await server.close();
 - **It calls the real app**, and changes real data. With a cookie session, it acts as the user who is signed in, and sends the [CSRF token](#csrf-protection) for them. After you sign in or out, reload the page.
 - Everything is served by your app, and nothing is loaded from other sites.
 
-With `apiExplorer()`:
+With `explorer()`:
 
 - A token that you enter is sent as `Authorization: Bearer <token>`, and is forgotten when you leave the page.
-- `/openapi#billing.issueInvoice` links to an operation.
+- Each context has a tab. The search looks in all of them.
+- `/openapi#billing.issueInvoice` links to an operation, and `/openapi#billing` to a context.
 
 With `swaggerUi()`:
 

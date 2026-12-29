@@ -109,6 +109,54 @@ textarea {
   outline-offset: 2px;
 }
 
+button {
+  margin: 12px 0;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+[role="tablist"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin: 32px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+[role="tab"] {
+  margin: 0 0 -1px;
+  padding: 10px 16px;
+  border-bottom: 3px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: var(--muted);
+}
+
+[role="tab"]:hover {
+  background: var(--surface);
+}
+
+[role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+
+/* The tab has the name of the context, unless a search shows several. */
+[role="tablist"]:not([hidden]) ~ [role="tabpanel"] h2 {
+  display: none;
+}
+
 details {
   margin-bottom: 8px;
   border: 1px solid var(--line);
@@ -179,23 +227,6 @@ pre {
   border-radius: 6px;
   background: var(--surface);
   font: 0.875rem/1.6 var(--mono);
-}
-
-button {
-  margin: 12px 0;
-  padding: 10px 18px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: progress;
 }
 
 .result p,

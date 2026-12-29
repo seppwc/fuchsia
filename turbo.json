@@ -9,7 +9,7 @@
     "@fuchsiajs/cli#test": {
       "dependsOn": ["build"]
     },
-    "@fuchsiajs/api-explorer#test": {
+    "@fuchsiajs/explorer#test": {
       "dependsOn": ["build"]
     },
     "docs-check#test": {

@@ -1,4 +1,4 @@
-import { apiExplorer } from "@fuchsiajs/api-explorer";
+import { explorer } from "@fuchsiajs/explorer";
 import { app, command, createCookieSession, defineRoles, query, serve, t } from "fuchsiajs";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,7 +38,7 @@ const findInvoices = query({
   ],
 });
 
-describe("@fuchsiajs/api-explorer in a browser", () => {
+describe("@fuchsiajs/explorer in a browser", () => {
   const operations = {
     "billing.issueInvoice": issueInvoice,
     "reports.findInvoices": findInvoices,
@@ -60,7 +60,7 @@ describe("@fuchsiajs/api-explorer in a browser", () => {
   it("calls a command as the user who is signed in", async () => {
     const { url } = await start({
       session,
-      openapi: { access: roles.any("staff"), ui: apiExplorer() },
+      openapi: { access: roles.any("staff"), ui: explorer() },
     });
     const [cookie] = session.createSessionCookie(STAFF).split(";");
     const { page } = await open(`${url}/openapi`, { cookie });
@@ -76,7 +76,7 @@ describe("@fuchsiajs/api-explorer in a browser", () => {
   it("calls a linked query with the token that the visitor enters", async () => {
     const { url } = await start({
       authenticate: ({ headers }) => (headers.authorization === "Bearer secret" ? STAFF : null),
-      openapi: { access: "public", ui: apiExplorer() },
+      openapi: { access: "public", ui: explorer() },
     });
     const { page } = await open(`${url}/openapi#reports.findInvoices`);
     const run = page.getByRole("button", { name: "Run query" });
@@ -91,20 +91,36 @@ describe("@fuchsiajs/api-explorer in a browser", () => {
     expect(await page.getByRole("status").textContent()).toMatch(/"1",\s+"2"/);
   });
 
-  it("finds operations by name", async () => {
-    const { url } = await start({ openapi: { access: "public", ui: apiExplorer() } });
+  it("shows the operations of one context at a time", async () => {
+    const { url } = await start({ openapi: { access: "public", ui: explorer() } });
+    const { page } = await open(`${url}/openapi`);
+    const visibleOperations = page.locator("summary:visible code");
+
+    const before = await visibleOperations.allTextContents();
+    await page.getByRole("tab", { name: "billing" }).press("ArrowRight");
+    const after = await visibleOperations.allTextContents();
+    await page.reload();
+    await page.getByRole("tab", { name: "reports", selected: true }).waitFor();
+
+    expect(before).toEqual(["billing.issueInvoice"]);
+    expect(after).toEqual(["reports.findInvoices"]);
+  });
+
+  it("finds operations of every context by name", async () => {
+    const { url } = await start({ openapi: { access: "public", ui: explorer() } });
     const { page } = await open(`${url}/openapi`);
 
-    await page.getByLabel("Find an operation").fill("ISSUE");
+    await page.getByLabel("Find an operation").fill("INVOICE");
 
     expect(await page.locator("summary:visible code").allTextContents()).toEqual([
       "billing.issueInvoice",
+      "reports.findInvoices",
     ]);
-    expect(await page.locator("h2:visible").allTextContents()).toEqual(["billing"]);
+    expect(await page.locator("h2:visible").allTextContents()).toEqual(["billing", "reports"]);
   });
 
   it("says what is wrong with the input instead of sending it", async () => {
-    const { url } = await start({ openapi: { access: "public", ui: apiExplorer() } });
+    const { url } = await start({ openapi: { access: "public", ui: explorer() } });
     const { page } = await open(`${url}/openapi#billing.issueInvoice`);
 
     await page.getByLabel("Input as JSON").fill("{ customerId");
@@ -114,7 +130,7 @@ describe("@fuchsiajs/api-explorer in a browser", () => {
   });
 
   it("loads nothing from elsewhere, and nothing that the security headers block", async () => {
-    const { url } = await start({ openapi: { access: "public", name: "Billing", ui: apiExplorer() } });
+    const { url } = await start({ openapi: { access: "public", name: "Billing", ui: explorer() } });
     const { page, problems, origins } = await open(`${url}/openapi#billing.issueInvoice`);
 
     await page.getByText("customerBlocked").waitFor();

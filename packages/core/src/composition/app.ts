@@ -32,7 +32,7 @@ export interface OutboxOptions {
 
 export interface OpenApiOptions extends Partial<AppInfo> {
   readonly access: GuardAccess;
-  /** Shows the document at `/openapi`, such as `apiExplorer()` from `@fuchsiajs/api-explorer`. */
+  /** Shows the document at `/openapi`, such as `explorer()` from `@fuchsiajs/explorer`. */
   readonly ui?: OpenApiUi;
 }
 

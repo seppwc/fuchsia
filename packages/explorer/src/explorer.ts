@@ -27,7 +27,7 @@ function renderPage({ title, csrfToken }: OpenApiPage): string {
     <script type="module" src="openapi/explorer.mjs"></script>
   </head>
   <body>
-    <main id="explorer"><p>Loading…</p></main>
+    <main><p>Loading…</p></main>
     <noscript><p>This page needs JavaScript.</p></noscript>
   </body>
 </html>
@@ -35,7 +35,7 @@ function renderPage({ title, csrfToken }: OpenApiPage): string {
 }
 
 /** Shows the operations of an app, and calls them, for `app({ openapi: { access, ui } })`. */
-export function apiExplorer(): OpenApiUi {
+export function explorer(): OpenApiUi {
   return {
     renderPage,
     assets: {

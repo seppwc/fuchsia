@@ -14,7 +14,7 @@ export const billing = app({
 
 Open `/openapi`. It has the same `access` as `/openapi.json`.
 
-- **"Try it out" calls the real app.** With a cookie session, it acts as the user who is signed in. There is no button to enter a token, which [`@fuchsiajs/api-explorer`](../api-explorer/README.md) has.
+- **"Try it out" calls the real app.** With a cookie session, it acts as the user who is signed in. There is no button to enter a token, which [`@fuchsiajs/explorer`](../explorer/README.md) has.
 - **It loads nothing from other sites.** The files come from `swagger-ui-dist`, which you can update with `npm update swagger-ui-dist`.
 - **Installing `swagger-ui-dist` reports the installation** to an analytics service. Set `SCARF_ANALYTICS=false` to turn that off.
 
