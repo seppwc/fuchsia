@@ -27,6 +27,7 @@ export function createHttpServer(handle: RequestHandler, onError: OnError): Serv
       target: req.url ?? "/",
       headers: req.headers,
       body: req,
+      clientAddress: req.socket.remoteAddress,
       signal: signalOfClient(res),
     });
     try {

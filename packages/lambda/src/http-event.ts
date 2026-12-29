@@ -11,7 +11,9 @@ export interface LambdaHttpEvent {
   readonly cookies?: readonly string[];
   readonly body?: string;
   readonly isBase64Encoded: boolean;
-  readonly requestContext: { readonly http: { readonly method: string } };
+  readonly requestContext: {
+    readonly http: { readonly method: string; readonly sourceIp?: string };
+  };
 }
 
 export interface LambdaHttpResult {
@@ -29,11 +31,13 @@ export function toHttpRequest(event: LambdaHttpEvent): HttpRequest {
     );
   }
   const { rawPath, rawQueryString, headers, cookies, body = "", isBase64Encoded } = event;
+  const { method, sourceIp } = event.requestContext.http;
   return {
-    method: event.requestContext.http.method,
+    method,
     target: rawQueryString ? `${rawPath}?${rawQueryString}` : rawPath,
     headers: cookies ? { ...headers, cookie: cookies.join("; ") } : headers,
     body: Buffer.from(body, isBase64Encoded ? "base64" : "utf8"),
+    clientAddress: sourceIp,
   };
 }
 

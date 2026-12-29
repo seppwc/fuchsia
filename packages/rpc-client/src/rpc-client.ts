@@ -39,6 +39,7 @@ type BuiltinFailure =
         | "conflict"
         | "internal"
         | "payloadTooLarge"
+        | "rateLimited"
         | "methodNotAllowed";
       readonly data?: undefined;
     };
