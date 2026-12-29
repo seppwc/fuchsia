@@ -2,6 +2,7 @@ import { buildOpenApiDocument, command, query, t } from "fuchsiajs";
 import { describe, expect, it } from "vitest";
 import { parseOpenApiDocument } from "./openapi-document-parser";
 
+const APP_INFO = { name: "ordering", version: "1.0.0" };
 const RESPONSE_SCHEMA = "responses.200.content.application/json.schema";
 
 describe("parseOpenApiDocument", () => {
@@ -25,7 +26,7 @@ describe("parseOpenApiDocument", () => {
     });
 
     const operations = parseOpenApiDocument(
-      buildOpenApiDocument({ "ordering.place": place }),
+      buildOpenApiDocument({ "ordering.place": place }, APP_INFO),
     );
 
     expect(operations).toEqual([
@@ -57,7 +58,7 @@ describe("parseOpenApiDocument", () => {
     });
 
     const [operation] = parseOpenApiDocument(
-      buildOpenApiDocument({ "ordering.search": search }),
+      buildOpenApiDocument({ "ordering.search": search }, APP_INFO),
     );
 
     expect(operation).toMatchObject({

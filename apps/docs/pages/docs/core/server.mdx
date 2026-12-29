@@ -82,7 +82,7 @@ const handle = await createRequestHandler(orderDesk, {
 | `session` | None | A cookie session; provides the actor and enables CSRF protection |
 | `sessionCommands` | None | The commands that [start and end the session](#signing-in-and-out) |
 | `errorPage` | None | The page that browsers get for a [failure](#error-pages) |
-| `openapi` | Off | `{ access }` serves [`/openapi.json`](#openapijson) to those it allows |
+| `openapi` | Off | `{ access, name?, version? }` serves [`/openapi.json`](#openapijson) to those it allows |
 | `health` | Off | `{ checks? }`: serves [health checks](#health-checks) for load balancers |
 | `cors` | None | `{ origins }`: lets [other sites](#calls-from-other-sites) call operations from a browser |
 | `securityHeaders` | [See below](#security-headers) | Changes the security headers of every response |
@@ -165,15 +165,15 @@ const server = await serve(app({
 await server.close();
 ```
 
-Others get a `401` or a `403`. Tools that read OpenAPI can use it to show documentation, to generate a client in another language, or to import the operations, such as into Postman. For TypeScript, [`fuchsia rpc-types`](/docs/rpc-client) generates a client from it. [`fuchsia openapi`](/docs/cli#fuchsia-openapi) prints the same document without a running app.
+Others get a `401` or a `403`. Tools that read OpenAPI can use it to show documentation, to generate a client in another language, or to import the operations, such as into Postman. For TypeScript, [`fuchsia rpc-types`](/docs/rpc-client) generates a client from it. [`fuchsia openapi`](/docs/cli#fuchsia-openapi) prints the document without a running app.
 
+- The title and version of the document are the `name` and `version` in the `package.json` of the directory in which you start the app. To change them, set `openapi: { access, name: "Billing", version: "2.3.0" }`. If there is neither, they are `FuchsiaJS app` and `1.0.0`, for example in a bundle that is deployed without a `package.json`.
 - `x-fuchsia-kind` says whether an operation is a `command` or a `query`.
 - An operation with a [`sunset`](/docs/core/operations#changing-an-operation) is `deprecated`, and `x-sunset` has the date.
 - It does not say how to sign in, because that is up to your `authenticate`.
 - Pages are not part of it.
-- The title and version in `info` are the same for every app.
 
-`buildOpenApiDocument(operations)` returns the same document.
+`buildOpenApiDocument(operations, { name, version })` returns the same document.
 
 ## Query strings and forms
 

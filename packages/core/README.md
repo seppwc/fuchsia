@@ -50,7 +50,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `loadContexts(directory)` — discovers operations, pages, subscribers, and sagas
 - `loadPages(directory)` — discovers the pages in `src/pages/`
 - `createCookieSession(options)` — signed cookie sessions and CSRF tokens. Sessions last a day, and need HTTPS outside `localhost`, by default; `secret` can be a list, to change it without signing everyone out; `sessionCommands` names the commands that sign in and out
-- `buildOpenApiDocument(operations)` — the document served at `GET /openapi.json`
+- `buildOpenApiDocument(operations, { name, version })` — the document served at `GET /openapi.json`
 
 ### Testing
 

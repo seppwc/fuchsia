@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { buildOpenApiDocument, loadContexts } from "fuchsiajs";
+import { buildOpenApiDocument, loadContexts, readAppInfo } from "fuchsiajs";
 import {
   EXIT_SUCCESS,
   type CliCommand,
@@ -22,7 +22,7 @@ export class OpenApiCommand implements CliCommand {
       const { operations } = await loadContexts(
         join(projectRoot, "src/contexts"),
       );
-      return buildOpenApiDocument(operations);
+      return buildOpenApiDocument(operations, readAppInfo(projectRoot));
     });
     return EXIT_SUCCESS;
   }

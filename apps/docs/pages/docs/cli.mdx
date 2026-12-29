@@ -154,6 +154,8 @@ fuchsia openapi > openapi.json
 
 Loads `src/contexts/` and prints the [OpenAPI document](/docs/core/server#openapijson) of its operations: their URL, HTTP method, input, output, and errors. The app does not have to run.
 
+The title and version are the `name` and `version` in `package.json`. The command does not read `src/app.ts`, so it ignores a `name` or `version` in `app({ openapi })`.
+
 What your modules print while they are loaded goes to standard error.
 
 ## `fuchsia rpc-types`

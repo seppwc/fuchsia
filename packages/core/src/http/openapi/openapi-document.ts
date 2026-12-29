@@ -1,5 +1,6 @@
 import type { OperationDefinition } from "../../application/operations/operation";
 import { BUILTIN_ERRORS, type BuiltinError } from "../../application/outcome";
+import type { AppInfo } from "../../node/app-info";
 import type { TypeIr } from "../../schema/type-ir";
 import { RATE_LIMITED, TOO_MANY_REQUESTS } from "../rate-limit/rate-limit";
 import { STATUS_BY_BUILTIN_ERROR, UNPROCESSABLE_CONTENT } from "../responses/responses";
@@ -49,8 +50,6 @@ export interface OpenApiDocument {
 }
 
 type SharedError = BuiltinError | "rateLimited";
-
-const INFO = { title: "FuchsiaJS app", version: "1.0.0" };
 
 const SHARED_ERROR_DESCRIPTIONS: Readonly<Record<SharedError, string>> = {
   invalidInput: "The input is not valid",
@@ -177,6 +176,7 @@ function describeOperation(name: string, operation: OperationDefinition): OpenAp
 /** Describes how to call operations over HTTP, as OpenAPI 3.1. */
 export function buildOpenApiDocument(
   operations: Readonly<Record<string, OperationDefinition>>,
+  { name: title, version }: AppInfo,
 ): OpenApiDocument {
   const paths = Object.entries(operations)
     .sort(([a], [b]) => a.localeCompare(b))
@@ -189,7 +189,7 @@ export function buildOpenApiDocument(
     });
   return {
     openapi: "3.1.0",
-    info: INFO,
+    info: { title, version },
     paths: Object.fromEntries(paths),
     components: { responses: SHARED_RESPONSES },
   };

@@ -16,6 +16,7 @@ import {
   type EntryPointCall,
   type OperationMethod,
   type AppOptions,
+  type OpenApiDocument,
 } from "../../index";
 
 const roles = defineRoles("customer", "staff");
@@ -418,7 +419,7 @@ describe("serve (node:http)", () => {
 
     const server = await serve(app({
       contexts: { operations: { "system.ping": ping } },
-      openapi: { access: "public" },
+      openapi: { access: "public", name: "Billing", version: "2.3.0" },
     }), { port: 0 });
     activeServers.push(server);
 
@@ -426,7 +427,7 @@ describe("serve (node:http)", () => {
     const doc = await res.json();
 
     expect(res.status).toBe(200);
-    expect(doc).toEqual(buildOpenApiDocument({ "system.ping": ping }));
+    expect(doc).toEqual(buildOpenApiDocument({ "system.ping": ping }, { name: "Billing", version: "2.3.0" }));
   });
 
   it("announces the sunset of an operation in its responses", async () => {
@@ -457,6 +458,14 @@ describe("serve (node:http)", () => {
       400,
       "Tue, 01 Jun 2027 00:00:00 GMT",
     ]);
+  });
+
+  it("takes the name and version that are left out from the package.json", async () => {
+    const server = await startCheckStockServer({ openapi: { access: "public", version: "2.3.0" } });
+
+    const { info } = (await (await fetch(`${server.url}/openapi.json`)).json()) as OpenApiDocument;
+
+    expect(info).toEqual({ title: "fuchsiajs", version: "2.3.0" });
   });
 
   it("does not serve /openapi.json unless it is turned on", async () => {

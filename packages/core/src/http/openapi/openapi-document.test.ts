@@ -8,6 +8,8 @@ const INVALID_EXAMPLE = [
   { name: "invalid", input: {} as never, expect: { error: "invalidInput" } },
 ] as const;
 
+const APP_INFO = { name: "billing", version: "2.3.0" };
+
 describe("buildOpenApiDocument", () => {
   it("describes a command with its body, its data, and the errors it declares", () => {
     const issueInvoice = command({
@@ -20,9 +22,13 @@ describe("buildOpenApiDocument", () => {
       examples: INVALID_EXAMPLE,
     });
 
-    const { openapi, paths } = buildOpenApiDocument({ "billing.issueInvoice": issueInvoice });
+    const { openapi, info, paths } = buildOpenApiDocument(
+      { "billing.issueInvoice": issueInvoice },
+      APP_INFO,
+    );
 
     expect(openapi).toBe("3.1.0");
+    expect(info).toEqual({ title: "billing", version: "2.3.0" });
     expect(paths).toEqual({
       "/rpc/billing.issueInvoice": {
         post: {
@@ -102,7 +108,7 @@ describe("buildOpenApiDocument", () => {
       examples: [{ name: "finds nothing", input: { ids: [] }, expect: { output: undefined } }],
     });
 
-    const { paths } = buildOpenApiDocument({ "ordering.search": search });
+    const { paths } = buildOpenApiDocument({ "ordering.search": search }, APP_INFO);
 
     expect(paths["/rpc/ordering.search"]).toMatchObject({
       get: {
@@ -140,7 +146,7 @@ describe("buildOpenApiDocument", () => {
       examples: [{ name: "answers", input: {}, expect: { output: {} } }],
     });
 
-    const { paths } = buildOpenApiDocument({ "health.ping": ping });
+    const { paths } = buildOpenApiDocument({ "health.ping": ping }, APP_INFO);
 
     expect(paths["/rpc/health.ping"]).toMatchObject({
       get: { deprecated: true, "x-sunset": "2027-06-01" },
@@ -148,7 +154,7 @@ describe("buildOpenApiDocument", () => {
   });
 
   it("describes each shared failure once", () => {
-    const { components } = buildOpenApiDocument({});
+    const { components } = buildOpenApiDocument({}, APP_INFO);
 
     expect(Object.keys(components.responses).sort()).toEqual([
       "conflict",

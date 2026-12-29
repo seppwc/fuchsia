@@ -15,6 +15,7 @@ export {
   type OpenApiDocument,
   type OpenApiOperation,
 } from "./http/openapi/openapi-document";
+export { readAppInfo, type AppInfo } from "./node/app-info";
 export type { JsonSchema } from "./http/openapi/json-schema";
 export { value, ValueValidationError } from "./domain/values/value";
 export { entity, EntityValidationError } from "./domain/entities/entity";

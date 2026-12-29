@@ -4,6 +4,7 @@ import { createEventDelivery, type EventDelivery } from "../../composition/event
 import { OperationExecutor } from "../../application/operations/operation-executor";
 import { builtinFailure } from "../../application/outcome";
 import { PageExecutor } from "../../application/pages/page-executor";
+import { readAppInfo, type AppInfo } from "../../node/app-info";
 import { resolveDefinitions, type LoadedContexts } from "../../node/context-loader";
 import { fileTemplateLoader, resolveTemplatePath } from "../../node/template-file";
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
@@ -56,6 +57,15 @@ function assertTemplatePaths(pages: LoadedContexts["pages"]): void {
   }
 }
 
+/** The `package.json` is that of the directory in which the app was started. */
+function resolveAppInfo({ name, version }: Partial<AppInfo>): AppInfo {
+  if (name !== undefined && version !== undefined) {
+    return { name, version };
+  }
+  const packageInfo = readAppInfo(process.cwd());
+  return { name: name ?? packageInfo.name, version: version ?? packageInfo.version };
+}
+
 /** Only `served` has URLs. The other definitions can still be used, such as the error page. */
 function routeApp<TView>(
   { operations, pages }: LoadedContexts,
@@ -99,7 +109,7 @@ function routeApp<TView>(
   const routes = [
     ...(app.openapi
       ? [
-          new OpenApiRoute(buildOpenApiDocument(served.operations), {
+          new OpenApiRoute(buildOpenApiDocument(served.operations, resolveAppInfo(app.openapi)), {
             access: app.openapi.access,
             authenticate,
           }),

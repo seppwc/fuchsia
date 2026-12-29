@@ -249,7 +249,7 @@ export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcCl
     operations: Readonly<Record<string, OperationDefinition>>,
   ): string {
     const document: unknown = JSON.parse(
-      JSON.stringify(buildOpenApiDocument(operations)),
+      JSON.stringify(buildOpenApiDocument(operations, { name: "app", version: "1.0.0" })),
     );
     return renderRpcTypes(parseOpenApiDocument(document));
   }
