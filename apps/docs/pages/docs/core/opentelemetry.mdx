@@ -54,7 +54,7 @@ Each request now prints its spans.
 
 ## Configure it
 
-Most settings are environment variables, so they can differ between development and production without a change to the code:
+Most settings are environment variables, so they can differ between development and production without a change to the code. They belong to OpenTelemetry, and FuchsiaJS does not read them. Most have the same names in every language and framework, so the instructions of your provider apply as they are:
 
 | Variable | Description |
 | --- | --- |
@@ -114,7 +114,7 @@ node --import ./dist/instrumentation.js dist/server.js
 - **What does `register()` do?** It does the same as `--experimental-loader` above, so you can leave out that flag.
 - **What does `shutdown()` do?** It sends what is still waiting. Without it, the last spans before a deployment are lost.
 
-The environment variables still work for everything that you do not set in code.
+The environment variables still work for everything that you do not set in code. Keep keys, such as `OTEL_EXPORTER_OTLP_HEADERS`, out of the code.
 
 ## Add your own attributes and spans
 
