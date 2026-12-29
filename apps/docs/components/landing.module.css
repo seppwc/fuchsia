@@ -16,6 +16,11 @@
   line-height: 1.6;
 }
 
+/* The notice that FuchsiaJS is unreleased is only for the documentation. */
+:global(body):has(.page) :global(.nextra-banner-container) {
+  display: none;
+}
+
 :global(html.dark) .page {
   --ink: #f1f0f4;
   --muted: #a9a7b3;
