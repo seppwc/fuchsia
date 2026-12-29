@@ -39,7 +39,9 @@ describe("global roles", () => {
           errors: {},
           uses: {},
           run: ({ ok }) => ok({}),
-          examples: [{ name: "needs staff", input: {}, expect: { error: "unauthenticated" } }],
+          examples: [
+            { name: "counts", actor: { id: "1", role: "staff" }, input: {}, expect: { output: {} } },
+          ],
         });
       `,
     });

@@ -188,7 +188,7 @@ if (result.ok) {
 | Member | Behavior |
 | --- | --- |
 | `create(state)` | New instance at `version: 0`. Emits no events; use a [factory](#factories) to emit a "created" event |
-| `rehydrate(state, version)` | Restores a stored instance; `version` must be a non-negative integer |
+| `rehydrate(state, version)` | Restores a stored instance; `version` must be a non-negative integer. For adapters and examples: `fuchsia check` rejects it in `run()`, because it skips the actions |
 | `errors` | The error schemas, plus `errors.pick(...names)` for reuse in an operation |
 | `owns(value)` | Whether this aggregate produced the instance |
 | `drainEvents(instance)` | Returns the pending events and clears them |

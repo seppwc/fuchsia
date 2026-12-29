@@ -370,7 +370,7 @@ may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows d
 2. Declare what it needs in \`ports/\`. Look things up through a \`readPort()\`; load and save an
    aggregate through its \`repository()\`.
 3. Write the operation. Load, call one action, return its failure, save last, return \`ok()\`.
-4. Add an example for each outcome. For a command that can save, set \`expect.saved\` and
+4. Add an example for each outcome, and at least one that succeeds. For a command that can save, set \`expect.saved\` and
    \`expect.events\`.
 5. Implement the ports in \`adapters/\` and pass the adapters to \`app()\` in \`src/app.ts\`.
 
@@ -388,6 +388,7 @@ may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows d
 - \`run()\` and \`load()\` only coordinate: no loops, arithmetic, or branches except
   \`if (...) return fail.<error>(...)\` and \`if (!result.ok) return result\`.
 - Check the result of every action that can fail before you save. A failed action changes nothing.
+- Change an aggregate only with its actions. \`rehydrate()\` is for adapters and examples, never for \`run()\`.
 - Decide access with \`access\`, never by reading \`actor.role\` in \`run()\`.
 - A command saves one aggregate. Update others from a subscriber, or from
   a saga if they must be undone when a later step fails.
