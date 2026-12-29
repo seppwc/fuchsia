@@ -188,6 +188,7 @@ export {
 } from "./node/context-loader";
 export { loadPages } from "./node/page-loader";
 export type { CorsOptions } from "./http/cors/cors";
+export type { SecurityHeaders } from "./http/security-headers/security-headers";
 export { app, type App, type AppOptions, type OutboxOptions } from "./composition/app";
 export type { AppParts } from "./composition/app-parts";
 export {

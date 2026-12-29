@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { parseCookies } from "./cookies";
-import { constantTimeEqual, hmacSign } from "./signature";
+import { createSigner } from "./signature";
 
 const DEFAULT_COOKIE_NAME = "fuchsia_session";
 const DEFAULT_PATH = "/";
@@ -11,7 +11,11 @@ const CSRF_NONCE_BYTES = 16;
 export type CookieSameSite = "Lax" | "Strict" | "None";
 
 export interface CookieSessionOptions {
-  readonly secret: string;
+  /**
+   * Signs sessions. To change it without signing anyone out, put the new secret in front
+   * of the old one: the first signs, and all of them are accepted.
+   */
+  readonly secret: string | readonly [string, ...string[]];
   readonly cookieName?: string;
   /** How long after signing in a session ends. Defaults to a day. */
   readonly maxAgeSeconds?: number;
@@ -53,15 +57,11 @@ function isPositiveInteger(value: number): boolean {
 export function createCookieSession<TData = Record<string, unknown>>(
   options: CookieSessionOptions,
 ): CookieSession<TData> {
-  if (!options.secret || options.secret.length === 0) {
-    throw new Error("Cookie session secret must be a non-empty string.");
-  }
-
+  const signer = createSigner(options.secret);
   if (options.maxAgeSeconds !== undefined && !isPositiveInteger(options.maxAgeSeconds)) {
     throw new Error("Cookie session maxAgeSeconds must be a positive integer.");
   }
 
-  const secret = options.secret;
   const cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME;
   const path = options.path ?? DEFAULT_PATH;
   const sameSite = options.sameSite ?? DEFAULT_SAME_SITE;
@@ -75,7 +75,7 @@ export function createCookieSession<TData = Record<string, unknown>>(
       exp: now() + maxAgeSeconds * 1000,
     };
     const encoded = Buffer.from(JSON.stringify(envelope), "utf8").toString("base64url");
-    const signature = hmacSign(secret, encoded);
+    const signature = signer.sign(encoded);
     return `${encoded}.${signature}`;
   }
 
@@ -89,8 +89,7 @@ export function createCookieSession<TData = Record<string, unknown>>(
     if (!encoded || !providedSig) {
       return null;
     }
-    const expectedSig = hmacSign(secret, encoded);
-    if (!constantTimeEqual(providedSig, expectedSig)) {
+    if (!signer.verify(encoded, providedSig)) {
       return null;
     }
     try {
@@ -151,7 +150,7 @@ export function createCookieSession<TData = Record<string, unknown>>(
 
   function generateCsrfToken(sessionToken = ""): string {
     const nonce = randomBytes(CSRF_NONCE_BYTES).toString("base64url");
-    const signature = hmacSign(secret, `csrf:${sessionToken}:${nonce}`);
+    const signature = signer.sign(`csrf:${sessionToken}:${nonce}`);
     return `${nonce}.${signature}`;
   }
 
@@ -165,8 +164,7 @@ export function createCookieSession<TData = Record<string, unknown>>(
     if (!nonce || !providedSig) {
       return false;
     }
-    const expectedSig = hmacSign(secret, `csrf:${sessionToken}:${nonce}`);
-    return constantTimeEqual(providedSig, expectedSig);
+    return signer.verify(`csrf:${sessionToken}:${nonce}`, providedSig);
   }
 
   return {

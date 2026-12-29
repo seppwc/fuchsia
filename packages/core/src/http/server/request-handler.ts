@@ -20,6 +20,7 @@ import { PublicFileRoute } from "../routes/public-file-route";
 import type { Route } from "../routes/route";
 import { RpcRoute } from "../routes/rpc-route";
 import { SchemaRoute } from "../routes/schema-route";
+import { resolveSecurityHeaders } from "../security-headers/security-headers";
 import { authenticateWithSession } from "../session/session-authentication";
 import { SessionCommands } from "../session/session-commands";
 
@@ -140,12 +141,17 @@ export function handleRequests<TView>(
 ): RequestHandler {
   assertTemplatePaths(contexts.pages);
   const routedApp = routeApp(contexts, served, app, eventDelivery);
+  const securityHeaders = resolveSecurityHeaders(app.securityHeaders);
   const handle: RequestHandler = async (request) => {
     const received = receiveRequest(request, app.requestTimeoutMs);
     const { headers, ...response } = await respond(routedApp, received);
     return {
       ...response,
-      headers: { ...headers, [REQUEST_ID_HEADER]: received.context.requestId },
+      headers: {
+        ...securityHeaders,
+        ...headers,
+        [REQUEST_ID_HEADER]: received.context.requestId,
+      },
     };
   };
   return app.cors ? withCors(handle, app.cors) : handle;

@@ -53,6 +53,22 @@ describe("createCookieSession", () => {
     expect(cleared).toBe("sid=; Path=/app; HttpOnly; SameSite=Strict; Max-Age=0; Secure");
   });
 
+  it("accepts sessions and CSRF tokens of an earlier secret, and signs with the first", () => {
+    const old = createCookieSession<{ id: string }>({ secret: "old" });
+    const rotated = createCookieSession<{ id: string }>({ secret: ["new", "old"] });
+    const oldToken = old.sign({ id: "u1" });
+    const newToken = rotated.sign({ id: "u2" });
+
+    expect(rotated.verify(oldToken)).toEqual({ id: "u1" });
+    expect(rotated.verifyCsrfToken(old.generateCsrfToken(oldToken), oldToken)).toBe(true);
+    expect(old.verify(newToken)).toBeNull();
+    expect(createCookieSession({ secret: "new" }).verify(newToken)).toEqual({ id: "u2" });
+  });
+
+  it.each([[""], [[]], [["new", ""]], [undefined]])("rejects the secret %j", (secret) => {
+    expect(() => createCookieSession({ secret: secret as never })).toThrow(/non-empty string/);
+  });
+
   it("leaves out Secure for development without HTTPS", () => {
     const session = createCookieSession({ secret: "test-signing-secret", secure: false });
 

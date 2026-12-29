@@ -10,6 +10,7 @@ describe("examples/support-desk in a browser", () => {
   const database = createDatabaseFile();
   let app;
   let browser;
+  const blockedByPolicy = [];
 
   beforeAll(async () => {
     app = await startApp(EXAMPLE_DIR, database.path);
@@ -81,10 +82,22 @@ describe("examples/support-desk in a browser", () => {
     expect(await page.getByRole("link", { name: "Go to sign in" }).isVisible()).toBe(true);
   });
 
+  it("needs nothing that the content security policy blocks", async () => {
+    const page = await signIn("Ada");
+
+    await page.goto(`${app.url}/`);
+    await page.goto(`${app.url}/tickets/mine`);
+
+    expect(blockedByPolicy).toEqual([]);
+  });
+
   /** Each person gets their own cookies. */
   async function signIn(name) {
     const context = await browser.newContext();
     const page = await context.newPage();
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) blockedByPolicy.push(message.text());
+    });
     await page.goto(`${app.url}/accounts/sign-in`);
     await page.getByRole("button", { name }).click();
     return page;
