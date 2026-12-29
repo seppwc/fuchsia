@@ -10,7 +10,7 @@ import {
   type Histogram,
   type Span,
 } from "@opentelemetry/api";
-import type { Activity, ActivityResult, Observe } from "fuchsiajs";
+import type { Activity, ActivityResult, Tracing } from "fuchsiajs";
 
 const INSTRUMENTATION_NAME = "@fuchsiajs/opentelemetry";
 const MILLISECONDS_PER_SECOND = 1_000;
@@ -60,9 +60,9 @@ function recordResult(span: Span, { outcome, thrown }: ActivityResult): void {
 
 /**
  * Creates a span and records the duration of everything that an app runs, for
- * `app({ observe })`. It does nothing until an OpenTelemetry SDK is registered.
+ * `app({ tracing })`. It does nothing until an OpenTelemetry SDK is registered.
  */
-export function observeWithOpenTelemetry(): Observe {
+export function openTelemetryTracing(): Tracing {
   const tracer = trace.getTracer(INSTRUMENTATION_NAME);
   let duration: Histogram | undefined;
 

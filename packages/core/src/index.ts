@@ -188,7 +188,12 @@ export {
 } from "./node/context-loader";
 export { loadPages } from "./node/page-loader";
 export type { CorsOptions } from "./http/cors/cors";
-export type { Activity, ActivityResult, Observe } from "./application/observation";
+export type {
+  Activity,
+  ActivityResult,
+  OnActivity,
+  Tracing,
+} from "./application/activity";
 export type {
   RateLimit,
   RateLimitedRequest,

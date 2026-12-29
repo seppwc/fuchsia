@@ -417,7 +417,7 @@ describe("outbox", () => {
     expect(store.entries).toEqual([]);
   });
 
-  it("lets observe wrap every attempt at a delivery", async () => {
+  it("lets tracing wrap every attempt at a delivery", async () => {
     const store = new InMemoryOutbox({ retryImmediately: true });
     const attempts: unknown[] = [];
     let runs = 0;
@@ -434,7 +434,7 @@ describe("outbox", () => {
     startRelay({
       store,
       subscribers: { "mail.flaky": flaky },
-      observe: async ({ attempt, ...activity }, run) => {
+      tracing: async ({ attempt, ...activity }, run) => {
         const { outcome, thrown } = await run();
         attempts.push({ attempt, activity, outcome, thrown });
       },
@@ -515,7 +515,7 @@ describe("outbox", () => {
     readonly transaction?: TransactionPort;
     readonly pollIntervalMs?: number;
     readonly leaseMs?: number;
-    readonly observe?: AppOptions["observe"];
+    readonly tracing?: AppOptions["tracing"];
     readonly onError?: undefined;
     readonly adapters?: AppOptions["adapters"];
   }): OutboxRelay {

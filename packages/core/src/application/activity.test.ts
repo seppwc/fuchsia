@@ -15,7 +15,7 @@ import {
   type Activity,
   type ActivityResult,
   type AppOptions,
-  type Observe,
+  type Tracing,
 } from "../index";
 
 const OrderPlaced = event("OrderPlaced", t.object({ id: t.string() }));
@@ -32,11 +32,11 @@ const Order = aggregate("Order", {
 const Orders = repository(Order);
 const Stock = readPort<{ check(): Promise<void> }>("Stock");
 
-describe("observe", () => {
+describe("tracing", () => {
   it("reports a command and the subscribers inside it", async () => {
-    const { finished, observe } = recordActivities();
+    const { finished, tracing } = recordActivities();
 
-    const response = await placeOrder("ord_1", { observe });
+    const response = await placeOrder("ord_1", { tracing });
 
     expect(response.status).toBe(200);
     expect(finished).toEqual([
@@ -66,10 +66,10 @@ describe("observe", () => {
     { id: 1, outcome: "invalidInput", status: 400, thrown: undefined },
     { id: "broken", outcome: "internal", status: 500, thrown: new Error("disk full") },
   ])("reports the outcome $outcome of a failed command", async ({ id, outcome, status, thrown }) => {
-    const { finished, observe } = recordActivities();
+    const { finished, tracing } = recordActivities();
     const reported: unknown[] = [];
 
-    const response = await placeOrder(id, { observe, onError: (error) => reported.push(error) });
+    const response = await placeOrder(id, { tracing, onError: (error) => reported.push(error) });
 
     expect(response.status).toBe(status);
     expect(finished.map(({ result }) => [result.outcome, result.thrown])).toEqual([
@@ -79,9 +79,9 @@ describe("observe", () => {
   });
 
   it("reports pages", async () => {
-    const { finished, observe } = recordActivities();
+    const { finished, tracing } = recordActivities();
 
-    await request("GET", "/", { observe });
+    await request("GET", "/", { tracing });
 
     expect(finished).toMatchObject([
       { activity: { kind: "page", name: "index" }, result: { outcome: "ok" } },
@@ -89,12 +89,12 @@ describe("observe", () => {
   });
 
   it("measures how long the work takes", async () => {
-    const { finished, observe } = recordActivities();
+    const { finished, tracing } = recordActivities();
     const slowStock = adapter(Stock, {
       check: () => new Promise((resolve) => setTimeout(resolve, 30)),
     });
 
-    await placeOrder("ord_1", { observe }, slowStock);
+    await placeOrder("ord_1", { tracing }, slowStock);
 
     const { durationMs } = finished.at(-1)!.result;
     expect(durationMs).toBeGreaterThan(25);
@@ -107,44 +107,44 @@ describe("observe", () => {
     const stock = adapter(Stock, {
       check: async () => void seenByAdapter.push(currentActivity.getStore()),
     });
-    const observe: Observe = ({ name }, run) =>
+    const tracing: Tracing = ({ name }, run) =>
       currentActivity.run(name, async () => void (await run()));
 
-    await placeOrder("ord_1", { observe }, stock);
+    await placeOrder("ord_1", { tracing }, stock);
 
     expect(seenByAdapter).toEqual(["orders.placeOrder"]);
   });
 
-  it.each<{ behaviour: string; observe: Observe; errors: number }>([
-    { behaviour: "does not call run", observe: () => undefined, errors: 0 },
+  it.each<{ behaviour: string; tracing: Tracing; errors: number }>([
+    { behaviour: "does not call run", tracing: () => undefined, errors: 0 },
     {
       behaviour: "calls run twice",
-      observe: async (_activity, run) => void (await Promise.all([run(), run()])),
+      tracing: async (_activity, run) => void (await Promise.all([run(), run()])),
       errors: 0,
     },
     {
       behaviour: "throws before the work",
-      observe: () => {
-        throw new Error("observer is broken");
+      tracing: () => {
+        throw new Error("tracing is broken");
       },
       errors: 2,
     },
     {
       behaviour: "throws after the work",
-      observe: async (_activity, run) => {
+      tracing: async (_activity, run) => {
         await run();
-        throw new Error("observer is broken");
+        throw new Error("tracing is broken");
       },
       errors: 2,
     },
-  ])("runs the work once when the observer $behaviour", async ({ observe, errors }) => {
+  ])("runs the work once when the tracing $behaviour", async ({ tracing, errors }) => {
     const checks: string[] = [];
     const reported: unknown[] = [];
     const stock = adapter(Stock, { check: async () => void checks.push("checked") });
 
     const response = await placeOrder(
       "ord_1",
-      { observe, onError: (error) => reported.push(error) },
+      { tracing, onError: (error) => reported.push(error) },
       stock,
     );
 
@@ -155,11 +155,99 @@ describe("observe", () => {
 
   function recordActivities() {
     const finished: { activity: Activity; result: ActivityResult }[] = [];
-    const observe: Observe = async (activity, run) => {
+    const tracing: Tracing = async (activity, run) => {
       finished.push({ activity, result: await run() });
     };
-    return { finished, observe };
+    return { finished, tracing };
   }
+});
+
+describe("onActivity", () => {
+  it("receives what ran, after it finished", async () => {
+    const activities: unknown[] = [];
+
+    await placeOrder("ord_1", { onActivity: (activity) => void activities.push(activity) });
+
+    const durationMs = expect.any(Number);
+    expect(activities).toEqual([
+      {
+        kind: "subscriber",
+        name: "mail.sendReceipt",
+        requestId: "req_1",
+        event: "OrderPlaced",
+        outcome: "ok",
+        durationMs,
+      },
+      {
+        kind: "operation",
+        name: "orders.placeOrder",
+        requestId: "req_1",
+        headers: { "x-request-id": "req_1" },
+        outcome: "ok",
+        durationMs,
+      },
+    ]);
+  });
+
+  it("receives what was thrown", async () => {
+    const activities: unknown[] = [];
+
+    await placeOrder("broken", {
+      onActivity: ({ outcome, thrown }) => void activities.push([outcome, thrown]),
+      onError: () => undefined,
+    });
+
+    expect(activities).toEqual([["internal", new Error("disk full")]]);
+  });
+
+  it("runs while tracing is still active, so that a log can contain the trace", async () => {
+    const currentActivity = new AsyncLocalStorage<string>();
+    const seen: unknown[] = [];
+
+    await request("GET", "/", {
+      tracing: ({ name }, run) => currentActivity.run(name, async () => void (await run())),
+      onActivity: () => void seen.push(currentActivity.getStore()),
+    });
+
+    expect(seen).toEqual(["index"]);
+  });
+
+  it("is also called for what tracing leaves out", async () => {
+    const names: string[] = [];
+
+    await request("GET", "/", {
+      tracing: () => undefined,
+      onActivity: ({ name }) => void names.push(name),
+    });
+
+    expect(names).toEqual(["index"]);
+  });
+
+  it("does not hold up the response", async () => {
+    const response = await request("GET", "/", { onActivity: () => new Promise(() => undefined) });
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    {
+      failure: "throws",
+      onActivity: () => {
+        throw new Error("log is full");
+      },
+    },
+    { failure: "rejects", onActivity: () => Promise.reject(new Error("log is full")) },
+  ])("reports it to onError when it $failure", async ({ onActivity }) => {
+    const reported: unknown[] = [];
+
+    const response = await request("GET", "/", {
+      onActivity,
+      onError: (error) => reported.push(error),
+    });
+
+    expect(response.status).toBe(200);
+    expect(reported).toEqual([new Error("log is full")]);
+  });
 });
 
 describe("errors without onError", () => {

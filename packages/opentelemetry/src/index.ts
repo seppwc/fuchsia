@@ -1,1 +1,1 @@
-export { observeWithOpenTelemetry } from "./observe-with-opentelemetry";
+export { openTelemetryTracing } from "./open-telemetry-tracing";

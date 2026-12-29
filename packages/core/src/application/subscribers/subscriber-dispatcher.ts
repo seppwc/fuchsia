@@ -1,17 +1,16 @@
 import type { DomainEvent } from "../../domain/events/event";
 import type { EventDispatcherPort } from "../events/event-ports";
 import { createCallContext } from "../call-context";
-import { observeWork, type Observe } from "../observation";
+import { runActivity, type ActivityHooks } from "../activity";
 import type { TransactionPort } from "../transaction";
 import { planDeliveries, SubscriberRunner, type SubscriberRecord } from "./subscriber-runner";
 import type { PortAdapter, PortKind } from "../ports/ports";
 
-export interface SubscriberDispatcherOptions {
+export interface SubscriberDispatcherOptions extends ActivityHooks {
   /** Keyed by `<context>.<name>`, as returned by `loadContexts()`. */
   readonly subscribers: SubscriberRecord;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   readonly transaction?: TransactionPort;
-  readonly observe?: Observe;
   readonly onError?: (error: unknown, event: DomainEvent, requestId: string) => void;
 }
 
@@ -19,13 +18,13 @@ export interface SubscriberDispatcherOptions {
 export class SubscriberDispatcher implements EventDispatcherPort {
   private readonly subscribers: SubscriberRecord;
   private readonly runner: SubscriberRunner;
-  private readonly observe?: Observe;
+  private readonly activityHooks: ActivityHooks;
   private readonly onError?: (error: unknown, event: DomainEvent, requestId: string) => void;
 
-  constructor({ observe, onError, ...options }: SubscriberDispatcherOptions) {
+  constructor({ onError, ...options }: SubscriberDispatcherOptions) {
     this.subscribers = options.subscribers;
     this.runner = new SubscriberRunner(options);
-    this.observe = observe;
+    this.activityHooks = options;
     this.onError = onError;
   }
 
@@ -36,8 +35,9 @@ export class SubscriberDispatcher implements EventDispatcherPort {
       const { subscriber: name, event } = delivery;
       const reportError = (error: unknown) => this.onError?.(error, event, requestId);
       try {
-        await observeWork(
-          { observe: this.observe, reportError },
+        await runActivity(
+          this.activityHooks,
+          reportError,
           { kind: "subscriber", name, requestId, event: event.type },
           () => this.runner.run(delivery, context),
           () => "ok",

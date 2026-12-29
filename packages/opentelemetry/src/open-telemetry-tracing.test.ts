@@ -12,7 +12,7 @@ import {
 } from "@opentelemetry/sdk-trace-node";
 import { adapter, app, command, createRequestHandler, readPort, t } from "fuchsiajs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { observeWithOpenTelemetry } from "./index";
+import { openTelemetryTracing } from "./index";
 
 const TRACE_ID = "0af7651916cd43dd8448eb211c80319c";
 const CALLER_SPAN_ID = "b7ad6b7169203331";
@@ -33,7 +33,7 @@ const placeOrder = command({
   examples: [{ name: "refuses", input: { id: "sold-out" }, expect: { error: "soldOut" } }],
 });
 
-describe("observeWithOpenTelemetry", () => {
+describe("openTelemetryTracing", () => {
   const spans = new InMemorySpanExporter();
   let recordedMetrics: InMemoryMetricExporter;
   let metricReader: PeriodicExportingMetricReader;
@@ -108,10 +108,10 @@ describe("observeWithOpenTelemetry", () => {
   });
 
   it("can be wrapped to add attributes to a span", async () => {
-    const report = observeWithOpenTelemetry();
+    const openTelemetry = openTelemetryTracing();
 
     await placeOrderOf("ord_1", { "x-tenant": "acme" }, (activity, run) =>
-      report(activity, () => {
+      openTelemetry(activity, () => {
         trace.getActiveSpan()?.setAttribute("tenant", activity.headers?.["x-tenant"] ?? "none");
         return run();
       }),
@@ -121,10 +121,10 @@ describe("observeWithOpenTelemetry", () => {
   });
 
   it("records durations, also when the SDK starts after the app is described", async () => {
-    const observe = observeWithOpenTelemetry();
+    const tracing = openTelemetryTracing();
     metrics.setGlobalMeterProvider(new MeterProvider({ readers: [metricReader] }));
 
-    await placeOrderOf("ord_1", {}, observe);
+    await placeOrderOf("ord_1", {}, tracing);
     await metricReader.forceFlush();
 
     const [histogram] = recordedMetrics.getMetrics()[0]!.scopeMetrics[0]!.metrics;
@@ -146,7 +146,7 @@ describe("observeWithOpenTelemetry", () => {
   async function placeOrderOf(
     id: string,
     headers: Record<string, string> = {},
-    observe = observeWithOpenTelemetry(),
+    tracing = openTelemetryTracing(),
   ): Promise<void> {
     const stock = adapter(Stock, {
       async check(checkedId) {
@@ -158,7 +158,7 @@ describe("observeWithOpenTelemetry", () => {
       app({
         contexts: { operations: { "orders.placeOrder": placeOrder } },
         adapters: [stock],
-        observe,
+        tracing,
         onError: () => undefined,
       }),
     );
