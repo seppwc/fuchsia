@@ -30,7 +30,7 @@ describe("apps in the documentation", () => {
     ["bulk-changes", [...POSTGRES, "tutorials/bulk-changes"]],
     ["redis", [...POSTGRES, "tutorials/redis"]],
     ["files", [...SUPPORT_DESK, "tutorials/files"]],
-    ["scheduled-work", [...POSTGRES, "tutorials/scheduled-work"]],
+    ["scheduled-work", [...POSTGRES, "tutorials/bulk-changes", "tutorials/scheduled-work"]],
     ["outbox", OUTBOX],
     ["custom-outbox", [...SUPPORT_DESK, "tutorials/custom-outbox"]],
     ["aws-sns-sqs", [...OUTBOX, "tutorials/aws-sns-sqs"]],
