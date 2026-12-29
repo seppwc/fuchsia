@@ -54,7 +54,7 @@ The template lives in its own file:
 
 This page is served at `/ordering/order-detail?orderId=ord_1`.
 
-A page that belongs to no context, such as the home page at `/`, goes in [`src/pages/`](/docs/core/layout#site-pages) _(unreleased)_.
+A page that belongs to no context, such as the home page at `/`, goes in [`src/pages/`](/docs/core/layout#site-pages).
 
 ## Configuration
 
@@ -153,10 +153,10 @@ const server = await serve(app({
 await server.close();
 ```
 
-A custom renderer is responsible for its own escaping. Inline `<script>` elements do not run, because of the [content security policy](/docs/core/server#security-headers) _(unreleased)_. Put scripts in `publicDir` instead. It also adds its own CSRF field: `view` receives `{ csrfToken }` as its second argument, which is `null` without a session. Send it as the `_csrf` field of forms that post to a command. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data, { csrfToken })`, where `template` is the contents of the template file.
+A custom renderer is responsible for its own escaping. Inline `<script>` elements do not run, because of the [content security policy](/docs/core/server#security-headers). Put scripts in `publicDir` instead. It also adds its own CSRF field: `view` receives `{ csrfToken }` as its second argument, which is `null` without a session. Send it as the `_csrf` field of forms that post to a command. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data, { csrfToken })`, where `template` is the contents of the template file.
 
 ## `PageExecutor`
 
-`PageExecutor` runs pages without HTTP. Its options are `pages`, `adapters`, `authenticate`, `renderer`, `templateLoader`, `templateRenderer`, `onActivity` and `tracing` _(unreleased)_, and `onError`.
+`PageExecutor` runs pages without HTTP. Its options are `pages`, `adapters`, `authenticate`, `renderer`, `templateLoader`, `templateRenderer`, `onActivity` and `tracing`, and `onError`.
 
 `execute({ name, input, actor }, { csrfToken }?)` returns `{ ok: true, html, data }` or `{ ok: false, error, data? }`. Unlike `serve()`, it has no defaults for templates, so pass a `templateLoader`, with `load(template)` returning the file contents, and a `templateRenderer` for template pages.

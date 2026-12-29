@@ -118,7 +118,7 @@ Every field except `method` and `sunset` is required. Use `{}` when there are no
 | `uses` | Map of ports. Queries accept only `readPort()`s |
 | `run` | The handler, sync or async |
 | `method` | Queries only: `"GET"` (the default) or `"POST"`. See [Queries over HTTP](#queries-over-http) |
-| `sunset` | The day you plan to remove the operation. See [Changing an operation](#changing-an-operation). Unreleased |
+| `sunset` | The day you plan to remove the operation. See [Changing an operation](#changing-an-operation) |
 | `examples` | At least one [example](/docs/testing/examples) |
 
 ### Queries over HTTP
@@ -156,7 +156,7 @@ Each operation accepts only its own method. Commands always use `POST`.
 
 Clients that you do not deploy together with the app keep calling the operation as it was. Some changes are safe for them: a new optional input field, a new output field, or a new operation. A new error is safe if they handle errors they do not know.
 
-For any other change, add a second operation and keep the first for a while. Its file name is its version, so it needs nothing special: `get-status-v2.op.ts` is served at `/rpc/ordering.getStatusV2`. Both call the same domain code. Announce the end of the old one with `sunset` _(unreleased)_:
+For any other change, add a second operation and keep the first for a while. Its file name is its version, so it needs nothing special: `get-status-v2.op.ts` is served at `/rpc/ordering.getStatusV2`. Both call the same domain code. Announce the end of the old one with `sunset`:
 
 ```ts filename="src/contexts/ordering/operations/get-status.op.ts"
 import { query, t } from "fuchsiajs";
@@ -262,9 +262,9 @@ const outcome = await executor.execute({
 | `authenticate` | `(call) => actor \| null`; when set, `call.actor` is ignored |
 | `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
 | `eventDispatcher` | `{ dispatch(events, requestId) }`, such as a `SubscriberDispatcher`; runs after the commit |
-| `eventRecorder` | `{ record(events, tx, requestId) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction`. Unreleased |
-| `idempotency` | An [`IdempotencyStore`](/docs/core/server#idempotency-keys), for calls with an `idempotencyKey`; needs a `transaction`. Unreleased |
-| `onActivity`, `tracing` | As for [`app()`](/docs/core/server#logs-and-errors). Unreleased |
+| `eventRecorder` | `{ record(events, tx, requestId) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction` |
+| `idempotency` | An [`IdempotencyStore`](/docs/core/server#idempotency-keys), for calls with an `idempotencyKey`; needs a `transaction` |
+| `onActivity`, `tracing` | As for [`app()`](/docs/core/server#logs-and-errors) |
 | `onError` | Called with thrown errors and the call. Without it, they are not logged |
 
 `execute()` does not reject for errors thrown by your handlers; it returns `{ ok: false, error: "internal" }`. Outcomes are the response bodies [above](#results-over-http); only `serve()` knows about status codes.

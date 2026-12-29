@@ -2,8 +2,6 @@
 
 Runs a FuchsiaJS app, or part of it, as an HTTP function on Google Cloud.
 
-> **Unreleased.**
-
 ```ts
 // src/functions.ts
 import { cloudFunction } from "@fuchsiajs/cloud-function";

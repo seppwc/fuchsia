@@ -2,8 +2,6 @@
 
 MongoDB transactions, outbox, idempotency keys, and saga store for FuchsiaJS.
 
-> **Unreleased.**
-
 ```ts
 import { mongoOutbox, mongoTransaction } from "@fuchsiajs/mongo";
 import { app } from "fuchsiajs";

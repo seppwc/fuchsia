@@ -22,7 +22,7 @@ for (const { file, line, rule, message, fix } of diagnostics) {
 | `extraRules` | `[]` | Adds rules after them |
 | `typeCheck` | `true` | Set to `false` to skip TypeScript errors |
 
-Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`. One with `failsFrom`, such as `"2.0.0"`, is a warning: `fuchsia check` passes until that version of FuchsiaJS, and fails from then on _(unreleased)_.
+Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`. One with `failsFrom`, such as `"2.0.0"`, is a warning: `fuchsia check` passes until that version of FuchsiaJS, and fails from then on.
 
 ## Rules
 
@@ -30,17 +30,17 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | --- | --- | --- |
 | `typescript` | TypeScript errors in project files | Controlled by `typeCheck` |
 | `context-layout` | Files follow the [layout](/docs/core/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
-| `definition-location` | Each definition, such as `command()` or `adapter()`, is in [its folder](/docs/core/layout), except in tests. Unreleased | `definitionLocationRule` |
+| `definition-location` | Each definition, such as `command()` or `adapter()`, is in [its folder](/docs/core/layout), except in tests | `definitionLocationRule` |
 | `context-boundary` | The [import rules](/docs/core/layout#import-rules) between layers and contexts, and for [site pages](/docs/core/layout#site-pages) | `contextBoundaryRule` |
-| `global-roles` | [Roles](/docs/core/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts. Unreleased | `globalRolesRule` |
+| `global-roles` | [Roles](/docs/core/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts | `globalRolesRule` |
 | `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` | `domainPurityRule` |
 | `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
 | `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber, and in each `run()`, `undo()`, and `onFailed()` of a [saga](/docs/core/sagas) | `portUsageRule` |
-| `checked-action-result` | The same functions use the result of [every action that can fail](#checked-action-result). Unreleased | `actionResultRule` |
-| `use-factory` | The same functions do not call `create()` of an aggregate that has a [factory](/docs/core/domain#factories). Unreleased | `useFactoryRule` |
-| `single-create` | A [factory](/docs/core/domain#factories) method creates one kind of aggregate. Unreleased | `singleCreateRule` |
-| `saga-steps` | A saga lists [exactly the steps in its folder](#saga-steps). Unreleased | `sagaStepsRule` |
+| `checked-action-result` | The same functions use the result of [every action that can fail](#checked-action-result) | `actionResultRule` |
+| `use-factory` | The same functions do not call `create()` of an aggregate that has a [factory](/docs/core/domain#factories) | `useFactoryRule` |
+| `single-create` | A [factory](/docs/core/domain#factories) method creates one kind of aggregate | `singleCreateRule` |
+| `saga-steps` | A saga lists [exactly the steps in its folder](#saga-steps) | `sagaStepsRule` |
 | `thin-run` | `run()` and `load()` only coordinate | `thinRunRule` |
 | `operation-rules` | Operations and pages declare `access` and `examples`, do not call operations, and do not read `actor.role` | `operationRulesRule` |
 | `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
@@ -49,7 +49,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 
 The other rules read definitions from source, so a definition they cannot read is an error:
 
-- `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/core/layout#site-pages), or be in a subfolder _(unreleased)_.
+- `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/core/layout#site-pages), or be in a subfolder.
 - Operation, page, subscriber, saga, and step files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
 - `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline.
 

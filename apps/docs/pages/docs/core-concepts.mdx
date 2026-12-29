@@ -16,9 +16,9 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | --- | --- | --- |
 | Bounded context | One area of the business, with its own folder and its own meaning for words | A folder in `src/contexts/` |
 | Aggregate | One thing the business cares about, and the only actions that may change it | `aggregate()` |
-| Entity | Something with its own identity inside an aggregate, such as a line of an order. Unreleased | `entity()` |
-| Factory | The ways to create an aggregate, with the rules that apply only then. Unreleased | `factory()` |
-| Strategy | One decision that can be made in several ways, such as what shipping costs. Unreleased | `strategy()` |
+| Entity | Something with its own identity inside an aggregate, such as a line of an order | `entity()` |
+| Factory | The ways to create an aggregate, with the rules that apply only then | `factory()` |
+| Strategy | One decision that can be made in several ways, such as what shipping costs | `strategy()` |
 | Value object | A small piece of data that checks itself, such as money or a date range | `value()` |
 | Domain event | A record that something happened, named in the past tense | `event()` |
 | Port | An interface to something outside your app | `repository()`, `readPort()`, `writePort()` |
@@ -63,7 +63,7 @@ Ask whether you care **which one** it is.
 - Two tickets with the same subject are still different tickets. A ticket has an identity, so it is an **aggregate**, and its state needs an `id`.
 - Any 5 dollars is as good as any other 5 dollars. Money has no identity, so it is a **value object**.
 
-Something with an identity that only exists as part of an aggregate, such as a line of an order, is an [**entity**](/docs/core/domain#entities) _(unreleased)_.
+Something with an identity that only exists as part of an aggregate, such as a line of an order, is an [**entity**](/docs/core/domain#entities).
 
 Aggregates can contain value objects. A value definition is also a schema, so you use it as a field, such as `total: Money`. Its rules are checked again whenever the aggregate is created, loaded, or changed.
 
@@ -191,7 +191,7 @@ POST /rpc/tickets.openTicket
 
 A failure at steps 1 to 5 ends the request with the status on the right. A failing subscriber does not: the ticket is already saved, so the caller still gets a success, and the error goes to `onError`.
 
-By default, step 6 happens in memory: a subscriber that fails is not tried again, and a crash loses the event. When that matters, add an [outbox](/docs/core/subscribers#outbox) _(unreleased)_. It stores the event together with the ticket, sends the response without waiting for subscribers, and tries failed ones again.
+By default, step 6 happens in memory: a subscriber that fails is not tried again, and a crash loses the event. When that matters, add an [outbox](/docs/core/subscribers#outbox). It stores the event together with the ticket, sends the response without waiting for subscribers, and tries failed ones again.
 
 ## Where does my code go?
 

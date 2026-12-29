@@ -36,8 +36,6 @@ process.once("SIGTERM", () => void server.close());
 
 `fuchsia dev` and `fuchsia build` expect these file names. In development, the app finds your operations by reading `contexts/`. The [build](/docs/cli#fuchsia-build) replaces that with a generated list. Keep `serve()` out of `app.ts`, so that other files can import the app without starting it.
 
-> `app()` is **unreleased**.
-
 ## `app()`
 
 `app(options)` takes the [options below](#options). It does not load your contexts or open a port. It throws if options do not fit together, such as an `outbox` without a `transaction`, or two adapters for one port. Pass the result to:
@@ -78,30 +76,30 @@ const handle = await createRequestHandler(orderDesk, {
 | Option | Default | Description |
 | --- | --- | --- |
 | `contexts` | Required | The `file:` URL of a directory, or `{ operations?, pages?, subscribers?, sagas? }` as returned by [`loadContexts()`](#loadcontexts) |
-| `pages` | None | The `file:` URL of the directory with [site pages](/docs/core/layout#site-pages), or a record of name to page as returned by [`loadPages()`](#loadpages). Unreleased |
+| `pages` | None | The `file:` URL of the directory with [site pages](/docs/core/layout#site-pages), or a record of name to page as returned by [`loadPages()`](#loadpages) |
 | `adapters` | `[]` | Exactly one adapter for every port used by operations, guards, pages, subscribers, and sagas |
 | `authenticate` | None | Resolves the actor for a request |
 | `session` | None | A cookie session; provides the actor and enables CSRF protection |
 | `sessionCommands` | None | The commands that [start and end the session](#signing-in-and-out) |
 | `errorPage` | None | The page that browsers get for a [failure](#error-pages) |
 | `schema` | Off | `{ access }` serves [`/schema`](#schema) to those it allows |
-| `health` | Off | `{ checks? }`: serves [health checks](#health-checks) for load balancers. Unreleased |
-| `cors` | None | `{ origins }`: lets [other sites](#calls-from-other-sites) call operations from a browser. Unreleased |
-| `securityHeaders` | [See below](#security-headers) | Changes the security headers of every response. Unreleased |
+| `health` | Off | `{ checks? }`: serves [health checks](#health-checks) for load balancers |
+| `cors` | None | `{ origins }`: lets [other sites](#calls-from-other-sites) call operations from a browser |
+| `securityHeaders` | [See below](#security-headers) | Changes the security headers of every response |
 | `transaction` | None | Wraps every command and subscriber run |
-| `outbox` | None | `{ store, relay? }`: stores events and retries subscribers, using an [outbox](/docs/core/subscribers#outbox). Set `relay` to change its settings, or to `false` to run it elsewhere. Unreleased |
-| `sagas` | None | `{ store }`: runs [sagas](/docs/core/sagas#setup). Requires `outbox`. Unreleased |
-| `idempotency` | None | An `IdempotencyStore`: accepts [idempotency keys](#idempotency-keys). Unreleased |
+| `outbox` | None | `{ store, relay? }`: stores events and retries subscribers, using an [outbox](/docs/core/subscribers#outbox). Set `relay` to change its settings, or to `false` to run it elsewhere |
+| `sagas` | None | `{ store }`: runs [sagas](/docs/core/sagas#setup). Requires `outbox` |
+| `idempotency` | None | An `IdempotencyStore`: accepts [idempotency keys](#idempotency-keys) |
 | `eventDispatcher` | `SubscriberDispatcher` | Replaces subscriber dispatch. Not allowed with `outbox` |
 | `renderer` | None | Renders pages that use `view` |
 | `templateRenderer` | Built in | Renders pages that use `template` |
 | `publicDir` | None | Directory served at `/public/` |
 | `maxBodyBytes` | `1048576` | Larger request bodies get a `413` |
-| `requestTimeoutMs` | None | How long adapters have for a request, before their [`signal`](#request-ids-and-time-limits) aborts. Unreleased |
-| `rateLimit` | None | Answers [too many requests](#rate-limits) with a `429`. Unreleased |
-| `onActivity` | None | Called after [everything that runs](#logs-and-errors), with its outcome and duration. Unreleased |
-| `tracing` | None | Connects a tracing tool, such as [OpenTelemetry](/docs/core/opentelemetry). Unreleased |
-| `onError` | Writes to stderr | Called with thrown errors and the call. **Released versions log nothing by default** |
+| `requestTimeoutMs` | None | How long adapters have for a request, before their [`signal`](#request-ids-and-time-limits) aborts |
+| `rateLimit` | None | Answers [too many requests](#rate-limits) with a `429` |
+| `onActivity` | None | Called after [everything that runs](#logs-and-errors), with its outcome and duration |
+| `tracing` | None | Connects a tracing tool, such as [OpenTelemetry](/docs/core/opentelemetry) |
+| `onError` | Writes to stderr | Called with thrown errors and the call |
 
 For a subscriber error, `call.name` is `subscriber:<EventName>`. For a saga, it is `saga:<context>.<name>`. If the outbox cannot be read, it is `outbox`. `call.requestId` says [which request](#request-ids-and-time-limits) it was.
 
@@ -123,10 +121,10 @@ It resolves to `{ port, url, server, close() }`. `server` is the underlying `nod
 | `POST /rpc/<context>.<operation>` | Commands, and queries with `method: "POST"` |
 | `GET /rpc/<context>.<operation>?<field>=<value>` | Other queries |
 | `GET /<context>/<page>` | [Pages](/docs/core/pages) |
-| `GET /` and `GET /<page>` | [Site pages](/docs/core/layout#site-pages). Unreleased |
+| `GET /` and `GET /<page>` | [Site pages](/docs/core/layout#site-pages) |
 | `GET /public/<path>` | Files from `publicDir` |
 | `GET /schema` | JSON description of every operation, if [turned on](#schema) |
-| `GET /health/live` and `GET /health/ready` | [Health checks](#health-checks), if turned on. Unreleased |
+| `GET /health/live` and `GET /health/ready` | [Health checks](#health-checks), if turned on |
 
 `HEAD` works wherever `GET` does. The wrong method for an operation gets a `405`, and anything else a `404`.
 
@@ -149,7 +147,7 @@ Bodies are JSON or an HTML form, and never files. For those, [send them to objec
 
 An empty body is treated as `{}`. A `405` has the error `methodNotAllowed`. Because commands only accept `POST`, a link can never run one. Responses to `GET` have `cache-control: no-store`, because they can depend on who is asking.
 
-See [Results over HTTP](/docs/core/operations#results-over-http) for the response format. The server adds four cases: `405`, `413` with `payloadTooLarge`, `429` with `rateLimited` _(unreleased)_, and `403` for a failed CSRF check.
+See [Results over HTTP](/docs/core/operations#results-over-http) for the response format. The server adds four cases: `405`, `413` with `payloadTooLarge`, `429` with `rateLimited`, and `403` for a failed CSRF check.
 
 ### `/schema`
 
@@ -167,7 +165,7 @@ const server = await serve(app({
 await server.close();
 ```
 
-Others get a `401` or a `403`. [`fuchsia rpc-types`](/docs/rpc-client) reads it to generate a typed client _(unreleased)_; the client itself does not need it.
+Others get a `401` or a `403`. [`fuchsia rpc-types`](/docs/rpc-client) reads it to generate a typed client; the client itself does not need it.
 
 ## Query strings and forms
 
@@ -225,13 +223,11 @@ const server = await serve(app({
 await server.close();
 ```
 
-With a directory, this is `src/pages/error.page.ts`. The `pages` option is unreleased; a page of a context works too, such as `errorPage: "site.error"`.
+With a directory, this is `src/pages/error.page.ts`. A page of a context works too, such as `errorPage: "site.error"`.
 
 The error page is used for failed pages, unknown paths, and form posts without a redirect target, and keeps the status of the failure. Only requests whose `Accept` header includes `text/html` get it, which browsers send when they navigate. If the error page itself fails, the response is the original JSON.
 
 ## Calls from other sites
-
-> **Unreleased.**
 
 Browsers do not let a page on one origin read responses from another. If your front end is on `https://app.example.com` and this app on `https://api.example.com`, allow the front end with `cors`:
 
@@ -265,8 +261,6 @@ await server.close();
 Without `authenticate` or `session` there is never an actor, so everything that isn't public responds `401`.
 
 ### JSON Web Tokens
-
-> **Unreleased.**
 
 If a service such as Auth0, Clerk, or Amazon Cognito signs your users in, clients send its token in the `Authorization: Bearer` header. `@fuchsiajs/jwt` verifies the token and finds the actor in it. Pass the result to `app({ authenticate })`:
 
@@ -330,8 +324,6 @@ const csrfToken = session.generateCsrfToken(token ?? undefined);
 | `generateCsrfToken(sessionToken)` | A CSRF token bound to that session |
 | `verifyCsrfToken(token, sessionToken)` | `boolean` |
 
-The defaults of `maxAgeSeconds` and `secure` are **unreleased**. Released versions have no expiry and `secure: false`.
-
 - **Development without HTTPS works at `localhost` and `127.0.0.1`**, because Chrome and Firefox make an exception for them. For Safari, or for another host name, set `secure: false` while you develop.
 - **A session cannot be ended early.** It is not stored on the server, so a copied cookie works until it expires, even after signing out. Keep `maxAgeSeconds` short.
 
@@ -340,8 +332,6 @@ Session data is signed, **not encrypted**, so clients can read it. Cookies are a
 Pass the session to `app({ session })`. Data containing string `id` and `role` fields becomes the actor. If you also pass `authenticate`, it decides the actor and `session` is used only for CSRF.
 
 ### Changing the secret
-
-> **Unreleased.**
 
 A new secret signs everyone out, unless you keep accepting the old one. Pass both, with the new one first:
 
@@ -398,8 +388,6 @@ With `session` set, a **command** request carrying a valid session cookie must a
 
 ## Security headers
 
-> **Unreleased.**
-
 Every response has these headers:
 
 | Header | Value | Effect |
@@ -427,8 +415,6 @@ export const orderDesk = app({
 - `strict-transport-security` is not a default, because browsers remember it: until it expires, they refuse to open the site without HTTPS.
 
 ## Rate limits
-
-> **Unreleased.**
 
 `rateLimit` runs before every operation, page, and file, and decides whether the client has sent too many requests. FuchsiaJS does not count them, because several servers have to share the count. This example allows ten sign-ins a minute from one address, and counts them in Redis:
 
@@ -474,8 +460,6 @@ It receives:
 
 ## Request IDs and time limits
 
-> **Unreleased.**
-
 Every request has an ID. It is the `X-Request-Id` header if a proxy or client sent one, and a new UUID otherwise. The response has it in the same header.
 
 `authenticate`, `onError`, and [adapters](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call) receive it, also when they work for a subscriber or saga that the request caused, even hours later. Log it, and everything that one request led to can be found:
@@ -496,8 +480,6 @@ export const orderDesk = app({
 - On AWS Lambda and Google Cloud, set `requestTimeoutMs` a little below the time limit of the function, because a disconnected client is not noticed there.
 
 ## Logs and errors
-
-> **Unreleased.** Released versions have no `onActivity`, and log no errors without `onError`.
 
 `onActivity` is called after every operation, page, subscriber, and saga step:
 
@@ -533,8 +515,6 @@ Thrown errors go to `onError`. Without it, they are written to stderr with the n
 To see what happens inside a request, such as which database query is slow, use [OpenTelemetry](/docs/core/opentelemetry).
 
 ## Health checks
-
-> **Unreleased.**
 
 A load balancer or an orchestrator such as Kubernetes asks your app whether it is well. `health` answers:
 
@@ -586,8 +566,6 @@ process.once("SIGTERM", () => void server.close({ drainMs: 5_000, timeoutMs: 20_
 | `drainMs` | `0` | How long a load balancer needs to notice. Kubernetes sends requests for a moment after `SIGTERM`, so 5 seconds is a good value there |
 | `timeoutMs` | `8000` | How long open requests and the subscriber may take together |
 
-Both are **unreleased**. Released versions wait for open requests without a limit.
-
 - **Together they must be shorter than the time that your platform allows** before it stops the process by force: 10 seconds with Docker and Cloud Run, and 30 with Kubernetes, unless you change it.
 - **`close()` does not end the process.** That happens by itself when nothing is left to do. Close database connections after it: `await server.close(); await pool.end();`. Work that ignores its `signal` can keep the process running a little longer. To end it regardless, call `process.exit()` last.
 
@@ -625,11 +603,9 @@ export const transaction: TransactionPort = {
 
 The handle reaches [adapters](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call) as `tx`. Return `fn`'s result and rethrow its errors, because the response depends on both. `fn` also rejects when the command returns `fail`. Queries and pages do not open a transaction.
 
-For PostgreSQL, `postgresTransaction(pool)` from `@fuchsiajs/postgres` _(unreleased)_ does this for you. For MongoDB, use `mongoTransaction(client)` from `@fuchsiajs/mongo` _(unreleased)_.
+For PostgreSQL, `postgresTransaction(pool)` from `@fuchsiajs/postgres` does this for you. For MongoDB, use `mongoTransaction(client)` from `@fuchsiajs/mongo`.
 
 ## Idempotency keys
-
-> **Unreleased.**
 
 When a request times out, the client cannot know whether the command ran. With an idempotency key it can simply send the request again:
 
@@ -677,7 +653,7 @@ For another database, implement `IdempotencyStore`. `reserve(key, tx)` inserts t
 
 ## Static files
 
-Set `publicDir` to serve files at `/public/`. Common web extensions get a matching `content-type`; others use `application/octet-stream`. Paths that escape the directory, including through symlinks, are refused. Browsers keep a file, but ask each time whether it changed, and get an empty `304` if it did not. That way, a new version shows up at once _(unreleased; released versions send no caching headers)_.
+Set `publicDir` to serve files at `/public/`. Common web extensions get a matching `content-type`; others use `application/octet-stream`. Paths that escape the directory, including through symlinks, are refused. Browsers keep a file, but ask each time whether it changed, and get an empty `304` if it did not. That way, a new version shows up at once.
 
 ## `loadContexts()`
 
@@ -688,12 +664,10 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 | `operations` | Record of RPC name to operation |
 | `pages` | Record of page name to page |
 | `subscribers` | Record of subscriber name to subscriber |
-| `sagas` | Record of saga name to [saga](/docs/core/sagas). Unreleased |
+| `sagas` | Record of saga name to [saga](/docs/core/sagas) |
 
 Relative paths resolve from the working directory. It rejects if the directory is missing, a file does not fit the layout, or an entry file does not export its definition under the expected name. Pass the result to `app({ contexts })`, or to [`runExamples()`](/docs/testing/examples).
 
 ## `loadPages()`
-
-> **Unreleased.**
 
 `loadPages(directory)` does the same for [site pages](/docs/core/layout#site-pages), and resolves to a record of page name to page. Pass it to `app({ pages })`.

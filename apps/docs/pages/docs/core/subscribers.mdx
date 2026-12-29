@@ -48,7 +48,7 @@ export const consoleMailer = adapter(Mailer, {
 
 An event is dispatched when a command saves an aggregate with pending events, the transaction commits, and the command returns `ok`. Events are not dispatched if the command fails, throws, or hits a conflict.
 
-`idempotencyKey` _(unreleased)_ is unique for the event and the subscriber, and stays the same when the subscriber is tried again. Pass it to services that ignore repeated requests.
+`idempotencyKey` is unique for the event and the subscriber, and stays the same when the subscriber is tried again. Pass it to services that ignore repeated requests.
 
 ## Delivery guarantees
 
@@ -67,8 +67,6 @@ In both cases:
 - **A subscriber saves at most one aggregate.** Write one subscriber per aggregate.
 
 ## Outbox
-
-> **Unreleased.**
 
 `app({ outbox: { store } })` stores the events of a command or a subscriber in its transaction, with one row for each event and subscriber. An `OutboxRelay` then runs the subscribers:
 
@@ -127,7 +125,7 @@ const eventDispatcher = new SubscriberDispatcher({
 | `subscribers` | Record of subscribers, keyed by `<context>.<name>` |
 | `adapters` | Exactly one adapter for each of their ports; a missing or duplicate one throws in the constructor |
 | `transaction` | Optional `TransactionPort`, used once per subscriber run |
-| `onActivity`, `tracing` | As for [`app()`](/docs/core/server#logs-and-errors). Unreleased |
+| `onActivity`, `tracing` | As for [`app()`](/docs/core/server#logs-and-errors) |
 | `onError` | Called with the error and the event. Without it, they are not logged |
 
 Passing your own `eventDispatcher` to `app()` replaces this dispatcher, so discovered subscribers no longer run unless yours calls them.

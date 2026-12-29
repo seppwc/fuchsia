@@ -1,3 +1,56 @@
+/* Show the banner of the theme as a small notification that floats below the navigation bar. */
+:root {
+  --nextra-banner-height: 0px;
+}
+
+div.nextra-banner-container {
+  position: fixed;
+  /* Above the page, and below the menu that phones open. */
+  z-index: 10;
+  top: calc(var(--nextra-navbar-height) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  height: auto;
+  padding: 4px 6px 4px 0 !important;
+  color: #fff;
+  /* A synthwave night sky with scan lines. */
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    linear-gradient(#12062e, #4a0f6b 75%, #7a1278) !important;
+  border: 2px dashed #ff2fd6;
+  border-radius: 6px;
+  box-shadow:
+    0 0 6px rgba(255, 47, 214, 0.8),
+    0 0 22px rgba(255, 47, 214, 0.45);
+}
+
+div.nextra-banner-container > div {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: normal;
+  text-shadow:
+    0 1px 3px #12062e,
+    0 0 4px #12062e,
+    0 0 10px #ff2fd6;
+}
+
+/* On phones, the theme leaves room for a full-width banner. */
+@media (max-width: 767px) {
+  div.nextra-banner-container ~ div.nextra-nav-container {
+    top: 0;
+  }
+
+  div.nextra-banner-container ~ div .nextra-sidebar-container {
+    padding-top: var(--nextra-navbar-height);
+  }
+}
+
 [role="tablist"] {
   margin-left: 2px;
 }

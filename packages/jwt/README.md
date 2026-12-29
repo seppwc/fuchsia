@@ -2,8 +2,6 @@
 
 JSON Web Token authentication for FuchsiaJS. It verifies tokens that a service such as Auth0, Clerk, or Amazon Cognito issued, with [`jose`](https://github.com/panva/jose). It does not issue tokens.
 
-> **Unreleased.**
-
 ```ts
 import { jwtAuthentication } from "@fuchsiajs/jwt";
 

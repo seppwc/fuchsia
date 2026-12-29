@@ -2,8 +2,6 @@
 
 Traces and metrics for FuchsiaJS, with [OpenTelemetry](https://opentelemetry.io).
 
-> **Unreleased.**
-
 ```ts
 import { openTelemetryTracing } from "@fuchsiajs/opentelemetry";
 import { app } from "fuchsiajs";

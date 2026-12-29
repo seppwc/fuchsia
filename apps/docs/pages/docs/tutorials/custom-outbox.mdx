@@ -2,8 +2,6 @@
 
 Use an [outbox](/docs/tutorials/outbox) with a database that has no package for it. This tutorial writes one for SQLite, and continues from [Build a Support Desk](/docs/tutorials/support-desk).
 
-> The `outbox` option is **unreleased**.
-
 An outbox has two halves. FuchsiaJS brings the relay, which decides when to run a subscriber, when to try again, and when to give up. You write the `OutboxStore`, which only stores rows. It has five methods:
 
 | Method | When it is called |
@@ -138,7 +136,7 @@ export const sqliteOutbox: OutboxStore = {
 - **`delayMs` is for [sagas](/docs/core/sagas)**, which use it for their timeouts. Other deliveries have none.
 - **`add` and `complete` are called inside a transaction**, and the others are not. `claim`, `retry`, and `abandon` start their own, so that they never become part of a command that rolls back.
 
-**Using a database server?** `add` and `complete` receive the transaction as their last argument, `tx`. Run their queries on it, and the queries of the other methods outside it. This store can ignore `tx` only because it has a single connection. `claim` must also give two relays different rows when they ask at once. The [PostgreSQL store](https://github.com/seppwc/fuchsia/blob/main/packages/postgres/src/outbox.ts) does that with `FOR UPDATE SKIP LOCKED`. For MongoDB, `@fuchsiajs/mongo` _(unreleased)_ has a store.
+**Using a database server?** `add` and `complete` receive the transaction as their last argument, `tx`. Run their queries on it, and the queries of the other methods outside it. This store can ignore `tx` only because it has a single connection. `claim` must also give two relays different rows when they ask at once. The [PostgreSQL store](https://github.com/seppwc/fuchsia/blob/main/packages/postgres/src/outbox.ts) does that with `FOR UPDATE SKIP LOCKED`. For MongoDB, `@fuchsiajs/mongo` has a store.
 
 ## 3. Turn it on
 
