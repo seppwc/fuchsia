@@ -1,6 +1,7 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { ImportAliases } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject, useFactoryRule } from "../index";
 
@@ -48,7 +49,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
       "src/contexts/ordering/events.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
       "src/contexts/ordering/ports/order-repo.ts": `import type { Order } from "../domain/order";\nexport type OrderRepo = { find(id: string): Promise<Order | null> };\n`,
-      "src/contexts/inventory/subscribers/on-order-placed.subscriber.ts": `import { orderPlaced } from "../../ordering/events";\nexport const subscriber = orderPlaced;\n`,
+      "src/contexts/inventory/subscribers/on-order-placed.subscriber.ts": `import { orderPlaced } from "@/ordering/events";\nexport const subscriber = orderPlaced;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -78,7 +79,7 @@ describe("checkProject", () => {
   it("rejects cross-context operation importing another context's events.ts", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/events.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
-      "src/contexts/inventory/operations/bad-cross.op.ts": `import { orderPlaced } from "../../ordering/events";\nexport const bad = orderPlaced;\n`,
+      "src/contexts/inventory/operations/bad-cross.op.ts": `import { orderPlaced } from "@/ordering/events";\nexport const bad = orderPlaced;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -97,7 +98,7 @@ describe("checkProject", () => {
   it("rejects cross-context subscriber importing another context's domain", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
-      "src/contexts/inventory/subscribers/bad-cross-domain.subscriber.ts": `import type { Order } from "../../ordering/domain/order";\nexport type BadOrder = Order;\n`,
+      "src/contexts/inventory/subscribers/bad-cross-domain.subscriber.ts": `import type { Order } from "@/ordering/domain/order";\nexport type BadOrder = Order;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -724,9 +725,9 @@ describe("checkProject", () => {
   });
 
   it.each([
-    'import { price } from "../../../utils/pricing";\nexport const total = price;',
-    'export const load = () => import("../../../utils/pricing");',
-    'export type Price = import("../../../utils/pricing").Price;',
+    'import { price } from "~/utils/pricing";\nexport const total = price;',
+    'export const load = () => import("~/utils/pricing");',
+    'export type Price = import("~/utils/pricing").Price;',
   ])("rejects an access file that reaches outside the context layout: %s", (source) => {
     const projectDir = createTempProject(tempDirs, {
       "src/utils/pricing.ts": "export type Price = number;\nexport const price: Price = 1;\n",
@@ -743,7 +744,7 @@ describe("checkProject", () => {
   it("allows an adapter to import infrastructure outside the context layout", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/infra/database.ts": "export const database = {};\n",
-      "src/contexts/ordering/adapters/orders.ts": `export { database } from "../../../infra/database";\n`,
+      "src/contexts/ordering/adapters/orders.ts": `export { database } from "~/infra/database";\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -908,6 +909,7 @@ function createTempProject(
       noEmit: true,
       skipLibCheck: true,
       paths: {
+        ...ImportAliases.tsconfigPaths,
         "fuchsiajs": [CORE_ENTRY],
       },
     },

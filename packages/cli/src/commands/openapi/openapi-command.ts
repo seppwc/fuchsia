@@ -7,6 +7,7 @@ import {
 } from "../../command-line/cli-command";
 import type { CommandArguments } from "../../command-line/command-arguments";
 import { printJson } from "../../command-line/json-output";
+import { enableAliases } from "../../import-aliases/enable-aliases";
 
 /** Describes the operations of the project as OpenAPI, without running the app. */
 export class OpenApiCommand implements CliCommand {
@@ -19,6 +20,7 @@ export class OpenApiCommand implements CliCommand {
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
     await printJson(stdout, async () => {
+      await enableAliases();
       const { operations } = await loadContexts(
         join(projectRoot, "src/contexts"),
       );

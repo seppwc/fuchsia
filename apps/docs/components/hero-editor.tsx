@@ -135,7 +135,7 @@ export const VenueLookup = readPort<{
     path: "src/contexts/ticketing/access/can-reserve.ts",
     layer: "Access Guard",
     source: `import { guard, t } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 import { VenueLookup } from "../ports/venue-lookup.ts";
 
 export const canReserve = guard({
@@ -238,7 +238,7 @@ export const getVenue = query({
     path: "src/contexts/ticketing/adapters/pg-venues.ts",
     layer: "Adapter",
     source: `import { adapter } from "fuchsiajs";
-import { db } from "../../../infra/postgres.ts";
+import { db } from "~/infra/postgres.ts";
 import { Venue } from "../domain/venue.ts";
 import { VenueLookup } from "../ports/venue-lookup.ts";
 import { VenueRepository } from "../ports/venue-repository.ts";
@@ -276,7 +276,7 @@ export const Mailer = writePort<{
     path: "src/contexts/notifications/subscribers/send-pass.subscriber.ts",
     layer: "Post-Commit Subscriber",
     source: `import { subscriber } from "fuchsiajs";
-import { SeatReserved } from "../../ticketing/events.ts";
+import { SeatReserved } from "@/ticketing/events.ts";
 import { Mailer } from "../ports/mailer.ts";
 
 export const sendPass = subscriber({
@@ -291,7 +291,7 @@ export const sendPass = subscriber({
     path: "src/contexts/notifications/adapters/smtp-mailer.ts",
     layer: "Adapter",
     source: `import { adapter } from "fuchsiajs";
-import { smtp } from "../../../infra/smtp.ts";
+import { smtp } from "~/infra/smtp.ts";
 import { Mailer } from "../ports/mailer.ts";
 
 export const smtpMailer = adapter(Mailer, {

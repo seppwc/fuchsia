@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { ImportAliases } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../../index";
 
@@ -36,7 +37,7 @@ const PORT = `
 `;
 const ADAPTER = `
   import { adapter } from "fuchsiajs";
-  import { Accounts } from "../../accounts/index";
+  import { Accounts } from "@/accounts/index";
   import { NameLookup } from "../ports/name-lookup";
   export const names = adapter(
     NameLookup,
@@ -76,7 +77,7 @@ describe("modules", () => {
       ),
       "tickets/subscribers/close-tickets.subscriber.ts": `
         import { subscriber } from "fuchsiajs";
-        import { Accounts } from "../../accounts/index";
+        import { Accounts } from "@/accounts/index";
         export const closeTickets = subscriber({
           on: Accounts.events.AccountClosed,
           uses: {},
@@ -89,9 +90,9 @@ describe("modules", () => {
   });
 
   it.each([
-    ["an operation", "tickets/operations/open.op.ts", "../../accounts/index"],
-    ["the domain", "tickets/domain/ticket.ts", "../../accounts/index"],
-    ["a port", "tickets/ports/accounts.ts", "../../accounts/index"],
+    ["an operation", "tickets/operations/open.op.ts", "@/accounts/index"],
+    ["the domain", "tickets/domain/ticket.ts", "@/accounts/index"],
+    ["a port", "tickets/ports/accounts.ts", "@/accounts/index"],
   ])("rejects the module of another context in %s", (_name, path, specifier) => {
     const diagnostics = check({ ...PROJECT, [path]: `import type { Accounts } from "${specifier}";` });
 
@@ -103,7 +104,7 @@ describe("modules", () => {
     (target) => {
       const diagnostics = check({
         ...PROJECT,
-        "tickets/adapters/other.ts": `import "../../accounts/${target}";`,
+        "tickets/adapters/other.ts": `import "@/accounts/${target}";`,
       });
 
       expect(diagnostics).toEqual([
@@ -178,7 +179,7 @@ describe("modules", () => {
       "a query that needs an actor",
       QUERY.replace('"internal"', "roles.any(\"staff\")").replace(
         "import { findSchema }",
-        'import { roles } from "../../../access/roles";\nimport { findSchema }',
+        'import { roles } from "~/access/roles";\nimport { findSchema }',
       ),
       'The query for "find" needs an actor, and calls between contexts have none.',
     ],
@@ -240,7 +241,7 @@ describe("modules", () => {
       skipLibCheck: true,
       types: [],
       lib: ["ES2023", "DOM"],
-      paths: { fuchsiajs: [CORE_ENTRY] },
+      paths: { fuchsiajs: [CORE_ENTRY], ...ImportAliases.tsconfigPaths },
     };
     const project = {
       "tsconfig.json": JSON.stringify({ compilerOptions, include: ["src"] }),

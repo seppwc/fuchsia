@@ -58,7 +58,7 @@ function describeContextViolation(
       }
     : {
         message: `Cross-context import from "${from.context}/${from.layer}" to "${to.context}/${to.layer}" is forbidden; only adapters, subscribers, and sagas may import another context, and only its index.ts.`,
-        fix: `To get data, declare a port in "${from.context}", and call the module() of "${to.context}" from its adapter. To react to something, subscribe to an event of that module().`,
+        fix: `To get data, declare a port in "${from.context}", and call the module() of "${to.context}", in "@/${to.context}/index.ts", from its adapter. To react to something, subscribe to an event of that module().`,
       };
 }
 

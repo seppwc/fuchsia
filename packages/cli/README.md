@@ -20,3 +20,9 @@ Command-line interface for FuchsiaJS.
 - `fuchsia openapi` — Print an OpenAPI description of the operations of the project.
 - `fuchsia mcp` — Serve the project to a [coding agent](../../apps/docs/pages/docs/tools/coding-agents.mdx) as Model Context Protocol tools, over standard input and output.
 - `fuchsia rpc-types --url <openapi-url> --out <file> [--header "<name>: <value>"]` — Request the [OpenAPI document](../../apps/docs/pages/docs/http/openapi.mdx) of a running app, and write a typed `createClient()` for its operations. The file uses [`@fuchsiajs/rpc-client`](../rpc-client/README.md).
+
+## Import aliases
+
+> Unreleased: not in a published version yet.
+
+In a project, `@/` is `src/contexts/`, and `~/` is `src/`. The commands resolve them. To run a file yourself, use `node --import @fuchsiajs/cli/aliases src/worker.ts`. The [layout](../../apps/docs/pages/docs/building-blocks/layout.mdx#import-paths) describes when to use them.

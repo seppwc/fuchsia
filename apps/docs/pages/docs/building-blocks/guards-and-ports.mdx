@@ -25,7 +25,7 @@ Use `guard()` when access depends on data, such as ownership. Whatever `check` r
 ```ts filename="src/contexts/ordering/access/can-view-order.ts"
 import { guard, t } from "fuchsiajs";
 import { OrderLookup } from "../ports/order-lookup.ts";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 
 export const canViewOrder = guard({
   access: roles.any("customer", "staff"),
