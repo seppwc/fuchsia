@@ -44,7 +44,7 @@ Tickets are saved in `desk.db`. Delete that file to start again.
 ## Before you use it for real
 
 - **Anyone can sign in as anyone.** [Sign In with Cookies](../../apps/docs/pages/docs/tutorials/sign-in.mdx) shows how to check passwords.
-- Set `SESSION_SECRET`, and `NODE_ENV=production` when you serve it over HTTPS.
+- Set `SESSION_SECRET`, and serve it over HTTPS. Without HTTPS, browsers only keep the session cookie at `localhost`, and Safari not even there.
 - To use it outside this repository, replace each `workspace:*` in `package.json` with a published version.
 
 The [Build a Support Desk](../../apps/docs/pages/docs/tutorials/support-desk.mdx) tutorial explains the basics step by step, with a smaller app.

@@ -295,8 +295,6 @@ import { createCookieSession } from "fuchsiajs";
 
 const session = createCookieSession<{ id: string; role: string }>({
   secret: process.env.SESSION_SECRET ?? "development-only-secret",
-  maxAgeSeconds: 60 * 60 * 24,
-  secure: true,
 });
 
 const setCookie = session.createSessionCookie({ id: "cus_1", role: "customer" });
@@ -308,10 +306,10 @@ const csrfToken = session.generateCsrfToken(token ?? undefined);
 | --- | --- | --- |
 | `secret` | Required | Signing key; must not be empty |
 | `cookieName` | `"fuchsia_session"` | Cookie name |
-| `maxAgeSeconds` | None | Expiry, enforced on the server too. Without it, tokens never expire |
+| `maxAgeSeconds` | `86400`, a day | How long after signing in the session ends, enforced on the server too |
 | `path` | `"/"` | Cookie path |
 | `sameSite` | `"Lax"` | `"Lax"`, `"Strict"`, or `"None"` |
-| `secure` | `false` | Set to `true` in production |
+| `secure` | `true` | Browsers only send the cookie over HTTPS |
 | `now` | `Date.now` | Clock, for tests |
 
 | Method | Description |
@@ -323,6 +321,11 @@ const csrfToken = session.generateCsrfToken(token ?? undefined);
 | `sign(data)`, `verify(token)` | Lower-level token functions |
 | `generateCsrfToken(sessionToken)` | A CSRF token bound to that session |
 | `verifyCsrfToken(token, sessionToken)` | `boolean` |
+
+The defaults of `maxAgeSeconds` and `secure` are **unreleased**. Released versions have no expiry and `secure: false`.
+
+- **Development without HTTPS works at `localhost` and `127.0.0.1`**, because Chrome and Firefox make an exception for them. For Safari, or for another host name, set `secure: false` while you develop.
+- **A session cannot be ended early.** It is not stored on the server, so a copied cookie works until it expires, even after signing out. Keep `maxAgeSeconds` short.
 
 Session data is signed, **not encrypted**, so clients can read it. Cookies are always `HttpOnly`. `parseCookies(header)` is exported for reading other cookies.
 
