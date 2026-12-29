@@ -4,6 +4,7 @@
   "sign-in": "Sign In with Cookies",
   "postgres": "PostgreSQL",
   "mongodb": "MongoDB",
+  "bulk-changes": "Change Many Things at Once",
   "redis": "Redis Cache",
   "files": "File Uploads (S3)",
   "outbox": "Reliable Events (Outbox)",

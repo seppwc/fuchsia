@@ -27,6 +27,7 @@ describe("apps in the documentation", () => {
     ["sign-in", ["tutorials/sign-in"]],
     ["postgres", POSTGRES],
     ["mongodb", [...SUPPORT_DESK, "tutorials/mongodb"]],
+    ["bulk-changes", [...POSTGRES, "tutorials/bulk-changes"]],
     ["redis", [...POSTGRES, "tutorials/redis"]],
     ["files", [...SUPPORT_DESK, "tutorials/files"]],
     ["outbox", OUTBOX],
