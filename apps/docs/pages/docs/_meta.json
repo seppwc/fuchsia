@@ -9,12 +9,12 @@
   "core-concepts": "Core Concepts",
   "getting-started": "Getting Started",
   "tutorials": "Tutorials",
-  "core": "API",
+  "building-blocks": "Building Blocks",
+  "http": "HTTP",
+  "security": "Security",
+  "production": "Production",
   "testing": "Testing",
-  "compiler": "Compiler",
-  "cli": "CLI",
-  "coding-agents": "Coding Agents",
-  "rpc-client": "Typed Client",
+  "tools": "Tools",
   "stability": {
     "title": "Stability",
     "href": "https://github.com/seppwc/fuchsia/blob/main/STABILITY.md"

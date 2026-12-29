@@ -14,6 +14,6 @@ export const orderDesk = app({
 
 Every operation, page, subscriber, and saga step gets a span, with what its adapters do inside it, and its duration is recorded as a metric.
 
-It has no options, and does nothing until an OpenTelemetry SDK is loaded. [OpenTelemetry](../../apps/docs/pages/docs/core/opentelemetry.mdx) in the documentation explains how to load and configure one, how to add your own attributes, and what is recorded.
+It has no options, and does nothing until an OpenTelemetry SDK is loaded. [OpenTelemetry](../../apps/docs/pages/docs/production/opentelemetry.mdx) in the documentation explains how to load and configure one, how to add your own attributes, and what is recorded.
 
 This package has only ES modules.

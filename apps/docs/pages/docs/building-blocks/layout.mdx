@@ -24,7 +24,7 @@ src/
 
 ## Discovery and naming
 
-[`loadContexts()`](/docs/core/server#loadcontexts) imports files matching these patterns. Names must be kebab-case, and the extension can be `.ts`, `.mts`, `.js`, or `.mjs`.
+[`loadContexts()`](/docs/http/server#loadcontexts) imports files matching these patterns. Names must be kebab-case, and the extension can be `.ts`, `.mts`, `.js`, or `.mjs`.
 
 | File | Name | Endpoint |
 | --- | --- | --- |
@@ -36,8 +36,8 @@ src/
 - Each of these files, and each step of a saga, exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
-- Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
-- The folder of a [saga](/docs/core/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
+- Subfolders of `pages/` may hold components for [`view`](/docs/building-blocks/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
+- The folder of a [saga](/docs/building-blocks/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
 - `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts`. An app in a single file still runs, but cannot pass the check.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
@@ -50,8 +50,8 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 | `src/pages/index.page.ts` | `index` | `GET /` |
 | `src/pages/about-us.page.ts` | `aboutUs` | `GET /about-us` |
 
-- Pass the directory to [`app()`](/docs/core/server#options) as `pages: new URL("./pages", import.meta.url)`. Without it, the pages are not served.
-- They are ordinary [pages](/docs/core/pages), and export one definition named after the file.
+- Pass the directory to [`app()`](/docs/http/server#options) as `pages: new URL("./pages", import.meta.url)`. Without it, the pages are not served.
+- They are ordinary [pages](/docs/building-blocks/pages), and export one definition named after the file.
 - Page files are not in subfolders. Subfolders may hold components for `view`.
 - `openapi`, `rpc`, and `public` are not allowed as names, because the framework uses those URLs.
 - From the project, they may import only `src/access/roles.ts` and other files in `src/pages/`. A page that shows something of a context belongs in that context.
@@ -59,7 +59,7 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 
 ## Import rules
 
-`fuchsia check` enforces these through the [`context-boundary`](/docs/compiler#rules) rule. They cover static and dynamic imports, re-exports, and import types.
+`fuchsia check` enforces these through the [`context-boundary`](/docs/tools/architecture-rules#rules) rule. They cover static and dynamic imports, re-exports, and import types.
 
 | From | May import from the same context |
 | --- | --- |
@@ -73,9 +73,9 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 | `sagas/` | `domain`, `ports`, `events`, `sagas` |
 | `adapters/` | `domain`, `ports`, `adapters` |
 
-`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`. It is the only place for [`defineRoles()`](/docs/core/guards-and-ports#roles).
+`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`. It is the only place for [`defineRoles()`](/docs/building-blocks/guards-and-ports#roles).
 
-Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
+Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. `domain/` may not import [packages](/docs/tools/architecture-rules#no-domain-io) either.
 
 The only allowed cross-context import is a subscriber or a saga importing another context's `events.ts`.
 

@@ -16,7 +16,7 @@ export const roles = defineRoles("customer", "staff");
 - An actor has one role in the whole application, so contexts share this file. `fuchsia check` rejects `defineRoles()` in a context.
 - A role that only applies to one thing, such as the owner of an order, is not a role here. Check it in a [guard](#guards).
 
-An actor is `{ id: string, role: string }`. You supply it through [`authenticate` or `session`](/docs/core/server#authentication).
+An actor is `{ id: string, role: string }`. You supply it through [`authenticate` or `session`](/docs/security/authentication).
 
 ## Guards
 
@@ -79,7 +79,7 @@ export const OrderIdGenerator = readPort<{
 }>("OrderIdGenerator");
 ```
 
-`fuchsia check` allows only these declarations and types in `ports/`; see [`port-declaration`](/docs/compiler#port-declaration). It checks where a port is used, but not that the adapter of a `readPort()` really changes nothing.
+`fuchsia check` allows only these declarations and types in `ports/`; see [`port-declaration`](/docs/tools/architecture-rules#port-declaration). It checks where a port is used, but not that the adapter of a `readPort()` really changes nothing.
 
 Each call creates a separate port, even with the same name. Export the port once and import it everywhere.
 
@@ -125,10 +125,10 @@ export const httpExchangeRates = adapter(ExchangeRates, ({ requestId, signal }) 
 
 | Field | Description |
 | --- | --- |
-| `tx` | What your [`transaction`](/docs/core/server#transactions) passes on. `undefined` where there is none: in queries, guards, and pages, and in an app without a `transaction` |
-| `requestId` | The [ID of the request](/docs/core/server#request-ids-and-time-limits). Subscribers and sagas have the ID of the command that caused them |
+| `tx` | What your [`transaction`](/docs/http/transactions#transactions) passes on. `undefined` where there is none: in queries, guards, and pages, and in an app without a `transaction` |
+| `requestId` | The [ID of the request](/docs/production/logs#request-ids-and-time-limits). Subscribers and sagas have the ID of the command that caused them |
 | `signal` | An `AbortSignal` that aborts when the client disconnects or the deadline passes. For subscribers and saga steps, only the deadline counts |
-| `deadline` | A `Date`, or `undefined` without a time limit. With an [outbox](/docs/core/subscribers#outbox), subscribers and saga steps have until their lease ends |
+| `deadline` | A `Date`, or `undefined` without a time limit. With an [outbox](/docs/building-blocks/subscribers#outbox), subscribers and saga steps have until their lease ends |
 
 - **Use `tx` in every method that reaches the same database**, also to read. A write without it stays when the command fails, and a read without it needs a second connection.
 - **Await one query at a time in a command.** They share one connection.
@@ -234,7 +234,7 @@ This lookup returns plain state, not an aggregate, so its fields are read direct
 | You call | You get | Read a field | Can change it? |
 | --- | --- | --- | --- |
 | `orderLookup.findById(id)` | The state, or `null` | `order.customerId` | No |
-| `orderRepository.get(id)` | The aggregate, or `null` | `order.state.customerId` | Yes, with its [actions](/docs/core/domain#using-an-aggregate) |
+| `orderRepository.get(id)` | The aggregate, or `null` | `order.state.customerId` | Yes, with its [actions](/docs/building-blocks/domain#using-an-aggregate) |
 
 - Neither returns a `Result`, so check for `null`, not `ok`. Only actions, such as `order.place()`, return a `Result`.
 - A `readPort()` returns whatever you declare. It can also be a summary with only the fields that a page needs.
@@ -243,7 +243,7 @@ This lookup returns plain state, not an aggregate, so its fields are read direct
 
 ## `UnitOfWork`
 
-Every command runs in a `UnitOfWork`, which supplies `tx` to adapters and `events` to `save()`, and buffers saved events for [subscribers](/docs/core/subscribers). You only need the class when binding repositories outside `OperationExecutor`:
+Every command runs in a `UnitOfWork`, which supplies `tx` to adapters and `events` to `save()`, and buffers saved events for [subscribers](/docs/building-blocks/subscribers). You only need the class when binding repositories outside `OperationExecutor`:
 
 | Member | Description |
 | --- | --- |

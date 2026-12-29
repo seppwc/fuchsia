@@ -1,0 +1,7 @@
+{
+  "logs": "Logs & Request IDs",
+  "health": "Health Checks & Shutdown",
+  "opentelemetry": "OpenTelemetry",
+  "lambda": "AWS Lambda",
+  "cloud-function": "Google Cloud Functions"
+}

@@ -15,4 +15,4 @@ export const billing = cloudFunction(application, { contexts: ["billing"] });
 
 It stores events in an `outbox`, but never runs a relay.
 
-See [Google Cloud Functions](../../apps/docs/pages/docs/core/cloud-function.mdx).
+See [Google Cloud Functions](../../apps/docs/pages/docs/production/cloud-function.mdx).

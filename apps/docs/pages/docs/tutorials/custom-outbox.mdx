@@ -133,7 +133,7 @@ export const sqliteOutbox: OutboxStore = {
 
 - **`claim` does not remove the row.** It hides it by moving `available_at` into the future. If the app crashes while the subscriber runs, the row becomes due again by itself.
 - **`attempt` says which claim is the latest.** If a subscriber takes longer than its lease, the delivery can be claimed again. The first run then has an old `attempt`, so its `complete`, `retry`, and `abandon` change nothing. `complete` returns `false`, and the relay rolls that subscriber back.
-- **`delayMs` is for [sagas](/docs/core/sagas)**, which use it for their timeouts. Other deliveries have none.
+- **`delayMs` is for [sagas](/docs/building-blocks/sagas)**, which use it for their timeouts. Other deliveries have none.
 - **`add` and `complete` are called inside a transaction**, and the others are not. `claim`, `retry`, and `abandon` start their own, so that they never become part of a command that rolls back.
 
 **Using a database server?** `add` and `complete` receive the transaction as their last argument, `tx`. Run their queries on it, and the queries of the other methods outside it. This store can ignore `tx` only because it has a single connection. `claim` must also give two relays different rows when they ask at once. The [PostgreSQL store](https://github.com/seppwc/fuchsia/blob/main/packages/postgres/src/outbox.ts) does that with `FOR UPDATE SKIP LOCKED`. For MongoDB, `@fuchsiajs/mongo` has a store.
@@ -179,5 +179,5 @@ Make the alert fail, by throwing an error in `consoleStaffNotifier`. Run `npx fu
 
 ## Next steps
 
-- [Outbox reference](/docs/core/subscribers#outbox): the exact contract of each method, and the settings of the relay.
+- [Outbox reference](/docs/building-blocks/subscribers#outbox): the exact contract of each method, and the settings of the relay.
 - [Expect duplicates](/docs/tutorials/outbox#expect-duplicates): why a subscriber can run twice, and what to do about it.

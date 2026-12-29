@@ -225,7 +225,7 @@ export function authenticate({ headers }: EntryPointCall): Actor | null {
 }
 ```
 
-**Why an actor of its own?** You can tell its work from a person's, and take its access away alone. If it should do less than your staff, give it [its own role](/docs/core/guards-and-ports#roles).
+**Why an actor of its own?** You can tell its work from a person's, and take its access away alone. If it should do less than your staff, give it [its own role](/docs/building-blocks/guards-and-ports#roles).
 
 ## 5. Try it
 
@@ -259,7 +259,7 @@ Kubernetes has `CronJob`, Google Cloud has Cloud Scheduler, and most hosting pla
 
 Closing a ticket twice does nothing. Issuing an invoice twice does. If a response gets lost, the scheduler cannot know whether the invoice exists.
 
-Send an [idempotency key](/docs/core/server#idempotency-keys) that names what is due, and not the attempt:
+Send an [idempotency key](/docs/http/transactions#idempotency-keys) that names what is due, and not the attempt:
 
 ```ts
 const month = "2026-12"; // The month that is due, and not the time of this run.
@@ -287,5 +287,5 @@ Deleting old rows is not a decision of your domain, so it needs no operation. Ru
 
 ## Next steps
 
-- [Sagas](/docs/core/sagas): for a process that waits for an event, instead of a time of day.
+- [Sagas](/docs/building-blocks/sagas): for a process that waits for an event, instead of a time of day.
 - [Reliable Events](/docs/tutorials/outbox): make sure that the subscribers of `TicketClosed` run even after a crash.

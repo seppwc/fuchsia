@@ -1,6 +1,6 @@
 # Domain
 
-Files in `domain/` hold business rules only. `fuchsia check` rejects I/O, clocks, timers, randomness, and packages there (see [`no-domain-io`](/docs/compiler#rules)); pass times and generated IDs in as arguments.
+Files in `domain/` hold business rules only. `fuchsia check` rejects I/O, clocks, timers, randomness, and packages there (see [`no-domain-io`](/docs/tools/architecture-rules#rules)); pass times and generated IDs in as arguments.
 
 ## Value objects
 
@@ -157,12 +157,12 @@ export const Order = aggregate("Order", {
 The action context contains:
 
 - `state`: the current frozen state. Return the next state instead of editing it.
-- `fail`: builds a typed failure, as `fail.notDraft(payload)`, or `fail.notDraft()` if the error is [`t.void()`](/docs/core/schema#errors-without-a-payload). You must `return` it.
+- `fail`: builds a typed failure, as `fail.notDraft(payload)`, or `fail.notDraft()` if the error is [`t.void()`](/docs/building-blocks/schema#errors-without-a-payload). You must `return` it.
 - `emit(event)`: records an event. Events are kept only if the action succeeds.
 
 ### Using an aggregate
 
-Call actions as methods of the instance. A successful action changes the instance, and a failed one leaves it as it was. Either way it returns a `Result`, so check `ok` before you save. [`fuchsia check`](/docs/compiler#checked-action-result) reports results that you ignore.
+Call actions as methods of the instance. A successful action changes the instance, and a failed one leaves it as it was. Either way it returns a `Result`, so check `ok` before you save. [`fuchsia check`](/docs/tools/architecture-rules#checked-action-result) reports results that you ignore.
 
 ```ts
 import type { Id } from "fuchsiajs";
@@ -203,7 +203,7 @@ An instance has:
 
 - Only actions change the state. Assigning to it throws, and `save()` rejects anything that `create()` or `rehydrate()` did not produce, such as `{ ...order, state }`.
 - Nothing is stored until you pass the instance to its repository's `save()`.
-- Actions keep the same `version`; the [repository adapter](/docs/core/guards-and-ports#repositories) increments it on save.
+- Actions keep the same `version`; the [repository adapter](/docs/building-blocks/guards-and-ports#repositories) increments it on save.
 - Pending events add up when you call several actions. `save()` drains them, so you rarely call `drainEvents()` outside tests.
 - Actions cannot be named `state`, `version`, or `then`, and errors cannot be named `pick`.
 
@@ -362,11 +362,11 @@ Keep in mind:
 
 - A method returns `{ ok: true, value }` with the new aggregate, or the failure. In a command, write `if (!started.ok) return started;` and save `started.value`.
 - A broken invariant of the aggregate still throws. Use an error for anything a caller can cause.
-- Each method creates one kind of aggregate, which [`single-create`](/docs/compiler#rules) checks. A repository saves one kind, so a second would be lost.
+- Each method creates one kind of aggregate, which [`single-create`](/docs/tools/architecture-rules#rules) checks. A repository saves one kind, so a second would be lost.
 - Pass times and generated IDs in as arguments, as everywhere in `domain/`.
 - `PaymentFactory.errors.pick(...names)` reuses its errors in an operation.
 - Methods cannot be named `name` or `errors`.
-- When an aggregate has a factory, [`use-factory`](/docs/compiler#rules) rejects its `create()` in the `run()` of a command or subscriber. You can still use it in `examples`.
+- When an aggregate has a factory, [`use-factory`](/docs/tools/architecture-rules#rules) rejects its `create()` in the `run()` of a command or subscriber. You can still use it in `examples`.
 
 ## Strategies
 
@@ -431,7 +431,7 @@ ShippingCost.use(customer.state.shipping, { total }).amountCents; // 0
 - A strategy only works something out. It creates and changes nothing, and has no `fail` or `emit`.
 - Renaming a variant breaks names that are already stored. Update those too.
 - Variants cannot be named `name`, `variant`, or `use`.
-- If the variants call outside services, such as two payment providers, write a [port](/docs/core/guards-and-ports) with an adapter for each instead.
+- If the variants call outside services, such as two payment providers, write a [port](/docs/building-blocks/guards-and-ports) with an adapter for each instead.
 
 In *Domain-Driven Design*, Eric Evans calls this pattern Policy.
 

@@ -1,0 +1,85 @@
+# Transactions & Idempotency
+
+A transaction makes a command change everything or nothing. An idempotency key makes it safe to send a command twice.
+
+## Transactions
+
+`transaction` is an object with one method, `run(fn)`. Call `fn` with your transaction handle, commit when it resolves, and roll back when it rejects:
+
+```ts
+import type { TransactionPort } from "fuchsiajs";
+
+interface Connection {
+  query(sql: string): Promise<unknown>;
+  release(): void;
+}
+
+declare function connect(): Promise<Connection>;
+
+export const transaction: TransactionPort = {
+  async run(fn) {
+    const connection = await connect();
+    try {
+      await connection.query("BEGIN");
+      const result = await fn(connection);
+      await connection.query("COMMIT");
+      return result;
+    } catch (error) {
+      await connection.query("ROLLBACK");
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+};
+```
+
+The handle reaches [adapters](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call) as `tx`. Return `fn`'s result and rethrow its errors, because the response depends on both. `fn` also rejects when the command returns `fail`. Queries and pages do not open a transaction.
+
+For PostgreSQL, `postgresTransaction(pool)` from `@fuchsiajs/postgres` does this for you. For MongoDB, use `mongoTransaction(client)` from `@fuchsiajs/mongo`.
+
+## Idempotency keys
+
+When a request times out, the client cannot know whether the command ran. With an idempotency key it can simply send the request again:
+
+```bash
+curl -X POST http://127.0.0.1:3000/rpc/ordering.placeOrder \
+  -H 'authorization: Bearer demo' \
+  -H 'content-type: application/json' \
+  -H 'idempotency-key: 5e0c6d5a-8a3b-4a55-9d3f-0f6a3c1b7e11' \
+  -d '{"total":{"amountCents":500,"currency":"USD"}}'
+```
+
+The first request places the order. Others with the same key return the same response, and change nothing. To turn this on, pass a store in the same database as your `transaction`. `@fuchsiajs/postgres` has one, whose table is in `idempotency.sql`:
+
+```ts
+import pg from "pg";
+import { postgresIdempotency, postgresTransaction } from "@fuchsiajs/postgres";
+import { app, serve } from "fuchsiajs";
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+
+const server = await serve(app({
+  contexts: {},
+  transaction: postgresTransaction(pool),
+  idempotency: postgresIdempotency(),
+}), { port: 0 });
+await server.close();
+```
+
+For MongoDB, use `mongoIdempotency(database)` from `@fuchsiajs/mongo`.
+
+- **Use a random key**, such as a UUID, for each thing the user does, and the same key only to repeat it. It can have up to 255 characters.
+- **Only successes are remembered.** A command that failed changed nothing, so it runs again.
+- **If both requests arrive at once**, the second waits for the first.
+- **The same key with another input** is a `400` with `invalidInput`. So is any key without a store, because the client expects a guarantee that the app cannot give.
+- **A key belongs to one command and one actor.** Everyone who is not signed in shares theirs, so there the key must be impossible to guess.
+- **Access is checked every time.** If the first request took away the actor's access, repeating it returns that failure.
+
+The store keeps the output of each command. Delete old rows [on a schedule](/docs/tutorials/scheduled-work#cleaning-up-tables), after the longest time in which a client may try again:
+
+```sql
+DELETE FROM fuchsia_idempotency WHERE created_at < now() - interval '1 day';
+```
+
+For another database, implement `IdempotencyStore`. `reserve(key, tx)` inserts the key in `tx` and returns `null`, or waits for the transaction that has it and returns the receipt. `save(key, receipt, tx)` stores the receipt.

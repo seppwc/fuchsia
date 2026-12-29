@@ -328,7 +328,7 @@ Things to try:
 
 ## 7. Before you use it from a browser
 
-- **Let the page reach storage.** The [default policy](/docs/core/server#security-headers) of pages only allows requests to the app. Add the address of the bucket to `connect-src`, and to `img-src` if pages show the files.
+- **Let the page reach storage.** The [default policy](/docs/security/cors-and-headers#security-headers) of pages only allows requests to the app. Add the address of the bucket to `connect-src`, and to `img-src` if pages show the files.
 - **Let storage accept the page.** The bucket needs a [CORS rule](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html) that allows `POST` from the address of your app.
 - **Do not trust the content.** Storage checks the size and the declared type, but not what is in the file. If staff open files from strangers, scan them first.
 - **On AWS, limit the app's credentials** to `s3:PutObject` and `s3:GetObject` on `tickets/*`, and `s3:ListBucket` on the bucket.
@@ -357,4 +357,4 @@ An export or an invoice goes the other way. A command or subscriber creates the 
 ## Next steps
 
 - [AWS SNS & SQS](/docs/tutorials/aws-sns-sqs): a bucket can report each upload to a queue, if the app must react to it.
-- [Guards & Ports](/docs/core/guards-and-ports): the access rules that both operations share.
+- [Guards & Ports](/docs/building-blocks/guards-and-ports): the access rules that both operations share.

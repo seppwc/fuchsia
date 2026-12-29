@@ -1,6 +1,6 @@
-# Compiler (`@fuchsiajs/compiler`)
+# Architecture Rules (`@fuchsiajs/compiler`)
 
-`@fuchsiajs/compiler` type-checks a project and enforces the architecture rules. [`fuchsia check`](/docs/cli#fuchsia-check) is the usual way to run it.
+`@fuchsiajs/compiler` type-checks a project and enforces the architecture rules. [`fuchsia check`](/docs/tools/cli#fuchsia-check) is the usual way to run it.
 
 ## `checkProject()`
 
@@ -29,17 +29,17 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | Rule ID | Enforces | Exported as |
 | --- | --- | --- |
 | `typescript` | TypeScript errors in project files | Controlled by `typeCheck` |
-| `context-layout` | Files follow the [layout](/docs/core/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
-| `definition-location` | Each definition, such as `command()` or `adapter()`, is in [its folder](/docs/core/layout), except in tests | `definitionLocationRule` |
-| `context-boundary` | The [import rules](/docs/core/layout#import-rules) between layers and contexts, and for [site pages](/docs/core/layout#site-pages) | `contextBoundaryRule` |
-| `global-roles` | [Roles](/docs/core/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts | `globalRolesRule` |
+| `context-layout` | Files follow the [layout](/docs/building-blocks/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
+| `definition-location` | Each definition, such as `command()` or `adapter()`, is in [its folder](/docs/building-blocks/layout), except in tests | `definitionLocationRule` |
+| `context-boundary` | The [import rules](/docs/building-blocks/layout#import-rules) between layers and contexts, and for [site pages](/docs/building-blocks/layout#site-pages) | `contextBoundaryRule` |
+| `global-roles` | [Roles](/docs/building-blocks/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts | `globalRolesRule` |
 | `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` | `domainPurityRule` |
 | `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
-| `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber, and in each `run()`, `undo()`, and `onFailed()` of a [saga](/docs/core/sagas) | `portUsageRule` |
+| `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber, and in each `run()`, `undo()`, and `onFailed()` of a [saga](/docs/building-blocks/sagas) | `portUsageRule` |
 | `checked-action-result` | The same functions use the result of [every action that can fail](#checked-action-result) | `actionResultRule` |
-| `use-factory` | The same functions do not call `create()` of an aggregate that has a [factory](/docs/core/domain#factories) | `useFactoryRule` |
-| `single-create` | A [factory](/docs/core/domain#factories) method creates one kind of aggregate | `singleCreateRule` |
+| `use-factory` | The same functions do not call `create()` of an aggregate that has a [factory](/docs/building-blocks/domain#factories) | `useFactoryRule` |
+| `single-create` | A [factory](/docs/building-blocks/domain#factories) method creates one kind of aggregate | `singleCreateRule` |
 | `saga-steps` | A saga lists [exactly the steps in its folder](#saga-steps) | `sagaStepsRule` |
 | `thin-run` | `run()` and `load()` only coordinate | `thinRunRule` |
 | `operation-rules` | Operations and pages declare `access` and `examples`, do not call operations, and do not read `actor.role` | `operationRulesRule` |
@@ -49,7 +49,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 
 The other rules read definitions from source, so a definition they cannot read is an error:
 
-- `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/core/layout#site-pages), or be in a subfolder.
+- `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/building-blocks/layout#site-pages), or be in a subfolder.
 - Operation, page, subscriber, saga, and step files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
 - `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline.
 
@@ -98,7 +98,7 @@ The `steps` of a saga must be an array of names, each imported from the `steps/`
 
 ### `thin-run`
 
-Inside the `run()` of an operation or a saga step, a page's `load()`, and the `initialState()` and `waitFor()` of [sagas](/docs/core/sagas):
+Inside the `run()` of an operation or a saga step, a page's `load()`, and the `initialState()` and `waitFor()` of [sagas](/docs/building-blocks/sagas):
 
 - At most 15 statements, counting nested ones.
 - No loops, `switch`, ternaries, `condition && call()` statements, or arithmetic (including `+` on strings).
@@ -130,8 +130,8 @@ export const rename = command({
 
 For pages with a `template` written as a string literal, a constant in the same file, or `new URL("...", import.meta.url)`:
 
-- The [template file](/docs/core/pages#template-files) must exist.
-- The template must parse and contain no [unsafe markup](/docs/core/pages#templates).
+- The [template file](/docs/building-blocks/pages#template-files) must exist.
+- The template must parse and contain no [unsafe markup](/docs/building-blocks/pages#templates).
 - Every expression must refer to a field that exists in `data`, and `for` must loop over an array.
 - `/public/...` paths must be static and point to a file in `<project>/public/`. This includes the URLs in `srcset`, and in the `url()` of a `style`. URLs of other sites are not checked.
 
@@ -159,7 +159,7 @@ checkProject(process.cwd(), { extraRules: [noDefaultPort] });
 
 ## `buildProject()`
 
-`buildProject({ projectRoot, outDir? })` performs the build behind [`fuchsia build`](/docs/cli#fuchsia-build). It returns:
+`buildProject({ projectRoot, outDir? })` performs the build behind [`fuchsia build`](/docs/tools/cli#fuchsia-build). It returns:
 
 | Field | Description |
 | --- | --- |
@@ -168,4 +168,4 @@ checkProject(process.cwd(), { extraRules: [noDefaultPort] });
 | `copiedTemplates` | Copied `.html` files |
 | `copiedAssets` | Files copied from `public/` |
 
-It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory, or an existing `src/pages/`, as shown in [`fuchsia build`](/docs/cli#fuchsia-build), a file in them does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.
+It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory, or an existing `src/pages/`, as shown in [`fuchsia build`](/docs/tools/cli#fuchsia-build), a file in them does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.

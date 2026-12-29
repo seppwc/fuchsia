@@ -30,4 +30,4 @@ Pass `authenticate` to `app()`. It reads the token from the `Authorization: Bear
 
 This package has only ES modules.
 
-See [Authentication](../../apps/docs/pages/docs/core/server.mdx#authentication).
+See [Authentication](../../apps/docs/pages/docs/security/authentication.mdx).

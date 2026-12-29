@@ -34,7 +34,7 @@ export const transaction = mongoTransaction(client);
 
 `mongoTransaction()` runs each command in a transaction. It rolls back when the command throws, returns `fail`, or hits a save conflict.
 
-It also **runs the command again** when MongoDB reports a temporary error, such as two transactions writing the same document. That is safe for loading and saving, because everything from the first try was undone. It is not safe for effects outside the database: a command that sent an email in `run()` could send two. Put such effects in a [subscriber](/docs/core/subscribers), which runs after the commit.
+It also **runs the command again** when MongoDB reports a temporary error, such as two transactions writing the same document. That is safe for loading and saving, because everything from the first try was undone. It is not safe for effects outside the database: a command that sent an email in `run()` could send two. Put such effects in a [subscriber](/docs/building-blocks/subscribers), which runs after the commit.
 
 ## 3. Write the adapter
 
@@ -113,7 +113,7 @@ export const mongoTicketLookup = adapter(TicketLookup, ({ tx }) => {
 ```
 
 - **`{ _id: id, version }` in the filter** is what detects conflicts. If someone else saved first, the version no longer matches and nothing is updated.
-- **`({ tx }) => { ... }`:** An adapter that needs the transaction is a [function](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call. `mongoTransaction()` passes a `ClientSession`. Queries, guards, and pages have no transaction, so there it is `undefined`.
+- **`({ tx }) => { ... }`:** An adapter that needs the transaction is a [function](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call. `mongoTransaction()` passes a `ClientSession`. Queries, guards, and pages have no transaction, so there it is `undefined`.
 - **`{ session }` on each read and write** ties it to the transaction. MongoDB does not warn you if you forget it: a write simply happens outside.
 - **`rehydrate()` matters more here.** MongoDB accepts documents of any shape, so this is where an old or broken one is caught.
 
@@ -184,4 +184,4 @@ docker exec support-desk-mongo mongosh support-desk --quiet --eval \
 ## Next steps
 
 - [Redis Cache](/docs/tutorials/redis): make frequent reads cheaper.
-- [Repositories](/docs/core/guards-and-ports#repositories): the `get` and `save` contract.
+- [Repositories](/docs/building-blocks/guards-and-ports#repositories): the `get` and `save` contract.

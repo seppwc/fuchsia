@@ -1,0 +1,59 @@
+# Logs & Request IDs
+
+See what your app does, and find everything that one request caused.
+
+## Logs and errors
+
+`onActivity` is called after every operation, page, subscriber, and saga step:
+
+```ts
+import { app } from "fuchsiajs";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  onActivity: ({ name, requestId, outcome, durationMs }) =>
+    console.log(name, requestId, outcome, `${durationMs.toFixed(1)} ms`),
+});
+// ordering.placeOrder req_1 ok 45.2 ms
+```
+
+| Field | Description |
+| --- | --- |
+| `kind` | `operation`, `page`, `subscriber`, or `saga` |
+| `name` | `<context>.<name>` |
+| `outcome` | `ok`, or the name of the error, such as `forbidden` or one that you declared. `internal` if something was thrown |
+| `durationMs` | How long it took. A command includes its transaction, and its subscribers if there is no outbox |
+| `requestId` | [The same](#request-ids-and-time-limits) for a command and everything that it causes |
+| `thrown` | What was thrown, if anything. `onError` receives it too |
+| `headers` | The request headers, for operations and pages. They can contain secrets, so do not log them all |
+| `event` | The type of the event, for subscribers and sagas. A saga sends itself `saga:run`, `saga:undo`, `saga:timeout`, and `saga:onFailed` |
+| `step` | The step of a saga |
+| `attempt` | `1` for the first attempt, with an outbox |
+
+- **It cannot break or delay a request.** The response does not wait for it, and if it throws, `onError` receives the error.
+- **Some requests are left out**, because they never reach an operation or page: public files, unknown paths, and those refused by `rateLimit` or a CSRF check.
+
+Thrown errors go to `onError`. Without it, they are written to stderr with the name and request ID, but without the input, which can contain secrets.
+
+To see what happens inside a request, such as which database query is slow, use [OpenTelemetry](/docs/production/opentelemetry).
+
+## Request IDs and time limits
+
+Every request has an ID. It is the `X-Request-Id` header if a proxy or client sent one, and a new UUID otherwise. The response has it in the same header.
+
+`authenticate`, `onError`, and [adapters](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call) receive it, also when they work for a subscriber or saga that the request caused, even hours later. Log it, and everything that one request led to can be found:
+
+```ts
+import { app } from "fuchsiajs";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  requestTimeoutMs: 10_000,
+  onError: (error, call) => console.error(call.requestId, call.name, error),
+});
+```
+
+- Clients can send any ID, so use it for logs only. One with spaces, special characters, or more than 128 characters is replaced.
+- `requestTimeoutMs` aborts the `signal` of adapters. So does a client that disconnects, with `serve()`. If an adapter then throws, the command rolls back, and `onError` receives the reason.
+- Work that ignores the signal is not stopped. Pass it on to `fetch()` and other calls that accept one.
+- On AWS Lambda and Google Cloud, set `requestTimeoutMs` a little below the time limit of the function, because a disconnected client is not noticed there.

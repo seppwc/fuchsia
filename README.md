@@ -136,13 +136,13 @@ export const issueInvoice = command({
 - [Core Concepts](./apps/docs/pages/docs/core-concepts.mdx)
 - [Getting Started](./apps/docs/pages/docs/getting-started.mdx)
 - [Tutorials](./apps/docs/pages/docs/tutorials/index.mdx)
-- [API](./apps/docs/pages/docs/core/index.mdx)
-- [Testing](./apps/docs/pages/docs/testing/index.mdx)
-- [Compiler](./apps/docs/pages/docs/compiler.mdx)
-- [CLI](./apps/docs/pages/docs/cli.mdx)
-- [Coding Agents](./apps/docs/pages/docs/coding-agents.mdx)
+- [Building Blocks](./apps/docs/pages/docs/building-blocks/index.mdx)
+- HTTP: [App & Server](./apps/docs/pages/docs/http/server.mdx), [Forms & Error Pages](./apps/docs/pages/docs/http/forms.mdx), [Transactions & Idempotency](./apps/docs/pages/docs/http/transactions.mdx), [OpenAPI](./apps/docs/pages/docs/http/openapi.mdx), [Typed Client](./apps/docs/pages/docs/http/typed-client.mdx)
+- Security: [Authentication](./apps/docs/pages/docs/security/authentication.mdx), [Sessions & Sign-in](./apps/docs/pages/docs/security/sessions.mdx), [CORS & Security Headers](./apps/docs/pages/docs/security/cors-and-headers.mdx), [Rate Limits](./apps/docs/pages/docs/security/rate-limits.mdx)
+- Production: [Logs & Request IDs](./apps/docs/pages/docs/production/logs.mdx), [Health Checks & Shutdown](./apps/docs/pages/docs/production/health.mdx), [OpenTelemetry](./apps/docs/pages/docs/production/opentelemetry.mdx), [AWS Lambda](./apps/docs/pages/docs/production/lambda.mdx), [Google Cloud Functions](./apps/docs/pages/docs/production/cloud-function.mdx)
+- [Testing](./apps/docs/pages/docs/testing.mdx)
+- Tools: [CLI](./apps/docs/pages/docs/tools/cli.mdx), [Architecture Rules](./apps/docs/pages/docs/tools/architecture-rules.mdx), [Coding Agents](./apps/docs/pages/docs/tools/coding-agents.mdx)
 - [Stability](./STABILITY.md)
-- [Typed Client](./apps/docs/pages/docs/rpc-client.mdx)
 
 The [Support Desk example](./examples/support-desk/README.md) is a complete app with pages, sign-in, and a database that you can run from a local checkout.
 

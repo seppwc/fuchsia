@@ -1,6 +1,6 @@
-# Examples (`runExamples`)
+# Testing
 
-Every operation and page needs at least one example. `command()`, `query()`, and `page()` throw without one.
+Operations and pages carry their own `examples`: executable specifications that run in memory, with no server or database. Every operation and page needs at least one example. `command()`, `query()`, and `page()` throw without one.
 
 ```ts filename="src/contexts/ordering/operations/cancel-order.op.ts"
 import { command, t, type Id } from "fuchsiajs";
@@ -129,7 +129,7 @@ Examples run the full pipeline: roles, input parsing, the guard, `run()` or `loa
 
 ## Running examples
 
-`fuchsia check` runs the examples of every discovered operation and [saga](/docs/core/sagas#examples), and of every page with a `template`. It prints a warning for each declared error that no example expects. That is not a failure, because an error borrowed from an aggregate may be unreachable. It also warns about pages with a `view`, which it skips because the `renderer` they need is only known to your `app()` call.
+`fuchsia check` runs the examples of every discovered operation and [saga](/docs/building-blocks/sagas#examples), and of every page with a `template`. It prints a warning for each declared error that no example expects. That is not a failure, because an error borrowed from an aggregate may be unreachable. It also warns about pages with a `view`, which it skips because the `renderer` they need is only known to your `app()` call.
 
 To include those, or to run examples elsewhere, call `runExamples()` from a script or a test. It takes a record of names to definitions:
 
@@ -152,7 +152,7 @@ for (const failure of results.flatMap((result) => result.failures)) {
 if (results.some((result) => !result.ok)) process.exitCode = 1;
 ```
 
-For the pages in `src/pages/`, use [`loadPages()`](/docs/core/server#loadpages).
+For the pages in `src/pages/`, use [`loadPages()`](/docs/http/server#loadpages).
 
 `runExamples()` resolves to:
 
@@ -164,3 +164,24 @@ For the pages in `src/pages/`, use [`loadPages()`](/docs/core/server#loadpages).
 | `uncoveredErrors` | Array of `{ operationName, error }` for declared errors that no example expects |
 
 An optional second argument accepts the `renderer` and `templateRenderer` used for pages. `renderer` is required for pages that use `view`.
+
+## Testing the domain
+
+Aggregates and value objects need no server or database, so test them directly in any test runner:
+
+```ts
+import assert from "node:assert/strict";
+import type { Id } from "fuchsiajs";
+import { Order } from "../contexts/ordering/domain/order.ts";
+
+const order = Order.create({
+  id: "ord_1" as Id<"order">,
+  customerId: "cus_1",
+  status: "cancelled",
+  total: { amountCents: 500, currency: "USD" },
+});
+
+const result = order.cancel("changed my mind");
+
+assert.equal(result.ok, false);
+```

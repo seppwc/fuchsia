@@ -4,7 +4,7 @@ Call the operations of a FuchsiaJS app from other TypeScript code, such as a web
 
 ## 1. Generate the client
 
-In the app, [turn on `/openapi.json`](/docs/core/openapi) and start it. In the project that calls it, run:
+In the app, [turn on `/openapi.json`](/docs/http/openapi) and start it. In the project that calls it, run:
 
 ```bash
 npm install @fuchsiajs/rpc-client
@@ -12,13 +12,13 @@ npm install -D @fuchsiajs/cli
 npx fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
 ```
 
-If the document is not public, pass credentials that your [`authenticate`](/docs/core/server) accepts:
+If the document is not public, pass credentials that your [`authenticate`](/docs/security/authentication) accepts:
 
 ```bash
 npx fuchsia rpc-types --url https://api.example.com/openapi.json --out src/api.ts --header "authorization: Bearer $TOKEN"
 ```
 
-The file exports the `Api` type and a `createClient()`. Run the command again when operations change. An operation with a [`sunset`](/docs/core/operations#changing-an-operation) is marked as `@deprecated`.
+The file exports the `Api` type and a `createClient()`. Run the command again when operations change. An operation with a [`sunset`](/docs/building-blocks/operations#changing-an-operation) is marked as `@deprecated`.
 
 ## 2. Call operations
 
@@ -51,7 +51,7 @@ A query string cannot show an empty array. If an array field is optional, `[]` a
 
 ## Outcomes
 
-A call resolves to the [response body](/docs/core/operations#results-over-http): `{ ok: true, data }`, or `{ ok: false, error, data }`. `error` is one of the errors the operation declares, or one the server reports itself, such as `"unauthenticated"`. Checking it narrows the type of `data`.
+A call resolves to the [response body](/docs/building-blocks/operations#results-over-http): `{ ok: true, data }`, or `{ ok: false, error, data }`. `error` is one of the errors the operation declares, or one the server reports itself, such as `"unauthenticated"`. Checking it narrows the type of `data`.
 
 A call rejects only when there is no outcome:
 
@@ -69,7 +69,7 @@ const issue = () => client.billing.issueInvoice({ invoiceId: "inv_1" }, { idempo
 const result = await issue().catch(issue);
 ```
 
-The app needs an [`idempotency` store](/docs/core/server#idempotency-keys).
+The app needs an [`idempotency` store](/docs/http/transactions#idempotency-keys).
 
 ## Options
 
@@ -79,9 +79,9 @@ The app needs an [`idempotency` store](/docs/core/server#idempotency-keys).
 | `headers` | Headers for every call: an object, or a function that returns one or a promise of one |
 | `fetch` | Replaces the global `fetch` |
 
-To call the app from a web page on another origin, [allow that origin](/docs/core/server#calls-from-other-sites) in the app.
+To call the app from a web page on another origin, [allow that origin](/docs/security/cors-and-headers#calls-from-other-sites) in the app.
 
-With a [cookie session](/docs/core/server#csrf-protection), commands need an `x-csrf-token` header. Pass it with `headers`.
+With a [cookie session](/docs/security/sessions#csrf-protection), commands need an `x-csrf-token` header. Pass it with `headers`.
 
 ## Types
 

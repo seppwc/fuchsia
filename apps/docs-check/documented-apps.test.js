@@ -3,17 +3,18 @@ import { ProjectChecker } from "@fuchsiajs/cli";
 import { describe, expect, it } from "vitest";
 import { createDocumentedApp } from "./documented-app.js";
 
-const API_PAGES = [
-  "core/cloud-function",
-  "core/domain",
-  "core/guards-and-ports",
-  "core/lambda",
-  "core/layout",
-  "core/operations",
-  "core/pages",
-  "core/subscribers",
-  "core/server",
-  "testing/examples",
+const REFERENCE_PAGES = [
+  "building-blocks/domain",
+  "building-blocks/guards-and-ports",
+  "building-blocks/layout",
+  "building-blocks/operations",
+  "building-blocks/pages",
+  "building-blocks/subscribers",
+  "production/cloud-function",
+  "production/lambda",
+  "http/server",
+  "security/rate-limits",
+  "testing",
 ];
 const SUPPORT_DESK = ["tutorials/support-desk"];
 const POSTGRES = [...SUPPORT_DESK, "tutorials/postgres"];
@@ -22,7 +23,7 @@ const OUTBOX = [...POSTGRES, "tutorials/outbox"];
 describe("apps in the documentation", () => {
   it.each([
     ["getting-started", ["getting-started"]],
-    ["api", API_PAGES],
+    ["reference", REFERENCE_PAGES],
     ["support-desk", SUPPORT_DESK],
     ["sign-in", ["tutorials/sign-in"]],
     ["postgres", POSTGRES],

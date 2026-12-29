@@ -111,7 +111,7 @@ Every field except `method` and `sunset` is required. Use `{}` when there are no
 
 | Field | Description |
 | --- | --- |
-| `access` | `"public"`, `roles.any(...)`, or a [`guard()`](/docs/core/guards-and-ports#guards) |
+| `access` | `"public"`, `roles.any(...)`, or a [`guard()`](/docs/building-blocks/guards-and-ports#guards) |
 | `input` | Schema for the request |
 | `output` | Schema for the success value; keys it does not list are removed from the response |
 | `errors` | Map of error name to payload schema; use `t.void()` for an error without one. The [built-in error names](#results-over-http) are reserved |
@@ -119,7 +119,7 @@ Every field except `method` and `sunset` is required. Use `{}` when there are no
 | `run` | The handler, sync or async |
 | `method` | Queries only: `"GET"` (the default) or `"POST"`. See [Queries over HTTP](#queries-over-http) |
 | `sunset` | The day you plan to remove the operation. See [Changing an operation](#changing-an-operation) |
-| `examples` | At least one [example](/docs/testing/examples) |
+| `examples` | At least one [example](/docs/testing) |
 
 ### Queries over HTTP
 
@@ -173,8 +173,8 @@ export const getStatus = query({
 });
 ```
 
-- Every response has a `Sunset: Tue, 01 Jun 2027 00:00:00 GMT` header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)), and [`/openapi.json`](/docs/core/openapi) marks the operation as deprecated, with the date.
-- [`fuchsia rpc-types`](/docs/rpc-client) marks the operation as `@deprecated`, so editors strike through calls to it.
+- Every response has a `Sunset: Tue, 01 Jun 2027 00:00:00 GMT` header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)), and [`/openapi.json`](/docs/http/openapi) marks the operation as deprecated, with the date.
+- [`fuchsia rpc-types`](/docs/http/typed-client) marks the operation as `@deprecated`, so editors strike through calls to it.
 - The operation keeps working after that day, until you delete its file.
 
 ## The `run` context
@@ -188,12 +188,12 @@ export const getStatus = query({
 | `ok(value)` | Builds the success result |
 | `fail` | Builds a declared error, as `fail.<name>(payload)`, or `fail.<name>()` for `t.void()` |
 
-`run()` must return a [`Result`](/docs/core/domain#result). **Wrap data, pass results through:**
+`run()` must return a [`Result`](/docs/building-blocks/domain#result). **Wrap data, pass results through:**
 
 - `ok()` and `fail` turn plain data into a result, as in `return ok({ orderId })`.
 - An aggregate action already returns a result, so return its failure as it is: `if (!result.ok) return result`. Declare its errors, as `place-order` does with `errors.pick()`.
 
-`fuchsia check` also keeps `run()` [thin](/docs/compiler#thin-run). The only branches it accepts are `if (...) return fail.<name>(...)` and `if (!result.ok) return result`.
+`fuchsia check` also keeps `run()` [thin](/docs/tools/architecture-rules#thin-run). The only branches it accepts are `if (...) return fail.<name>(...)` and `if (!result.ok) return result`.
 
 ## Execution order
 
@@ -203,12 +203,12 @@ export const getStatus = query({
 4. Run the guard's `check`, if any (`401`, `403`, or `404`).
 5. Execute `run()`.
 6. Validate the output or error payload. For a command, steps 5 and 6 happen inside the transaction and a `UnitOfWork`.
-7. For a successful command, dispatch events from saved aggregates to [subscribers](/docs/core/subscribers), and wait for them. With an [outbox](/docs/core/subscribers#outbox), events are stored at the end of step 6 instead, and the response does not wait.
+7. For a successful command, dispatch events from saved aggregates to [subscribers](/docs/building-blocks/subscribers), and wait for them. With an [outbox](/docs/building-blocks/subscribers#outbox), events are stored at the end of step 6 instead, and the response does not wait.
 
 Consequences to know about:
 
 - **A command that does not return `ok` rolls back.** Returning `fail`, throwing, a save conflict, and an invalid result all make the transaction callback reject, and no events are dispatched. A returned `fail` still produces its `422`.
-- **A command saves at most one aggregate.** A second `save()` throws. Update other aggregates from a [subscriber](/docs/core/subscribers), or make what you [change together](/docs/tutorials/bulk-changes) one aggregate.
+- **A command saves at most one aggregate.** A second `save()` throws. Update other aggregates from a [subscriber](/docs/building-blocks/subscribers), or make what you [change together](/docs/tutorials/bulk-changes) one aggregate.
 - **Invalid results count as errors.** Output or an error payload that doesn't match its schema responds `500`, makes the transaction callback reject, and is passed to `onError`.
 
 ## Results over HTTP
@@ -226,7 +226,7 @@ Consequences to know about:
 
 ## `OperationExecutor`
 
-[`serve()`](/docs/core/server) uses this class internally. Use it directly to run operations over another transport:
+[`serve()`](/docs/http/server) uses this class internally. Use it directly to run operations over another transport:
 
 ```ts
 import { OperationExecutor } from "fuchsiajs";
@@ -260,11 +260,11 @@ const outcome = await executor.execute({
 | `operations` | Record keyed by RPC name |
 | `adapters` | Exactly one adapter for every port in use |
 | `authenticate` | `(call) => actor \| null`; when set, `call.actor` is ignored |
-| `transaction` | A [`TransactionPort`](/docs/core/server#transactions) |
+| `transaction` | A [`TransactionPort`](/docs/http/transactions#transactions) |
 | `eventDispatcher` | `{ dispatch(events, requestId) }`, such as a `SubscriberDispatcher`; runs after the commit |
 | `eventRecorder` | `{ record(events, tx, requestId) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction` |
-| `idempotency` | An [`IdempotencyStore`](/docs/core/server#idempotency-keys), for calls with an `idempotencyKey`; needs a `transaction` |
-| `onActivity`, `tracing` | As for [`app()`](/docs/core/server#logs-and-errors) |
+| `idempotency` | An [`IdempotencyStore`](/docs/http/transactions#idempotency-keys), for calls with an `idempotencyKey`; needs a `transaction` |
+| `onActivity`, `tracing` | As for [`app()`](/docs/production/logs#logs-and-errors) |
 | `onError` | Called with thrown errors and the call. Without it, they are not logged |
 
 `execute()` does not reject for errors thrown by your handlers; it returns `{ ok: false, error: "internal" }`. Outcomes are the response bodies [above](#results-over-http); only `serve()` knows about status codes.

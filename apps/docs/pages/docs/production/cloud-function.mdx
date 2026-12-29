@@ -1,6 +1,6 @@
 # Google Cloud Functions
 
-`cloudFunction(app, parts?)` from `@fuchsiajs/cloud-function` turns an [app](/docs/core/server#app) into an HTTP function. URLs, access, sessions, and errors work as they do with `serve()`.
+`cloudFunction(app, parts?)` from `@fuchsiajs/cloud-function` turns an [app](/docs/http/server#app) into an HTTP function. URLs, access, sessions, and errors work as they do with `serve()`.
 
 For a container on Cloud Run you do not need it: use `serve()` with `hostname: "0.0.0.0"`.
 
@@ -19,7 +19,7 @@ export const everything = cloudFunction(orderDesk);
 export const ordering = cloudFunction(orderDesk, { contexts: ["ordering"] });
 ```
 
-For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
+For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/http/server#serve-part-of-an-app).
 
 ## Run and deploy
 
@@ -31,11 +31,11 @@ npx functions-framework --target=ordering
 
 When you deploy, name the same export as the entry point. Upload `dist/` as it was built, or build it as part of the deployment.
 
-To make a function start faster, bundle it and load large packages when they are needed, as described for [AWS Lambda](/docs/core/lambda#cold-starts). Bundle `dist/functions.js` instead of `dist/lambda/*.js`, and set `main` to `bundle/functions.mjs`. All functions in the file share the bundle.
+To make a function start faster, bundle it and load large packages when they are needed, as described for [AWS Lambda](/docs/production/lambda#cold-starts). Bundle `dist/functions.js` instead of `dist/lambda/*.js`, and set `main` to `bundle/functions.mjs`. All functions in the file share the bundle.
 
 ## What is different in a function
 
-- **[`rateLimit`](/docs/core/server#rate-limits) does not get a `clientAddress`**, because every connection comes from Google. Read `x-forwarded-for` instead, but never its first entry, which the client can make up. Which entry counts, from the end, depends on what is in front of your function: send a request with a made-up `x-forwarded-for` to the deployed function, and see where your real address ends up.
+- **[`rateLimit`](/docs/security/rate-limits) does not get a `clientAddress`**, because every connection comes from Google. Read `x-forwarded-for` instead, but never its first entry, which the client can make up. Which entry counts, from the end, depends on what is in front of your function: send a request with a made-up `x-forwarded-for` to the deployed function, and see where your real address ends up.
 - **Subscribers run before the response** if there is no outbox. This makes the command slower, but nothing is cut off.
 - **An outbox needs a relay elsewhere.** Google can pause the function between requests, so `cloudFunction()` stores events but never runs a relay. [Run one in its own process](/docs/tutorials/outbox#run-the-relay-in-its-own-process).
 - **Instances share nothing.** Keep state in a database, and give each instance a small connection pool.

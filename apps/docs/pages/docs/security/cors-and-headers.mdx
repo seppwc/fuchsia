@@ -1,0 +1,52 @@
+# CORS & Security Headers
+
+Browsers limit what one site can do with another. `cors` allows more than they do by default, and the security headers allow less.
+
+## Calls from other sites
+
+Browsers do not let a page on one origin read responses from another. If your front end is on `https://app.example.com` and this app on `https://api.example.com`, allow the front end with `cors`:
+
+```ts
+import { app, serve } from "fuchsiajs";
+
+const server = await serve(app({
+  contexts: {},
+  cors: { origins: ["https://app.example.com"] },
+}), { port: 0 });
+await server.close();
+```
+
+- An origin is a scheme, a host, and a port if it is not the default, such as `http://localhost:5173`. It has no path and no `/` at the end. Patterns such as `https://*.example.com` are not supported: list each origin.
+- `origins: "*"` allows every site, for a public API. Avoid it for an app that relies on its network to keep others out, such as an internal tool: any website that someone on that network visits could then read its public operations.
+- It only applies to `/rpc/`. Other sites cannot read your pages or `/openapi.json`.
+- **Cookies are not allowed**, so a [cookie session](/docs/security/sessions) does not work from another origin. Send a [token](/docs/security/authentication#json-web-tokens) in the `Authorization` header, or serve the front end and the app from the same origin.
+- **It does not protect operations.** Only browsers follow it, and anyone can send requests without one. Use `access` to decide who may do what.
+- If an API gateway or a Lambda function URL in front of the app also adds CORS headers, turn it on in one place only.
+
+## Security headers
+
+Every response has these headers:
+
+| Header | Value | Effect |
+| --- | --- | --- |
+| `content-security-policy` | `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'` | Browsers only load scripts, styles, images, and data from the app itself. Injected scripts do not run, and other sites cannot show a page in a frame |
+| `x-content-type-options` | `nosniff` | Browsers do not guess the type of a file |
+
+Pages that need more have to say so. `securityHeaders` replaces a header, adds one, or leaves one out with `null`:
+
+```ts
+import { app } from "fuchsiajs";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  securityHeaders: {
+    "content-security-policy":
+      "default-src 'self'; img-src 'self' https://images.example.com; form-action 'self'; frame-ancestors 'self'; object-src 'none'",
+    "strict-transport-security": "max-age=31536000",
+  },
+});
+```
+
+- **What the policy blocks shows up in the browser's console**, with the directive that blocked it. Common cases are images and fonts of another site, inline `<script>` elements from a `view`, and `fetch()` to another API.
+- A form whose post ends in a redirect to another site, such as a payment page, needs that site in `form-action`.
+- `strict-transport-security` is not a default, because browsers remember it: until it expires, they refuse to open the site without HTTPS.

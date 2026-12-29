@@ -1,6 +1,6 @@
 # AWS Lambda
 
-`lambda(app, parts?)` from `@fuchsiajs/lambda` turns an [app](/docs/core/server#app) into the handler of a Lambda function. URLs, access, sessions, and errors work as they do with `serve()`.
+`lambda(app, parts?)` from `@fuchsiajs/lambda` turns an [app](/docs/http/server#app) into the handler of a Lambda function. URLs, access, sessions, and errors work as they do with `serve()`.
 
 ```bash
 npm install @fuchsiajs/lambda
@@ -28,7 +28,7 @@ import { orderDesk } from "../app.ts";
 export const handler = lambda(orderDesk, { contexts: ["ordering"] });
 ```
 
-For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
+For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/http/server#serve-part-of-an-app).
 
 Send `/rpc/ordering.placeOrder`, and the other URLs of the context, to this function in your API Gateway routes.
 
@@ -48,7 +48,7 @@ npx esbuild "dist/lambda/*.js" --bundle --splitting --minify \
 
 Deploy `bundle/` without `node_modules/`. The handler is `everything.handler`. The `--banner:js` lets packages use `require()`. With `pg`, add `--external:pg-native`, which is optional and usually not installed.
 
-If you have pages, copy their templates to the same paths as in `dist/`, such as `bundle/contexts/ordering/pages/order-detail.html`. With a [page for your operations](/docs/core/openapi#pages-for-people), add `--external:@fuchsiajs/explorer`, and deploy that package in `node_modules/`. Do the same for `@fuchsiajs/swagger`, together with `swagger-ui-dist`.
+If you have pages, copy their templates to the same paths as in `dist/`, such as `bundle/contexts/ordering/pages/order-detail.html`. With a [page for your operations](/docs/http/openapi#pages-for-people), add `--external:@fuchsiajs/explorer`, and deploy that package in `node_modules/`. Do the same for `@fuchsiajs/swagger`, together with `swagger-ui-dist`.
 
 **2. Load large packages when they are needed.** Take an adapter that sends text messages, for this port:
 

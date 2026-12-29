@@ -28,7 +28,7 @@ Backend codebases drift when any file can import any table, call any external AP
 - **Convention-driven RPC routing:** Every `command()` maps automatically to `POST /rpc/<context>.<operation>`, and every `query()` to `GET`, with a uniform JSON envelope—no manual route tables or REST verb guesswork.
 - **Explicit capability ports:** Commands declare the exact `writePort()`, `readPort()`, or `repository()` methods they need. Queries, guards, and pages are limited to `readPort()`.
 - **Transactions and concurrency:** Each `command()` runs inside the transaction you configure, adapters receive its `tx`, and version conflicts become HTTP `409`.
-- **Built for AI and human teams:** Fixed context folders, `fix` hints on every compiler diagnostic, and co-located `examples` give coding agents a tight, reliable feedback loop. They can use it directly through an [MCP server](/docs/coding-agents).
+- **Built for AI and human teams:** Fixed context folders, `fix` hints on every compiler diagnostic, and co-located `examples` give coding agents a tight, reliable feedback loop. They can use it directly through an [MCP server](/docs/tools/coding-agents).
 
 ## Documentation
 
@@ -36,9 +36,9 @@ Backend codebases drift when any file can import any table, call any external AP
 - [Core Concepts (`/docs/core-concepts`)](/docs/core-concepts) — Aggregates, ports, adapters, and the other terms in plain words, and how they connect. Start here if domain-driven design is new to you.
 - [Getting Started (`/docs/getting-started`)](/docs/getting-started) — Install packages, scaffold a context, and run `fuchsia check` and `fuchsia dev`.
 - [Tutorials (`/docs/tutorials`)](/docs/tutorials) — Build a support desk, then add PostgreSQL, MongoDB, Redis, an outbox, AWS SNS/SQS, or GCP Pub/Sub.
-- [API (`/docs/core`)](/docs/core) — Schemas (`t`), domain primitives, operations, guards, ports, subscribers, pages, and the HTTP server.
+- [Building Blocks (`/docs/building-blocks`)](/docs/building-blocks) — Schemas (`t`), domain primitives, operations, guards, ports, subscribers, sagas, and pages.
+- [HTTP (`/docs/http/server`)](/docs/http/server) — `app()` and `serve()`, forms, transactions, OpenAPI, and a typed client.
+- [Security (`/docs/security/authentication`)](/docs/security/authentication) — Authentication, sessions, CORS, security headers, and rate limits.
+- [Production (`/docs/production/logs`)](/docs/production/logs) — Logs, health checks, OpenTelemetry, AWS Lambda, and Google Cloud Functions.
 - [Testing (`/docs/testing`)](/docs/testing) — Co-located `examples` and in-memory execution with `runExamples`.
-- [Compiler (`/docs/compiler`)](/docs/compiler) — Static `checkProject` rules and diagnostic output.
-- [CLI (`/docs/cli`)](/docs/cli) — Scaffolding, restart on change, checks, and builds with `fuchsia`.
-- [Coding Agents (`/docs/coding-agents`)](/docs/coding-agents) — Connect an agent with `fuchsia mcp`.
-- [Typed Client (`/docs/rpc-client`)](/docs/rpc-client) — Call your operations from other TypeScript code.
+- [Tools (`/docs/tools/cli`)](/docs/tools/cli) — The `fuchsia` command, the architecture rules that it checks, and coding agents.

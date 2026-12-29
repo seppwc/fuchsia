@@ -2,11 +2,11 @@
 
 A saga is a business process of several steps, each in its own transaction. If a step fails, the saga undoes the steps before it, from last to first.
 
-Use one when a process changes several aggregates, calls services that cannot take part in your transaction, or waits for something to happen. If one aggregate can do it all, use a [command](/docs/core/operations). If nothing has to be undone, use a [subscriber](/docs/core/subscribers).
+Use one when a process changes several aggregates, calls services that cannot take part in your transaction, or waits for something to happen. If one aggregate can do it all, use a [command](/docs/building-blocks/operations). If nothing has to be undone, use a [subscriber](/docs/building-blocks/subscribers).
 
 ## Files
 
-A saga has its own folder, with one file for each step. Create them with the [CLI](/docs/cli#fuchsia-new):
+A saga has its own folder, with one file for each step. Create them with the [CLI](/docs/tools/cli#fuchsia-new):
 
 ```bash
 fuchsia new saga ordering/fulfil-order
@@ -116,7 +116,7 @@ export const reserveStock = step("reserveStock", {
 - `ok()` goes on to the next step. `ok({ paymentId })` also merges `paymentId` into the state.
 - `fail.outOfStock()` rolls back the transaction of the step and undoes the steps before it. The step itself is not undone, so return it only if the step had no effect outside the database.
 - **Throwing means "try again"**, not "undo". See [When things go wrong](#when-things-go-wrong).
-- `run` only coordinates, [like the one of a command](/docs/compiler#thin-run). `undo` and `onFailed` may also use `if`, for example to skip something that does not exist.
+- `run` only coordinates, [like the one of a command](/docs/tools/architecture-rules#thin-run). `undo` and `onFailed` may also use `if`, for example to skip something that does not exist.
 - `run`, `undo`, and `onFailed` each save at most one aggregate, like a command. The events reach subscribers and other sagas.
 - Running sagas store the names of their steps. Do not rename or remove a step while sagas are in it, or have completed it and may still be undone.
 
@@ -170,7 +170,7 @@ export const chargeCard = step("chargeCard", {
 
 In the last two cases nobody knows whether the step had an effect. **`undo` must therefore be safe to call when there is nothing to reverse**, such as a refund for an order that was never charged.
 
-A step or an `undo` that throws is tried again on the schedule of the [outbox](/docs/core/subscribers#outbox): 15 attempts in about 3 hours. If an `undo` still throws then, the relay reports a `DeliveryAbandonedError` to `onError` and the saga stops there. It never skips an `undo`.
+A step or an `undo` that throws is tried again on the schedule of the [outbox](/docs/building-blocks/subscribers#outbox): 15 attempts in about 3 hours. If an `undo` still throws then, the relay reports a `DeliveryAbandonedError` to `onError` and the saga stops there. It never skips an `undo`.
 
 Steps run at least once, so pass `idempotencyKey` to services outside the database. It stays the same for every attempt of a step.
 
@@ -181,7 +181,7 @@ Steps run at least once, so pass `idempotencyKey` to services outside the databa
 | Field | Description |
 | --- | --- |
 | `start` | The payload of the event that starts the saga |
-| `given` | [Stubs](/docs/testing/examples) for the ports of all steps, by their name in `uses` |
+| `given` | [Stubs](/docs/testing) for the ports of all steps, by their name in `uses` |
 | `events` | What happens afterwards, in order. If the saga still waits after them, it times out |
 | `expect` | `{ state }` if every step succeeds, or `{ error, undone }` with the names of the undone steps, in order |
 
@@ -189,7 +189,7 @@ An example in which a stub throws fails, because it is not tried again.
 
 ## Setup
 
-Sagas need an [outbox](/docs/core/subscribers#outbox) and a store for their progress, both in the database of your `transaction`. An app that has sagas does not start without them. `@fuchsiajs/postgres` has everything for PostgreSQL:
+Sagas need an [outbox](/docs/building-blocks/subscribers#outbox) and a store for their progress, both in the database of your `transaction`. An app that has sagas does not start without them. `@fuchsiajs/postgres` has everything for PostgreSQL:
 
 ```ts filename="src/app.ts"
 import { postgresOutbox, postgresSagas, postgresTransaction } from "@fuchsiajs/postgres";

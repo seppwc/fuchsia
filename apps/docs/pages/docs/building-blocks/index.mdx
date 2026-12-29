@@ -1,0 +1,34 @@
+# Building Blocks
+
+An app is made of these parts. All of them are exported from the `fuchsiajs` package root.
+
+The code on these pages, and on those about [HTTP](/docs/http/server), [security](/docs/security/authentication), and [testing](/docs/testing), forms one example application: an `ordering` context and a `notifications` context. Blocks with a file name are complete files.
+
+These pages are a reference. For an introduction to the terms, read [Core Concepts](/docs/core-concepts).
+
+| Page | Covers |
+| --- | --- |
+| [Context Layout](/docs/building-blocks/layout) | Folders, file naming, and allowed imports |
+| [Schema (`t`)](/docs/building-blocks/schema) | Validation, inference, and serialization |
+| [Domain](/docs/building-blocks/domain) | `value()`, `event()`, `aggregate()`, `entity()`, `factory()`, `strategy()`, `Result` |
+| [Guards & Ports](/docs/building-blocks/guards-and-ports) | `defineRoles()`, `guard()`, `writePort()`, `readPort()`, `repository()`, `adapter()`, `UnitOfWork` |
+| [Operations](/docs/building-blocks/operations) | `command()`, `query()`, `OperationExecutor` |
+| [Subscribers](/docs/building-blocks/subscribers) | `subscriber()`, `OutboxRelay`, `SubscriberDispatcher` |
+| [Sagas](/docs/building-blocks/sagas) | `saga()`, for processes with several steps that can be undone |
+| [Pages](/docs/building-blocks/pages) | `page()`, HTML templates, custom renderers, `PageExecutor` |
+
+## Errors thrown by the framework
+
+Expected business failures are returned as values. These classes signal invalid data or a conflict:
+
+| Class | Thrown when | Extra fields |
+| --- | --- | --- |
+| `ValueValidationError` | `Value.create()` receives invalid input | `valueName`, `issues` |
+| `EntityValidationError` | `Entity.create()` or `update()` receives invalid data | `entityName`, `issues` |
+| `EventValidationError` | `Event.create()` receives an invalid payload | `eventName`, `issues` |
+| `AggregateValidationError` | State, an invariant, or a version is invalid | `aggregateName`, `issues` |
+| `StrategyValidationError` | The input or output of a strategy is invalid | `strategyName`, `issues` |
+| `RepositoryConflictError` | A bound `save()` reports a conflict | `repositoryName` |
+| `TemplateError` | A template is malformed or unsafe | None |
+
+The definition functions (`command()`, `guard()`, `page()`, and so on) throw a plain `Error` when their configuration is invalid, so mistakes surface when the module loads.
