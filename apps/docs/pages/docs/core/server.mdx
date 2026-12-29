@@ -145,6 +145,8 @@ curl 'http://127.0.0.1:3000/rpc/ordering.getOrder?orderId=ord_1' \
   -H 'authorization: Bearer demo'
 ```
 
+Bodies are JSON or an HTML form, and never files. For those, [send them to object storage](/docs/tutorials/files), with permission from an operation.
+
 An empty body is treated as `{}`. A `405` has the error `methodNotAllowed`. Because commands only accept `POST`, a link can never run one. Responses to `GET` have `cache-control: no-store`, because they can depend on who is asking.
 
 See [Results over HTTP](/docs/core/operations#results-over-http) for the response format. The server adds four cases: `405`, `413` with `payloadTooLarge`, `429` with `rateLimited` _(unreleased)_, and `403` for a failed CSRF check.

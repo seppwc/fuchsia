@@ -28,6 +28,7 @@ describe("apps in the documentation", () => {
     ["postgres", POSTGRES],
     ["mongodb", [...SUPPORT_DESK, "tutorials/mongodb"]],
     ["redis", [...POSTGRES, "tutorials/redis"]],
+    ["files", [...SUPPORT_DESK, "tutorials/files"]],
     ["outbox", OUTBOX],
     ["custom-outbox", [...SUPPORT_DESK, "tutorials/custom-outbox"]],
     ["aws-sns-sqs", [...OUTBOX, "tutorials/aws-sns-sqs"]],
