@@ -21,7 +21,7 @@ The workflow pushes a commit to `main`. If you protect that branch, let GitHub A
 4. Approve **Bump versions and tag**.
 5. Approve **Publish to npm**.
 
-The packages are already set to `0.1.0` for the first release, so enter that version explicitly. `patch` or `minor` would skip it. The first release also needs [another step](#first-release-of-a-package).
+The packages are already set to `0.1.0` for the first release, so enter that version explicitly. `patch` or `minor` would skip it. The first release also needs [a change to the docs](#first-release-of-fuchsiajs) and [another step](#first-release-of-a-package).
 
 `pnpm release:tag patch --dry-run` shows the same preview locally, on an up-to-date `main` without uncommitted changes. Do not run it without `--dry-run`: it would push a tag, but publish nothing.
 
@@ -38,6 +38,14 @@ The packages are already set to `0.1.0` for the first release, so enter that ver
 It stops if `main` has changed since the run started, because the new commits were not tested. Start a new run.
 
 **Publish to npm** checks out the tag, runs `pnpm build` and `changeset publish`, and creates the GitHub Release. If it fails, choose **Re-run failed jobs**. Packages that were already published are skipped.
+
+## First Release of FuchsiaJS
+
+Before you run the workflow for `0.1.0`, merge a pull request that removes the notice that FuchsiaJS is unreleased:
+
+- The line at the top of `README.md`.
+- `banner` in `apps/docs/theme.config.tsx`.
+- The styles for `.nextra-banner-container` and `--nextra-banner-height` in `apps/docs/styles.css` and `apps/docs/components/landing.module.css`.
 
 ## First Release of a Package
 
@@ -63,5 +71,8 @@ Before the next release, add a trusted publisher in the settings of each package
 | Repository | `fuchsia` |
 | Workflow filename | `release.yml` |
 | Environment name | `release` |
+| Allowed actions | `npm publish` |
+
+Without `npm publish`, npm only lets the workflow stage a release, and **Publish to npm** fails.
 
 Do this shortly before you release. npm removes a new trusted publisher that is not used within 2 days.
