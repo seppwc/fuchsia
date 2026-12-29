@@ -1,4 +1,4 @@
-export const COMPILER_VERSION = "0.1.0";
+export { COMPILER_VERSION } from "./version";
 
 export { findAppEntry } from "./build/app-entry";
 export {
@@ -11,6 +11,7 @@ export {
   type CheckRule,
   type Diagnostic,
   type RuleContext,
+  type Version,
 } from "./program";
 export {
   actionResultRule,

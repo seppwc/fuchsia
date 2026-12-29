@@ -30,7 +30,7 @@ const HOME_DIAGNOSTIC = {
   message: "Do not write a home page.",
   fix: "Delete it.",
 };
-const warnAboutHome: CheckRule = () => [{ ...HOME_DIAGNOSTIC, failsFrom: "2.0.0" }];
+const warnAboutHome: CheckRule = () => [{ ...HOME_DIAGNOSTIC, failsFrom: "999.0.0" }];
 
 describe("fuchsia check", () => {
   const tempDirs: string[] = [];
@@ -146,7 +146,7 @@ describe("fuchsia check", () => {
     expect(stderr).toBe(
       "warning: home.ts:3:1 [no-home] Do not write a home page.\n" +
         "  fix: Delete it.\n" +
-        "  This will fail from version 2.0.0.\n",
+        "  This will fail from version 999.0.0.\n",
     );
   });
 
@@ -158,9 +158,20 @@ describe("fuchsia check", () => {
 
     expect(JSON.parse(stdout)).toMatchObject({
       ok: true,
-      diagnostics: [{ rule: "no-home", failsFrom: "2.0.0" }],
+      diagnostics: [{ rule: "no-home", failsFrom: "999.0.0" }],
       examples: { passed: 2 },
     });
+  });
+
+  it("fails if the version of a warning has been reached", async () => {
+    const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
+    const expired: CheckRule = () => [{ ...HOME_DIAGNOSTIC, failsFrom: "0.0.1" }];
+    const command = new CheckCommand({ extraRules: [expired] });
+
+    const { exitCode, stderr } = await runCommand(command, [], projectDir);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toBe("home.ts:3:1 [no-home] Do not write a home page.\n  fix: Delete it.\n");
   });
 
   it("fails if there is an error next to a warning", async () => {

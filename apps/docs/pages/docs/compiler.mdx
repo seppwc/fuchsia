@@ -22,7 +22,7 @@ for (const { file, line, rule, message, fix } of diagnostics) {
 | `extraRules` | `[]` | Adds rules after them |
 | `typeCheck` | `true` | Set to `false` to skip TypeScript errors |
 
-Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`. One with `failsFrom`, such as `"2.0.0"`, is a warning: `fuchsia check` passes until that version _(unreleased)_.
+Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`. One with `failsFrom`, such as `"2.0.0"`, is a warning: `fuchsia check` passes until that version of FuchsiaJS, and fails from then on _(unreleased)_.
 
 ## Rules
 
