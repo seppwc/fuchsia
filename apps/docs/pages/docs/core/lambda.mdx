@@ -15,7 +15,7 @@ import { orderDesk } from "../app.ts";
 export const handler = lambda(orderDesk);
 ```
 
-Run `fuchsia build`, and deploy `dist/` with `node_modules/` and `package.json`. The handler is `dist/lambda/everything.handler`. You can also bundle the built `dist/lambda/everything.js` into one file. If you have pages, deploy their templates next to it, at the same paths as in `dist/`, such as `contexts/ordering/pages/order-detail.html`.
+Run `fuchsia build`, and deploy `dist/` with `node_modules/` and `package.json`. The handler is `dist/lambda/everything.handler`. To make it start faster, [bundle it](#cold-starts).
 
 ## Serve part of the app
 
@@ -31,6 +31,69 @@ export const handler = lambda(orderDesk, { contexts: ["ordering"] });
 For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/core/server#serve-part-of-an-app).
 
 Send `/rpc/ordering.placeOrder`, and the other URLs of the context, to this function in your API Gateway routes.
+
+## Cold starts
+
+The first request to a new instance waits until your code is loaded. FuchsiaJS and your own code are a small part of that. Most of it is npm packages, such as the AWS SDK, so two steps help:
+
+**1. Bundle the build.** Reading a few files is faster than searching `node_modules/`:
+
+```bash
+npm install -D esbuild
+npx fuchsia build
+npx esbuild "dist/lambda/*.js" --bundle --splitting --minify \
+  --platform=node --format=esm --outdir=bundle --out-extension:.js=.mjs \
+  --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);'
+```
+
+Deploy `bundle/` without `node_modules/`. The handler is `everything.handler`. The `--banner:js` lets packages use `require()`. With `pg`, add `--external:pg-native`, which is optional and usually not installed.
+
+If you have pages, copy their templates to the same paths as in `dist/`, such as `bundle/contexts/ordering/pages/order-detail.html`.
+
+**2. Load large packages when they are needed.** Take an adapter that sends text messages, for this port:
+
+```ts filename="src/contexts/notifications/ports/text-messages.ts"
+import { writePort } from "fuchsiajs";
+
+export const TextMessages = writePort<{
+  send(phoneNumber: string, text: string): Promise<void>;
+}>("TextMessages");
+```
+
+Create the client in its own file:
+
+```ts filename="src/text-messages/sns.ts"
+import { SNSClient } from "@aws-sdk/client-sns";
+
+export { PublishCommand } from "@aws-sdk/client-sns";
+export const sns = new SNSClient({});
+```
+
+Import that file inside the adapter, instead of at the top:
+
+```ts filename="src/contexts/notifications/adapters/sns-text-messages.ts" {6}
+import { adapter } from "fuchsiajs";
+import { TextMessages } from "../ports/text-messages.ts";
+
+export const snsTextMessages = adapter(TextMessages, {
+  async send(phoneNumber, text) {
+    const { sns, PublishCommand } = await import("../../../text-messages/sns.ts");
+    await sns.send(new PublishCommand({ PhoneNumber: phoneNumber, Message: text }));
+  },
+});
+```
+
+Node.js loads the file once, so later calls use the same client. The first text message is slower instead. A database client that almost every request uses gains nothing from this.
+
+We measured an app with 60 operations that uses `pg`, Stripe, and the AWS SDK for SES and S3. This is the time from starting Node.js 22 to the first response of an operation that uses none of them, on a computer and not on AWS:
+
+| | One CPU core | A quarter of a core |
+| --- | --- | --- |
+| With `node_modules/` | 216 ms | 895 ms |
+| Bundled | 107 ms | 409 ms |
+| Bundled, and packages loaded when needed | 39 ms | 186 ms |
+
+Lambda gives a function more CPU when it has more memory. An instance also takes time to start before Node.js runs, which your code does not change.
 
 ## Triggers
 
