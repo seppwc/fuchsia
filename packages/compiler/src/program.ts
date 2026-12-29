@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join, normalize, relative, resolve, sep } from "node:path";
+import { ImportAliases } from "fuchsiajs";
 import ts from "typescript";
 
 export type Version = `${number}.${number}.${number}`;
@@ -82,6 +83,12 @@ export function loadCompilerConfig(projectRoot: string): {
       strict: true,
       noEmit: true,
       skipLibCheck: true,
+      paths: Object.fromEntries(
+        Object.entries(ImportAliases.tsconfigPaths).map(([pattern, targets]) => [
+          pattern,
+          targets.map((target) => join(projectRoot, target)),
+        ]),
+      ),
     },
   };
 }

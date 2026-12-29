@@ -1,5 +1,5 @@
 import { subscriber } from "fuchsiajs";
-import { TicketOpened } from "../../tickets/events.ts";
+import { TicketOpened } from "@/tickets/events.ts";
 import { Notifier } from "../ports/notifier.ts";
 
 export const alertStaff = subscriber({

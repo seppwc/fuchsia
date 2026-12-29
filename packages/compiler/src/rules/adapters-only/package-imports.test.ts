@@ -86,6 +86,7 @@ describe("package imports", () => {
     ["src/contexts/ordering/adapters/orders.ts", 'import { Pool } from "pg";\n'],
     ["src/contexts/ordering/operations/list-orders.test.ts", 'import { it } from "vitest";\n'],
     ["src/contexts/ordering/operations/list-orders.op.ts", 'import { query } from "fuchsiajs";\n'],
+    ["src/contexts/ordering/operations/list-orders.op.ts", 'import "@/ordering/domain/missing.ts";\n'],
     ["src/app.ts", 'import { Pool } from "pg";\n'],
   ])("are allowed in %s: %s", (path, source) => {
     const messages = check(path, source);

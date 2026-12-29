@@ -88,6 +88,44 @@ Because `domain/` cannot import `events.ts`, define events in `domain/` and re-e
 export { OrderCancelled, OrderPlaced } from "./domain/order-events.ts";
 ```
 
+## Import paths
+
+> Unreleased: the aliases and the `import-paths` rule are not in a published version yet.
+
+Two aliases name the folders that files import from:
+
+| Alias | Folder | Example |
+| --- | --- | --- |
+| `@/` | `src/contexts/` | `import { OrderPlaced } from "@/ordering/events.ts"` |
+| `~/` | `src/` | `import { roles } from "~/access/roles.ts"` |
+
+`fuchsia check` enforces how files in `src/` use them, through the [`import-paths`](/docs/tools/architecture-rules#import-paths) rule:
+
+- A relative import goes up one folder at most: `"../domain/order.ts"` is fine, and `"../../events.ts"` is not.
+- A relative import stays in its context. Use `@/` for another context, and `~/` for a file outside contexts.
+- An alias also works in the same context, which the files of a [saga](/docs/building-blocks/sagas#files) need: `"@/ordering/ports/stock.ts"`.
+- Files in contexts are imported with `@/`, not `~/contexts/`, and an alias is not followed by `../`.
+
+The aliases do not change what a layer may import. They need these `paths` in the `compilerOptions` of `tsconfig.json`, which `fuchsia new app` adds:
+
+```json
+"paths": {
+  "@/*": ["./src/contexts/*"],
+  "~/*": ["./src/*"]
+}
+```
+
+### Outside the `fuchsia` command
+
+`fuchsia dev`, `check`, and `openapi` resolve the aliases, and `fuchsia build` replaces them with relative paths. Node.js does not know them, so load them when you run TypeScript files yourself, such as a script or a test:
+
+```bash
+node --import @fuchsiajs/cli/aliases src/worker.ts
+node --import @fuchsiajs/cli/aliases --test
+```
+
+This finds `src/` next to the nearest `package.json`. Tools that resolve imports themselves, such as Vitest, need the aliases in their own configuration.
+
 ## Packages
 
 In a context, only `adapters/` may import packages from npm and modules of Node.js, such as `pg` or `node:fs`. Everything else gets what it needs through a [port](/docs/building-blocks/guards-and-ports#ports), so business rules and operations can be tested without the package, and it is easy to replace. The [`package-imports`](/docs/tools/architecture-rules#package-imports) rule checks this. For the same reason, [`adapter-io`](/docs/tools/architecture-rules#adapter-io) rejects `fetch()` and `process.env` outside adapters.
@@ -157,5 +195,7 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 | `CONTEXT_FOLDERS`, `SAME_CONTEXT_IMPORTS`, `CROSS_CONTEXT_IMPORTS` | The underlying rule data |
 
 `CONTEXT_FOLDERS` is also exported on its own.
+
+`ImportAliases` has the [import paths](#import-paths): `tsconfigPaths`, `toSourcePath("@/ordering/events.ts")`, which returns `"contexts/ordering/events.ts"` or `null`, and `fromSourcePath(path)`, which does the opposite.
 
 `SiteLayout` has the rules for `src/pages/`: `classify(path)`, `isSiteFile(filePath, projectRoot?)`, and `pageNameAt(slug)`, which returns the name of the page at `/<slug>`.
