@@ -49,9 +49,11 @@ describe("src/shared/", () => {
         import { double, PriceSchema } from "../../../shared/price";
         export const getPrice = query({
           access: "public",
-          input: t.object({}),
-          output: PriceSchema,
-          errors: {},
+          schema: {
+            input: t.object({}),
+            output: PriceSchema,
+            errors: {},
+          },
           uses: {},
           run: ({ ok }) => ok({ cents: double(5) }),
           examples: [{ name: "has a price", input: {}, expect: { output: { cents: 10 } } }],

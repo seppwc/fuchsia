@@ -38,9 +38,12 @@ export type Authenticate = (
 /** What operations and pages have in common. */
 interface EntryPointDefinition {
   readonly access: OperationAccess;
+  readonly uses: PortUses;
+}
+
+interface CallSchema {
   readonly input: Schema<unknown>;
   readonly errors: Readonly<ErrorSchemas>;
-  readonly uses: PortUses;
 }
 
 interface HandlerContext {
@@ -69,16 +72,19 @@ function reject(failure: Failure): {
 /** Looks up, authorizes, and validates a call before its handler runs. */
 export class EntryPointGate<TDefinition extends EntryPointDefinition> {
   private readonly definitions: ReadonlyMap<string, TDefinition>;
+  private readonly schemaOf: (definition: TDefinition) => CallSchema;
   private readonly adapters: AdapterRegistry;
   private readonly authenticate?: Authenticate;
 
   constructor(options: {
     readonly label: "Operation" | "Page";
     readonly definitions: Readonly<Record<string, TDefinition>>;
+    readonly schemaOf: (definition: TDefinition) => CallSchema;
     readonly adapters: AdapterRegistry;
     readonly authenticate?: Authenticate;
   }) {
     const { label, definitions, adapters } = options;
+    this.schemaOf = options.schemaOf;
     this.definitions = new Map(Object.entries(definitions));
     this.adapters = adapters;
     for (const [name, { access, uses }] of this.definitions) {
@@ -104,7 +110,8 @@ export class EntryPointGate<TDefinition extends EntryPointDefinition> {
       return reject(builtinFailure(roleCheck.reason));
     }
 
-    const parsedInput = definition.input.parse(call.input);
+    const schema = this.schemaOf(definition);
+    const parsedInput = schema.input.parse(call.input);
     if (!parsedInput.ok) {
       return reject(
         builtinFailure("invalidInput", { issues: parsedInput.issues }),
@@ -115,7 +122,7 @@ export class EntryPointGate<TDefinition extends EntryPointDefinition> {
       actor,
       resource: undefined,
       ok,
-      fail: createFail(definition.errors),
+      fail: createFail(schema.errors),
     };
     if (!isGuard(definition.access)) {
       return { admitted: true, definition, context };

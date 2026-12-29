@@ -23,11 +23,13 @@ const placedOrder = Order.rehydrate(
 
 export const cancelOrder = command({
   access: roles.any("staff"),
-  input: t.object({ orderId: t.id("order"), reason: t.string() }),
-  output: t.object({ status: t.string() }),
-  errors: {
-    ...Order.errors.pick("alreadyCancelled"),
-    orderNotFound: t.object({ orderId: t.id("order") }),
+  schema: {
+    input: t.object({ orderId: t.id("order"), reason: t.string() }),
+    output: t.object({ status: t.string() }),
+    errors: {
+      ...Order.errors.pick("alreadyCancelled"),
+      orderNotFound: t.object({ orderId: t.id("order") }),
+    },
   },
   uses: { orderRepository: OrderRepository },
   async run({ input, uses, ok, fail }) {

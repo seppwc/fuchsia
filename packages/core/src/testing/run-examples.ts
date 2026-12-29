@@ -1,5 +1,9 @@
 import { isGuard } from "../application/access/guard";
-import type { ExampleExpect, OperationDefinition } from "../application/operations/operation";
+import {
+  isOperation,
+  type ExampleExpect,
+  type OperationDefinition,
+} from "../application/operations/operation";
 import { OperationExecutor } from "../application/operations/operation-executor";
 import type { Failure, OperationOutcome } from "../application/outcome";
 import {
@@ -162,7 +166,7 @@ function findUncoveredErrors(operationName: string, entry: ExampleRunnable): Unc
   const covered = new Set(
     entry.examples.map(({ expect }) => ("error" in expect ? expect.error : undefined)),
   );
-  return Object.keys(entry.errors)
+  return Object.keys(isOperation(entry) ? entry.schema.errors : entry.errors)
     .filter((error) => !covered.has(error))
     .map((error) => ({ operationName, error }));
 }

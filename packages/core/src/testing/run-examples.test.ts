@@ -37,10 +37,12 @@ describe("runExamples", () => {
   it("runs command examples against static and function-based given fakes", async () => {
     const placeOrder = command({
       access: roles.any("customer"),
-      input: t.object({ orderId: t.string(), discount: t.int() }),
-      output: t.object({ orderId: t.string(), charged: t.int() }),
-      errors: {
-        orderMissing: t.object({ orderId: t.string() }),
+      schema: {
+        input: t.object({ orderId: t.string(), discount: t.int() }),
+        output: t.object({ orderId: t.string(), charged: t.int() }),
+        errors: {
+          orderMissing: t.object({ orderId: t.string() }),
+        },
       },
       uses: { store: OrderStore, views: OrderViews },
       async run({ input, uses, ok, fail }) {
@@ -90,10 +92,12 @@ describe("runExamples", () => {
   it("passes typed function stubs the arguments of the call", async () => {
     const getOrderTotal = query({
       access: "public",
-      input: t.object({ orderId: t.string() }),
-      output: t.object({ total: t.int() }),
-      errors: {
-        missing: t.object({ orderId: t.string() }),
+      schema: {
+        input: t.object({ orderId: t.string() }),
+        output: t.object({ total: t.int() }),
+        errors: {
+          missing: t.object({ orderId: t.string() }),
+        },
       },
       uses: { views: OrderViews },
       async run({ input, uses, ok, fail }) {
@@ -143,9 +147,11 @@ describe("runExamples", () => {
   it("reports output mismatch with operation name and example name", async () => {
     const doubleValue = query({
       access: roles.any("staff"),
-      input: t.object({ value: t.int() }),
-      output: t.object({ doubled: t.int() }),
-      errors: {},
+      schema: {
+        input: t.object({ value: t.int() }),
+        output: t.object({ doubled: t.int() }),
+        errors: {},
+      },
       uses: {},
       run: ({ input, ok }) => ok({ doubled: input.value * 2 }),
       examples: [
@@ -173,10 +179,12 @@ describe("runExamples", () => {
   it("reports error name mismatch with operation name and example name", async () => {
     const doublePositive = query({
       access: roles.any("staff"),
-      input: t.object({ value: t.int() }),
-      output: t.object({ doubled: t.int() }),
-      errors: {
-        tooSmall: t.object({ value: t.int() }),
+      schema: {
+        input: t.object({ value: t.int() }),
+        output: t.object({ doubled: t.int() }),
+        errors: {
+          tooSmall: t.object({ value: t.int() }),
+        },
       },
       uses: {},
       run({ input, ok, fail }) {
@@ -210,10 +218,12 @@ describe("runExamples", () => {
   it("reports error data mismatch when expect.data does not match", async () => {
     const failWithId = query({
       access: "public",
-      input: t.object({ id: t.string() }),
-      output: t.object({ ok: t.boolean() }),
-      errors: {
-        missing: t.object({ id: t.string() }),
+      schema: {
+        input: t.object({ id: t.string() }),
+        output: t.object({ ok: t.boolean() }),
+        errors: {
+          missing: t.object({ id: t.string() }),
+        },
       },
       uses: {},
       run: ({ input, fail }) => fail.missing({ id: input.id }),
@@ -238,9 +248,11 @@ describe("runExamples", () => {
   it("reports descriptive unstubbed method error on a full port without .pick()", async () => {
     const getTotal = query({
       access: "public",
-      input: t.object({ orderId: t.string() }),
-      output: t.object({ total: t.int() }),
-      errors: {},
+      schema: {
+        input: t.object({ orderId: t.string() }),
+        output: t.object({ total: t.int() }),
+        errors: {},
+      },
       uses: { views: OrderViews },
       async run({ input, uses, ok }) {
         const total = await uses.views.findTotal(input.orderId);
@@ -267,9 +279,11 @@ describe("runExamples", () => {
     const FindTotalOnly = OrderViews.pick("findTotal");
     const getTotal = query({
       access: "public",
-      input: t.object({ orderId: t.string() }),
-      output: t.object({ total: t.int() }),
-      errors: {},
+      schema: {
+        input: t.object({ orderId: t.string() }),
+        output: t.object({ total: t.int() }),
+        errors: {},
+      },
       uses: { views: FindTotalOnly },
       async run({ input, uses, ok }) {
         const total = await uses.views.findTotal(input.orderId);
@@ -313,9 +327,11 @@ describe("runExamples", () => {
     };
     const raiseStored = command({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: { missing: t.object({}) },
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: { missing: t.object({}) },
+      },
       uses: { counters: Counters },
       async run({ uses, ok, fail }) {
         const stored = await uses.counters.get("c1");
@@ -368,9 +384,11 @@ describe("runExamples", () => {
   it("reports declared errors that no example expects", async () => {
     const getOrder = query({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: { missing: t.object({}) },
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: { missing: t.object({}) },
+      },
       uses: {},
       run: ({ ok }) => ok({}),
       examples: [{ name: "finds it", input: {}, expect: { output: {} } }],
@@ -386,9 +404,11 @@ describe("runExamples", () => {
   it("fails when a command saves before returning an error", async () => {
     const saveThenFail = command({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: { rejected: t.object({}) },
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: { rejected: t.object({}) },
+      },
       uses: { counters: Counters },
       async run({ uses, fail }) {
         await uses.counters.save(Counter.create({ id: "c1", total: 0 }));
@@ -407,9 +427,11 @@ describe("runExamples", () => {
   ) {
     return command({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: { counters: Counters },
       async run({ uses, ok }) {
         const counter = Counter.create({ id: "c1", total: 0 });

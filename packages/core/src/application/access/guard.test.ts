@@ -23,9 +23,11 @@ describe("guard", () => {
 
     command({
       access: orderOwnerGuard,
-      input: t.object({ orderId: t.id("order"), reason: t.string() }),
-      output: t.object({ cancelled: t.boolean() }),
-      errors: {},
+      schema: {
+        input: t.object({ orderId: t.id("order"), reason: t.string() }),
+        output: t.object({ cancelled: t.boolean() }),
+        errors: {},
+      },
       uses: {},
       run({ resource, ok }) {
         expectTypeOf(resource).toEqualTypeOf<OrderRecord>();
@@ -46,10 +48,12 @@ describe("guard", () => {
 
     command({
       access: orderOwnerGuard,
-      // @ts-expect-error missing guard input field `orderId`
-      input: t.object({ reason: t.string() }),
-      output: t.object({ cancelled: t.boolean() }),
-      errors: {},
+      schema: {
+        // @ts-expect-error missing guard input field `orderId`
+        input: t.object({ reason: t.string() }),
+        output: t.object({ cancelled: t.boolean() }),
+        errors: {},
+      },
       uses: {},
       run({ ok }) {
         return ok({ cancelled: true });
@@ -66,10 +70,12 @@ describe("guard", () => {
 
     query({
       access: orderOwnerGuard,
-      // @ts-expect-error incompatible guard input field `orderId` (string instead of Id<"order">)
-      input: t.object({ orderId: t.string() }),
-      output: t.object({ id: t.string() }),
-      errors: {},
+      schema: {
+        // @ts-expect-error incompatible guard input field `orderId` (string instead of Id<"order">)
+        input: t.object({ orderId: t.string() }),
+        output: t.object({ id: t.string() }),
+        errors: {},
+      },
       uses: {},
       run({ resource, ok }) {
         return ok({ id: resource.id });
@@ -169,9 +175,11 @@ describe("guard", () => {
     });
     const whoAmI = query({
       access: tokenGuard,
-      input: t.object({}),
-      output: t.object({ id: t.string() }),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({ id: t.string() }),
+        errors: {},
+      },
       uses: {},
       run({ resource, ok }) {
         return ok({ id: resource.id });
@@ -210,9 +218,11 @@ describe("guard", () => {
     });
     const getViewer = query({
       access: publicGuard,
-      input: t.object({}),
-      output: t.object({ viewerId: t.string() }),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({ viewerId: t.string() }),
+        errors: {},
+      },
       uses: {},
       run({ resource, ok }) {
         return ok({ viewerId: resource.viewerId });
@@ -365,9 +375,11 @@ describe("guard", () => {
   ) {
     return query({
       access: orderOwnerGuard,
-      input: t.object({ orderId: t.id("order") }),
-      output: t.object({ id: t.string() }),
-      errors: {},
+      schema: {
+        input: t.object({ orderId: t.id("order") }),
+        output: t.object({ id: t.string() }),
+        errors: {},
+      },
       uses: {},
       run({ resource, ok }) {
         return ok({ id: resource.id });

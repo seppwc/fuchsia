@@ -62,9 +62,11 @@ import { app, command, createCookieSession, serve, t } from "fuchsiajs";
 
 const signIn = command({
   access: "public",
-  input: t.object({ password: t.string() }),
-  output: t.object({ id: t.string(), role: t.string() }),
-  errors: { wrongPassword: t.void() },
+  schema: {
+    input: t.object({ password: t.string() }),
+    output: t.object({ id: t.string(), role: t.string() }),
+    errors: { wrongPassword: t.void() },
+  },
   uses: {},
   run({ input, ok, fail }) {
     // Demo only: check credentials through a port.

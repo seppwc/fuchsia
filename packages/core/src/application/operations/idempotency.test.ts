@@ -30,9 +30,11 @@ const directTransaction: TransactionPort = { run: (fn) => fn(undefined) };
 
 const placeOrder = command({
   access: "public",
-  input: t.object({ id: t.string() }),
-  output: t.object({ id: t.string(), placedAt: t.date() }),
-  errors: { soldOut: t.void() },
+  schema: {
+    input: t.object({ id: t.string() }),
+    output: t.object({ id: t.string(), placedAt: t.date() }),
+    errors: { soldOut: t.void() },
+  },
   uses: { orders: OrderRepository },
   async run({ input, uses, ok, fail }) {
     if (input.id === "sold_out") return fail.soldOut();
@@ -46,9 +48,11 @@ const placeOrder = command({
 
 const cancelOrder = command({
   access: "public",
-  input: t.object({ id: t.string() }),
-  output: t.object({ cancelled: t.boolean() }),
-  errors: {},
+  schema: {
+    input: t.object({ id: t.string() }),
+    output: t.object({ cancelled: t.boolean() }),
+    errors: {},
+  },
   uses: {},
   run: ({ ok }) => ok({ cancelled: true }),
   examples: [{ name: "cancels", input: { id: "1" }, expect: { output: { cancelled: true } } }],
@@ -56,9 +60,11 @@ const cancelOrder = command({
 
 const countOrders = query({
   access: "public",
-  input: t.object({}),
-  output: t.object({ total: t.int() }),
-  errors: {},
+  schema: {
+    input: t.object({}),
+    output: t.object({ total: t.int() }),
+    errors: {},
+  },
   uses: {},
   run: ({ ok }) => ok({ total: 1 }),
   examples: [{ name: "counts", input: {}, expect: { output: { total: 1 } } }],

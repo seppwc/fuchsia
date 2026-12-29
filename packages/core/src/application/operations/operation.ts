@@ -6,10 +6,9 @@ import type { Infer, PlainData, Schema } from "../../schema/t";
 import type { OperationMethod } from "../../schema/type-ir";
 import { findFieldsUnfitForUrl } from "../../schema/url-input";
 import {
-  assertErrors,
   assertExamples,
   assertHandler,
-  assertSchema,
+  assertOperationSchema,
   assertSunset,
   assertUses,
 } from "../definition-checks";
@@ -88,6 +87,18 @@ export interface OperationRunContext<
   readonly fail: Fail<TErrors>;
 }
 
+/** What callers of an operation see: what goes in, what comes out, and how it can fail. */
+export interface OperationSchema<
+  TInputSchema extends Schema<unknown> = Schema<unknown>,
+  TOutputSchema extends Schema<unknown> = Schema<unknown>,
+  TErrors extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
+> {
+  readonly input: TInputSchema;
+  readonly output: TOutputSchema;
+  /** Error name to payload schema; `{}` for none. */
+  readonly errors: Readonly<TErrors>;
+}
+
 export interface OperationConfig<
   TAccess extends OperationAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
@@ -96,9 +107,7 @@ export interface OperationConfig<
   TUses,
 > {
   readonly access: TAccess;
-  readonly input: TInputSchema;
-  readonly output: TOutputSchema;
-  readonly errors: TErrors;
+  readonly schema: OperationSchema<TInputSchema, TOutputSchema, TErrors>;
   readonly uses: TUses;
   /**
    * The day you plan to remove the operation, such as `"2027-06-01"`. Clients are
@@ -160,9 +169,7 @@ export interface OperationDef<
   readonly kind: TKind;
   readonly method: OperationMethod;
   readonly access: TAccess;
-  readonly input: Schema<TInput>;
-  readonly output: Schema<TOutput>;
-  readonly errors: Readonly<TErrors>;
+  readonly schema: OperationSchema<Schema<TInput>, Schema<TOutput>, TErrors>;
   readonly uses: Readonly<TUses>;
   readonly sunset?: string;
   run(
@@ -198,9 +205,7 @@ export type OperationDefinition = {
   readonly kind: "command" | "query";
   readonly method: OperationMethod;
   readonly access: OperationAccess;
-  readonly input: Schema<unknown>;
-  readonly output: Schema<unknown>;
-  readonly errors: Readonly<Record<string, Schema<unknown>>>;
+  readonly schema: OperationSchema;
   readonly uses: Readonly<Record<string, Port<unknown, PortKind>>>;
   readonly sunset?: string;
    
@@ -230,9 +235,7 @@ function defineOperation<TConfig extends OperationConfigShape>(
   config: TConfig,
 ) {
   assertAccess(kind, config.access);
-  assertSchema(kind, "input", config.input);
-  assertSchema(kind, "output", config.output);
-  assertErrors(kind, config.errors);
+  assertOperationSchema(kind, config.schema);
   assertUses(kind, config.uses, kind === "query" ? "read" : "write");
   assertHandler(kind, "run", config.run);
   assertExamples(kind, config.examples);
@@ -242,9 +245,7 @@ function defineOperation<TConfig extends OperationConfigShape>(
     kind,
     method,
     access: config.access,
-    input: config.input,
-    output: config.output,
-    errors: Object.freeze({ ...config.errors }),
+    schema: Object.freeze(config.schema),
     uses: Object.freeze({ ...config.uses }),
     ...(config.sunset === undefined ? {} : { sunset: config.sunset }),
     run: config.run,
@@ -286,7 +287,7 @@ export function query<
     throw new Error('query() requires method to be "GET" or "POST".');
   }
   const definition = defineOperation("query", method, config);
-  const unfitFields = method === "GET" ? findFieldsUnfitForUrl(config.input.toIr()) : [];
+  const unfitFields = method === "GET" ? findFieldsUnfitForUrl(config.schema.input.toIr()) : [];
   if (unfitFields.length > 0) {
     throw new Error(
       `query() cannot take ${unfitFields.map((name) => `"${name}"`).join(", ")} from a URL. ` +

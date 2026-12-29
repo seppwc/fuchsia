@@ -26,7 +26,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `guard({ access, input, uses, check })` — data-dependent access that passes a typed `resource` to the operation
 - `writePort<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — interfaces to things outside the application, and their implementations
 - `adapter(port, ({ tx, requestId, signal, deadline }) => methods)` — an implementation that uses the transaction, or knows which request it works for
-- `command(config)` / `query(config)` — typed operations with `access`, `input`, `output`, `errors`, `uses`, `run`, and `examples`
+- `command(config)` / `query(config)` — typed operations with `access`, `schema` (`input`, `output`, and `errors`), `uses`, `run`, and `examples`
 - `subscriber({ on, uses, run })` — reactions to domain events after a command commits
 - `saga(config)` / `step(name, config)` / `SagaStore` — processes of several steps, which are undone if a later one fails, and can wait for events
 - `page(config)` — server-rendered pages using a `template` file path or a `view`

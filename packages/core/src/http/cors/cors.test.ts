@@ -12,9 +12,11 @@ import {
 
 const ping = query({
   access: "public",
-  input: t.object({}),
-  output: t.object({ pong: t.boolean() }),
-  errors: {},
+  schema: {
+    input: t.object({}),
+    output: t.object({ pong: t.boolean() }),
+    errors: {},
+  },
   uses: {},
   run: ({ ok }) => ok({ pong: true }),
   examples: [{ name: "answers", input: {}, expect: { output: { pong: true } } }],

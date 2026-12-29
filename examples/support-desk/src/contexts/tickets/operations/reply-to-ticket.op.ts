@@ -22,11 +22,13 @@ const closedTicket = Ticket.rehydrate({ ...ticket.state, status: "closed" }, 2);
 
 export const replyToTicket = command({
   access: canViewTicket,
-  input: t.object({ ticketId: t.id("ticket"), body: t.string().max(5000) }),
-  output: t.object({ status: t.string() }),
-  errors: {
-    ...Ticket.errors.pick("emptyMessage", "ticketClosed"),
-    ticketNotFound: t.void(),
+  schema: {
+    input: t.object({ ticketId: t.id("ticket"), body: t.string().max(5000) }),
+    output: t.object({ status: t.string() }),
+    errors: {
+      ...Ticket.errors.pick("emptyMessage", "ticketClosed"),
+      ticketNotFound: t.void(),
+    },
   },
   uses: { clock: Clock, nameLookup: NameLookup, ticketRepository: TicketRepository },
   async run({ input, actor, uses, ok, fail }) {

@@ -7,9 +7,11 @@ import { cloudFunction, type CloudFunctionHandler } from "./index";
 
 const signIn = command({
   access: "public",
-  input: t.object({ id: t.optional(t.string()) }),
-  output: t.object({ id: t.string(), role: t.string() }),
-  errors: {},
+  schema: {
+    input: t.object({ id: t.optional(t.string()) }),
+    output: t.object({ id: t.string(), role: t.string() }),
+    errors: {},
+  },
   uses: {},
   run: ({ input, ok }) => ok({ id: input.id ?? "guest", role: "member" }),
   examples: [{ name: "rejects", input: { id: 1 } as never, expect: { error: "invalidInput" } }],
@@ -17,9 +19,11 @@ const signIn = command({
 
 const findOrders = query({
   access: "public",
-  input: t.object({ limit: t.int() }),
-  output: t.object({ limit: t.int() }),
-  errors: {},
+  schema: {
+    input: t.object({ limit: t.int() }),
+    output: t.object({ limit: t.int() }),
+    errors: {},
+  },
   uses: {},
   run: ({ input, ok }) => ok({ limit: input.limit }),
   examples: [{ name: "rejects", input: {} as never, expect: { error: "invalidInput" } }],

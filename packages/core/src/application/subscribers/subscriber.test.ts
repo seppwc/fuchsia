@@ -347,9 +347,11 @@ describe("subscriber and SubscriberDispatcher", () => {
 
     const saveThenFail = command({
       access: "public",
-      input: t.object({ id: t.string(), email: t.string() }),
-      output: t.object({ id: t.string() }),
-      errors: { rejected: t.object({ id: t.string() }) },
+      schema: {
+        input: t.object({ id: t.string(), email: t.string() }),
+        output: t.object({ id: t.string() }),
+        errors: { rejected: t.object({ id: t.string() }) },
+      },
       uses: { orders: OrderRepository },
       async run({ input, uses, fail }) {
         const order = Order.create({ id: input.id, email: input.email, status: "pending" });
@@ -436,9 +438,11 @@ describe("subscriber and SubscriberDispatcher", () => {
   function createPlaceOrderCommand(onSaved?: () => void) {
     return command({
       access: "public",
-      input: t.object({ id: t.string(), email: t.string() }),
-      output: t.object({ id: t.string() }),
-      errors: {},
+      schema: {
+        input: t.object({ id: t.string(), email: t.string() }),
+        output: t.object({ id: t.string() }),
+        errors: {},
+      },
       uses: { orders: OrderRepository },
       async run({ input, uses, ok }) {
         const order = Order.create({ id: input.id, email: input.email, status: "pending" });

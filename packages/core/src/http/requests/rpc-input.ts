@@ -15,7 +15,7 @@ export function parseForm(
   return {
     input: parseSearchParamsInput(
       params,
-      operation.input.toIr(),
+      operation.schema.input.toIr(),
       new Set([CSRF_FIELD]),
     ),
     csrfToken: params.get(CSRF_FIELD) ?? undefined,

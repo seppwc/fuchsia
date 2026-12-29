@@ -8,9 +8,11 @@ describe("readOperations", () => {
   it("reads a command with the errors it declares", () => {
     const issueInvoice = command({
       access: "public",
-      input: t.object({ customerId: t.string() }),
-      output: t.void(),
-      errors: { blocked: t.void(), overLimit: t.object({ limit: t.int() }) },
+      schema: {
+        input: t.object({ customerId: t.string() }),
+        output: t.void(),
+        errors: { blocked: t.void(), overLimit: t.object({ limit: t.int() }) },
+      },
       uses: {},
       sunset: "2027-06-01",
       run: ({ ok }) => ok(undefined),
@@ -49,9 +51,11 @@ describe("readOperations", () => {
   it("reads the parameters of a query as its input", () => {
     const search = query({
       access: "public",
-      input: t.object({ text: t.string(), page: t.optional(t.int()) }),
-      output: t.object({ total: t.int() }),
-      errors: {},
+      schema: {
+        input: t.object({ text: t.string(), page: t.optional(t.int()) }),
+        output: t.object({ total: t.int() }),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }) => ok({ total: 0 }),
       examples: [{ name: "finds nothing", input: { text: "" }, expect: { output: { total: 0 } } }],

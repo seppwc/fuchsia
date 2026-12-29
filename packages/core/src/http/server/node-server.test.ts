@@ -33,10 +33,12 @@ function createCheckStockQuery(method?: OperationMethod) {
   return query({
     method,
     access: roles.any("customer"),
-    input: t.object({ sku: t.string(), qty: t.int().min(1) }),
-    output: t.object({ available: t.int() }),
-    errors: {
-      outOfStock: t.object({ sku: t.string() }),
+    schema: {
+      input: t.object({ sku: t.string(), qty: t.int().min(1) }),
+      output: t.object({ available: t.int() }),
+      errors: {
+        outOfStock: t.object({ sku: t.string() }),
+      },
     },
     uses: { stock: StockPort },
     async run({ input, uses, ok, fail }) {
@@ -101,9 +103,11 @@ describe("serve (node:http)", () => {
   it("fails startup when any port referenced by contexts lacks an adapter", async () => {
     const placeOrder = command({
       access: roles.any("customer"),
-      input: t.object({ id: t.string() }),
-      output: t.object({ ok: t.boolean() }),
-      errors: {},
+      schema: {
+        input: t.object({ id: t.string() }),
+        output: t.object({ ok: t.boolean() }),
+        errors: {},
+      },
       uses: { orders: OrderRepo },
       run: ({ ok }) => ok({ ok: true }),
       examples: [
@@ -200,9 +204,11 @@ describe("serve (node:http)", () => {
     });
     const echo = query({
       access: "public",
-      input,
-      output: t.object({ json: t.string() }),
-      errors: {},
+      schema: {
+        input,
+        output: t.object({ json: t.string() }),
+        errors: {},
+      },
       uses: {},
       run: ({ input: received, ok }) => ok({ json: JSON.stringify(received) }),
       examples: [
@@ -250,9 +256,11 @@ describe("serve (node:http)", () => {
     let runs = 0;
     const restock = command({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       run({ ok }) {
         runs += 1;
@@ -400,10 +408,12 @@ describe("serve (node:http)", () => {
   it("serves the OpenAPI document at GET /openapi.json", async () => {
     const ping = query({
       access: "public",
-      input: t.object({ echo: t.string() }),
-      output: t.object({ reply: t.string() }),
-      errors: {
-        emptyEcho: t.object({ reason: t.string() }),
+      schema: {
+        input: t.object({ echo: t.string() }),
+        output: t.object({ reply: t.string() }),
+        errors: {
+          emptyEcho: t.object({ reason: t.string() }),
+        },
       },
       uses: {},
       run: ({ input, ok }) => ok({ reply: input.echo }),
@@ -433,9 +443,11 @@ describe("serve (node:http)", () => {
   it("announces the sunset of an operation in its responses", async () => {
     const ping = query({
       access: "public",
-      input: t.object({ id: t.string() }),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({ id: t.string() }),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       sunset: "2027-06-01",
       run: ({ ok }) => ok({}),

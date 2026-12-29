@@ -37,9 +37,11 @@ const orderRepository = adapter(OrderRepository, {
 
 const placeOrder = command({
   access: "public",
-  input: t.object({ id: t.string() }),
-  output: t.object({ id: t.string() }),
-  errors: {},
+  schema: {
+    input: t.object({ id: t.string() }),
+    output: t.object({ id: t.string() }),
+    errors: {},
+  },
   uses: { orders: OrderRepository },
   async run({ input, uses, ok }) {
     const order = Order.create({ id: input.id });

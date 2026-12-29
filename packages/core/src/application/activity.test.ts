@@ -292,9 +292,11 @@ async function request(
 function createApp(options: Partial<AppOptions<string>>, stock: typeof inStock) {
   const place = command({
     access: "public",
-    input: t.object({ id: t.string() }),
-    output: t.object({ id: t.string() }),
-    errors: { soldOut: t.void() },
+    schema: {
+      input: t.object({ id: t.string() }),
+      output: t.object({ id: t.string() }),
+      errors: { soldOut: t.void() },
+    },
     uses: { orders: Orders, stock: Stock },
     async run({ input, uses, ok, fail }) {
       if (input.id === "sold-out") return fail.soldOut();

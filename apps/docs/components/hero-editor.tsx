@@ -164,11 +164,13 @@ const venueId = "ven_1" as Id<"venue">;
 
 export const reserveSeat = command({
   access: canReserve,
-  input: t.object({ venueId: t.id("venue"), seat: t.string() }),
-  output: t.object({ remaining: t.int() }),
-  errors: {
-    ...Venue.errors.pick("soldOut"),
-    venueNotFound: t.void(),
+  schema: {
+    input: t.object({ venueId: t.id("venue"), seat: t.string() }),
+    output: t.object({ remaining: t.int() }),
+    errors: {
+      ...Venue.errors.pick("soldOut"),
+      venueNotFound: t.void(),
+    },
   },
   uses: { venueRepository: VenueRepository },
   async run({ input, actor, uses, ok, fail }) {
@@ -208,9 +210,11 @@ import { VenueLookup } from "../ports/venue-lookup.ts";
 
 export const getVenue = query({
   access: roles.any("guest", "member"),
-  input: t.object({ venueId: t.id("venue") }),
-  output: t.object({ seatsLeft: t.int() }),
-  errors: { venueNotFound: t.void() },
+  schema: {
+    input: t.object({ venueId: t.id("venue") }),
+    output: t.object({ seatsLeft: t.int() }),
+    errors: { venueNotFound: t.void() },
+  },
   uses: { venueLookup: VenueLookup },
   async run({ input, uses, ok, fail }) {
     const venue = await uses.venueLookup.findSummary(input.venueId);

@@ -40,7 +40,7 @@ export class SessionCommands {
         throw new Error(`App option sessionCommands names "${name}", which is not a command.`);
       }
     }
-    if (!describesActor(operations[signIn]!.output.toIr())) {
+    if (!describesActor(operations[signIn]!.schema.output.toIr())) {
       throw new Error(
         `The output of "${signIn}" must have a string "id" and "role" to start a session.`,
       );

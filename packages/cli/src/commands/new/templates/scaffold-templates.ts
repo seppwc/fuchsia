@@ -46,9 +46,11 @@ function renderOperation(
 
 export const ${toCamelCase(name)} = ${kind}({
   ${ACCESS_DECISION}
-  input: t.object({}),
-  output: t.object({}),
-  errors: {},
+  schema: {
+    input: t.object({}),
+    output: t.object({}),
+    errors: {},
+  },
   uses: {},
   async run({ ok }) {
     return ok({});

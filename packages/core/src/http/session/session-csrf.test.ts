@@ -281,10 +281,12 @@ describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
   ) {
     return command({
       access: roles.any("customer"),
-      input: t.object({ item: t.string(), quantity: t.int().min(1) }),
-      output: t.object({ orderId: t.string() }),
-      errors: {
-        outOfStock: t.object({ item: t.string() }),
+      schema: {
+        input: t.object({ item: t.string(), quantity: t.int().min(1) }),
+        output: t.object({ orderId: t.string() }),
+        errors: {
+          outOfStock: t.object({ item: t.string() }),
+        },
       },
       uses: {},
       run({ input, actor, ok, fail }) {

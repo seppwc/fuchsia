@@ -120,26 +120,25 @@ const SHARED_RESPONSE_REFERENCES = Object.fromEntries(
 
 function describeInput({
   method,
-  input,
+  schema,
 }: OperationDefinition): Pick<OpenApiOperation, "parameters" | "requestBody"> {
-  const type = input.toIr();
+  const type = schema.input.toIr();
   if (method === "POST" || type.kind !== "object") {
     return { requestBody: { required: true, ...jsonContent(toJsonSchema(type)) } };
   }
   const { properties = {}, required = [] } = objectSchema(type.fields);
   return {
-    parameters: Object.entries(properties).map(([name, schema]) => ({
+    parameters: Object.entries(properties).map(([name, property]) => ({
       name,
       in: "query",
       required: required.includes(name),
-      schema,
+      schema: property,
     })),
   };
 }
 
 function describeResponses({
-  output,
-  errors,
+  schema: { output, errors },
 }: OperationDefinition): OpenApiOperation["responses"] {
   const success = objectSchema({
     ok: { kind: "literal", value: true },

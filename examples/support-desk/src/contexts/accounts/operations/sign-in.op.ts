@@ -4,9 +4,11 @@ import { AccountLookup } from "../ports/account-lookup.ts";
 // Demo only: anyone can sign in as anyone. The "Sign In with Cookies" tutorial checks a password.
 export const signIn = command({
   access: "public",
-  input: t.object({ accountId: t.string() }),
-  output: t.object({ id: t.string(), role: t.string() }),
-  errors: { unknownAccount: t.void() },
+  schema: {
+    input: t.object({ accountId: t.string() }),
+    output: t.object({ id: t.string(), role: t.string() }),
+    errors: { unknownAccount: t.void() },
+  },
   uses: { accountLookup: AccountLookup },
   async run({ input, uses, ok, fail }) {
     const account = await uses.accountLookup.findById(input.accountId);

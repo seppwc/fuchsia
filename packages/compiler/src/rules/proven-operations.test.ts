@@ -149,9 +149,11 @@ describe("operations that prove that they work", () => {
       ${before}
       export const show = command({
         access: "public",
-        input: t.object({}),
-        output: t.object({ id: t.string() }),
-        errors: { closed: t.void() },
+        schema: {
+          input: t.object({}),
+          output: t.object({ id: t.string() }),
+          errors: { closed: t.void() },
+        },
         uses: {},
         async run({ input, ok, fail }) {
           ${body}

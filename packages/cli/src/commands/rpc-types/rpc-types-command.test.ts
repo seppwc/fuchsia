@@ -50,16 +50,18 @@ describe("fuchsia rpc-types", () => {
   it("renders each schema as the type of its JSON", () => {
     const search = query({
       access: "public",
-      input: t.object({
-        since: t.optional(t.date()),
-        "sort-by": t.enum(["date", "name"]),
-      }),
-      output: t.object({
-        orders: t.array(t.object({ id: t.id("order"), placedAt: t.date() })),
-        cursor: t.nullable(t.string().max(20)),
-        total: t.union([t.int(), t.boolean()]),
-      }),
-      errors: { tooBroad: t.object({ limit: t.int() }), indexOffline: t.void() },
+      schema: {
+        input: t.object({
+          since: t.optional(t.date()),
+          "sort-by": t.enum(["date", "name"]),
+        }),
+        output: t.object({
+          orders: t.array(t.object({ id: t.id("order"), placedAt: t.date() })),
+          cursor: t.nullable(t.string().max(20)),
+          total: t.union([t.int(), t.boolean()]),
+        }),
+        errors: { tooBroad: t.object({ limit: t.int() }), indexOffline: t.void() },
+      },
       uses: {},
       run: ({ ok }) => ok({ orders: [], cursor: null, total: 0 }),
       examples: [
@@ -121,15 +123,17 @@ export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcCl
   it("renders records, literals, and discriminated unions", () => {
     const quote = query({
       access: "public",
-      input: t.object({ ratio: t.number(), version: t.literal(2) }),
-      output: t.object({
-        prices: t.record(t.date()),
-        payment: t.discriminatedUnion("method", [
-          t.object({ method: t.literal("card") }),
-          t.object({ method: t.literal("cash") }),
-        ]),
-      }),
-      errors: {},
+      schema: {
+        input: t.object({ ratio: t.number(), version: t.literal(2) }),
+        output: t.object({
+          prices: t.record(t.date()),
+          payment: t.discriminatedUnion("method", [
+            t.object({ method: t.literal("card") }),
+            t.object({ method: t.literal("cash") }),
+          ]),
+        }),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }) => ok({ prices: {}, payment: { method: "cash" } }),
       examples: [{ name: "invalid", input: {} as never, expect: { error: "invalidInput" } }],
@@ -149,9 +153,11 @@ export function createClient(options: Omit<RpcClientOptions<Api>, "api">): RpcCl
   it("marks an operation with a sunset as deprecated", () => {
     const ping = query({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       sunset: "2027-06-01",
       run: ({ ok }) => ok({}),

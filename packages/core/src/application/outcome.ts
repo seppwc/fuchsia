@@ -34,14 +34,14 @@ export function builtinFailure(error: BuiltinError, data?: unknown): Failure {
 
 /** Throws when the result is not a valid `ok()` or declared `fail`. */
 export function toOutcome(
-  definition: {
+  schema: {
     readonly output: Schema<unknown>;
     readonly errors: Readonly<ErrorSchemas>;
   },
   result: unknown,
 ): OperationOutcome {
   if (isOk(result)) {
-    const parsedOutput = definition.output.parse(result.value);
+    const parsedOutput = schema.output.parse(result.value);
     if (!parsedOutput.ok) {
       throw new Error(
         `Output does not match its schema: ${describeIssues(parsedOutput.issues)}`,
@@ -54,8 +54,8 @@ export function toOutcome(
     throw new Error("Expected a result from ok() or fail.<error>().");
   }
 
-  const errorSchema = Object.hasOwn(definition.errors, result.error)
-    ? definition.errors[result.error]
+  const errorSchema = Object.hasOwn(schema.errors, result.error)
+    ? schema.errors[result.error]
     : undefined;
   if (!errorSchema) {
     throw new Error(`Returned undeclared error "${result.error}".`);
