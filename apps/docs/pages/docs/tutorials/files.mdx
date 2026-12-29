@@ -1,0 +1,362 @@
+# File Uploads (S3)
+
+Let customers add screenshots to a ticket, and let staff download them. This tutorial continues from the [support desk](/docs/tutorials/support-desk), with any database.
+
+Operations only exchange JSON. Files go directly between the browser and object storage, and the app decides who may do what:
+
+```text
+browser  -- 1. may I add a file to this ticket? -->  app
+browser  <- 2. a signed form, valid for 5 minutes -  app
+browser  -- 3. the form and the file ------------->  storage
+```
+
+**Why not send the file to the app?** Every upload would pass through its memory, and a slow connection would keep a request open for minutes. Several servers would also need a shared disk. Storage is built for this, and the app still checks access first.
+
+**What is signed?** The form carries permission to upload one file, with the limits that the app chose. Storage checks the signature, so the browser cannot change them.
+
+## 1. Start a storage
+
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) speaks the same protocol as Amazon S3, so you need no account:
+
+```bash
+docker run -d --name support-desk-files -p 8333:8333 \
+  -e AWS_ACCESS_KEY_ID=demo -e AWS_SECRET_ACCESS_KEY=demo-secret -e S3_BUCKET=support-desk \
+  chrislusf/seaweedfs:latest mini -dir=/data
+npm install @aws-sdk/client-s3 @aws-sdk/s3-presigned-post @aws-sdk/s3-request-presigner
+
+export AWS_ENDPOINT_URL_S3=http://127.0.0.1:8333 FILE_BUCKET=support-desk
+export AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=demo AWS_SECRET_ACCESS_KEY=demo-secret
+```
+
+The AWS SDK reads the `AWS_` variables itself. To use the real S3, unset `AWS_ENDPOINT_URL_S3` and provide real credentials. Keep the bucket private, which is the default.
+
+## 2. Say what you need
+
+Which files make sense on a ticket is a rule of the app, so it belongs in `domain/`:
+
+```ts filename="src/contexts/tickets/domain/attachment-type.ts"
+import { t, type Infer } from "fuchsiajs";
+
+export const AttachmentTypeSchema = t.enum(["image/png", "image/jpeg", "application/pdf"]);
+
+export type AttachmentType = Infer<typeof AttachmentTypeSchema>;
+```
+
+```ts filename="src/contexts/tickets/ports/attachment-storage.ts"
+import { readPort, type Id } from "fuchsiajs";
+import type { AttachmentType } from "../domain/attachment-type.ts";
+
+export interface NewAttachment {
+  readonly ticketId: Id<"ticket">;
+  readonly fileName: string;
+  readonly contentType: AttachmentType;
+}
+
+export interface Attachment {
+  readonly fileName: string;
+  readonly sizeBytes: number;
+  readonly downloadUrl: string;
+}
+
+export const AttachmentStorage = readPort<{
+  /** Returns a form that uploads the file. */
+  signUpload(attachment: NewAttachment): Promise<{ url: string; fields: Record<string, string> }>;
+  listByTicket(ticketId: Id<"ticket">): Promise<readonly Attachment[]>;
+}>("AttachmentStorage");
+```
+
+**Why a read port?** Signing happens inside the app, and changes nothing. Only the upload itself does, and that is between the browser and storage.
+
+## 3. Write the operations
+
+Both reuse the guard from the support desk. Whoever can see a ticket can add files to it and download them, and for everyone else it does not exist:
+
+```ts filename="src/contexts/tickets/operations/request-attachment-upload.op.ts"
+import { query, t, type Id } from "fuchsiajs";
+import { canViewTicket } from "../access/can-view-ticket.ts";
+import { AttachmentTypeSchema, type AttachmentType } from "../domain/attachment-type.ts";
+import type { TicketState } from "../domain/ticket.ts";
+import { AttachmentStorage } from "../ports/attachment-storage.ts";
+
+const MAX_FILE_NAME_LENGTH = 100;
+
+const ticketId = "tkt_1" as Id<"ticket">;
+const ticket: TicketState = {
+  id: ticketId,
+  requesterId: "cus_1",
+  subject: "Cannot log in",
+  status: "open",
+};
+
+export const requestAttachmentUpload = query({
+  method: "POST",
+  access: canViewTicket,
+  input: t.object({
+    ticketId: t.id("ticket"),
+    fileName: t
+      .string()
+      .min(1)
+      .max(MAX_FILE_NAME_LENGTH)
+      .pattern(/^[\p{L}\p{N} ._-]+$/u, "Expected letters, digits, spaces, and . _ -"),
+    contentType: AttachmentTypeSchema,
+  }),
+  output: t.object({ url: t.string(), fields: t.record(t.string()) }),
+  errors: {},
+  uses: { attachmentStorage: AttachmentStorage.pick("signUpload") },
+  run: async ({ input, uses, ok }) => ok(await uses.attachmentStorage.signUpload(input)),
+  examples: [
+    {
+      name: "lets customers add a file to their own ticket",
+      actor: { id: "cus_1", role: "customer" },
+      input: { ticketId, fileName: "error.png", contentType: "image/png" },
+      given: {
+        ticketLookup: { findById: ticket },
+        attachmentStorage: {
+          signUpload: { url: "https://files.example.com", fields: { key: "error.png" } },
+        },
+      },
+      expect: { output: { url: "https://files.example.com", fields: { key: "error.png" } } },
+    },
+    {
+      name: "hides tickets of other customers",
+      actor: { id: "cus_2", role: "customer" },
+      input: { ticketId, fileName: "error.png", contentType: "image/png" },
+      given: { ticketLookup: { findById: ticket } },
+      expect: { error: "notFound" },
+    },
+    {
+      name: "does not accept web pages",
+      actor: { id: "cus_1", role: "customer" },
+      input: { ticketId, fileName: "page.html", contentType: "text/html" as AttachmentType },
+      expect: { error: "invalidInput" },
+    },
+  ],
+});
+```
+
+```ts filename="src/contexts/tickets/operations/list-attachments.op.ts"
+import { query, t, type Id } from "fuchsiajs";
+import { canViewTicket } from "../access/can-view-ticket.ts";
+import type { TicketState } from "../domain/ticket.ts";
+import { AttachmentStorage, type Attachment } from "../ports/attachment-storage.ts";
+
+const ticketId = "tkt_1" as Id<"ticket">;
+const ticket: TicketState = {
+  id: ticketId,
+  requesterId: "cus_1",
+  subject: "Cannot log in",
+  status: "open",
+};
+const attachment: Attachment = {
+  fileName: "error.png",
+  sizeBytes: 2048,
+  downloadUrl: "https://files.example.com/error.png",
+};
+
+export const listAttachments = query({
+  access: canViewTicket,
+  input: t.object({ ticketId: t.id("ticket") }),
+  output: t.object({
+    attachments: t.array(
+      t.object({ fileName: t.string(), sizeBytes: t.int(), downloadUrl: t.string() }),
+    ),
+  }),
+  errors: {},
+  uses: { attachmentStorage: AttachmentStorage.pick("listByTicket") },
+  run: async ({ input, uses, ok }) =>
+    ok({ attachments: [...(await uses.attachmentStorage.listByTicket(input.ticketId))] }),
+  examples: [
+    {
+      name: "lists the files of a ticket for staff",
+      actor: { id: "stf_1", role: "staff" },
+      input: { ticketId },
+      given: {
+        ticketLookup: { findById: ticket },
+        attachmentStorage: { listByTicket: [attachment] },
+      },
+      expect: { output: { attachments: [attachment] } },
+    },
+    {
+      name: "hides tickets of other customers",
+      actor: { id: "cus_2", role: "customer" },
+      input: { ticketId },
+      given: { ticketLookup: { findById: ticket } },
+      expect: { error: "notFound" },
+    },
+  ],
+});
+```
+
+`t.record()` and `.pattern()` are _unreleased_.
+
+**Why is asking for an upload a query?** It changes nothing in the app. `method: "POST"` keeps file names out of the URL, and so out of access logs.
+
+## 4. Connect S3
+
+```ts filename="src/contexts/tickets/adapters/s3-attachment-storage.ts"
+import { randomUUID } from "node:crypto";
+import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
+import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { adapter } from "fuchsiajs";
+import { AttachmentStorage, type Attachment } from "../ports/attachment-storage.ts";
+
+const MAX_SIZE_BYTES = 5 * 1024 * 1024;
+const EXPIRES_IN_SECONDS = 5 * 60;
+const BUCKET = process.env.FILE_BUCKET ?? "support-desk";
+
+const s3 = new S3Client({
+  // Other storages than Amazon's usually have the bucket in the path, not in the host name.
+  forcePathStyle: process.env.AWS_ENDPOINT_URL_S3 !== undefined,
+});
+
+const folderOf = (ticketId: string) => `tickets/${ticketId}/`;
+
+async function toAttachment(key: string, sizeBytes: number): Promise<Attachment> {
+  const download = new GetObjectCommand({
+    Bucket: BUCKET,
+    Key: key,
+    ResponseContentDisposition: "attachment",
+  });
+  return {
+    fileName: key.slice(key.lastIndexOf("/") + 1),
+    sizeBytes,
+    downloadUrl: await getSignedUrl(s3, download, { expiresIn: EXPIRES_IN_SECONDS }),
+  };
+}
+
+export const s3AttachmentStorage = adapter(AttachmentStorage, {
+  signUpload: ({ ticketId, fileName, contentType }) =>
+    createPresignedPost(s3, {
+      Bucket: BUCKET,
+      Key: `${folderOf(ticketId)}${randomUUID()}/${fileName}`,
+      Expires: EXPIRES_IN_SECONDS,
+      Fields: { "Content-Type": contentType },
+      Conditions: [["content-length-range", 1, MAX_SIZE_BYTES]],
+    }),
+  async listByTicket(ticketId) {
+    const { Contents = [] } = await s3.send(
+      new ListObjectsV2Command({ Bucket: BUCKET, Prefix: folderOf(ticketId) }),
+    );
+    return Promise.all(Contents.map(({ Key = "", Size = 0 }) => toAttachment(Key, Size)));
+  },
+});
+```
+
+- **Why no table for the files?** Storage already knows them. A row could say that a file exists when its upload never finished. Add a table once you need more than storage keeps, such as who uploaded a file.
+- **Why a random part in the key?** Two files named `error.png` would otherwise replace each other.
+- **Why a signed form, and not a signed `PUT` address?** Only the form can limit the size to a range. Without a limit, one customer could fill your storage.
+- **Why `attachment`?** Browsers then save the file, and never open it as a page.
+
+One listing returns up to 1,000 files. For more, continue with its `NextContinuationToken`.
+
+## 5. Wire it up
+
+```ts filename="src/app.ts"
+import { app } from "fuchsiajs";
+import { authenticate } from "./access/authenticate.ts";
+import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import { s3AttachmentStorage } from "./contexts/tickets/adapters/s3-attachment-storage.ts";
+import {
+  sqliteTicketLookup,
+  sqliteTicketRepository,
+} from "./contexts/tickets/adapters/sqlite-tickets.ts";
+
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  adapters: [
+    sqliteTicketRepository,
+    sqliteTicketLookup,
+    s3AttachmentStorage,
+    randomTicketIdGenerator,
+    consoleStaffNotifier,
+  ],
+  authenticate,
+  onError: (error, call) => console.error(call.name, error),
+});
+```
+
+With another database, only add `s3AttachmentStorage` to the adapters you have.
+
+## 6. Try it
+
+Run `npx fuchsia check` and `npx fuchsia dev`. This script does what a browser would: it opens a ticket, asks for the form, and sends the file to storage:
+
+```ts filename="scripts/upload-attachment.ts"
+const APP_URL = process.env.APP_URL ?? "http://127.0.0.1:3000";
+
+async function call(operation: string, input: object) {
+  const response = await fetch(`${APP_URL}/rpc/tickets.${operation}`, {
+    method: "POST",
+    headers: { authorization: "Bearer customer", "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const result = await response.json();
+  if (!result.ok) throw new Error(`${operation} failed: ${JSON.stringify(result)}`);
+  return result.data;
+}
+
+const { ticketId } = await call("openTicket", { subject: "Cannot log in" });
+const file = new Blob(["not really an image"], { type: "image/png" });
+
+const { url, fields } = await call("requestAttachmentUpload", {
+  ticketId,
+  fileName: "error.png",
+  contentType: file.type,
+});
+const form = new FormData();
+for (const [name, value] of Object.entries<string>(fields)) form.set(name, value);
+form.set("file", file); // Storage ignores fields that come after the file.
+const upload = await fetch(url, { method: "POST", body: form });
+
+console.log(ticketId, upload.ok ? "uploaded" : await upload.text());
+```
+
+```bash
+node scripts/upload-attachment.ts
+# tkt_... uploaded
+
+curl 'http://127.0.0.1:3000/rpc/tickets.listAttachments?ticketId=tkt_...' \
+  -H 'authorization: Bearer staff'
+# {"ok":true,"data":{"attachments":[{"fileName":"error.png","sizeBytes":19,"downloadUrl":"http://..."}]}}
+```
+
+Things to try:
+
+- Open the `downloadUrl`. It works without signing in, for 5 minutes. Without its signature, storage answers `403`.
+- Send more than 5 MB. Storage answers `EntityTooLarge`.
+- Change `Content-Type` in `fields`. Storage answers `AccessDenied`.
+
+## 7. Before you use it from a browser
+
+- **Let the page reach storage.** The [default policy](/docs/core/server#security-headers) of pages only allows requests to the app. Add the address of the bucket to `connect-src`, and to `img-src` if pages show the files.
+- **Let storage accept the page.** The bucket needs a [CORS rule](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html) that allows `POST` from the address of your app.
+- **Do not trust the content.** Storage checks the size and the declared type, but not what is in the file. If staff open files from strangers, scan them first.
+- **On AWS, limit the app's credentials** to `s3:PutObject` and `s3:GetObject` on `tickets/*`, and `s3:ListBucket` on the bucket.
+
+## Files that the app makes
+
+An export or an invoice goes the other way. A command or subscriber creates the file and stores it through a write port, whose adapter sends a `PutObjectCommand`. A query then returns a signed address, like `listAttachments` does.
+
+## Use another storage
+
+- **Cloudflare R2** [does not support signed forms](https://developers.cloudflare.com/r2/api/s3/presigned-urls/). Ask for the size in the input, check it there, and sign a `PUT` for exactly that size and type:
+
+  ```ts
+  const s3 = new S3Client({ requestChecksumCalculation: "WHEN_REQUIRED" });
+
+  const url = await getSignedUrl(
+    s3,
+    new PutObjectCommand({ Bucket, Key, ContentType: contentType, ContentLength: sizeBytes }),
+    { expiresIn: EXPIRES_IN_SECONDS, signableHeaders: new Set(["content-type"]) },
+  );
+  ```
+
+  Without the first option, the SDK signs the checksum of an empty file, and storage refuses the real one.
+- **Google Cloud Storage and Azure** have their own SDKs. Write another adapter for `AttachmentStorage`; the operations stay the same.
+
+## Next steps
+
+- [AWS SNS & SQS](/docs/tutorials/aws-sns-sqs): a bucket can report each upload to a queue, if the app must react to it.
+- [Guards & Ports](/docs/core/guards-and-ports): the access rules that both operations share.

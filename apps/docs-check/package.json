@@ -9,8 +9,11 @@
     "test:browser": "vitest run --config vitest.browser.config.js"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "^3.0.0",
     "@aws-sdk/client-sns": "^3.0.0",
     "@aws-sdk/client-sqs": "^3.0.0",
+    "@aws-sdk/s3-presigned-post": "^3.0.0",
+    "@aws-sdk/s3-request-presigner": "^3.0.0",
     "@fuchsiajs/cli": "workspace:*",
     "@fuchsiajs/cloud-function": "workspace:*",
     "@fuchsiajs/jwt": "workspace:*",
