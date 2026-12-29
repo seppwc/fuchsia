@@ -31,6 +31,8 @@ npx functions-framework --target=ordering
 
 When you deploy, name the same export as the entry point. Upload `dist/` as it was built, or build it as part of the deployment.
 
+To make a function start faster, bundle it and load large packages when they are needed, as described for [AWS Lambda](/docs/core/lambda#cold-starts). Bundle `dist/functions.js` instead of `dist/lambda/*.js`, and set `main` to `bundle/functions.mjs`. All functions in the file share the bundle.
+
 ## What is different in a function
 
 - **[`rateLimit`](/docs/core/server#rate-limits) does not get a `clientAddress`**, because every connection comes from Google. Read `x-forwarded-for` instead, but never its first entry, which the client can make up. Which entry counts, from the end, depends on what is in front of your function: send a request with a made-up `x-forwarded-for` to the deployed function, and see where your real address ends up.
