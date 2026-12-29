@@ -528,7 +528,7 @@ For another database, implement `IdempotencyStore`. `reserve(key, tx)` inserts t
 
 ## Static files
 
-Set `publicDir` to serve files at `/public/`. Common web extensions get a matching `content-type`; others use `application/octet-stream`. Paths that escape the directory, including through symlinks, are refused. No caching headers are sent.
+Set `publicDir` to serve files at `/public/`. Common web extensions get a matching `content-type`; others use `application/octet-stream`. Paths that escape the directory, including through symlinks, are refused. Browsers keep a file, but ask each time whether it changed, and get an empty `304` if it did not. That way, a new version shows up at once _(unreleased; released versions send no caching headers)_.
 
 ## `loadContexts()`
 
