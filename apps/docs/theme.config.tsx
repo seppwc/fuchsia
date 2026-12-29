@@ -11,7 +11,7 @@ const config: DocsThemeConfig = {
   logoLink: "/",
   banner: {
     dismissible: false,
-    text: "FuchsiaJS is currently unreleased. Its packages are not on npm yet.",
+    text: "FuchsiaJS is currently unreleased.",
   },
   project: {
     link: "https://github.com/seppwc/fuchsia",
