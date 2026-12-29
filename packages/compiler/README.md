@@ -11,6 +11,7 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 - `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, every module in `src/pages/` to be a page or in a subfolder, and definitions to be written inline, with one named export that matches the file name.
 - `definition-location` (`definitionLocationRule`): Requires each definition, such as `command()` or `adapter()`, to be in its folder of the context layout, except in tests.
 - `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` and `sagas/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`. Every layer may import `src/shared/`, which may import only its own files. Pages in `src/pages/` may import only `src/access/roles.ts`, `src/shared/`, and each other.
+- `import-paths` (`importPathsRule`, unreleased): Limits relative imports in `src/` to one `../` that stays in the context. Other files are imported with `@/` for `src/contexts/`, or `~/` for `src/`.
 - `package-imports` (`packageImportsRule`): Allows only `adapters/` to import packages and modules of Node.js in a context. Pages may import the package that the `library` of the `renderer` in `src/app.ts` names, such as `preact`.
 - `adapter-io` (`adapterIoRule`): Allows only `adapters/` to use `fetch`, `WebSocket`, `XMLHttpRequest`, `EventSource`, and `process` in a context.
 - `global-roles` (`globalRolesRule`): Requires `defineRoles()` to be in `src/access/roles.ts`, which contexts share.
@@ -28,4 +29,4 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ## `buildProject({ projectRoot, outDir? })`
 
-Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Generates `manifest.js`, which imports every operation, page, subscriber, and saga. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.
+Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Replaces the import aliases `@/` and `~/` with relative paths. Generates `manifest.js`, which imports every operation, page, subscriber, and saga. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.

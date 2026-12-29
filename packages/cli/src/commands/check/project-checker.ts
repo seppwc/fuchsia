@@ -8,6 +8,7 @@ import {
   type LoadedContexts,
   type RunExamplesResult,
 } from "fuchsiajs";
+import { enableAliases } from "../../import-aliases/enable-aliases";
 
 export interface ProjectCheckResult {
   readonly ok: boolean;
@@ -60,6 +61,7 @@ export class ProjectChecker {
   }
 
   private async loadDefinitions(): Promise<LoadedContexts> {
+    await enableAliases();
     const contexts = await loadContexts(join(this.root, "src/contexts"));
     const pagesDir = join(this.root, "src/pages");
     const sitePages = existsSync(pagesDir) ? await loadPages(pagesDir) : {};

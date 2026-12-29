@@ -165,7 +165,7 @@ The page for members requires a role, like any operation:
 
 ```ts filename="src/contexts/accounts/pages/home.page.ts"
 import { page, t } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 
 export const home = page({
   access: roles.any("member"),
