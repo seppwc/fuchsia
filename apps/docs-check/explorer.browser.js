@@ -11,9 +11,11 @@ const session = createCookieSession({ secret: "a-secret-of-at-least-32-character
 
 const issueInvoice = command({
   access: roles.any("staff"),
-  input: t.object({ customerId: t.string().min(1) }),
-  output: t.object({ invoiceId: t.string() }),
-  errors: { customerBlocked: t.void() },
+  schema: {
+    input: t.object({ customerId: t.string().min(1) }),
+    output: t.object({ invoiceId: t.string() }),
+    errors: { customerBlocked: t.void() },
+  },
   uses: {},
   run: ({ input, ok }) => ok({ invoiceId: `inv_${input.customerId}` }),
   examples: [
@@ -28,9 +30,11 @@ const issueInvoice = command({
 
 const findInvoices = query({
   access: roles.any("staff"),
-  input: t.object({ ids: t.array(t.string()) }),
-  output: t.object({ found: t.array(t.string()) }),
-  errors: {},
+  schema: {
+    input: t.object({ ids: t.array(t.string()) }),
+    output: t.object({ found: t.array(t.string()) }),
+    errors: {},
+  },
   uses: {},
   run: ({ input, ok }) => ok({ found: input.ids }),
   examples: [
