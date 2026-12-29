@@ -107,6 +107,19 @@ describe("observeWithOpenTelemetry", () => {
     expect(operation.attributes["fuchsia.outcome"]).toBe("soldOut");
   });
 
+  it("can be wrapped to add attributes to a span", async () => {
+    const report = observeWithOpenTelemetry();
+
+    await placeOrderOf("ord_1", { "x-tenant": "acme" }, (activity, run) =>
+      report(activity, () => {
+        trace.getActiveSpan()?.setAttribute("tenant", activity.headers?.["x-tenant"] ?? "none");
+        return run();
+      }),
+    );
+
+    expect(spans.getFinishedSpans().at(-1)!.attributes["tenant"]).toBe("acme");
+  });
+
   it("records durations, also when the SDK starts after the app is described", async () => {
     const observe = observeWithOpenTelemetry();
     metrics.setGlobalMeterProvider(new MeterProvider({ readers: [metricReader] }));
