@@ -4,18 +4,18 @@ Call the operations of a FuchsiaJS app from other TypeScript code, such as a web
 
 ## 1. Generate the client
 
-In the app, [turn on `/schema`](/docs/core/server#schema) and start it. In the project that calls it, run:
+In the app, [turn on `/openapi.json`](/docs/core/server#openapijson) and start it. In the project that calls it, run:
 
 ```bash
 npm install @fuchsiajs/rpc-client
 npm install -D @fuchsiajs/cli
-npx fuchsia rpc-types --url http://127.0.0.1:3000/schema --out src/api.ts
+npx fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
 ```
 
-If the schema is not public, pass credentials that your [`authenticate`](/docs/core/server) accepts:
+If the document is not public, pass credentials that your [`authenticate`](/docs/core/server) accepts:
 
 ```bash
-npx fuchsia rpc-types --url https://api.example.com/schema --out src/api.ts --header "authorization: Bearer $TOKEN"
+npx fuchsia rpc-types --url https://api.example.com/openapi.json --out src/api.ts --header "authorization: Bearer $TOKEN"
 ```
 
 The file exports the `Api` type and a `createClient()`. Run the command again when operations change. An operation with a [`sunset`](/docs/core/operations#changing-an-operation) is marked as `@deprecated`.
@@ -75,7 +75,7 @@ The app needs an [`idempotency` store](/docs/core/server#idempotency-keys).
 
 | Option | Description |
 | --- | --- |
-| `baseUrl` | Where the app is served, without `/schema` |
+| `baseUrl` | Where the app is served, without `/openapi.json` |
 | `headers` | Headers for every call: an object, or a function that returns one or a promise of one |
 | `fetch` | Replaces the global `fetch` |
 

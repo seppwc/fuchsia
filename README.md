@@ -119,7 +119,7 @@ export const issueInvoice = command({
 | --- | --- |
 | [`fuchsiajs`](./packages/core/README.md) | Core runtime: schemas, domain primitives, operations, ports, pages, and the HTTP server |
 | [`@fuchsiajs/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
-| [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, `schema`, `rpc-types`, and `mcp` |
+| [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, `openapi`, `rpc-types`, and `mcp` |
 | [`@fuchsiajs/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, an outbox for reliable events, idempotency keys, and a store for sagas |
 | [`@fuchsiajs/mongo`](./packages/mongo/README.md) | The same for MongoDB |
 | [`@fuchsiajs/lambda`](./packages/lambda/README.md) | Runs an app, or part of it, on AWS Lambda |

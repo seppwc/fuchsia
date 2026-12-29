@@ -4,9 +4,9 @@ import type { HttpResponse } from "../http-message";
 /** For responses that can differ for each visitor. */
 export const NOT_CACHED = { "cache-control": "no-store" };
 
-const UNPROCESSABLE_CONTENT = 422;
+export const UNPROCESSABLE_CONTENT = 422;
 
-const STATUS_BY_BUILTIN_ERROR: Readonly<Record<BuiltinError, number>> = {
+export const STATUS_BY_BUILTIN_ERROR: Readonly<Record<BuiltinError, number>> = {
   invalidInput: 400,
   unauthenticated: 401,
   forbidden: 403,

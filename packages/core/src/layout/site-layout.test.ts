@@ -28,7 +28,6 @@ describe("SiteLayout", () => {
     ["new.page.ts", '"new" cannot be an export name'],
     ["rpc.page.ts", '"/rpc" belongs to the framework'],
     ["public.page.ts", '"/public" belongs to the framework'],
-    ["schema.page.ts", '"/schema" belongs to the framework'],
   ])("rejects %s", (path, reason) => {
     expect(SiteLayout.classify(path)).toEqual({
       kind: "misplaced",

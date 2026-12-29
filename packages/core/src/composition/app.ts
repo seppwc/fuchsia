@@ -68,8 +68,8 @@ export interface AppOptions<TView = unknown> extends ActivityHooks {
   /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
   readonly templateRenderer?: TemplateRenderer;
-  /** Serves a description of every operation at `/schema`, to those `access` allows. */
-  readonly schema?: { readonly access: GuardAccess };
+  /** Serves an OpenAPI description of every operation at `/openapi.json`, to those `access` allows. */
+  readonly openapi?: { readonly access: GuardAccess };
   /**
    * Serves `/health/live`, and `/health/ready`, which runs the checks. Pass `{}` if there
    * is nothing to check.

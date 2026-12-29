@@ -3,6 +3,8 @@ import {
   AGENTS_GUIDE,
   SCAFFOLD_KINDS,
 } from "../new/templates/scaffold-templates";
+import { parseOpenApiDocument } from "../rpc-types/openapi-document-parser";
+import { renderApiType } from "../rpc-types/rpc-types-renderer";
 import type { CliProcess } from "./cli-process";
 import type { McpTool } from "./mcp-server";
 
@@ -34,9 +36,12 @@ export function createMcpTools(
     {
       name: "fuchsia_schema",
       description:
-        "Lists the operations of the app as JSON, with their context, kind, HTTP method, input, output and errors. Does not need a running app.",
+        "Shows the operations of the app as a TypeScript type, by context and name, with their input, output and errors. Limits such as a minimum length are only in the file of the operation. Does not need a running app.",
       inputSchema: NO_ARGUMENTS,
-      run: () => cliProcess.run(["schema"], projectRoot),
+      async run() {
+        const openApiDocument = await cliProcess.run(["openapi"], projectRoot);
+        return renderApiType(parseOpenApiDocument(JSON.parse(openApiDocument)));
+      },
     },
     {
       name: "fuchsia_new",

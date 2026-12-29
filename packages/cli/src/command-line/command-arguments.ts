@@ -89,7 +89,7 @@ export class CommandArguments {
     const { value = "" } = option;
     if (!URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
       throw new Error(
-        `Invalid URL "${value}". Expected one such as http://127.0.0.1:3000/schema.`,
+        `Invalid URL "${value}". Expected one such as http://127.0.0.1:3000/openapi.json.`,
       );
     }
     return value;

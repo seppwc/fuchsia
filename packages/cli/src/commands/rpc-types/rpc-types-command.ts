@@ -9,7 +9,7 @@ import type { CommandArguments } from "../../command-line/command-arguments";
 import { RpcClientGenerator } from "./rpc-client-generator";
 
 const USAGE =
-  'rpc-types --url <schema-url> --out <file> [--header "<name>: <value>"]';
+  'rpc-types --url <openapi-url> --out <file> [--header "<name>: <value>"]';
 
 export class RpcTypesCommand implements CliCommand {
   readonly names = ["rpc-types"];

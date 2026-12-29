@@ -18,7 +18,7 @@ All packages are released together and have the same version. Upgrade them toget
 | --- | --- | --- |
 | [Exports](#exports) | New exports and optional options | Removing, renaming, or changing what is documented |
 | [`fuchsia check`](#fuchsia-check) | New rules that warn | New rules that fail the check, and renaming a rule |
-| [`/schema` and RPC](#schema-and-rpc) | New fields | Removing a field, or changing what it means |
+| [RPC and OpenAPI](#rpc-and-openapi) | New fields | Removing a field, or changing what it means |
 | [Database tables](#database-tables) | Additions, with the SQL for them | Anything that the previous version cannot work with |
 | Node.js | Support for new versions | Dropping a version |
 
@@ -32,9 +32,9 @@ Some interfaces are for you to implement, such as `OutboxStore` or `IdempotencyS
 
 A project that passes keeps passing until the next major version. A new or stricter rule only warns at first, and says from which version it will fail. The names of rules, and the shape of the `--json` output, change only in a major version. The text of messages can always change.
 
-### `/schema` and RPC
+### RPC and OpenAPI
 
-This covers the URLs, methods, status codes, and JSON of [operations](./apps/docs/pages/docs/core/operations.mdx#results-over-http), and the document that [`/schema`](./apps/docs/pages/docs/core/server.mdx#schema) serves. Ignore fields that you do not know, because new ones may appear.
+This covers the URLs, methods, status codes, and JSON of [operations](./apps/docs/pages/docs/core/operations.mdx#results-over-http), and the document that [`/openapi.json`](./apps/docs/pages/docs/core/server.mdx#openapijson) serves. Ignore fields that you do not know, because new ones may appear.
 
 How to change your own operations without breaking clients is described in [Changing an operation](./apps/docs/pages/docs/core/operations.mdx#changing-an-operation).
 

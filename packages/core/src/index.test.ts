@@ -38,7 +38,6 @@ import {
   type RolesDefinition,
   type RunExamplesResult,
   type Schema,
-  type SchemaDocument,
   type TypeIr,
   type ValidationIssue,
   type ValidationResult,
@@ -79,7 +78,6 @@ describe("fuchsiajs", () => {
     expectTypeOf<ValidationIssue>().not.toBeNever();
     expectTypeOf<ValidationResult<string>>().not.toBeNever();
     expectTypeOf<TypeIr>().not.toBeNever();
-    expectTypeOf<SchemaDocument>().not.toBeNever();
     expectTypeOf<Result<number, "Fail", undefined>>().not.toBeNever();
   });
 

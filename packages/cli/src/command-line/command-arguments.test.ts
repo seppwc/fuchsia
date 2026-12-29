@@ -84,17 +84,17 @@ describe("CommandArguments", () => {
 
   it("reads the URL", () => {
     const args = CommandArguments.parse(
-      ["--url", "http://127.0.0.1:3000/schema"],
+      ["--url", "http://127.0.0.1:3000/openapi.json"],
       ["--url"],
     );
 
-    expect(args.url("--url")).toBe("http://127.0.0.1:3000/schema");
+    expect(args.url("--url")).toBe("http://127.0.0.1:3000/openapi.json");
   });
 
   it.each([
     [["--url"]],
-    [["--url", "localhost:3000/schema"]],
-    [["--url", "/schema"]],
+    [["--url", "localhost:3000/openapi.json"]],
+    [["--url", "/openapi.json"]],
   ])("rejects the URL in %j", (args) => {
     const parsed = CommandArguments.parse(args, ["--url"]);
 

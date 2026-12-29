@@ -143,7 +143,7 @@ const FORMATS: Readonly<
   },
 };
 
-/** The flag that does not change what a pattern means to those who read it in `/schema`. */
+/** The flag that does not change what a pattern means to those who read it in an OpenAPI document. */
 const UNICODE_FLAG = "u";
 
 interface StringRules extends Limits {

@@ -70,9 +70,19 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
 
     const { result } = await callTool("fuchsia_schema");
 
-    expect(JSON.parse(result.content[0].text)).toMatchObject({
-      operations: [{ context: "greeting", name: "sayHello" }],
-    });
+    expect(result.content[0].text).toBe(`type Api = {
+  greeting: {
+    sayHello: {
+      input: {
+        name: string;
+      };
+      output: {
+        greeting: string;
+      };
+      errors: {};
+    };
+  };
+};`);
   });
 
   it("reports why the project could not be loaded", async () => {
@@ -130,10 +140,10 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     const projectDir = createProject();
     appendFileSync(join(projectDir, OPERATION_PATH), "\nwhile (true) {}\n");
 
-    const running = new CliProcess(BIN_PATH, 1_500).run(["schema"], projectDir);
+    const running = new CliProcess(BIN_PATH, 1_500).run(["openapi"], projectDir);
 
     await expect(running).rejects.toThrow(
-      '"fuchsia schema" did not finish in 1500 ms.',
+      '"fuchsia openapi" did not finish in 1500 ms.',
     );
   });
 
