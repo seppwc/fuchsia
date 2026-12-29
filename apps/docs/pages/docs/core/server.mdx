@@ -178,47 +178,7 @@ Others get a `401` or a `403`. Tools that read OpenAPI can use it to show docume
 
 #### A page for your operations
 
-Two packages show the operations at `/openapi`, and let you call them there:
-
-| Package | `ui` | Use it for |
-| --- | --- | --- |
-| `@fuchsiajs/explorer` | `explorer()` | A small page made for FuchsiaJS, without dependencies. It has a field for a token |
-| `@fuchsiajs/swagger` | `swaggerUi()` | [Swagger UI](https://swagger.io/tools/swagger-ui/), which many developers know |
-
-```bash
-npm install @fuchsiajs/explorer
-```
-
-```ts
-import { explorer } from "@fuchsiajs/explorer";
-import { app, defineRoles, serve } from "fuchsiajs";
-
-const roles = defineRoles("developer");
-
-const server = await serve(app({
-  contexts: {},
-  openapi: { access: roles.any("developer"), ui: explorer() },
-}), { port: 0 });
-await server.close();
-```
-
-- The page and its files have the same `access` as `/openapi.json`. A browser cannot send a token when it opens a page. So unless `access` is `"public"`, the page needs a cookie [session](#cookie-sessions).
-- **It calls the real app**, and changes real data. With a cookie session, it acts as the user who is signed in, and sends the [CSRF token](#csrf-protection) for them. After you sign in or out, reload the page.
-- Everything is served by your app, and nothing is loaded from other sites.
-
-With `explorer()`:
-
-- A token that you enter is sent as `Authorization: Bearer <token>`, and is forgotten when you leave the page.
-- Each context has a tab. The search looks in all of them.
-- `/openapi#billing.issueInvoice` links to an operation, and `/openapi#billing` to a context.
-
-With `swaggerUi()`:
-
-- There is no button to enter a token, so without a cookie session you can only call public operations.
-- To update Swagger UI, run `npm update swagger-ui-dist`.
-- Installing `swagger-ui-dist` [reports the installation](https://github.com/scarf-sh/scarf-js) to an analytics service, unless your package manager blocks install scripts. To turn it off, set the environment variable `SCARF_ANALYTICS=false`, or add `"scarfSettings": { "enabled": false }` to the `package.json` of your app.
-
-`ui` accepts any `OpenApiUi`: an object with a `renderPage({ title, csrfToken })` that returns HTML, and `assets`, the paths of its files by name. They are served at `/openapi/<name>`.
+Set `ui` to show the operations at `/openapi`, and to call them there. There are two pages to choose from: the [API Explorer](/docs/core/explorer#api-explorer) and [Swagger UI](/docs/core/explorer#swagger-ui).
 
 ## Query strings and forms
 
