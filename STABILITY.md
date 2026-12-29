@@ -24,7 +24,7 @@ All packages are released together and have the same version. Upgrade them toget
 
 ### Exports
 
-This covers everything that these pages or the README of a package describe, including types and command-line options. Something that is exported but not described may change at any time.
+This covers everything that the documentation or the README of a package describes, including types and command-line options. Something that is exported but not described may change at any time.
 
 Some interfaces are for you to implement, such as `OutboxStore` or `IdempotencyStore`. They get new methods only as optional ones.
 
@@ -34,9 +34,9 @@ A project that passes keeps passing until the next major version. A new or stric
 
 ### `/schema` and RPC
 
-This covers the URLs, methods, status codes, and JSON of [operations](/docs/core/operations#results-over-http), and the document that [`/schema`](/docs/core/server#schema) serves. Ignore fields that you do not know, because new ones may appear.
+This covers the URLs, methods, status codes, and JSON of [operations](./apps/docs/pages/docs/core/operations.mdx#results-over-http), and the document that [`/schema`](./apps/docs/pages/docs/core/server.mdx#schema) serves. Ignore fields that you do not know, because new ones may appear.
 
-How to change your own operations without breaking clients is described in [Changing an operation](/docs/core/operations#changing-an-operation).
+How to change your own operations without breaking clients is described in [Changing an operation](./apps/docs/pages/docs/core/operations.mdx#changing-an-operation).
 
 ### Database tables
 
