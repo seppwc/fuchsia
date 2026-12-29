@@ -170,18 +170,24 @@ export interface ModuleReference {
   readonly node: ts.Node;
   /** `null` when the module is computed at run time. */
   readonly specifier: string | null;
+  /** Where the specifier is written, or `null` when it is computed. */
+  readonly specifierNode: ts.StringLiteralLike | null;
 }
 
 function toModuleReference(node: ts.Node): ModuleReference | null {
   if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
     const { moduleSpecifier } = node;
     return moduleSpecifier && ts.isStringLiteral(moduleSpecifier)
-      ? { node, specifier: moduleSpecifier.text }
+      ? { node, specifier: moduleSpecifier.text, specifierNode: moduleSpecifier }
       : null;
   }
   if (ts.isImportTypeNode(node)) {
     return ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)
-      ? { node, specifier: node.argument.literal.text }
+      ? {
+          node,
+          specifier: node.argument.literal.text,
+          specifierNode: node.argument.literal,
+        }
       : null;
   }
   if (!ts.isCallExpression(node)) {
@@ -193,10 +199,8 @@ function toModuleReference(node: ts.Node): ModuleReference | null {
     return null;
   }
   const [argument] = node.arguments;
-  return {
-    node,
-    specifier: argument && ts.isStringLiteralLike(argument) ? argument.text : null,
-  };
+  const specifierNode = argument && ts.isStringLiteralLike(argument) ? argument : null;
+  return { node, specifier: specifierNode && specifierNode.text, specifierNode };
 }
 
 /** Finds static and dynamic imports, re-exports, import types, and `require()`. */

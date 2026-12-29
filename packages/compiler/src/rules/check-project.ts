@@ -14,6 +14,7 @@ import { domainPurityRule } from "./domain-purity";
 import { singleCreateRule } from "./factories/single-create";
 import { useFactoryRule } from "./factories/use-factory";
 import { globalRolesRule } from "./global-roles";
+import { importPathsRule } from "./import-paths";
 import { operationRulesRule } from "./operation-rules";
 import { portDeclarationRule } from "./port-declaration";
 import { portUsageRule } from "./port-usage";
@@ -30,6 +31,7 @@ export { domainPurityRule } from "./domain-purity";
 export { singleCreateRule } from "./factories/single-create";
 export { useFactoryRule } from "./factories/use-factory";
 export { globalRolesRule } from "./global-roles";
+export { importPathsRule } from "./import-paths";
 export { operationRulesRule } from "./operation-rules";
 export { portDeclarationRule } from "./port-declaration";
 export { portUsageRule } from "./port-usage";
@@ -47,6 +49,7 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   contextLayoutRule,
   definitionLocationRule,
   contextBoundaryRule,
+  importPathsRule,
   globalRolesRule,
   domainPurityRule,
   portDeclarationRule,

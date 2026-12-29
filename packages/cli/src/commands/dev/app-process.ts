@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { findAliasesModule } from "../../import-aliases/enable-aliases";
 
 const DEBOUNCE_MS = 100;
 const KILL_TIMEOUT_MS = 2_000;
@@ -18,7 +19,7 @@ export class AppProcess {
   ) {}
 
   start(): void {
-    this.child = spawn(process.execPath, [this.entryPath], {
+    this.child = spawn(process.execPath, ["--import", findAliasesModule(), this.entryPath], {
       cwd: this.cwd,
       env: this.env,
       stdio: "inherit",

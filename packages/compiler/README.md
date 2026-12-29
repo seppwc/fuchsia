@@ -11,6 +11,7 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 - `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, every module in `src/pages/` to be a page or in a subfolder, and definitions to be written inline, with one named export that matches the file name.
 - `definition-location` (`definitionLocationRule`): Requires each definition, such as `command()` or `adapter()`, to be in its folder of the context layout, except in tests.
 - `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` and `sagas/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`. Pages in `src/pages/` may import only `src/access/roles.ts` and each other.
+- `import-paths` (`importPathsRule`, unreleased): Limits relative imports in `src/` to one `../` that stays in the context. Other files are imported with `@/` for `src/contexts/`, or `~/` for `src/`.
 - `global-roles` (`globalRolesRule`): Requires `defineRoles()` to be in `src/access/roles.ts`, which contexts share.
 - `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`.
 - `port-declaration` (`portDeclarationRule`): Allows only `readPort()`, `writePort()`, and `repository()` declarations and types in `ports/`, and imports only from `fuchsiajs` and the same context.
@@ -26,4 +27,4 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ## `buildProject({ projectRoot, outDir? })`
 
-Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Generates `manifest.js`, which imports every operation, page, subscriber, and saga. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.
+Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Replaces the import aliases `@/` and `~/` with relative paths. Generates `manifest.js`, which imports every operation, page, subscriber, and saga. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.

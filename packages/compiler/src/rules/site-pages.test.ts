@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { ImportAliases } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../index";
 
@@ -56,7 +57,7 @@ describe("site pages", () => {
     const messages = check({
       "src/pages/components/header.ts": "export const header = 1;\n",
       [`src/contexts/ordering/${layer}/header.ts`]:
-        'export { header } from "../../../pages/components/header";\n',
+        'export { header } from "~/pages/components/header";\n',
     });
 
     expect(messages).toEqual([
@@ -91,7 +92,7 @@ describe("site pages", () => {
         strict: true,
         skipLibCheck: true,
         noEmit: true,
-        paths: { fuchsiajs: [CORE_ENTRY] },
+        paths: { ...ImportAliases.tsconfigPaths, fuchsiajs: [CORE_ENTRY] },
       },
       include: ["src"],
     });

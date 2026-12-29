@@ -22,6 +22,7 @@ export {
   definitionLocationRule,
   domainPurityRule,
   globalRolesRule,
+  importPathsRule,
   operationRulesRule,
   portDeclarationRule,
   portUsageRule,
