@@ -87,6 +87,9 @@ importers:
       '@fuchsiajs/cloud-function':
         specifier: workspace:*
         version: link:../../packages/cloud-function
+      '@fuchsiajs/explorer':
+        specifier: workspace:*
+        version: link:../../packages/explorer
       '@fuchsiajs/jwt':
         specifier: workspace:*
         version: link:../../packages/jwt
@@ -102,6 +105,9 @@ importers:
       '@fuchsiajs/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
+      '@fuchsiajs/swagger':
+        specifier: workspace:*
+        version: link:../../packages/swagger
       '@google-cloud/pubsub':
         specifier: ^6.0.0
         version: 6.5.2
@@ -262,6 +268,27 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/explorer:
+    devDependencies:
+      '@fuchsiajs/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@fuchsiajs/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      fuchsiajs:
+        specifier: workspace:*
+        version: link:../core
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      unbuild:
+        specifier: ^2.0.0
+        version: 2.0.0(typescript@5.9.3)
+
   packages/jwt:
     dependencies:
       jose:
@@ -406,6 +433,31 @@ importers:
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      unbuild:
+        specifier: ^2.0.0
+        version: 2.0.0(typescript@5.9.3)
+
+  packages/swagger:
+    dependencies:
+      swagger-ui-dist:
+        specifier: ^5.36.0
+        version: 5.36.0
+    devDependencies:
+      '@fuchsiajs/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@fuchsiajs/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      fuchsiajs:
+        specifier: workspace:*
+        version: link:../core
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -1804,6 +1856,9 @@ packages:
 
   '@rushstack/eslint-patch@1.16.1':
     resolution: {integrity: sha512-TvZbIpeKqGQQ7X0zSCvPH9riMSFQFSggnfBjFZ1mEoILW+UuXCKwOoPcgjMwiUtRqFZ8jWhPJc4um14vC6I4ag==}
+
+  '@scarf/scarf@1.4.0':
+    resolution: {integrity: sha512-xxeapPiUXdZAE3che6f3xogoJPeZgig6omHEy1rIY5WVsB3H2BHNnZH+gHG6x91SCWyQCzWGsuL2Hh3ClO5/qQ==}
 
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
@@ -5620,6 +5675,9 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
+  swagger-ui-dist@5.36.0:
+    resolution: {integrity: sha512-Lt6/Kb0gXmLdiabLhvso4VdJP9V7qJWB0zh0gzeXUV3+CMOTzMmvpJRSXN7EAjfwixwmoi9ezDbLHiexC7lA9A==}
+
   tar-stream@3.3.0:
     resolution: {integrity: sha512-rQZZfW2Q4YDCFJyP8KFDG+gfMzcOHaMYq0gb9jzH2gsK0P5qXVpu+UoKE1qaZcs3/R6QVkJr2228nlZoM1V5PA==}
 
@@ -7439,6 +7497,8 @@ snapshots:
   '@rtsao/scc@1.1.0': {}
 
   '@rushstack/eslint-patch@1.16.1': {}
+
+  '@scarf/scarf@1.4.0': {}
 
   '@sinclair/typebox@0.27.12': {}
 
@@ -12147,6 +12207,10 @@ snapshots:
       csso: 5.0.5
       picocolors: 1.1.1
       sax: 1.6.1
+
+  swagger-ui-dist@5.36.0:
+    dependencies:
+      '@scarf/scarf': 1.4.0
 
   tar-stream@3.3.0(bare-buffer@3.7.4):
     dependencies:

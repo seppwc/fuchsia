@@ -126,6 +126,8 @@ export const issueInvoice = command({
 | [`@fuchsiajs/cloud-function`](./packages/cloud-function/README.md) | Runs an app, or part of it, on Google Cloud Functions |
 | [`@fuchsiajs/jwt`](./packages/jwt/README.md) | Finds the actor of a request in a JSON Web Token |
 | [`@fuchsiajs/opentelemetry`](./packages/opentelemetry/README.md) | Sends traces and metrics to OpenTelemetry |
+| [`@fuchsiajs/swagger`](./packages/swagger/README.md) | Shows your operations with Swagger UI, and lets you try them |
+| [`@fuchsiajs/explorer`](./packages/explorer/README.md) | The same with a small page made for FuchsiaJS |
 | [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
 ## Documentation

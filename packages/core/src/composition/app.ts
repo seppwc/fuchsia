@@ -13,6 +13,7 @@ import type { PortAdapter, PortKind } from "../application/ports/ports";
 import type { TransactionPort } from "../application/transaction";
 import { assertCorsOrigins, type CorsOptions } from "../http/cors/cors";
 import type { HealthOptions } from "../http/health/health-checks";
+import type { OpenApiUi } from "../http/openapi/openapi-ui";
 import type { RateLimit } from "../http/rate-limit/rate-limit";
 import {
   resolveSecurityHeaders,
@@ -31,6 +32,8 @@ export interface OutboxOptions {
 
 export interface OpenApiOptions extends Partial<AppInfo> {
   readonly access: GuardAccess;
+  /** Shows the document at `/openapi`, such as `explorer()` from `@fuchsiajs/explorer`. */
+  readonly ui?: OpenApiUi;
 }
 
 export interface AppOptions<TView = unknown> extends ActivityHooks {

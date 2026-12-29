@@ -9,6 +9,9 @@
     "@fuchsiajs/cli#test": {
       "dependsOn": ["build"]
     },
+    "@fuchsiajs/explorer#test": {
+      "dependsOn": ["build"]
+    },
     "docs-check#test": {
       "dependsOn": ["^build"],
       "cache": false

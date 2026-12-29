@@ -48,7 +48,7 @@ npx esbuild "dist/lambda/*.js" --bundle --splitting --minify \
 
 Deploy `bundle/` without `node_modules/`. The handler is `everything.handler`. The `--banner:js` lets packages use `require()`. With `pg`, add `--external:pg-native`, which is optional and usually not installed.
 
-If you have pages, copy their templates to the same paths as in `dist/`, such as `bundle/contexts/ordering/pages/order-detail.html`.
+If you have pages, copy their templates to the same paths as in `dist/`, such as `bundle/contexts/ordering/pages/order-detail.html`. With a [page for your operations](/docs/core/server#a-page-for-your-operations), add `--external:@fuchsiajs/explorer`, and deploy that package in `node_modules/`. Do the same for `@fuchsiajs/swagger`, together with `swagger-ui-dist`.
 
 **2. Load large packages when they are needed.** Take an adapter that sends text messages, for this port:
 

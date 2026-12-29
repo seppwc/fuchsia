@@ -111,7 +111,9 @@ function routeApp<TView>(
       ? [
           new OpenApiRoute(buildOpenApiDocument(served.operations, resolveAppInfo(app.openapi)), {
             access: app.openapi.access,
+            ui: app.openapi.ui,
             authenticate,
+            session,
           }),
         ]
       : []),

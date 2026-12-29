@@ -1,0 +1,265 @@
+:root {
+  --ink: light-dark(#1c1b20, #f1f0f4);
+  --muted: light-dark(#5d5b66, #a9a7b3);
+  --line: light-dark(#d9d8de, #34333b);
+  --page: light-dark(#ffffff, #121216);
+  --surface: light-dark(#f6f5f8, #1a1a1f);
+  --accent: light-dark(#a3127f, #f08fdc);
+  --on-accent: light-dark(#ffffff, #2a0822);
+  --query: light-dark(#0b5cad, #8fc4ff);
+  --success: light-dark(#17693a, #7fdca4);
+  --failure: light-dark(#b3261e, #ffb4ab);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  color-scheme: light dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+.brand {
+  border-bottom: 1px solid var(--line);
+}
+
+.brand p {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 40px 20px 80px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+h1 small {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+h2 {
+  margin: 40px 0 12px;
+  font-size: 1.25rem;
+}
+
+h3,
+label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+a {
+  color: var(--accent);
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.tools span {
+  display: block;
+  margin-bottom: 6px;
+}
+
+input,
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+}
+
+textarea {
+  display: block;
+  min-height: 5rem;
+  resize: vertical;
+  font: 0.875rem/1.6 var(--mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  margin: 12px 0;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+[role="tablist"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin: 32px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+[role="tab"] {
+  margin: 0 0 -1px;
+  padding: 10px 16px;
+  border-bottom: 3px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: var(--muted);
+}
+
+[role="tab"]:hover {
+  background: var(--surface);
+}
+
+[role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+
+/* The tab has the name of the context, unless a search shows several. */
+[role="tablist"]:not([hidden]) ~ [role="tabpanel"] h2 {
+  display: none;
+}
+
+details {
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+summary:hover {
+  background: var(--surface);
+}
+
+.kind {
+  flex: none;
+  width: 5.5rem;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.kind.query {
+  color: var(--query);
+}
+
+.name {
+  flex: 1;
+  font: 0.9375rem var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.deprecated {
+  text-decoration: line-through;
+}
+
+.method {
+  color: var(--muted);
+  font: 0.8125rem var(--mono);
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 24px;
+  padding: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.details > * {
+  min-width: 0;
+}
+
+.details section {
+  margin-bottom: 16px;
+}
+
+pre {
+  max-height: 24rem;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--surface);
+  font: 0.875rem/1.6 var(--mono);
+}
+
+.result p,
+.details > div > p {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.success {
+  color: var(--success);
+}
+
+.failure {
+  color: var(--failure);
+}
+
+@media (max-width: 480px) {
+  .kind {
+    width: auto;
+  }
+}
