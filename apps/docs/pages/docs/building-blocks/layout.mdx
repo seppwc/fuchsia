@@ -90,7 +90,7 @@ export { OrderCancelled, OrderPlaced } from "./domain/order-events.ts";
 
 ## Packages
 
-In a context, only `adapters/` may import packages from npm and modules of Node.js, such as `pg` or `node:fs`. Everything else gets what it needs through a [port](/docs/building-blocks/guards-and-ports#ports), so business rules and operations can be tested without the package, and it is easy to replace. The [`package-imports`](/docs/tools/architecture-rules#package-imports) rule checks this.
+In a context, only `adapters/` may import packages from npm and modules of Node.js, such as `pg` or `node:fs`. Everything else gets what it needs through a [port](/docs/building-blocks/guards-and-ports#ports), so business rules and operations can be tested without the package, and it is easy to replace. The [`package-imports`](/docs/tools/architecture-rules#package-imports) rule checks this. For the same reason, [`adapter-io`](/docs/tools/architecture-rules#adapter-io) rejects `fetch()` and `process.env` outside adapters.
 
 | You need | Do this |
 | --- | --- |

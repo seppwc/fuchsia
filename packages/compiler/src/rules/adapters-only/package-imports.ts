@@ -1,18 +1,14 @@
-import { ContextLayout, SiteLayout, type ContextLayer } from "fuchsiajs";
-import type ts from "typescript";
-import type { CheckRule, RuleContext } from "../../program";
+import type { CheckRule } from "../../program";
 import {
   createDiagnostic,
   findModuleReferences,
   FRAMEWORK_MODULE,
   isOwnProjectReference,
 } from "../ast-helpers";
+import { findLimitedPlace } from "./limited-place";
 import { findViewLibrary } from "./view-library";
 
 const RULE_NAME = "package-imports";
-
-/** `adapters/` may import any package. The rules no-domain-io and port-declaration check the rest. */
-const LAYERS_WITH_OTHER_LIMITS: ReadonlySet<ContextLayer> = new Set(["adapters", "domain", "ports"]);
 
 const PORT_FIX =
   "For a small helper, use plain JavaScript or write a function in src/shared/. For anything else, declare a port in ports/, and import the package in its adapter.";
@@ -24,22 +20,6 @@ function describePagesFix(viewLibrary: string | null): string {
       ? `If pages build their HTML with this package, name it in app() in src/app.ts: ${LIBRARY_OPTION}.`
       : `Pages may import only "${viewLibrary}", the library of the renderer in src/app.ts.`;
   return `${viewLibraryFix} ${PORT_FIX}`;
-}
-
-/** Where the packages of a file are limited, or `null` if this rule does not limit them. */
-function findLimitedPlace(
-  { fileName }: ts.SourceFile,
-  { projectRoot }: RuleContext,
-): { readonly name: string; readonly hasPages: boolean } | null {
-  if (SiteLayout.isSiteFile(fileName, projectRoot)) {
-    return { name: "src/pages/", hasPages: true };
-  }
-  const location = ContextLayout.parseLocation(fileName, projectRoot);
-  if (!location || LAYERS_WITH_OTHER_LIMITS.has(location.layer)) {
-    return null;
-  }
-  const { context, layer } = location;
-  return { name: `Layer "${layer}" in context "${context}"`, hasPages: layer === "pages" };
 }
 
 /** Keeps packages, such as a database client, in `adapters/`. */

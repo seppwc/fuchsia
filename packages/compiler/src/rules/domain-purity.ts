@@ -9,6 +9,7 @@ import {
   isOwnProjectReference,
   type ModuleReference,
 } from "./ast-helpers";
+import { describeGlobalUse, isGlobalReference, NETWORK_GLOBALS } from "./global-references";
 
 const RULE_NAME = "no-domain-io";
 
@@ -23,10 +24,7 @@ const CONFIGURATION_FIX =
   "Pass configuration values into the domain as parameters.";
 
 const IMPURE_GLOBALS: ReadonlyMap<string, string> = new Map([
-  ["fetch", IO_FIX],
-  ["WebSocket", IO_FIX],
-  ["XMLHttpRequest", IO_FIX],
-  ["EventSource", IO_FIX],
+  ...NETWORK_GLOBALS.map((name) => [name, IO_FIX] as const),
   ["setTimeout", IO_FIX],
   ["setInterval", IO_FIX],
   ["setImmediate", IO_FIX],
@@ -64,25 +62,6 @@ interface Impurity {
   readonly fix: string;
 }
 
-/** Whether the identifier refers to a value rather than naming a property or a declaration. */
-function isGlobalReference(node: ts.Identifier, ctx: RuleContext): boolean {
-  const { parent } = node;
-  if (
-    (ts.isPropertyAccessExpression(parent) &&
-      parent.name === node &&
-      parent.expression.getText() !== "globalThis") ||
-    ((ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent)) &&
-      parent.name === node)
-  ) {
-    return false;
-  }
-  const declarations =
-    ctx.checker.getSymbolAtLocation(node)?.declarations ?? [];
-  return !declarations.some((declaration) =>
-    ctx.sourceFiles.includes(declaration.getSourceFile()),
-  );
-}
-
 function findImpurity(node: ts.Node, ctx: RuleContext): Impurity | null {
   const readsCurrentTime =
     (ts.isNewExpression(node) && !node.arguments?.length) ||
@@ -111,10 +90,7 @@ function findImpurity(node: ts.Node, ctx: RuleContext): Impurity | null {
   if (fix === undefined || !isGlobalReference(node, ctx)) {
     return null;
   }
-  const isObject =
-    ts.isPropertyAccessExpression(node.parent) &&
-    node.parent.expression === node;
-  return { name: isObject ? node.parent.getText() : node.text, fix };
+  return { name: describeGlobalUse(node), fix };
 }
 
 function findForbiddenFrameworkImports(

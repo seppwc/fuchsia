@@ -380,6 +380,7 @@ may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows d
 - Only \`adapters/\` may import packages, such as \`pg\`, \`lodash\`, or \`node:crypto\`. Elsewhere, use plain
   JavaScript for a small helper, and a port for the rest. Pages may import only the view library
   that the \`renderer\` of \`app()\` names, as in \`renderer: { library: "preact", render }\`.
+- Only \`adapters/\` may call \`fetch()\` or read \`process.env\`. Settings for \`app()\` are read in \`src/app.ts\`.
 - A port is an interface to something outside the application, such as a database or an email
   service. \`ports/\` has only port declarations and types. A business rule goes in \`domain/\`.
 - Use \`repository()\` to load and save an aggregate, \`readPort()\` to get something without

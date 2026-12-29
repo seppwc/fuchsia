@@ -211,7 +211,7 @@ By default, step 6 happens in memory: a subscriber that fails is not tried again
 
 `fuchsia check` finds most misplaced code, but some habits are yours to keep:
 
-- **I/O outside `domain/`:** a command that calls `fetch`, reads a file, or uses `Date.now()` directly passes the check. Go through a port anyway, or its examples cannot stub the call.
+- **Clocks and random values outside `domain/`:** a command that uses `Date.now()` or `crypto.randomUUID()` directly passes the check. Go through a port anyway, or its examples cannot stub the call.
 - **Adapters:** examples replace them, so your SQL needs its own tests.
 - **A `readPort()` that writes:** the framework trusts the label.
 - **Conflicts:** the adapter has to compare `version` and report a mismatch. Otherwise the last save silently wins.

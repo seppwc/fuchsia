@@ -15,6 +15,7 @@ export {
 } from "./program";
 export {
   actionResultRule,
+  adapterIoRule,
   checkProject,
   contextBoundaryRule,
   contextLayoutRule,
