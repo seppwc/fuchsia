@@ -8,7 +8,7 @@ src/
   server.ts        starts it, with serve()
   access/
     roles.ts       the roles of the application, with defineRoles()
-  shared/          code without I/O that several contexts need, such as Money
+  shared/          helpers without I/O that several contexts need
   pages/           pages that belong to no context, such as / and /about
   contexts/
     ordering/
@@ -90,23 +90,24 @@ export { OrderCancelled, OrderPlaced } from "./domain/order-events.ts";
 
 ## Shared code
 
-Put code that several contexts need in `src/shared/`, such as a function that makes a slug, or a [value object](/docs/building-blocks/domain#value-objects):
+Put general helpers that several contexts need in `src/shared/`, such as a function that makes a slug, or the schema of a page of results:
 
 ```ts
-import { t, value } from "fuchsiajs";
+import { t } from "fuchsiajs";
 
-export const Percentage = value("Percentage", t.object({ percent: t.int().min(0).max(100) }), {
-  of: ({ value: { percent } }, cents: number) => Math.round((cents * percent) / 100),
-});
+export const PageSchema = t.object({ page: t.int().min(1), pageSize: t.int().min(1).max(100) });
+
+export const slugify = (text: string): string =>
+  text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 ```
 
 Every layer of every context may import it, so the [rules for `domain/`](/docs/tools/architecture-rules#no-domain-io) apply to it too:
 
 - **No I/O, clock, randomness, or packages.** A database client goes in another folder, such as `src/database.ts`, where only adapters can reach it.
-- **From `fuchsiajs`, only `t`, `value`, and types.** An aggregate or an event belongs to one context. To tell other contexts that something happened, use [`events.ts`](#import-rules).
+- **From `fuchsiajs`, only `t` and types.** A value object, an aggregate, or an event has a meaning in one context, so it belongs in the `domain/` of that context. To tell other contexts that something happened, use [`events.ts`](#import-rules).
 - **From the project, only other files in `src/shared/`.**
 
-**Share only what means the same everywhere.** When two contexts share a file, neither can change it alone. An `Order` in sales and an `Order` in the warehouse have the same name, but are different things, so let each context have its own.
+**Share helpers, not business concepts.** When two contexts share a file, neither can change it alone. `Money` in sales may need a discount, and `Money` in accounting may allow negative amounts, so let each context have its own.
 
 ## `ContextLayout`
 

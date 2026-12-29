@@ -50,10 +50,10 @@ const DOMAIN: PureCode = {
   primitives: new Set(["t", "value", "event", "aggregate", "factory", "strategy", "entity"]),
   ownFiles: "files in their own domain/ or in src/shared/",
 };
-/** Aggregates and events belong to one context, so they cannot be shared. */
+/** Domain concepts, such as value objects and aggregates, belong to one context. */
 const SHARED: PureCode = {
   name: "Shared",
-  primitives: new Set(["t", "value"]),
+  primitives: new Set(["t"]),
   ownFiles: "other files in src/shared/",
 };
 

@@ -4,7 +4,7 @@ Files in `domain/` hold business rules only. `fuchsia check` rejects I/O, clocks
 
 ## Value objects
 
-`value(name, schema, methods?)` defines immutable data that checks itself, with methods. If several contexts need the same one, put it in [`src/shared/`](/docs/building-blocks/layout#shared-code).
+`value(name, schema, methods?)` defines immutable data that checks itself, with methods.
 
 ```ts filename="src/contexts/ordering/domain/money.ts"
 import { t, value, type Infer } from "fuchsiajs";

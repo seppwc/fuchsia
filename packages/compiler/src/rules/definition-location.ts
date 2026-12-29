@@ -7,12 +7,6 @@ import { createDiagnostic, findFrameworkImports } from "./ast-helpers";
 const RULE_NAME = "definition-location";
 const CONTEXTS_DIR = "src/contexts/";
 const SITE_PAGES_DIR = "src/pages/";
-const SHARED_DIR = "src/shared/";
-/** The places for a definition that are not in a context. */
-const PLACES_OUTSIDE_CONTEXTS: ReadonlyMap<string, string> = new Map([
-  ["page", SITE_PAGES_DIR],
-  ["value", SHARED_DIR],
-]);
 
 const LAYERS_BY_DEFINITION: ReadonlyMap<string, readonly ContextLayer[]> = new Map([
   ["aggregate", ["domain"]],
@@ -41,8 +35,7 @@ function describePlaces(definition: string, layers: readonly ContextLayer[]): st
   const places = layers.map(
     (layer) => `${CONTEXTS_DIR}<context>/${layer === "events" ? "events.ts" : `${layer}/`}`,
   );
-  const outsideContexts = PLACES_OUTSIDE_CONTEXTS.get(definition);
-  return [...places, ...(outsideContexts === undefined ? [] : [outsideContexts])].join(" or ");
+  return [...places, ...(definition === "page" ? [SITE_PAGES_DIR] : [])].join(" or ");
 }
 
 function checkFile(sourceFile: ts.SourceFile, { projectRoot }: RuleContext): Diagnostic[] {

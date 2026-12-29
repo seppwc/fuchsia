@@ -18,6 +18,7 @@ describe("definition location", () => {
     ["entity", "domain/"],
     ["factory", "domain/"],
     ["strategy", "domain/"],
+    ["value", "domain/"],
     ["readPort", "ports/"],
     ["writePort", "ports/"],
     ["repository", "ports/"],
@@ -48,14 +49,11 @@ describe("definition location", () => {
     expect(messages).toEqual([expect.stringContaining(`${definition}() must be used in`)]);
   });
 
-  it.each([
-    ["page", "src/contexts/<context>/pages/ or src/pages/"],
-    ["value", "src/contexts/<context>/domain/ or src/shared/"],
-  ])("names both folders for %s()", (definition, folders) => {
-    const messages = check("src/app.ts", `import { ${definition} } from "fuchsiajs";\n`);
+  it("names both folders for a page", () => {
+    const messages = check("src/app.ts", 'import { page } from "fuchsiajs";\n');
 
     expect(messages).toEqual([
-      expect.stringContaining(`${definition}() must be used in ${folders}, because`),
+      expect.stringContaining("page() must be used in src/contexts/<context>/pages/ or src/pages/, because"),
     ]);
   });
 

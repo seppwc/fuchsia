@@ -33,27 +33,28 @@ describe("src/shared/", () => {
 
   it("can be imported by an operation and a port", () => {
     const messages = check({
-      "src/shared/money.ts": `
-        import { t, value } from "fuchsiajs";
-        export const Money = value("Money", t.object({ cents: t.int() }));
+      "src/shared/price.ts": `
+        import { t } from "fuchsiajs";
+        export const PriceSchema = t.object({ cents: t.int() });
+        export const double = (cents: number) => cents * 2;
         export type Cents = number;
       `,
       "src/contexts/ordering/ports/prices.ts": `
         import { readPort } from "fuchsiajs";
-        import type { Cents } from "../../../shared/money";
+        import type { Cents } from "../../../shared/price";
         export const Prices = readPort<{ find(): Promise<Cents> }>("Prices");
       `,
       "src/contexts/ordering/operations/get-price.op.ts": `
         import { query, t } from "fuchsiajs";
-        import { Money } from "../../../shared/money";
+        import { double, PriceSchema } from "../../../shared/price";
         export const getPrice = query({
           access: "public",
           input: t.object({}),
-          output: Money.schema,
+          output: PriceSchema,
           errors: {},
           uses: {},
-          run: ({ ok }) => ok(Money.create({ cents: 5 })),
-          examples: [{ name: "has a price", input: {}, expect: { output: { cents: 5 } } }],
+          run: ({ ok }) => ok({ cents: double(5) }),
+          examples: [{ name: "has a price", input: {}, expect: { output: { cents: 10 } } }],
         });
       `,
     });
@@ -89,7 +90,7 @@ describe("src/shared/", () => {
     expect(messages).toEqual(['no-domain-io: Shared modules must not import "lodash".']);
   });
 
-  it.each(["aggregate", "event", "command", "readPort", "defineRoles"])(
+  it.each(["value", "aggregate", "event", "command", "readPort", "defineRoles"])(
     "cannot define something with %s()",
     (name) => {
       const messages = check({

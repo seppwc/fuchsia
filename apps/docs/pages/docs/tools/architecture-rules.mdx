@@ -57,7 +57,7 @@ The other rules read definitions from source, so a definition they cannot read i
 
 Rejected in `domain/` and `src/shared/`:
 
-- Importing anything except the module's own `domain/`, `src/shared/`, and `t`, `value`, `event`, `aggregate`, `entity`, `factory`, `strategy`, and types from `fuchsiajs`. In `src/shared/`, only `t`, `value`, and types.
+- Importing anything except the module's own `domain/`, `src/shared/`, and `t`, `value`, `event`, `aggregate`, `entity`, `factory`, `strategy`, and types from `fuchsiajs`. In `src/shared/`, only `t` and types.
 - `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`.
 - `setTimeout`, `setInterval`, and `setImmediate`.
 - `Date.now`, `new Date()` without arguments, and `performance`.
