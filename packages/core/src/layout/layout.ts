@@ -68,6 +68,9 @@ export type ContextFile =
   | { readonly kind: "support" }
   | { readonly kind: "misplaced"; readonly reason: string };
 
+/** Adapters that apps use by default. Other files in `adapters/` are only imported. */
+const ADAPTER_PATH_PATTERN =
+  /(?:^|\/)[a-z][a-z0-9-]*\/adapters\/(?:[^/]+\/)*[a-z][a-z0-9-]*\.adapter\.(?:ts|mts|js|mjs)$/;
 /** Where the roles of the application are defined. Contexts share them. */
 const ROLES_FILE_PATTERN = /^src\/access\/roles\.(?:ts|mts|js|mjs)$/;
 /** Where code without I/O goes that several contexts need. Every layer may import it. */
@@ -293,6 +296,10 @@ export const ContextLayout = Object.freeze({
           ContextLayout.parseSagaPath(normalized)?.sagaName,
           'sagas/<name>/<name>.saga.ts", "<name>.state.ts", and "steps/<step>.step.ts',
         );
+      case "adapters":
+        return normalized.includes(".adapter.") && !ContextLayout.isAdapterFile(normalized)
+          ? misplaced('Expected "adapters/<name>.adapter.ts", with a kebab-case name.')
+          : SUPPORT_FILE;
       default:
         return CONTEXT_FOLDER_SET.has(layer)
           ? SUPPORT_FILE
@@ -388,6 +395,11 @@ export const ContextLayout = Object.freeze({
       saga: kebabToCamel(match[2]!),
       step: kebabToCamel(match[3]!),
     });
+  },
+
+  /** Whether a file is `adapters/<name>.adapter.ts`, whose adapters `app()` finds. */
+  isAdapterFile(filePath: string): boolean {
+    return ADAPTER_PATH_PATTERN.test(normalizePath(filePath));
   },
 
   /** Whether a file is `src/access/roles.ts`, the only place for `defineRoles()`. */

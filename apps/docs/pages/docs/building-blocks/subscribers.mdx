@@ -42,7 +42,7 @@ export const consoleMailer = adapter(Mailer, {
 | `uses` | Yes | Any kind of port; use `{}` for none |
 | `run({ event, uses, idempotencyKey })` | Yes | The handler; `event` is `{ type, payload }` |
 
-`serve()` registers every `subscribers/*.subscriber.ts` file it discovers. Their adapters go in the same `adapters` list as everything else.
+`serve()` registers every `subscribers/*.subscriber.ts` file it discovers. It finds their [adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) like all others.
 
 ## When subscribers run
 
@@ -95,7 +95,7 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 | `store` | Required | The `OutboxStore` |
 | `sagaStore` | Required with `sagas` | The `SagaStore` |
 | `transaction` | Required | The `TransactionPort` for subscribers and saga steps |
-| `adapters` | `[]` | Exactly one adapter for each of their ports. If one asks another context, pass them through [`connectModules()`](/docs/building-blocks/modules#connectmodules) |
+| `adapters` | `[]` | Exactly one adapter for each of their ports. If one asks another context, pass them through [`connectModules()`](/docs/building-blocks/modules#connectmodules). `await loadAdapters("./src/contexts")` returns those in `.adapter.ts` files (not released yet) |
 | `pollIntervalMs` | `1000` | How often to look for deliveries from other processes |
 | `leaseMs` | `60000` | How long a subscriber may take before another relay may run it too |
 | `maxAttempts` | `15` | When to give up |

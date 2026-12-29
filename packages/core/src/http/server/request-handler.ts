@@ -199,7 +199,7 @@ export async function createRequestHandler<TView = unknown>(
   parts?: AppParts,
 ): Promise<RequestHandler> {
   const contexts = await resolveDefinitions(definedApp);
-  const app = connectApp(definedApp, contexts);
+  const app = await connectApp(definedApp, contexts);
   const handledApp = app.outbox
     ? defineApp({ ...app, outbox: { ...app.outbox, relay: false } })
     : app;

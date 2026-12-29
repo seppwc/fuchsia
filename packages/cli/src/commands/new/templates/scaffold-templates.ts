@@ -376,7 +376,9 @@ may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows d
 3. Write the operation. Load, call one action, return its failure, save last, return \`ok()\`.
 4. Add an example for each outcome, and at least one that succeeds. For a command that can save, set \`expect.saved\` and
    \`expect.events\`.
-5. Implement the ports in \`adapters/\` and pass the adapters to \`app()\` in \`src/app.ts\`.
+5. Implement the ports in \`adapters/<name>.adapter.ts\`. The app finds every \`adapter()\` that such a file
+   exports, so do not list them in \`src/app.ts\`. Give an alternative for a port, such as one for tests or
+   another database, a name without \`.adapter\`, and list it in the \`adapters\` of \`app()\` to use it instead.
 
 ## Asking another context for data
 

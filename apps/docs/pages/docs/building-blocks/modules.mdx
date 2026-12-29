@@ -92,7 +92,7 @@ export const OrderProgress = readPort<{
 
 An adapter connects that port to the module, and translates between the two. Name the methods it needs in `uses`:
 
-```ts filename="src/contexts/notifications/adapters/ordering-order-progress.ts"
+```ts filename="src/contexts/notifications/adapters/ordering-order-progress.adapter.ts"
 import { adapter, t } from "fuchsiajs";
 import { Ordering } from "../../ordering/index.ts";
 import { OrderProgress } from "../ports/order-progress.ts";
@@ -112,7 +112,7 @@ export const orderingOrderProgress = adapter(
 );
 ```
 
-Pass it to `app()` like any other adapter. The function also gets [what an adapter knows about a call](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call), such as `signal`.
+The app finds it like [any other adapter](/docs/building-blocks/guards-and-ports#choosing-an-adapter). The function also gets [what an adapter knows about a call](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call), such as `signal`.
 
 ```text
 notifications                               ordering

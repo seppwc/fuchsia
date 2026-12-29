@@ -217,6 +217,7 @@ export {
   loadContexts,
   type LoadedContexts,
 } from "./node/context-loader";
+export { loadAdapters } from "./node/adapter-loader";
 export { loadPages } from "./node/page-loader";
 export type { CorsOptions } from "./http/cors/cors";
 export type {
@@ -233,7 +234,7 @@ export type {
   RateLimitExceeded,
 } from "./http/rate-limit/rate-limit";
 export type { SecurityHeaders } from "./http/security-headers/security-headers";
-export { app, type App, type AppOptions, type OutboxOptions } from "./composition/app";
+export { app, type App, type AppContexts, type AppOptions, type OutboxOptions } from "./composition/app";
 export type { AppParts } from "./composition/app-parts";
 export {
   serve,

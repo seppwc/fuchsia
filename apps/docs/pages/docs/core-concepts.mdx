@@ -106,7 +106,7 @@ export const sqliteTicketRepository = adapter(TicketRepository, {
 });
 ```
 
-**3. `app()` connects them.** If an operation needs a port that has no adapter, the app does not start.
+**3. `app()` connects them.** List the adapter, or name its file `sqlite-tickets.adapter.ts` so that the app [finds it](/docs/building-blocks/guards-and-ports#choosing-an-adapter) (not released yet). If an operation needs a port that has no adapter, the app does not start.
 
 ```ts
 // app.ts
