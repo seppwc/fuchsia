@@ -2,8 +2,10 @@ import type { Server } from "node:http";
 import type { App } from "../../composition/app";
 import { createEventDelivery } from "../../composition/event-delivery";
 import { resolveDefinitions } from "../../node/context-loader";
+import { HealthChecks } from "../health/health-checks";
 import { createHttpServer, listen } from "./http-listener";
 import { handleRequests } from "./request-handler";
+import { Shutdown, type CloseOptions } from "./shutdown";
 
 export interface ListenOptions {
   readonly port?: number;
@@ -14,7 +16,11 @@ export interface FuchsiaServer {
   readonly port: number;
   readonly url: string;
   readonly server: Server;
-  close(): Promise<void>;
+  /**
+   * Stops accepting requests, and resolves once open ones and the subscriber that is
+   * running have finished, or at the end of `timeoutMs`. Only the first call counts.
+   */
+  close(options?: CloseOptions): Promise<void>;
 }
 
 const DEFAULT_PORT = 3000;
@@ -27,22 +33,25 @@ export async function serve<TView = unknown>(
 ): Promise<FuchsiaServer> {
   const contexts = await resolveDefinitions(app);
   const eventDelivery = createEventDelivery(contexts, app);
-  const server = createHttpServer(handleRequests(app, contexts, eventDelivery), app.onError);
+  const { health: healthOptions, onError } = app;
+  const health = healthOptions && new HealthChecks(healthOptions, onError);
+  const handle = handleRequests(app, contexts, eventDelivery);
+  const server = createHttpServer(health ? health.wrap(handle) : handle, onError);
   const port = await listen(server, requestedPort, hostname);
   eventDelivery.relay?.start();
+
+  const shutdown = new Shutdown({
+    server,
+    health,
+    relay: eventDelivery.relay,
+    reportError: (error) => onError?.(error, { name: "shutdown", input: undefined }),
+  });
+  let closing: Promise<void> | undefined;
 
   return {
     port,
     url: `http://${hostname}:${port}`,
     server,
-    async close() {
-      try {
-        await new Promise<void>((resolveClose, rejectClose) => {
-          server.close((error) => (error ? rejectClose(error) : resolveClose()));
-        });
-      } finally {
-        await eventDelivery.relay?.stop();
-      }
-    },
+    close: (options = {}) => (closing ??= shutdown.run(options)),
   };
 }

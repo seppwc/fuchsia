@@ -9,6 +9,7 @@ import { resolveDefinitions, type LoadedContexts } from "../../node/context-load
 import { fileTemplateLoader, resolveTemplatePath } from "../../node/template-file";
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
 import { withCors } from "../cors/cors";
+import { HealthChecks } from "../health/health-checks";
 import type { HttpResponse, RequestHandler } from "../http-message";
 import {
   checkRateLimit,
@@ -188,10 +189,11 @@ export async function createRequestHandler<TView = unknown>(
   const handledApp = app.outbox
     ? defineApp({ ...app, outbox: { ...app.outbox, relay: false } })
     : app;
-  return handleRequests(
+  const handle = handleRequests(
     handledApp,
     contexts,
     createEventDelivery(contexts, handledApp),
     parts && selectParts(contexts, parts),
   );
+  return app.health ? new HealthChecks(app.health, app.onError).wrap(handle) : handle;
 }
