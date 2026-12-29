@@ -70,19 +70,9 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
 
     const { result } = await callTool("fuchsia_schema");
 
-    expect(result.content[0].text).toBe(`type Api = {
-  greeting: {
-    sayHello: {
-      input: {
-        name: string;
-      };
-      output: {
-        greeting: string;
-      };
-      errors: {};
-    };
-  };
-};`);
+    expect(JSON.parse(result.content[0].text)).toMatchObject({
+      "greeting.sayHello": { output: { greeting: "string" } },
+    });
   });
 
   it("reports why the project could not be loaded", async () => {

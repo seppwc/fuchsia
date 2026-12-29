@@ -91,8 +91,8 @@ function renderOperation(entry: RpcOperation, indent: string): string {
     : `/** @deprecated Will be removed on ${entry.sunset}. */\n${indent}${operation}`;
 }
 
-/** Renders the input, output, and errors of operations as a type named `Api`. */
-export function renderApiType(operations: readonly RpcOperation[]): string {
+/** Renders the `Api` type, and a `createClient()` that calls its operations. */
+export function renderRpcTypes(operations: readonly RpcOperation[]): string {
   const contexts = [...new Set(operations.map(({ context }) => context))];
   const members = contexts.map((context) => {
     const entries = operations
@@ -100,11 +100,6 @@ export function renderApiType(operations: readonly RpcOperation[]): string {
       .map((operation) => renderOperation(operation, INDENT + INDENT));
     return `${renderKey(context)}: ${renderBlock(entries, INDENT)}`;
   });
-  return `type Api = ${renderBlock(members, "")};`;
-}
-
-/** Renders the `Api` type, and a `createClient()` that calls its operations. */
-export function renderRpcTypes(operations: readonly RpcOperation[]): string {
   const getOperations = operations
     .filter(({ method }) => method === "GET")
     .map(
@@ -119,7 +114,7 @@ import {
   type RpcClientOptions,
 } from "@fuchsiajs/rpc-client";
 
-export ${renderApiType(operations)}
+export type Api = ${renderBlock(members, "")};
 
 const api: RpcApiDescription<Api> = {
   getOperations: [

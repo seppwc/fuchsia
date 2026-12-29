@@ -1,11 +1,11 @@
+import type { OpenApiDocument } from "fuchsiajs";
 import { Scaffolder } from "../new/scaffolder";
 import {
   AGENTS_GUIDE,
   SCAFFOLD_KINDS,
 } from "../new/templates/scaffold-templates";
-import { parseOpenApiDocument } from "../rpc-types/openapi-document-parser";
-import { renderApiType } from "../rpc-types/rpc-types-renderer";
 import type { CliProcess } from "./cli-process";
+import { createCompactSchema } from "./compact-schema";
 import type { McpTool } from "./mcp-server";
 
 const NEW_KINDS: readonly string[] = [
@@ -36,11 +36,12 @@ export function createMcpTools(
     {
       name: "fuchsia_schema",
       description:
-        "Shows the operations of the app as a TypeScript type, by context and name, with their input, output and errors. Limits such as a minimum length are only in the file of the operation. Does not need a running app.",
+        "Lists the operations of the app as JSON, by <context>.<name>, with their kind, HTTP method, input, output and errors. An object shows its fields, and field? can be left out. [type] is an array. A type can have limits, such as string min=1. $enum, $literal, $anyOf and $record are types too. Does not need a running app.",
       inputSchema: NO_ARGUMENTS,
       async run() {
-        const openApiDocument = await cliProcess.run(["openapi"], projectRoot);
-        return renderApiType(parseOpenApiDocument(JSON.parse(openApiDocument)));
+        const output = await cliProcess.run(["openapi"], projectRoot);
+        const openApiDocument = JSON.parse(output) as OpenApiDocument;
+        return JSON.stringify(createCompactSchema(openApiDocument));
       },
     },
     {
