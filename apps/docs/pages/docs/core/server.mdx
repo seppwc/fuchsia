@@ -85,6 +85,7 @@ const handle = await createRequestHandler(orderDesk, {
 | `sessionCommands` | None | The commands that [start and end the session](#signing-in-and-out) |
 | `errorPage` | None | The page that browsers get for a [failure](#error-pages) |
 | `schema` | Off | `{ access }` serves [`/schema`](#schema) to those it allows |
+| `health` | Off | `{ checks? }`: serves [health checks](#health-checks) for load balancers. Unreleased |
 | `cors` | None | `{ origins }`: lets [other sites](#calls-from-other-sites) call operations from a browser. Unreleased |
 | `securityHeaders` | [See below](#security-headers) | Changes the security headers of every response. Unreleased |
 | `transaction` | None | Wraps every command and subscriber run |
@@ -113,7 +114,7 @@ For a subscriber error, `call.name` is `subscriber:<EventName>`. For a saga, it 
 | `port` | `3000` | Use `0` for any free port |
 | `hostname` | `"127.0.0.1"` | Use `"0.0.0.0"` to accept outside connections, for example in a container |
 
-It resolves to `{ port, url, server, close() }`. `server` is the underlying `node:http` server, and `close()` stops accepting connections and resolves once open ones finish. With an `outbox`, it also waits for the subscriber that is running.
+It resolves to `{ port, url, server, close() }`. `server` is the underlying `node:http` server, and `close()` [shuts it down](#shutting-down).
 
 ## Endpoints
 
@@ -125,6 +126,7 @@ It resolves to `{ port, url, server, close() }`. `server` is the underlying `nod
 | `GET /` and `GET /<page>` | [Site pages](/docs/core/layout#site-pages). Unreleased |
 | `GET /public/<path>` | Files from `publicDir` |
 | `GET /schema` | JSON description of every operation, if [turned on](#schema) |
+| `GET /health/live` and `GET /health/ready` | [Health checks](#health-checks), if turned on. Unreleased |
 
 `HEAD` works wherever `GET` does. The wrong method for an operation gets a `405`, and anything else a `404`.
 
@@ -527,6 +529,65 @@ export const orderDesk = app({
 Thrown errors go to `onError`. Without it, they are written to stderr with the name and request ID, but without the input, which can contain secrets.
 
 To see what happens inside a request, such as which database query is slow, use [OpenTelemetry](/docs/core/opentelemetry).
+
+## Health checks
+
+> **Unreleased.**
+
+A load balancer or an orchestrator such as Kubernetes asks your app whether it is well. `health` answers:
+
+```ts
+import { app } from "fuchsiajs";
+
+const databaseUrl = "http://127.0.0.1:8123/ping";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  health: {
+    checks: {
+      database: async () => {
+        const { ok } = await fetch(databaseUrl);
+        if (!ok) throw new Error("The database is not available.");
+      },
+    },
+  },
+});
+```
+
+With PostgreSQL, the check is `() => pool.query("select 1")`. A check fails when it throws, rejects, or takes longer than 5 seconds. What it returns does not matter. Pass `health: {}` if there is nothing to check.
+
+| Path | Fails when | What to do then |
+| --- | --- | --- |
+| `/health/live` | The process does not answer at all | Restart it |
+| `/health/ready` | A check fails, or the app is [shutting down](#shutting-down) | Send requests elsewhere, and ask again |
+
+They answer `200` or `503`. The reason goes to `onError`, and not into the response, because anyone can ask.
+
+- **Do not restart because of `/health/ready`.** If the database is down, a restart does not help, and all servers would restart at once.
+- **Only check what every request needs.** If a mail service is down, the app can still do most of its work.
+- They are not subject to `rateLimit`, and `onActivity` does not report them. A page `ready` in a context `health` would be hidden.
+
+## Shutting down
+
+A deployment stops the old process with `SIGTERM`. `close()` lets it finish what it is doing:
+
+```ts
+process.once("SIGTERM", () => void server.close({ drainMs: 5_000, timeoutMs: 20_000 }));
+```
+
+1. `/health/ready` starts to fail, and the app keeps answering requests for `drainMs`.
+2. It stops accepting requests. Open ones, and then a subscriber that is running from the [outbox](/docs/core/subscribers#outbox), may finish.
+3. After `timeoutMs`, open connections are closed, and `onError` is told. The `signal` of their adapters aborts. An outbox runs an unfinished subscriber again later.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `drainMs` | `0` | How long a load balancer needs to notice. Kubernetes sends requests for a moment after `SIGTERM`, so 5 seconds is a good value there |
+| `timeoutMs` | `8000` | How long open requests and the subscriber may take together |
+
+Both are **unreleased**. Released versions wait for open requests without a limit.
+
+- **Together they must be shorter than the time that your platform allows** before it stops the process by force: 10 seconds with Docker and Cloud Run, and 30 with Kubernetes, unless you change it.
+- **`close()` does not end the process.** That happens by itself when nothing is left to do. Close database connections after it: `await server.close(); await pool.end();`. Work that ignores its `signal` can keep the process running a little longer. To end it regardless, call `process.exit()` last.
 
 ## Transactions
 

@@ -3,6 +3,14 @@ import type { AddressInfo } from "node:net";
 import type { HttpResponse, RequestHandler } from "../http-message";
 import { internalErrorResponse, type OnError } from "./request-handler";
 
+/**
+ * After `server.close()`, Node still answers clients that use their connection again, so
+ * a busy one could hold up the shutdown forever.
+ */
+function connectionHeaders(server: Server): HttpResponse["headers"] {
+  return server.listening ? {} : { connection: "close" };
+}
+
 function writeResponse(res: ServerResponse, { status, headers, body }: HttpResponse): void {
   res.writeHead(status, headers);
   // Node leaves out the body of a response to `HEAD`.
@@ -21,7 +29,7 @@ function signalOfClient(res: ServerResponse): AbortSignal {
 }
 
 export function createHttpServer(handle: RequestHandler, onError: OnError): Server {
-  return createServer(async (req: IncomingMessage, res: ServerResponse) => {
+  const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const response = await handle({
       method: req.method ?? "GET",
       target: req.url ?? "/",
@@ -31,12 +39,14 @@ export function createHttpServer(handle: RequestHandler, onError: OnError): Serv
       signal: signalOfClient(res),
     });
     try {
-      writeResponse(res, response);
+      const headers = { ...response.headers, ...connectionHeaders(server) };
+      writeResponse(res, { ...response, headers });
     } catch (error) {
       onError?.(error, { name: "", input: undefined, headers: req.headers });
       writeResponse(res, internalErrorResponse());
     }
   });
+  return server;
 }
 
 export function listen(server: Server, port: number, hostname: string): Promise<number> {

@@ -194,6 +194,8 @@ export type {
   OnActivity,
   Tracing,
 } from "./application/activity";
+export type { HealthCheck, HealthOptions } from "./http/health/health-checks";
+export type { CloseOptions } from "./http/server/shutdown";
 export type {
   RateLimit,
   RateLimitedRequest,

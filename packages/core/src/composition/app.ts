@@ -12,6 +12,7 @@ import { assertOneAdapterPerPort } from "../application/ports/adapter-registry";
 import type { PortAdapter, PortKind } from "../application/ports/ports";
 import type { TransactionPort } from "../application/transaction";
 import { assertCorsOrigins, type CorsOptions } from "../http/cors/cors";
+import type { HealthOptions } from "../http/health/health-checks";
 import type { RateLimit } from "../http/rate-limit/rate-limit";
 import {
   resolveSecurityHeaders,
@@ -69,6 +70,11 @@ export interface AppOptions<TView = unknown> extends ActivityHooks {
   readonly templateRenderer?: TemplateRenderer;
   /** Serves a description of every operation at `/schema`, to those `access` allows. */
   readonly schema?: { readonly access: GuardAccess };
+  /**
+   * Serves `/health/live`, and `/health/ready`, which runs the checks. Pass `{}` if there
+   * is nothing to check.
+   */
+  readonly health?: HealthOptions;
   /**
    * Lets other sites call operations from a browser. They cannot send the session
    * cookie, so they need another way to authenticate, such as a token.

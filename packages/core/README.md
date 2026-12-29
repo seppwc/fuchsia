@@ -40,6 +40,7 @@ Core runtime and framework primitives for FuchsiaJS.
 
 - `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@fuchsiajs/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@fuchsiajs/cloud-function`](../cloud-function/README.md) _(unreleased)_
 - `app({ cors: { origins } })` — lets other sites call operations from a browser, without cookies _(unreleased)_
+- `app({ health })` — serves `/health/live` and `/health/ready` for load balancers. `server.close({ drainMs, timeoutMs })` limits how long a shutdown takes _(unreleased)_
 - `app({ onActivity })` — called after every operation, page, subscriber, and saga step, with its outcome and duration. `tracing` connects a tool such as OpenTelemetry _(unreleased)_
 - `app({ rateLimit })` — answers too many requests with a `429` _(unreleased)_
 - `app({ securityHeaders })` — changes the default content security policy and other security headers _(unreleased)_
