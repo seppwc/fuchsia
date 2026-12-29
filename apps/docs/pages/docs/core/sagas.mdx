@@ -1,7 +1,5 @@
 # Sagas
 
-> **Unreleased.**
-
 A saga is a business process of several steps, each in its own transaction. If a step fails, the saga undoes the steps before it, from last to first.
 
 Use one when a process changes several aggregates, calls services that cannot take part in your transaction, or waits for something to happen. If one aggregate can do it all, use a [command](/docs/core/operations). If nothing has to be undone, use a [subscriber](/docs/core/subscribers).

@@ -31,19 +31,17 @@ src/
 | `order-desk/operations/place-order.op.ts` | `orderDesk.placeOrder` | `POST /rpc/orderDesk.placeOrder` |
 | `order-desk/pages/order-detail.page.ts` | `orderDesk.orderDetail` | `GET /order-desk/order-detail` |
 | `order-desk/subscribers/send-receipt.subscriber.ts` | `orderDesk.sendReceipt` | None: runs on events |
-| `order-desk/sagas/fulfil-order/fulfil-order.saga.ts` | `orderDesk.fulfilOrder` | None: runs on events. Unreleased |
+| `order-desk/sagas/fulfil-order/fulfil-order.saga.ts` | `orderDesk.fulfilOrder` | None: runs on events |
 
 - Each of these files, and each step of a saga, exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
 - Subfolders of `pages/` may hold components for [`view`](/docs/core/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
 - The folder of a [saga](/docs/core/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
-- `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts` _(unreleased)_. An app in a single file still runs, but cannot pass the check.
+- `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts`. An app in a single file still runs, but cannot pass the check.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
 ## Site pages
-
-> **Unreleased.**
 
 Pages that belong to no context, such as a home page or an error page, go in `src/pages/`:
 
@@ -75,7 +73,7 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 | `sagas/` | `domain`, `ports`, `events`, `sagas` |
 | `adapters/` | `domain`, `ports`, `adapters` |
 
-`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`. It is the only place for [`defineRoles()`](/docs/core/guards-and-ports#roles). Unreleased: in the published version, roles are defined in a context.
+`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`. It is the only place for [`defineRoles()`](/docs/core/guards-and-ports#roles).
 
 Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. `domain/` may not import [packages](/docs/compiler#no-domain-io) either.
 
@@ -118,4 +116,4 @@ ContextLayout.isImportAllowed("operations", "adapters", true); // false
 
 `CONTEXT_FOLDERS` is also exported on its own.
 
-`SiteLayout` has the rules for `src/pages/` _(unreleased)_: `classify(path)`, `isSiteFile(filePath, projectRoot?)`, and `pageNameAt(slug)`, which returns the name of the page at `/<slug>`.
+`SiteLayout` has the rules for `src/pages/`: `classify(path)`, `isSiteFile(filePath, projectRoot?)`, and `pageNameAt(slug)`, which returns the name of the page at `/<slug>`.

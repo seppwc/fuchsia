@@ -13,7 +13,7 @@ export const roles = defineRoles("customer", "staff");
 - `roles.names` lists every role. `roles.any("staff")` returns a role set for use as `access`.
 - Role names must be unique and non-empty, and `"public"` is reserved.
 - `roles.any()` with no arguments allows nobody.
-- An actor has one role in the whole application, so contexts share this file. `fuchsia check` rejects `defineRoles()` in a context _(unreleased)_.
+- An actor has one role in the whole application, so contexts share this file. `fuchsia check` rejects `defineRoles()` in a context.
 - A role that only applies to one thing, such as the owner of an order, is not a role here. Check it in a [guard](#guards).
 
 An actor is `{ id: string, role: string }`. You supply it through [`authenticate` or `session`](/docs/core/server#authentication).
@@ -105,7 +105,7 @@ export const randomOrderIdGenerator = adapter(OrderIdGenerator, {
 
 ### What an adapter knows about a call
 
-An adapter that needs the transaction, or wants to know which request it works for, is a function. It runs once for each command, query, guard, page, subscriber, or saga step that uses the port, and returns the methods _(unreleased)_:
+An adapter that needs the transaction, or wants to know which request it works for, is a function. It runs once for each command, query, guard, page, subscriber, or saga step that uses the port, and returns the methods:
 
 ```ts
 import { adapter, readPort } from "fuchsiajs";

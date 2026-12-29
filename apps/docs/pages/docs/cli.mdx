@@ -9,18 +9,18 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia new app <name>` | Create an app in a new directory |
 | `fuchsia new context <name>` | Create a context |
 | `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, `subscriber`, or `saga` |
-| `fuchsia new page <name>` | Create a [page that belongs to no context](/docs/core/layout#site-pages) _(unreleased)_ |
+| `fuchsia new page <name>` | Create a [page that belongs to no context](/docs/core/layout#site-pages) |
 | `fuchsia new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/core/sagas) |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check [--json]` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
-| `fuchsia schema` | Print the operations of the project as JSON _(unreleased)_ |
-| `fuchsia rpc-types --url <schema-url> --out <file>` | Generate a [typed client](/docs/rpc-client) for a running app _(unreleased)_ |
-| `fuchsia mcp` | Serve the project to a [coding agent](/docs/coding-agents) _(unreleased)_ |
+| `fuchsia schema` | Print the operations of the project as JSON |
+| `fuchsia rpc-types --url <schema-url> --out <file>` | Generate a [typed client](/docs/rpc-client) for a running app |
+| `fuchsia mcp` | Serve the project to a [coding agent](/docs/coding-agents) |
 | `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
 
-A failed command exits with status `1`. So does one with an option it does not have, such as `fuchsia dev --prot 4000` _(unreleased; earlier versions ignore the option)_.
+A failed command exits with status `1`. So does one with an option it does not have, such as `fuchsia dev --prot 4000`.
 
 ## `fuchsia new`
 
@@ -38,12 +38,12 @@ fuchsia new agents
 ```
 
 - Names must be kebab-case: lowercase letters, digits, and hyphens, starting with a letter.
-- `new app` creates a directory with a `package.json`, `tsconfig.json`, `AGENTS.md`, `src/app.ts`, `src/server.ts`, one public query to try, and a home page _(unreleased)_. It does not install packages, and refuses a directory that has files.
+- `new app` creates a directory with a `package.json`, `tsconfig.json`, `AGENTS.md`, `src/app.ts`, `src/server.ts`, one public query to try, and a home page. It does not install packages, and refuses a directory that has files.
 - `new context` creates the [standard folders](/docs/core/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
 - Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
-- `new page about` creates `src/pages/about.page.ts`, which is served at `/about`. If the app has no site pages yet, add `pages: new URL("./pages", import.meta.url)` to `app()`. Unreleased.
-- `new factory` takes the name of the aggregate, and creates `domain/order-factory.ts` for `domain/order.ts` _(unreleased)_. `new entity` and `new strategy` are also unreleased.
-- `new saga` creates the saga and its state. Add each step with `new step`, and list it in the saga. Both are unreleased.
+- `new page about` creates `src/pages/about.page.ts`, which is served at `/about`. If the app has no site pages yet, add `pages: new URL("./pages", import.meta.url)` to `app()`.
+- `new factory` takes the name of the aggregate, and creates `domain/order-factory.ts` for `domain/order.ts`.
+- `new saga` creates the saga and its state. Add each step with `new step`, and list it in the saga.
 
 Generated commands, queries, pages, and guards have no `access`, generated subscribers and sagas have no `on`, and generated steps have no `undo`. `fuchsia check` fails until you add them, so nothing becomes public by default.
 
@@ -71,7 +71,7 @@ Problems are printed with a suggested fix:
   fix: Pass the current timestamp as a parameter from the operation or a clock port.
 ```
 
-New rules only warn until the next major version of FuchsiaJS _(unreleased)_. A warning does not fail the check, and says when it will:
+New rules only warn until the next major version of FuchsiaJS. A warning does not fail the check, and says when it will:
 
 ```text
 warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is wrong.
@@ -82,8 +82,6 @@ warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is w
 Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
 
 ### `--json`
-
-> **Unreleased.**
 
 `fuchsia check --json` prints the result to standard output as one JSON object, for scripts and coding agents:
 
@@ -122,7 +120,7 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`.
 
-- **`dist/manifest.js` is generated.** It imports every operation, page, subscriber, and saga, keyed by name, and the built app uses it instead of reading `contexts/` and `pages/` when it starts _(unreleased)_:
+- **`dist/manifest.js` is generated.** It imports every operation, page, subscriber, and saga, keyed by name, and the built app uses it instead of reading `contexts/` and `pages/` when it starts:
 
   ```js
   import { placeOrder as operation_orderDesk_placeOrder } from "./contexts/order-desk/operations/place-order.op.js";
@@ -150,15 +148,11 @@ It does not check types. Run `fuchsia check` first.
 
 ## `fuchsia schema`
 
-> **Unreleased.**
-
 Loads `src/contexts/` and prints the [schema](/docs/core/server#schema) of its operations as JSON: their context, kind, HTTP method, input, output, and errors. The app does not have to run.
 
 What your modules print while they are loaded goes to standard error.
 
 ## `fuchsia rpc-types`
-
-> **Unreleased.**
 
 ```bash
 fuchsia rpc-types --url http://127.0.0.1:3000/schema --out src/api.ts
@@ -173,13 +167,9 @@ If the request fails or the response is not a schema, nothing is written.
 
 ## `fuchsia mcp`
 
-> **Unreleased.**
-
 A [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output, for the project in the current directory. You do not run it yourself: a coding agent starts it. [Coding Agents](/docs/coding-agents) shows how to connect one, and lists the tools.
 
 ## Programmatic use
-
-> **Unreleased.** Replaces functions such as `runCheckCommand()`.
 
 The logic behind the commands is exported as classes, which return results instead of printing them:
 

@@ -2,8 +2,6 @@
 
 Make sure that every event is handled, even if the app crashes. This tutorial continues from [PostgreSQL](/docs/tutorials/postgres).
 
-> The `outbox` option and `@fuchsiajs/postgres` are **unreleased**.
-
 This is known as the *transactional outbox* pattern. It is not a feature of PostgreSQL: `postgresOutbox()` is an ordinary table and a few queries. The pattern works with any database that has transactions, and you can [write the store yourself](#use-another-database).
 
 ## The problem

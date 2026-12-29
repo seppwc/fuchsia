@@ -2,6 +2,8 @@
   <img src="./assets/fuchsia-logo.svg" alt="FuchsiaJS" width="360" />
 </p>
 
+> **FuchsiaJS is currently unreleased.** Its packages are not on npm yet.
+
 A Node.js backend framework with strict boundaries, explicit capabilities, and compile-time checks.
 
 ## Why FuchsiaJS
@@ -11,7 +13,7 @@ A Node.js backend framework with strict boundaries, explicit capabilities, and c
 - **Required access and examples:** every operation states who may call it, and has examples that run as tests.
 - **No route tables:** `billing/operations/issue-invoice.op.ts` is served at `POST /rpc/billing.issueInvoice`.
 - **Checked architecture:** `fuchsia check` enforces these rules, and every diagnostic includes a suggested `fix`.
-- **Ready for coding agents:** `fuchsia mcp` lets an agent check its work, list your operations, and scaffold files through the Model Context Protocol _(unreleased)_.
+- **Ready for coding agents:** `fuchsia mcp` lets an agent check its work, list your operations, and scaffold files through the Model Context Protocol.
 
 ## Example
 
@@ -118,12 +120,12 @@ export const issueInvoice = command({
 | [`fuchsiajs`](./packages/core/README.md) | Core runtime: schemas, domain primitives, operations, ports, pages, and the HTTP server |
 | [`@fuchsiajs/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
 | [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, `schema`, `rpc-types`, and `mcp` |
-| [`@fuchsiajs/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, an outbox for reliable events, idempotency keys, and a store for sagas _(unreleased)_ |
-| [`@fuchsiajs/mongo`](./packages/mongo/README.md) | The same for MongoDB _(unreleased)_ |
-| [`@fuchsiajs/lambda`](./packages/lambda/README.md) | Runs an app, or part of it, on AWS Lambda _(unreleased)_ |
-| [`@fuchsiajs/cloud-function`](./packages/cloud-function/README.md) | Runs an app, or part of it, on Google Cloud Functions _(unreleased)_ |
-| [`@fuchsiajs/jwt`](./packages/jwt/README.md) | Finds the actor of a request in a JSON Web Token _(unreleased)_ |
-| [`@fuchsiajs/opentelemetry`](./packages/opentelemetry/README.md) | Sends traces and metrics to OpenTelemetry _(unreleased)_ |
+| [`@fuchsiajs/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, an outbox for reliable events, idempotency keys, and a store for sagas |
+| [`@fuchsiajs/mongo`](./packages/mongo/README.md) | The same for MongoDB |
+| [`@fuchsiajs/lambda`](./packages/lambda/README.md) | Runs an app, or part of it, on AWS Lambda |
+| [`@fuchsiajs/cloud-function`](./packages/cloud-function/README.md) | Runs an app, or part of it, on Google Cloud Functions |
+| [`@fuchsiajs/jwt`](./packages/jwt/README.md) | Finds the actor of a request in a JSON Web Token |
+| [`@fuchsiajs/opentelemetry`](./packages/opentelemetry/README.md) | Sends traces and metrics to OpenTelemetry |
 | [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
 ## Documentation

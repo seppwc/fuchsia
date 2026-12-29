@@ -2,8 +2,6 @@
 
 Call the operations of a FuchsiaJS app from other TypeScript code, such as a web front end or another service. It has no dependencies, and runs wherever `fetch` does.
 
-> `fuchsia rpc-types --url` and the `createClient()` it generates are **unreleased**.
-
 ## 1. Generate the client
 
 In the app, [turn on `/schema`](/docs/core/server#schema) and start it. In the project that calls it, run:
@@ -20,7 +18,7 @@ If the schema is not public, pass credentials that your [`authenticate`](/docs/c
 npx fuchsia rpc-types --url https://api.example.com/schema --out src/api.ts --header "authorization: Bearer $TOKEN"
 ```
 
-The file exports the `Api` type and a `createClient()`. Run the command again when operations change. An operation with a [`sunset`](/docs/core/operations#changing-an-operation) _(unreleased)_ is marked as `@deprecated`.
+The file exports the `Api` type and a `createClient()`. Run the command again when operations change. An operation with a [`sunset`](/docs/core/operations#changing-an-operation) is marked as `@deprecated`.
 
 ## 2. Call operations
 
@@ -62,8 +60,6 @@ A call rejects only when there is no outcome:
 
 ## Repeating a command safely
 
-> **Unreleased.**
-
 If a call rejects, the command may still have run. Pass an idempotency key, and send the same one again:
 
 ```ts
@@ -83,7 +79,7 @@ The app needs an [`idempotency` store](/docs/core/server#idempotency-keys).
 | `headers` | Headers for every call: an object, or a function that returns one or a promise of one |
 | `fetch` | Replaces the global `fetch` |
 
-To call the app from a web page on another origin, [allow that origin](/docs/core/server#calls-from-other-sites) in the app _(unreleased)_.
+To call the app from a web page on another origin, [allow that origin](/docs/core/server#calls-from-other-sites) in the app.
 
 With a [cookie session](/docs/core/server#csrf-protection), commands need an `x-csrf-token` header. Pass it with `headers`.
 

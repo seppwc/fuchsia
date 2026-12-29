@@ -304,7 +304,7 @@ Use Chrome or Firefox, which allow such a cookie at `127.0.0.1` without HTTPS. F
 
 - **Set `SESSION_SECRET`** to a long random value.
 - **Serve it over HTTPS.** Without it, browsers do not keep the cookie, and nobody can sign in.
-- **Limit sign-in attempts**, in your reverse proxy or with [`rateLimit`](/docs/core/server#rate-limits) _(unreleased)_. There is no limit by default.
+- **Limit sign-in attempts**, in your reverse proxy or with [`rateLimit`](/docs/core/server#rate-limits). There is no limit by default.
 - **A signed-out cookie is only forgotten by the browser.** Sessions are not stored on the server, so a copied cookie works until it expires, a day after signing in. Set `maxAgeSeconds` to change that.
 
 ## Next steps

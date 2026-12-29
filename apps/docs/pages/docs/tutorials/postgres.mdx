@@ -8,8 +8,6 @@ You will add two files and change `app.ts`. Nothing in `domain/`, `ports/`, `acc
 
 ## 1. Start PostgreSQL
 
-> `@fuchsiajs/postgres` is **unreleased**.
-
 ```bash
 docker run -d --name support-desk-postgres \
   -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
@@ -128,7 +126,7 @@ export const postgresTicketLookup = adapter(TicketLookup, ({ tx }) => ({
 }));
 ```
 
-- **`({ tx }) => ({ ... })`:** An adapter that needs the transaction is a [function](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call. This form is **unreleased**.
+- **`({ tx }) => ({ ... })`:** An adapter that needs the transaction is a [function](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call.
 - **The version is still needed.** A transaction does not stop others from changing the ticket between `get()` and `save()`. If one does, the `UPDATE` matches no row and the caller gets a `409`.
 - **`condition` is part of the SQL text**, so it must only ever be a constant from this file. Values go in `parameters`.
 

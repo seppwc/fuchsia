@@ -259,7 +259,7 @@ Kubernetes has `CronJob`, Google Cloud has Cloud Scheduler, and most hosting pla
 
 Closing a ticket twice does nothing. Issuing an invoice twice does. If a response gets lost, the scheduler cannot know whether the invoice exists.
 
-Send an [idempotency key](/docs/core/server#idempotency-keys) _(unreleased)_ that names what is due, and not the attempt:
+Send an [idempotency key](/docs/core/server#idempotency-keys) that names what is due, and not the attempt:
 
 ```ts
 const month = "2026-12"; // The month that is due, and not the time of this run.

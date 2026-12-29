@@ -8,21 +8,21 @@
 | --- | --- | --- |
 | `t.string()` | `string` | Any string, including empty |
 | `t.string().min(n).max(n)` | `string` | Strings of that length, as counted by `String.length`; the strictest limits apply |
-| `t.string().format("email")` _(unreleased)_ | `string` | An email address, as browsers check it, or `"uuid"` for a UUID of any version |
-| `t.string().pattern(regex, message?)` _(unreleased)_ | `string` | Strings that match a [regular expression](#patterns) |
+| `t.string().format("email")` | `string` | An email address, as browsers check it, or `"uuid"` for a UUID of any version |
+| `t.string().pattern(regex, message?)` | `string` | Strings that match a [regular expression](#patterns) |
 | `t.int()` | `number` | Integers only |
-| `t.number()` _(unreleased)_ | `number` | Any number except `NaN` and the infinities |
-| `.min(n)` and `.max(n)` | `number` | On `t.int()` and `t.number()`: `n` or more, and `n` or less; the strictest limits apply. `.max()` is unreleased |
+| `t.number()` | `number` | Any number except `NaN` and the infinities |
+| `.min(n)` and `.max(n)` | `number` | On `t.int()` and `t.number()`: `n` or more, and `n` or less; the strictest limits apply |
 | `t.boolean()` | `boolean` | `true` or `false` |
 | `t.date()` | `Date` | A valid `Date`, or a non-empty string `new Date()` can parse |
-| `t.void()` _(unreleased)_ | `void` | Only `undefined`; for [errors without a payload](#errors-without-a-payload) |
+| `t.void()` | `void` | Only `undefined`; for [errors without a payload](#errors-without-a-payload) |
 | `t.id(entity)` | `Id<entity>` | Any non-empty string |
 | `t.enum(values)` | Union of the values | One of the listed strings |
-| `t.literal(value)` _(unreleased)_ | The value | Exactly this string, number, or boolean |
+| `t.literal(value)` | The value | Exactly this string, number, or boolean |
 | `t.object(fields)` | Object | An object whose fields all validate |
 | `t.array(element)` | `T[]` | An array whose elements all validate |
-| `t.record(value)` _(unreleased)_ | `Record<string, T>` | An object with any keys, whose values all validate |
-| `t.discriminatedUnion(key, options)` _(unreleased)_ | Union of the options | Objects that the field `key` [tells apart](#unions) |
+| `t.record(value)` | `Record<string, T>` | An object with any keys, whose values all validate |
+| `t.discriminatedUnion(key, options)` | Union of the options | Objects that the field `key` [tells apart](#unions) |
 | `t.union(options)` | Union of the options | What one of the options accepts |
 | `t.nullable(inner)` | `T \| null` | `null` or a valid `inner` |
 | `t.optional(inner)` | `T \| undefined` | `undefined` or a valid `inner`; makes an object field optional |
@@ -47,7 +47,7 @@ type OrderInput = Infer<typeof OrderInput>;
 
 ## Unions
 
-When a field tells the objects apart, use `t.discriminatedUnion()` _(unreleased)_. That field must be a `t.literal()` or `t.enum()` in every option:
+When a field tells the objects apart, use `t.discriminatedUnion()`. That field must be a `t.literal()` or `t.enum()` in every option:
 
 ```ts
 import { t } from "fuchsiajs";

@@ -2,8 +2,6 @@
 
 PostgreSQL transactions, outbox, idempotency keys, and saga store for FuchsiaJS.
 
-> **Unreleased.**
-
 ```ts
 import pg from "pg";
 import { postgresOutbox, postgresTransaction } from "@fuchsiajs/postgres";

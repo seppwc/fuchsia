@@ -213,8 +213,6 @@ Invariants run in `create()`, `rehydrate()`, and after every successful action. 
 
 ## Entities
 
-> **Unreleased.**
-
 `entity(name, schema, methods?)` defines something with its own identity inside an aggregate, such as a line of an order. It works like a value object, but its schema needs an `id`, which never changes. `fuchsia new entity ordering/cart-line` creates one.
 
 ```ts filename="src/contexts/ordering/domain/cart-line.ts"
@@ -285,8 +283,6 @@ Keep in mind:
 - An entity is stored with its aggregate, and has no repository. If something has to be loaded or changed on its own, make it an aggregate. To also [change many of them at once](/docs/tutorials/bulk-changes), make another aggregate with a list.
 
 ## Factories
-
-> **Unreleased.**
 
 `factory(name, config)` defines the ways to create aggregates. Use one when creation has its own rules, emits an event, or comes in several forms. The aggregate protects its state from then on, and does not know how it was made. `fuchsia new factory ordering/order` creates one for `Order`.
 
@@ -373,8 +369,6 @@ Keep in mind:
 - When an aggregate has a factory, [`use-factory`](/docs/compiler#rules) rejects its `create()` in the `run()` of a command or subscriber. You can still use it in `examples`.
 
 ## Strategies
-
-> **Unreleased.**
 
 `strategy(name, config)` defines one decision that can be made in several ways, such as what shipping costs. Every variant receives the same input and returns the same kind of output, so you can swap one for another. `fuchsia new strategy ordering/shipping-cost` creates one.
 

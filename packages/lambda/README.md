@@ -2,8 +2,6 @@
 
 Runs a FuchsiaJS app, or part of it, on AWS Lambda.
 
-> **Unreleased.**
-
 ```ts
 // src/lambda/billing.ts
 import { lambda } from "@fuchsiajs/lambda";

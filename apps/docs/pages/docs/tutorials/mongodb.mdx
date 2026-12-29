@@ -6,8 +6,6 @@ You will add two files and change `app.ts`.
 
 ## 1. Start MongoDB
 
-> `@fuchsiajs/mongo` is **unreleased**.
-
 The current `mongodb` driver (version 8) needs Node.js `>=22.24`.
 
 ```bash
@@ -115,7 +113,7 @@ export const mongoTicketLookup = adapter(TicketLookup, ({ tx }) => {
 ```
 
 - **`{ _id: id, version }` in the filter** is what detects conflicts. If someone else saved first, the version no longer matches and nothing is updated.
-- **`({ tx }) => { ... }`:** An adapter that needs the transaction is a [function](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call. `mongoTransaction()` passes a `ClientSession`. Queries, guards, and pages have no transaction, so there it is `undefined`. This form is **unreleased**.
+- **`({ tx }) => { ... }`:** An adapter that needs the transaction is a [function](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call. `mongoTransaction()` passes a `ClientSession`. Queries, guards, and pages have no transaction, so there it is `undefined`.
 - **`{ session }` on each read and write** ties it to the transaction. MongoDB does not warn you if you forget it: a write simply happens outside.
 - **`rehydrate()` matters more here.** MongoDB accepts documents of any shape, so this is where an old or broken one is caught.
 

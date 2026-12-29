@@ -9,6 +9,10 @@ const DEFAULT_DESCRIPTION =
 const config: DocsThemeConfig = {
   logo: <Logo className="fuchsia-nav-logo" />,
   logoLink: "/",
+  banner: {
+    dismissible: false,
+    text: "FuchsiaJS is currently unreleased. Its packages are not on npm yet.",
+  },
   project: {
     link: "https://github.com/seppwc/fuchsia",
   },
