@@ -69,6 +69,8 @@ export type ContextFile =
 
 /** Where the roles of the application are defined. Contexts share them. */
 const ROLES_FILE_PATTERN = /^src\/access\/roles\.(?:ts|mts|js|mjs)$/;
+/** Where code without I/O goes that several contexts need. Every layer may import it. */
+const SHARED_FILE_PATTERN = /^src\/shared\//;
 const LAYERS_WITH_ROLES: ReadonlySet<ContextLayer> = new Set([
   "access",
   "operations",
@@ -369,6 +371,16 @@ export const ContextLayout = Object.freeze({
   isRolesFile(filePath: string, projectRoot?: string): boolean {
     const relativePath = stripProjectRoot(normalizePath(filePath), projectRoot);
     return relativePath !== null && ROLES_FILE_PATTERN.test(relativePath);
+  },
+
+  /** Whether a file is a module under `src/shared/`, and not a test. */
+  isSharedFile(filePath: string, projectRoot?: string): boolean {
+    const relativePath = stripProjectRoot(normalizePath(filePath), projectRoot);
+    return (
+      relativePath !== null &&
+      SHARED_FILE_PATTERN.test(relativePath) &&
+      !NON_SOURCE_MODULE_PATTERN.test(relativePath)
+    );
   },
 
   /** Whether a layer of any context may import `src/access/roles.ts`. */

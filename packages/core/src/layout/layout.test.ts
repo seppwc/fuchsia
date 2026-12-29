@@ -13,6 +13,17 @@ describe("ContextLayout", () => {
   });
 
   it.each([
+    { filePath: "src/shared/money.ts", expected: true },
+    { filePath: "/workspace/app/src/shared/text/slugify.ts", expected: true },
+    { filePath: "/workspace/other/src/shared/money.ts", expected: false },
+    { filePath: "src/shared/money.test.ts", expected: false },
+    { filePath: "src/utils/money.ts", expected: false },
+    { filePath: "src/contexts/shared/domain/money.ts", expected: false },
+  ])("tells whether $filePath is shared by contexts", ({ filePath, expected }) => {
+    expect(ContextLayout.isSharedFile(filePath, "/workspace/app")).toBe(expected);
+  });
+
+  it.each([
     {
       filePath: "ordering/operations/place-order.op.ts",
       expected: "ordering.placeOrder",

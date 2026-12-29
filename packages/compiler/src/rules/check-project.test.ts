@@ -696,12 +696,12 @@ describe("checkProject", () => {
   });
 
   it.each([
-    'import { price } from "../../../shared/pricing";\nexport const total = price;',
-    'export const load = () => import("../../../shared/pricing");',
-    'export type Price = import("../../../shared/pricing").Price;',
+    'import { price } from "../../../utils/pricing";\nexport const total = price;',
+    'export const load = () => import("../../../utils/pricing");',
+    'export type Price = import("../../../utils/pricing").Price;',
   ])("rejects an access file that reaches outside the context layout: %s", (source) => {
     const projectDir = createTempProject(tempDirs, {
-      "src/shared/pricing.ts": "export type Price = number;\nexport const price: Price = 1;\n",
+      "src/utils/pricing.ts": "export type Price = number;\nexport const price: Price = 1;\n",
       "src/contexts/ordering/access/prices.ts": source,
     });
 

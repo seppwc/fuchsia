@@ -30,7 +30,7 @@ export const listProducts = query({
   rule: "context-boundary",
   message:
     'Layer "operations" in context "shop" cannot import a project file outside the context layout; only adapters may.',
-  fix: "Move the file into a layer of this context, or put it behind a port and import it from the adapter.",
+  fix: "Put code without I/O in a layer of this context, or in src/shared/ if other contexts need it. Put the rest behind a port, and import it from the adapter.",
 };
 
 /** One file with a mistake, for the introduction. */

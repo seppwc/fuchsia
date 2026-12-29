@@ -22,7 +22,7 @@ import { TicketRepository } from "../ports/ticket-repository.ts";`,
     rule: "context-boundary",
     message:
       'Layer "operations" in context "tickets" cannot import a project file outside the context layout; only adapters may.',
-    fix: "Move the file into a layer of this context, or put it behind a port and import it from the adapter.",
+    fix: "Put code without I/O in a layer of this context, or in src/shared/ if other contexts need it. Put the rest behind a port, and import it from the adapter.",
   },
   {
     label: "Read the clock inside a business rule",

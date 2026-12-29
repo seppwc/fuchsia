@@ -353,9 +353,13 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 Roles are shared by all contexts. Define them in \`src/access/roles.ts\` with \`defineRoles()\`, and
 nowhere else. \`access/\`, \`operations/\`, \`pages/\`, and \`adapters/\` may import that file.
 
+Code that several contexts need goes in \`src/shared/\`, such as a \`value()\` for money or a function that
+makes a slug. Every layer may import it. It has the same limits as \`domain/\`, and may use only \`t\`,
+\`value\`, and types from \`fuchsiajs\`. Keep code that only one context needs in that context.
+
 Pages that belong to no context go in \`src/pages/<name>.page.ts\`: \`index.page.ts\` is served at \`/\`,
 and \`about.page.ts\` at \`/about\`. Create them with \`fuchsia new page <name>\`. From the project, they
-may import only \`src/access/roles.ts\`. A page that shows data of a context goes in that context.
+may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows data of a context goes in that context.
 
 ## Adding a feature
 

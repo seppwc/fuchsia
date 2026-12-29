@@ -7,6 +7,12 @@ import { createDiagnostic, findFrameworkImports } from "./ast-helpers";
 const RULE_NAME = "definition-location";
 const CONTEXTS_DIR = "src/contexts/";
 const SITE_PAGES_DIR = "src/pages/";
+const SHARED_DIR = "src/shared/";
+/** The places for a definition that are not in a context. */
+const PLACES_OUTSIDE_CONTEXTS: ReadonlyMap<string, string> = new Map([
+  ["page", SITE_PAGES_DIR],
+  ["value", SHARED_DIR],
+]);
 
 const LAYERS_BY_DEFINITION: ReadonlyMap<string, readonly ContextLayer[]> = new Map([
   ["aggregate", ["domain"]],
@@ -28,14 +34,15 @@ const LAYERS_BY_DEFINITION: ReadonlyMap<string, readonly ContextLayer[]> = new M
   ["adapter", ["adapters"]],
 ]);
 
-/** The rules no-domain-io and port-declaration already limit what these contain. */
+/** The rules no-domain-io and port-declaration already limit what these contain, and src/shared/. */
 const LAYERS_WITH_OWN_RULE: ReadonlySet<ContextLayer> = new Set(["domain", "ports"]);
 
 function describePlaces(definition: string, layers: readonly ContextLayer[]): string {
   const places = layers.map(
     (layer) => `${CONTEXTS_DIR}<context>/${layer === "events" ? "events.ts" : `${layer}/`}`,
   );
-  return [...places, ...(definition === "page" ? [SITE_PAGES_DIR] : [])].join(" or ");
+  const outsideContexts = PLACES_OUTSIDE_CONTEXTS.get(definition);
+  return [...places, ...(outsideContexts === undefined ? [] : [outsideContexts])].join(" or ");
 }
 
 function checkFile(sourceFile: ts.SourceFile, { projectRoot }: RuleContext): Diagnostic[] {
@@ -44,7 +51,8 @@ function checkFile(sourceFile: ts.SourceFile, { projectRoot }: RuleContext): Dia
   // The rule context-layout reports a file in a context that belongs to no layer.
   const isReportedElsewhere =
     layer === undefined ? path.startsWith(CONTEXTS_DIR) : LAYERS_WITH_OWN_RULE.has(layer);
-  if (TEST_FILE.test(path) || isReportedElsewhere) {
+  const isShared = ContextLayout.isSharedFile(sourceFile.fileName, projectRoot);
+  if (TEST_FILE.test(path) || isReportedElsewhere || isShared) {
     return [];
   }
 

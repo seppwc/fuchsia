@@ -11,7 +11,6 @@ import {
 } from "./ast-helpers";
 
 const RULE_NAME = "no-domain-io";
-const DOMAIN_PRIMITIVES = new Set(["t", "value", "event", "aggregate", "factory", "strategy", "entity"]);
 
 const TIME_FIX =
   "Pass the current time as a parameter from the operation or a clock port.";
@@ -38,6 +37,25 @@ const IMPURE_MEMBERS: ReadonlyMap<string, string> = new Map([
   ["Date.now", TIME_FIX],
   ["Math.random", RANDOMNESS_FIX],
 ]);
+
+/** The code that must be pure, and what it may import. */
+interface PureCode {
+  readonly name: string;
+  readonly primitives: ReadonlySet<string>;
+  readonly ownFiles: string;
+}
+
+const DOMAIN: PureCode = {
+  name: "Domain",
+  primitives: new Set(["t", "value", "event", "aggregate", "factory", "strategy", "entity"]),
+  ownFiles: "files in their own domain/ or in src/shared/",
+};
+/** Aggregates and events belong to one context, so they cannot be shared. */
+const SHARED: PureCode = {
+  name: "Shared",
+  primitives: new Set(["t", "value"]),
+  ownFiles: "other files in src/shared/",
+};
 
 interface Impurity {
   readonly name: string;
@@ -97,7 +115,10 @@ function findImpurity(node: ts.Node, ctx: RuleContext): Impurity | null {
   return { name: isObject ? node.parent.getText() : node.text, fix };
 }
 
-function findForbiddenFrameworkImports(node: ts.Node): string[] {
+function findForbiddenFrameworkImports(
+  node: ts.Node,
+  primitives: ReadonlySet<string>,
+): string[] {
   if (ts.isImportTypeNode(node)) {
     return [];
   }
@@ -114,12 +135,13 @@ function findForbiddenFrameworkImports(node: ts.Node): string[] {
   return bindings.elements
     .filter((element) => !element.isTypeOnly)
     .map((element) => (element.propertyName ?? element.name).text)
-    .filter((name) => !DOMAIN_PRIMITIVES.has(name));
+    .filter((name) => !primitives.has(name));
 }
 
 function checkImport(
   sourceFile: ts.SourceFile,
   { node, specifier }: ModuleReference,
+  { name: codeName, primitives, ownFiles }: PureCode,
   ctx: RuleContext,
 ): Diagnostic[] {
   if (specifier === null) {
@@ -127,15 +149,15 @@ function checkImport(
   }
 
   if (specifier === FRAMEWORK_MODULE) {
-    return findForbiddenFrameworkImports(node)
+    return findForbiddenFrameworkImports(node, primitives)
       .filter((name) => !isTypeExport(node, name, ctx))
       .map((name) =>
         createDiagnostic(
           sourceFile,
           node,
           RULE_NAME,
-          `Domain modules must not import "${name}" from "${FRAMEWORK_MODULE}".`,
-          `Import only ${[...DOMAIN_PRIMITIVES].join(", ")}, and types.`,
+          `${codeName} modules must not import "${name}" from "${FRAMEWORK_MODULE}".`,
+          `Import only ${[...primitives].join(", ")}, and types.`,
         ),
       );
   }
@@ -147,8 +169,8 @@ function checkImport(
           sourceFile,
           node,
           RULE_NAME,
-          `Domain modules must not import "${specifier}".`,
-          `Domain modules may import only "${FRAMEWORK_MODULE}" and their own domain. ${IO_FIX}`,
+          `${codeName} modules must not import "${specifier}".`,
+          `${codeName} modules may import only "${FRAMEWORK_MODULE}" and ${ownFiles}. ${IO_FIX}`,
         ),
       ];
 }
@@ -172,21 +194,25 @@ function isTypeExport(node: ts.Node, name: string, ctx: RuleContext): boolean {
   return (symbol.flags & ts.SymbolFlags.Value) === 0;
 }
 
-/** Keeps `domain/` free of I/O, clocks, randomness, and outside dependencies. */
+function findPureCode({ fileName }: ts.SourceFile, { projectRoot }: RuleContext): PureCode | null {
+  if (ContextLayout.isSharedFile(fileName, projectRoot)) {
+    return SHARED;
+  }
+  return ContextLayout.parseLocation(fileName, projectRoot)?.layer === "domain" ? DOMAIN : null;
+}
+
+/** Keeps `domain/` and `src/shared/` free of I/O, clocks, randomness, and outside dependencies. */
 export const domainPurityRule: CheckRule = (ctx) => {
   const diagnostics: Diagnostic[] = [];
 
   for (const sourceFile of ctx.sourceFiles) {
-    const location = ContextLayout.parseLocation(
-      sourceFile.fileName,
-      ctx.projectRoot,
-    );
-    if (location?.layer !== "domain") {
+    const pureCode = findPureCode(sourceFile, ctx);
+    if (!pureCode) {
       continue;
     }
 
     for (const reference of findModuleReferences(sourceFile)) {
-      diagnostics.push(...checkImport(sourceFile, reference, ctx));
+      diagnostics.push(...checkImport(sourceFile, reference, pureCode, ctx));
     }
     forEachDescendant(sourceFile, (node) => {
       const impurity = findImpurity(node, ctx);
@@ -196,7 +222,7 @@ export const domainPurityRule: CheckRule = (ctx) => {
             sourceFile,
             node,
             RULE_NAME,
-            `Domain modules must not use ${impurity.name}.`,
+            `${pureCode.name} modules must not use ${impurity.name}.`,
             impurity.fix,
           ),
         );

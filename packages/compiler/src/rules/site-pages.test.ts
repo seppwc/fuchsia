@@ -47,7 +47,7 @@ describe("site pages", () => {
       });
 
       expect(messages).toEqual([
-        "context-boundary: src/pages/ may import only src/access/roles.ts and its own files from the project.",
+        "context-boundary: src/pages/ may import only src/access/roles.ts, src/shared/, and its own files from the project.",
       ]);
     },
   );
