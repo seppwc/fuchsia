@@ -1,6 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { t, type Id, type Infer } from "./t";
-import { SCHEMA_DOCUMENT_VERSION, toTypeIr, type SchemaDocument } from "./type-ir";
 
 describe("t schema DSL", () => {
   it("validates primitives, branded ids, nested objects, arrays, optionals, and .min()", () => {
@@ -76,8 +75,8 @@ describe("t schema DSL", () => {
     });
   });
 
-  it("serializes schemas to versioned TypeIr", () => {
-    const InputSchema = t.object({
+  it("serializes schemas to TypeIr", () => {
+    const schema = t.object({
       orderId: t.id("Order"),
       quantity: t.int().min(1),
       status: t.enum(["draft", "placed"]),
@@ -86,47 +85,16 @@ describe("t schema DSL", () => {
       createdAt: t.date(),
     });
 
-    const doc: SchemaDocument = {
-      version: SCHEMA_DOCUMENT_VERSION,
-      operations: [
-        {
-          context: "ordering",
-          name: "placeOrder",
-          kind: "command",
-          method: "POST",
-          input: toTypeIr(InputSchema),
-          output: toTypeIr(t.object({ ok: t.boolean() })),
-        },
-      ],
-    };
-
-    expect(doc).toEqual({
-      version: 1,
-      operations: [
-        {
-          context: "ordering",
-          name: "placeOrder",
-          kind: "command",
-          method: "POST",
-          input: {
-            kind: "object",
-            fields: {
-              orderId: { kind: "id", entity: "Order" },
-              quantity: { kind: "int", min: 1 },
-              status: { kind: "enum", values: ["draft", "placed"] },
-              note: { kind: "optional", inner: { kind: "string" } },
-              tags: { kind: "array", element: { kind: "boolean" } },
-              createdAt: { kind: "date" },
-            },
-          },
-          output: {
-            kind: "object",
-            fields: {
-              ok: { kind: "boolean" },
-            },
-          },
-        },
-      ],
+    expect(schema.toIr()).toEqual({
+      kind: "object",
+      fields: {
+        orderId: { kind: "id", entity: "Order" },
+        quantity: { kind: "int", min: 1 },
+        status: { kind: "enum", values: ["draft", "placed"] },
+        note: { kind: "optional", inner: { kind: "string" } },
+        tags: { kind: "array", element: { kind: "boolean" } },
+        createdAt: { kind: "date" },
+      },
     });
   });
 
@@ -274,7 +242,7 @@ describe("t schema DSL", () => {
   });
 
   it.each([
-    { label: "a flag that /schema cannot show", create: () => t.string().pattern(/a/i) },
+    { label: "a flag that OpenAPI cannot show", create: () => t.string().pattern(/a/i) },
     { label: "a second pattern", create: () => t.string().pattern(/a/).pattern(/b/) },
     { label: "a second format", create: () => t.string().format("email").format("uuid") },
     { label: "a literal without a JSON value", create: () => t.literal(NaN) },

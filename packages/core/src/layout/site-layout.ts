@@ -12,7 +12,7 @@ import {
 
 const INDEX_SLUG = "index";
 /** The first segment of URLs that the framework answers. */
-const RESERVED_SLUGS: ReadonlySet<string> = new Set(["public", "rpc", "schema"]);
+const RESERVED_SLUGS: ReadonlySet<string> = new Set(["public", "rpc"]);
 const SLUG_PATTERN = /^[a-z][a-z0-9-]*$/;
 const PAGE_FILE_PATTERN = /^([a-z][a-z0-9-]*)\.page\.(?:ts|mts|js|mjs)$/;
 const SITE_FILE_PATTERN = /^src\/pages\//;

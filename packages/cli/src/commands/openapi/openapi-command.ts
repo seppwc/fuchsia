@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { buildSchemaDocument, loadContexts } from "fuchsiajs";
+import { buildOpenApiDocument, loadContexts, readAppInfo } from "fuchsiajs";
 import {
   EXIT_SUCCESS,
   type CliCommand,
@@ -8,10 +8,10 @@ import {
 import type { CommandArguments } from "../../command-line/command-arguments";
 import { printJson } from "../../command-line/json-output";
 
-/** Describes the operations of the project, without running the app. */
-export class SchemaCommand implements CliCommand {
-  readonly names = ["schema"];
-  readonly usage = ["schema"];
+/** Describes the operations of the project as OpenAPI, without running the app. */
+export class OpenApiCommand implements CliCommand {
+  readonly names = ["openapi"];
+  readonly usage = ["openapi"];
   readonly options = [];
 
   async run(
@@ -22,7 +22,7 @@ export class SchemaCommand implements CliCommand {
       const { operations } = await loadContexts(
         join(projectRoot, "src/contexts"),
       );
-      return buildSchemaDocument(operations);
+      return buildOpenApiDocument(operations, readAppInfo(projectRoot));
     });
     return EXIT_SUCCESS;
   }

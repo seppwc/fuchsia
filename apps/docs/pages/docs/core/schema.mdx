@@ -73,7 +73,7 @@ const Currency = t.string().pattern(/^[A-Z]{3}$/, "Expected a currency code");
 
 - **Start with `^` and end with `$`**, or a match anywhere in the string is enough.
 - The message is what callers see. Without one, they see the pattern.
-- `u` is the only flag allowed, because `/schema` shows only the pattern itself.
+- `u` is the only flag allowed, because [`/openapi.json`](/docs/core/server#openapijson) shows only the pattern itself.
 - Some patterns, such as `/^(a+)+$/`, take very long for certain input, and block the server meanwhile. Set `.max()`, which is checked first.
 - An email address in the right format may still not exist. Only a message sent there can tell.
 
@@ -150,4 +150,4 @@ t.object({ total: t.int().min(0) }).toIr();
 // { kind: "object", fields: { total: { kind: "int", min: 0 } } }
 ```
 
-`serve()` can publish every operation in this format at [`GET /schema`](/docs/core/server#schema), and `buildSchemaDocument(operations)` returns the same document. Refinements and invariants are not part of it.
+The [OpenAPI document](/docs/core/server#openapijson) of an app is made from this. Refinements and invariants are not part of it.

@@ -1,5 +1,3 @@
-export const SCHEMA_DOCUMENT_VERSION = 1 as const;
-
 export type StringFormat = "email" | "uuid";
 
 export type LiteralValue = string | number | boolean;
@@ -34,28 +32,3 @@ export type TypeIr =
 
 /** The HTTP method that calls an operation. */
 export type OperationMethod = "GET" | "POST";
-
-export interface OperationSchemaEntry {
-  readonly context: string;
-  readonly name: string;
-  readonly kind: "command" | "query";
-  readonly method: OperationMethod;
-  readonly input: TypeIr;
-  readonly output: TypeIr;
-  readonly errors?: Readonly<Record<string, TypeIr>>;
-  /** The day on which the operation is planned to be removed. */
-  readonly sunset?: string;
-}
-
-export interface SchemaDocument {
-  readonly version: typeof SCHEMA_DOCUMENT_VERSION;
-  readonly operations: readonly OperationSchemaEntry[];
-}
-
-export interface IrSerializable {
-  toIr(): TypeIr;
-}
-
-export function toTypeIr(schema: IrSerializable): TypeIr {
-  return schema.toIr();
-}

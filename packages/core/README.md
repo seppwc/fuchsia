@@ -46,11 +46,11 @@ Core runtime and framework primitives for FuchsiaJS.
 - `app({ securityHeaders })` — changes the default content security policy and other security headers
 - `app({ requestTimeoutMs })` — a time limit for adapters. Every request has an ID, from `X-Request-Id` or new, which `onError` and adapters receive
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes
-- `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
+- `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts, `GET /public/*`, and, if turned on with `openapi: { access }`, `GET /openapi.json`
 - `loadContexts(directory)` — discovers operations, pages, subscribers, and sagas
 - `loadPages(directory)` — discovers the pages in `src/pages/`
 - `createCookieSession(options)` — signed cookie sessions and CSRF tokens. Sessions last a day, and need HTTPS outside `localhost`, by default; `secret` can be a list, to change it without signing everyone out; `sessionCommands` names the commands that sign in and out
-- `buildSchemaDocument(operations)` — the document served at `GET /schema`
+- `buildOpenApiDocument(operations, { name, version })` — the document served at `GET /openapi.json`
 
 ### Testing
 

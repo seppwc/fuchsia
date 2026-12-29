@@ -118,7 +118,7 @@ describe("@fuchsiajs/cli", () => {
     [["command", "ordering"], /Invalid command name/],
     [["command", "ordering/PlaceOrder"], /Invalid command name/],
     [["command", "ordering/delete"], /"delete" cannot be an export name/],
-    [["page", "schema"], /"\/schema" belongs to the framework/],
+    [["page", "rpc"], /"\/rpc" belongs to the framework/],
     [["page", "AboutUs"], /Invalid page name/],
     [["step", "ordering/reserve-stock"], /Invalid step name/],
     [["service", "ordering/pricing"], /Expected one of: app, context, aggregate/],

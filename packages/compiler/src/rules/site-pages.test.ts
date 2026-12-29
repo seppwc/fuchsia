@@ -66,7 +66,7 @@ describe("site pages", () => {
 
   it.each([
     ["src/pages/about.ts", "export {};\n", 'Only "<name>.page.ts"'],
-    ["src/pages/schema.page.ts", "export {};\n", '"/schema" belongs to the framework'],
+    ["src/pages/rpc.page.ts", "export {};\n", '"/rpc" belongs to the framework'],
     ["src/pages/contact.page.ts", ABOUT, 'must export only "contact"'],
     [
       "src/pages/about.page.ts",

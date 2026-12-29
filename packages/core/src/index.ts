@@ -9,8 +9,14 @@ export {
   type ValidationIssue,
   type ValidationResult,
 } from "./schema/t";
-export type { OperationMethod, OperationSchemaEntry, SchemaDocument, TypeIr } from "./schema/type-ir";
-export { buildSchemaDocument } from "./application/operations/schema-document";
+export type { OperationMethod, TypeIr } from "./schema/type-ir";
+export {
+  buildOpenApiDocument,
+  type OpenApiDocument,
+  type OpenApiOperation,
+} from "./http/openapi/openapi-document";
+export { readAppInfo, type AppInfo } from "./node/app-info";
+export type { JsonSchema } from "./http/openapi/json-schema";
 export { value, ValueValidationError } from "./domain/values/value";
 export { entity, EntityValidationError } from "./domain/entities/entity";
 export { event, EventValidationError, type DomainEvent } from "./domain/events/event";

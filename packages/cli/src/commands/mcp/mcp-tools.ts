@@ -1,9 +1,11 @@
+import type { OpenApiDocument } from "fuchsiajs";
 import { Scaffolder } from "../new/scaffolder";
 import {
   AGENTS_GUIDE,
   SCAFFOLD_KINDS,
 } from "../new/templates/scaffold-templates";
 import type { CliProcess } from "./cli-process";
+import { createCompactSchema } from "./compact-schema";
 import type { McpTool } from "./mcp-server";
 
 const NEW_KINDS: readonly string[] = [
@@ -34,9 +36,13 @@ export function createMcpTools(
     {
       name: "fuchsia_schema",
       description:
-        "Lists the operations of the app as JSON, with their context, kind, HTTP method, input, output and errors. Does not need a running app.",
+        "Lists the operations of the app as JSON, by <context>.<name>, with their kind, HTTP method, input, output and errors. An object shows its fields, and field? can be left out. [type] is an array. A type can have limits, such as string min=1. $enum, $literal, $anyOf and $record are types too. Does not need a running app.",
       inputSchema: NO_ARGUMENTS,
-      run: () => cliProcess.run(["schema"], projectRoot),
+      async run() {
+        const output = await cliProcess.run(["openapi"], projectRoot);
+        const openApiDocument = JSON.parse(output) as OpenApiDocument;
+        return JSON.stringify(createCompactSchema(openApiDocument));
+      },
     },
     {
       name: "fuchsia_new",

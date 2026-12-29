@@ -23,13 +23,32 @@ The server works on the project in the directory that it is started in, so start
 | Tool | What the agent gets |
 | --- | --- |
 | `fuchsia_check` | The result of [`fuchsia check --json`](/docs/cli#--json): diagnostics with a `fix`, and the examples that failed |
-| `fuchsia_schema` | Every operation with its input, output, and errors, as [`fuchsia schema`](/docs/cli#fuchsia-schema) prints them |
+| `fuchsia_schema` | Every operation with its kind, method, input, output, and errors, in a [short form](#fuchsia_schema) |
 | `fuchsia_new` | A new context or definition in the right folder. Takes a `kind`, such as `command`, and a `name`, such as `billing/issue-invoice` |
 | `fuchsia_guide` | The conventions: where code goes, what it may import, and how to add a feature |
 
 - `fuchsia_check` and `fuchsia_schema` run in a new process each time, so they always see the current files. They are stopped after two minutes.
 - They run the code of your operation, page, subscriber, and saga modules, as `fuchsia check` does.
 - `fuchsia_new` is the only tool that writes files. It never overwrites one.
+
+### `fuchsia_schema`
+
+The [OpenAPI document](/docs/cli#fuchsia-openapi) is long, and an agent pays for every word it reads. So this tool returns the same operations in a short form, without spaces:
+
+```json
+{
+  "billing.issueInvoice": {
+    "kind": "command",
+    "method": "POST",
+    "input": { "customerId": "string min=1", "note?": "string", "lines": [{ "quantity": "int min=1" }] },
+    "output": { "status": { "$enum": ["draft", "issued"] } },
+    "errors": { "customerBlocked": "void" }
+  }
+}
+```
+
+- `note?` can be left out, and `[…]` is an array.
+- `$enum`, `$literal`, `$anyOf`, and `$record` describe the types with those names in [`t`](/docs/core/schema). `$anyOf` is a union, or a nullable type.
 
 ## Without MCP
 

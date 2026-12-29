@@ -614,14 +614,14 @@ Things to try:
 
 ## 10. Call it from another project
 
-`curl` does not know your operations, but TypeScript can. Let staff read the [schema](/docs/core/server#schema) of the app, by adding two lines to `src/app.ts`:
+`curl` does not know your operations, but TypeScript can. Let staff read the [description](/docs/core/server#openapijson) of the app, by adding two lines to `src/app.ts`:
 
 ```ts
 import { roles } from "./access/roles.ts";
 
 export const supportDesk = app({
   // ...
-  schema: { access: roles.any("staff") },
+  openapi: { access: roles.any("staff") },
 });
 ```
 
@@ -633,7 +633,7 @@ npm init -y
 npm pkg set type=module
 npm install @fuchsiajs/rpc-client
 npm install -D @fuchsiajs/cli
-npx fuchsia rpc-types --url http://127.0.0.1:3000/schema --out api.ts \
+npx fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out api.ts \
   --header 'authorization: Bearer staff'
 # Wrote a client for 4 operation(s) -> api.ts
 ```

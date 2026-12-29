@@ -2,15 +2,17 @@ import { app as defineApp, type App, type AppOptions } from "../../composition/a
 import { selectParts, type AppParts, type ServedDefinitions } from "../../composition/app-parts";
 import { createEventDelivery, type EventDelivery } from "../../composition/event-delivery";
 import { OperationExecutor } from "../../application/operations/operation-executor";
-import { buildSchemaDocument } from "../../application/operations/schema-document";
 import { builtinFailure } from "../../application/outcome";
 import { PageExecutor } from "../../application/pages/page-executor";
+import { readAppInfo, type AppInfo } from "../../node/app-info";
 import { resolveDefinitions, type LoadedContexts } from "../../node/context-loader";
 import { fileTemplateLoader, resolveTemplatePath } from "../../node/template-file";
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
 import { withCors } from "../cors/cors";
 import { HealthChecks } from "../health/health-checks";
 import type { HttpResponse, RequestHandler } from "../http-message";
+import { buildOpenApiDocument } from "../openapi/openapi-document";
+import { OpenApiRoute } from "../openapi/openapi-route";
 import {
   checkRateLimit,
   RATE_LIMITED,
@@ -27,7 +29,6 @@ import { PageRoute } from "../routes/page-route";
 import { PublicFileRoute } from "../routes/public-file-route";
 import type { Route } from "../routes/route";
 import { RpcRoute } from "../routes/rpc-route";
-import { SchemaRoute } from "../routes/schema-route";
 import { resolveSecurityHeaders } from "../security-headers/security-headers";
 import { authenticateWithSession } from "../session/session-authentication";
 import { SessionCommands } from "../session/session-commands";
@@ -54,6 +55,15 @@ function assertTemplatePaths(pages: LoadedContexts["pages"]): void {
       resolveTemplatePath(template);
     }
   }
+}
+
+/** The `package.json` is that of the directory in which the app was started. */
+function resolveAppInfo({ name, version }: Partial<AppInfo>): AppInfo {
+  if (name !== undefined && version !== undefined) {
+    return { name, version };
+  }
+  const packageInfo = readAppInfo(process.cwd());
+  return { name: name ?? packageInfo.name, version: version ?? packageInfo.version };
 }
 
 /** Only `served` has URLs. The other definitions can still be used, such as the error page. */
@@ -97,10 +107,10 @@ function routeApp<TView>(
       : undefined;
 
   const routes = [
-    ...(app.schema
+    ...(app.openapi
       ? [
-          new SchemaRoute(buildSchemaDocument(served.operations), {
-            access: app.schema.access,
+          new OpenApiRoute(buildOpenApiDocument(served.operations, resolveAppInfo(app.openapi)), {
+            access: app.openapi.access,
             authenticate,
           }),
         ]

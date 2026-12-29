@@ -20,12 +20,17 @@ import {
 } from "../http/security-headers/security-headers";
 import type { SessionCommandNames } from "../http/session/session-commands";
 import type { SessionStore } from "../http/session/session-store";
+import type { AppInfo } from "../node/app-info";
 import type { LoadedContexts } from "../node/context-loader";
 
 export interface OutboxOptions {
   readonly store: OutboxStore;
   /** `false` if another process runs an `OutboxRelay`. */
   readonly relay?: RelaySettings | false;
+}
+
+export interface OpenApiOptions extends Partial<AppInfo> {
+  readonly access: GuardAccess;
 }
 
 export interface AppOptions<TView = unknown> extends ActivityHooks {
@@ -68,8 +73,12 @@ export interface AppOptions<TView = unknown> extends ActivityHooks {
   /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
   readonly templateRenderer?: TemplateRenderer;
-  /** Serves a description of every operation at `/schema`, to those `access` allows. */
-  readonly schema?: { readonly access: GuardAccess };
+  /**
+   * Serves an OpenAPI description of every operation at `/openapi.json`, to those `access`
+   * allows. `name` and `version` default to those in the `package.json` of the directory in
+   * which the app is started.
+   */
+  readonly openapi?: OpenApiOptions;
   /**
    * Serves `/health/live`, and `/health/ready`, which runs the checks. Pass `{}` if there
    * is nothing to check.

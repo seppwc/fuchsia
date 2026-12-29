@@ -5,11 +5,11 @@ import type { ReceivedRequest } from "../requests/received-request";
 
 export const TOO_MANY_REQUESTS = 429;
 
-export const RATE_LIMITED: Failure = { ok: false, error: "rateLimited" };
+export const RATE_LIMITED = { ok: false, error: "rateLimited" } as const satisfies Failure;
 
 /** What is known about a request before its body is read and its actor is resolved. */
 export interface RateLimitedRequest extends CallContext {
-  /** `<context>.<name>` for an operation or page, `schema`, or `public` for a file. */
+  /** `<context>.<name>` for an operation or page, `openapi`, or `public` for a file. */
   readonly name: string;
   readonly headers: RequestHeaders;
   /** The address that the connection comes from, which can be a proxy. Absent if unknown. */

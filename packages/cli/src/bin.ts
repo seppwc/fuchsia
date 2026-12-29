@@ -8,8 +8,8 @@ import { DevCommand } from "./commands/dev/dev-command";
 import { CliProcess } from "./commands/mcp/cli-process";
 import { McpCommand } from "./commands/mcp/mcp-command";
 import { NewCommand } from "./commands/new/new-command";
+import { OpenApiCommand } from "./commands/openapi/openapi-command";
 import { RpcTypesCommand } from "./commands/rpc-types/rpc-types-command";
-import { SchemaCommand } from "./commands/schema/schema-command";
 import { VersionCommand } from "./commands/version/version-command";
 import { CLI_VERSION } from "./index";
 
@@ -21,7 +21,7 @@ const commandLine = new CommandLine(CLI_VERSION, [
   new DevCommand(),
   new CheckCommand(),
   new BuildCommand(),
-  new SchemaCommand(),
+  new OpenApiCommand(),
   new RpcTypesCommand(),
   new McpCommand(CLI_VERSION, process.stdin, new CliProcess(binPath)),
   new VersionCommand(CLI_VERSION),

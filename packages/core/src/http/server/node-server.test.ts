@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   app,
   adapter,
+  buildOpenApiDocument,
   command,
   defineRoles,
   writePort,
@@ -14,8 +15,8 @@ import {
   type FuchsiaServer,
   type EntryPointCall,
   type OperationMethod,
-  type SchemaDocument,
   type AppOptions,
+  type OpenApiDocument,
 } from "../../index";
 
 const roles = defineRoles("customer", "staff");
@@ -73,7 +74,7 @@ describe("serve (node:http)", () => {
   });
 
   async function startCheckStockServer(
-    options: Pick<AppOptions, "maxBodyBytes" | "onError" | "schema"> = {},
+    options: Pick<AppOptions, "maxBodyBytes" | "onError" | "openapi"> = {},
   ): Promise<FuchsiaServer> {
     const server = await serve(app({
       contexts: {
@@ -91,7 +92,7 @@ describe("serve (node:http)", () => {
       },
       maxBodyBytes: options.maxBodyBytes,
       onError: options.onError,
-      schema: options.schema,
+      openapi: options.openapi,
     }), { port: 0 });
     activeServers.push(server);
     return server;
@@ -396,7 +397,7 @@ describe("serve (node:http)", () => {
     expect(errors).toEqual([]);
   });
 
-  it("serves SchemaDocument JSON at GET /schema", async () => {
+  it("serves the OpenAPI document at GET /openapi.json", async () => {
     const ping = query({
       access: "public",
       input: t.object({ echo: t.string() }),
@@ -418,33 +419,18 @@ describe("serve (node:http)", () => {
 
     const server = await serve(app({
       contexts: { operations: { "system.ping": ping } },
-      schema: { access: "public" },
+      openapi: { access: "public", name: "Billing", version: "2.3.0" },
     }), { port: 0 });
     activeServers.push(server);
 
-    const res = await fetch(`${server.url}/schema`);
+    const res = await fetch(`${server.url}/openapi.json`);
     const doc = await res.json();
 
     expect(res.status).toBe(200);
-    expect(doc).toEqual({
-      version: 1,
-      operations: [
-        {
-          context: "system",
-          name: "ping",
-          kind: "query",
-          method: "GET",
-          input: { kind: "object", fields: { echo: { kind: "string" } } },
-          output: { kind: "object", fields: { reply: { kind: "string" } } },
-          errors: {
-            emptyEcho: { kind: "object", fields: { reason: { kind: "string" } } },
-          },
-        },
-      ],
-    });
+    expect(doc).toEqual(buildOpenApiDocument({ "system.ping": ping }, { name: "Billing", version: "2.3.0" }));
   });
 
-  it("announces the sunset of an operation in its responses and in /schema", async () => {
+  it("announces the sunset of an operation in its responses", async () => {
     const ping = query({
       access: "public",
       input: t.object({ id: t.string() }),
@@ -457,12 +443,11 @@ describe("serve (node:http)", () => {
     });
     const server = await serve(app({
       contexts: { operations: { "health.ping": ping } },
-      schema: { access: "public" },
+      openapi: { access: "public" },
     }), { port: 0 });
 
     const success = await fetch(`${server.url}/rpc/health.ping?id=1`);
     const failure = await fetch(`${server.url}/rpc/health.ping`);
-    const schema = (await (await fetch(`${server.url}/schema`)).json()) as SchemaDocument;
     await server.close();
 
     expect([success.status, success.headers.get("sunset")]).toEqual([
@@ -473,13 +458,20 @@ describe("serve (node:http)", () => {
       400,
       "Tue, 01 Jun 2027 00:00:00 GMT",
     ]);
-    expect(schema.operations[0]?.sunset).toBe("2027-06-01");
   });
 
-  it("does not serve /schema unless it is turned on", async () => {
+  it("takes the name and version that are left out from the package.json", async () => {
+    const server = await startCheckStockServer({ openapi: { access: "public", version: "2.3.0" } });
+
+    const { info } = (await (await fetch(`${server.url}/openapi.json`)).json()) as OpenApiDocument;
+
+    expect(info).toEqual({ title: "fuchsiajs", version: "2.3.0" });
+  });
+
+  it("does not serve /openapi.json unless it is turned on", async () => {
     const server = await startCheckStockServer();
 
-    const res = await fetch(`${server.url}/schema`, { headers: { "x-actor": "staff" } });
+    const res = await fetch(`${server.url}/openapi.json`, { headers: { "x-actor": "staff" } });
 
     expect(res.status).toBe(404);
   });
@@ -488,10 +480,10 @@ describe("serve (node:http)", () => {
     ["nobody", 401],
     ["customer", 403],
     ["staff", 200],
-  ])("serves /schema to the roles in its access (%s gets %i)", async (actor, status) => {
-    const server = await startCheckStockServer({ schema: { access: roles.any("staff") } });
+  ])("serves /openapi.json to the roles in its access (%s gets %i)", async (actor, status) => {
+    const server = await startCheckStockServer({ openapi: { access: roles.any("staff") } });
 
-    const res = await fetch(`${server.url}/schema`, { headers: { "x-actor": actor } });
+    const res = await fetch(`${server.url}/openapi.json`, { headers: { "x-actor": actor } });
 
     expect(res.status).toBe(status);
   });

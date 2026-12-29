@@ -53,7 +53,7 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 - Pass the directory to [`app()`](/docs/core/server#options) as `pages: new URL("./pages", import.meta.url)`. Without it, the pages are not served.
 - They are ordinary [pages](/docs/core/pages), and export one definition named after the file.
 - Page files are not in subfolders. Subfolders may hold components for `view`.
-- `rpc`, `public`, and `schema` are not allowed as names, because the framework uses those URLs.
+- `rpc` and `public` are not allowed as names, because the framework uses those URLs.
 - From the project, they may import only `src/access/roles.ts` and other files in `src/pages/`. A page that shows something of a context belongs in that context.
 - Contexts cannot import them.
 

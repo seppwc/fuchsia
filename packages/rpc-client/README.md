@@ -3,7 +3,7 @@
 Typed client for the RPC API of a FuchsiaJS app.
 
 ```ts
-// fuchsia rpc-types --url http://127.0.0.1:3000/schema --out api.ts
+// fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out api.ts
 import { createClient } from "./api.ts";
 
 const client = createClient({ baseUrl: "http://127.0.0.1:3000" });

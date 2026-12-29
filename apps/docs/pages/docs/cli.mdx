@@ -15,8 +15,8 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check [--json]` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
-| `fuchsia schema` | Print the operations of the project as JSON |
-| `fuchsia rpc-types --url <schema-url> --out <file>` | Generate a [typed client](/docs/rpc-client) for a running app |
+| `fuchsia openapi` | Print an OpenAPI description of the project |
+| `fuchsia rpc-types --url <openapi-url> --out <file>` | Generate a [typed client](/docs/rpc-client) for a running app |
 | `fuchsia mcp` | Serve the project to a [coding agent](/docs/coding-agents) |
 | `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
 
@@ -146,24 +146,30 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
 
 It does not check types. Run `fuchsia check` first.
 
-## `fuchsia schema`
+## `fuchsia openapi`
 
-Loads `src/contexts/` and prints the [schema](/docs/core/server#schema) of its operations as JSON: their context, kind, HTTP method, input, output, and errors. The app does not have to run.
+```bash
+fuchsia openapi > openapi.json
+```
+
+Loads `src/contexts/` and prints the [OpenAPI document](/docs/core/server#openapijson) of its operations: their URL, HTTP method, input, output, and errors. The app does not have to run.
+
+The title and version are the `name` and `version` in `package.json`. The command does not read `src/app.ts`, so it ignores a `name` or `version` in `app({ openapi })`.
 
 What your modules print while they are loaded goes to standard error.
 
 ## `fuchsia rpc-types`
 
 ```bash
-fuchsia rpc-types --url http://127.0.0.1:3000/schema --out src/api.ts
+fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
 ```
 
-Requests the [schema](/docs/core/server#schema) of a running app, and writes a [typed client](/docs/rpc-client) for its operations. Because it only needs the URL, you can run it in another project than the app. Run it again when operations change; the file is replaced.
+Requests the [OpenAPI document](/docs/core/server#openapijson) of a running app, and writes a [typed client](/docs/rpc-client) for its operations. Because it only needs the URL, you can run it in another project than the app. Run it again when operations change; the file is replaced.
 
-- `--url` is the full URL of the endpoint. The app has to turn it on with `app({ schema: { access } })`.
-- `--header "<name>: <value>"` adds a header to the request, for a schema that is not public. Repeat it for more headers.
+- `--url` is the full URL of the endpoint. The app has to turn it on with `app({ openapi: { access } })`.
+- `--header "<name>: <value>"` adds a header to the request, for a document that is not public. Repeat it for more headers.
 
-If the request fails or the response is not a schema, nothing is written.
+If the request fails or the response is not the document of a FuchsiaJS app, nothing is written. It does not read other OpenAPI documents.
 
 ## `fuchsia mcp`
 
