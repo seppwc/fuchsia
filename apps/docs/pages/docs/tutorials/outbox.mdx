@@ -65,7 +65,7 @@ That is all. The repository and the subscribers do not change. `serve()` now sto
 
 - **Several app servers can share the table.** Each relay takes a different row.
 - **Responses no longer wait for subscribers**, so a slow email service does not slow down customers. The other side of that is a short delay: with the Redis cache, a closed ticket can show as open for a moment.
-- **`server.close()`**, in `server.ts`, lets a subscriber that is running [finish](/docs/core/server#shutting-down). Whatever is left is handled after the next start.
+- **`server.close()`**, in `server.ts`, lets a subscriber that is running [finish](/docs/production/health#shutting-down). Whatever is left is handled after the next start.
 
 ## 3. Try it
 
@@ -147,7 +147,7 @@ process.once("SIGTERM", async () => {
 
 ## Use another database
 
-The relay does not know about PostgreSQL. It works with any object that implements `OutboxStore`, which has five methods. [Write Your Own Outbox](/docs/tutorials/custom-outbox) builds one for SQLite, and the [reference](/docs/core/subscribers#outbox) lists what each method must do.
+The relay does not know about PostgreSQL. It works with any object that implements `OutboxStore`, which has five methods. [Write Your Own Outbox](/docs/tutorials/custom-outbox) builds one for SQLite, and the [reference](/docs/building-blocks/subscribers#outbox) lists what each method must do.
 
 ## Next steps
 

@@ -614,7 +614,7 @@ Things to try:
 
 ## 10. Call it from another project
 
-`curl` does not know your operations, but TypeScript can. Let staff read the [description](/docs/core/openapi) of the app, by adding two lines to `src/app.ts`:
+`curl` does not know your operations, but TypeScript can. Let staff read the [description](/docs/http/openapi) of the app, by adding two lines to `src/app.ts`:
 
 ```ts
 import { roles } from "./access/roles.ts";
@@ -670,11 +670,11 @@ node main.ts
 # Closed tkt_...: Cannot log in
 ```
 
-**Why generate it?** Your editor now completes `tickets.closeTicket`, and knows that it can fail with `notOpen`. If you rename an operation and generate the client again, TypeScript shows every call to change. [Typed Client](/docs/rpc-client) describes the options.
+**Why generate it?** Your editor now completes `tickets.closeTicket`, and knows that it can fail with `notOpen`. If you rename an operation and generate the client again, TypeScript shows every call to change. [Typed Client](/docs/http/typed-client) describes the options.
 
 ## Next steps
 
 - [Support Desk example](https://github.com/seppwc/fuchsia/tree/main/examples/support-desk): where this can go, with pages, sign-in, and conversations.
 - [PostgreSQL](/docs/tutorials/postgres) or [MongoDB](/docs/tutorials/mongodb): run more than one server.
 - [Redis Cache](/docs/tutorials/redis): make frequent reads cheaper.
-- [Examples](/docs/testing/examples): everything `given` and `expect` can do.
+- [Testing](/docs/testing): everything `given` and `expect` can do.

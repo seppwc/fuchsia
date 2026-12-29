@@ -90,8 +90,8 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `subscribers` | Required | Record of subscribers, as returned by [`loadContexts()`](/docs/core/server#loadcontexts) |
-| `sagas` | `{}` | Record of [sagas](/docs/core/sagas), as returned by `loadContexts()` |
+| `subscribers` | Required | Record of subscribers, as returned by [`loadContexts()`](/docs/http/server#loadcontexts) |
+| `sagas` | `{}` | Record of [sagas](/docs/building-blocks/sagas), as returned by `loadContexts()` |
 | `store` | Required | The `OutboxStore` |
 | `sagaStore` | Required with `sagas` | The `SagaStore` |
 | `transaction` | Required | The `TransactionPort` for subscribers and saga steps |
@@ -99,7 +99,7 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 | `pollIntervalMs` | `1000` | How often to look for deliveries from other processes |
 | `leaseMs` | `60000` | How long a subscriber may take before another relay may run it too |
 | `maxAttempts` | `15` | When to give up |
-| `onActivity`, `tracing` | None | As for [`app()`](/docs/core/server#logs-and-errors), for every attempt |
+| `onActivity`, `tracing` | None | As for [`app()`](/docs/production/logs#logs-and-errors), for every attempt |
 | `onError` | Writes to stderr | Called with the error and the delivery for every failed attempt, or without a delivery if the store fails |
 
 A relay runs one subscriber at a time. Start more of them to handle more events.
@@ -125,7 +125,7 @@ const eventDispatcher = new SubscriberDispatcher({
 | `subscribers` | Record of subscribers, keyed by `<context>.<name>` |
 | `adapters` | Exactly one adapter for each of their ports; a missing or duplicate one throws in the constructor |
 | `transaction` | Optional `TransactionPort`, used once per subscriber run |
-| `onActivity`, `tracing` | As for [`app()`](/docs/core/server#logs-and-errors) |
+| `onActivity`, `tracing` | As for [`app()`](/docs/production/logs#logs-and-errors) |
 | `onError` | Called with the error and the event. Without it, they are not logged |
 
 Passing your own `eventDispatcher` to `app()` replaces this dispatcher, so discovered subscribers no longer run unless yours calls them.

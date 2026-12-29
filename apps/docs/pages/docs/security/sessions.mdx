@@ -1,0 +1,97 @@
+# Sessions & Sign-in
+
+`createCookieSession(options)` signs and reads session cookies using HMAC-SHA256.
+
+```ts
+import { createCookieSession } from "fuchsiajs";
+
+const session = createCookieSession<{ id: string; role: string }>({
+  secret: process.env.SESSION_SECRET ?? "development-only-secret",
+});
+
+const setCookie = session.createSessionCookie({ id: "cus_1", role: "customer" });
+const token = session.readRawSessionToken({ cookie: setCookie.split(";")[0] });
+const csrfToken = session.generateCsrfToken(token ?? undefined);
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `secret` | Required | Signing key, or a [list of them](#changing-the-secret); must not be empty |
+| `cookieName` | `"fuchsia_session"` | Cookie name |
+| `maxAgeSeconds` | `86400`, a day | How long after signing in the session ends, enforced on the server too |
+| `path` | `"/"` | Cookie path |
+| `sameSite` | `"Lax"` | `"Lax"`, `"Strict"`, or `"None"` |
+| `secure` | `true` | Browsers only send the cookie over HTTPS |
+| `now` | `Date.now` | Clock, for tests |
+
+| Method | Description |
+| --- | --- |
+| `createSessionCookie(data)` | A `Set-Cookie` header value |
+| `clearSessionCookie()` | A `Set-Cookie` value that removes the cookie |
+| `readSession(headers)` | The verified data, or `null` |
+| `readRawSessionToken(headers)` | The raw token, unverified, or `null` |
+| `sign(data)`, `verify(token)` | Lower-level token functions |
+| `generateCsrfToken(sessionToken)` | A CSRF token bound to that session |
+| `verifyCsrfToken(token, sessionToken)` | `boolean` |
+
+- **Development without HTTPS works at `localhost` and `127.0.0.1`**, because Chrome and Firefox make an exception for them. For Safari, or for another host name, set `secure: false` while you develop.
+- **A session cannot be ended early.** It is not stored on the server, so a copied cookie works until it expires, even after signing out. Keep `maxAgeSeconds` short.
+
+Session data is signed, **not encrypted**, so clients can read it. Cookies are always `HttpOnly`. `parseCookies(header)` is exported for reading other cookies.
+
+Pass the session to `app({ session })`. Data containing string `id` and `role` fields becomes the actor. If you also pass `authenticate`, it decides the actor and `session` is used only for CSRF.
+
+## Changing the secret
+
+A new secret signs everyone out, unless you keep accepting the old one. Pass both, with the new one first:
+
+```ts
+import { createCookieSession } from "fuchsiajs";
+
+const session = createCookieSession({ secret: ["new-secret", "old-secret"] });
+```
+
+The first secret signs, and all of them are accepted. Remove the old one once the sessions that it signed have expired, after `maxAgeSeconds`. If the old secret has leaked, remove it at once, because whoever has it can sign in as anyone.
+
+## Signing in and out
+
+Operations cannot set cookies. Instead, name the commands that sign in and out, and the app does it for them:
+
+```ts
+import { app, command, createCookieSession, serve, t } from "fuchsiajs";
+
+const signIn = command({
+  access: "public",
+  input: t.object({ password: t.string() }),
+  output: t.object({ id: t.string(), role: t.string() }),
+  errors: { wrongPassword: t.void() },
+  uses: {},
+  run({ input, ok, fail }) {
+    // Demo only: check credentials through a port.
+    if (input.password !== "demo") return fail.wrongPassword();
+    return ok({ id: "usr_1", role: "member" });
+  },
+  examples: [
+    { name: "rejects", input: { password: "x" }, expect: { error: "wrongPassword" } },
+  ],
+});
+
+const server = await serve(app({
+  contexts: { operations: { "accounts.signIn": signIn } },
+  session: createCookieSession({ secret: "development-only-secret" }),
+  sessionCommands: { signIn: "accounts.signIn" },
+}), { port: 0 });
+await server.close();
+```
+
+- When `signIn` succeeds, its whole output becomes the session data. The output needs a string `id` and `role`, which `serve()` checks at startup. It is also the response to a JSON request.
+- When the optional `signOut` succeeds, the cookie is removed.
+- A browser cannot be signed in by another site: `signIn` refuses requests with `Sec-Fetch-Site: cross-site`.
+
+[Sign In with Cookies](/docs/tutorials/sign-in) builds the complete flow with forms.
+
+## CSRF protection
+
+With `session` set, a **command** request carrying a valid session cookie must also send a CSRF token for that session, in the `x-csrf-token` header or a `_csrf` form field. Otherwise it gets a `403`. Queries, requests without a valid session, and requests with an `Authorization` header are exempt.
+
+[Templates](/docs/building-blocks/pages#forms) add the field to the forms of a page. A `view` receives the token as `csrfToken`. A page with a token is sent with `cache-control: no-store`.

@@ -1,0 +1,43 @@
+# Rate Limits
+
+`rateLimit` runs before every operation, page, and file, and decides whether the client has sent too many requests. FuchsiaJS does not count them, because several servers have to share the count. This example allows ten sign-ins a minute from one address, and counts them in Redis:
+
+```ts filename="src/rate-limits/limit-sign-ins.ts"
+import type { RateLimit } from "fuchsiajs";
+import { createClient } from "redis";
+
+const WINDOW_SECONDS = 60;
+const MAX_SIGN_INS = 10;
+
+const redis = createClient({ url: process.env.REDIS_URL });
+redis.on("error", (error) => console.error("Redis connection failed", error));
+await redis.connect();
+
+export const limitSignIns: RateLimit = async ({ name, clientAddress }) => {
+  if (name !== "accounts.signIn") return null;
+
+  const nowSeconds = Date.now() / 1000;
+  const window = Math.floor(nowSeconds / WINDOW_SECONDS);
+  const key = `sign-ins:${clientAddress}:${window}`;
+  const [count] = await redis.multi().incr(key).expire(key, WINDOW_SECONDS).execTyped();
+
+  return count > MAX_SIGN_INS
+    ? { retryAfterSeconds: (window + 1) * WINDOW_SECONDS - nowSeconds }
+    : null;
+};
+```
+
+Pass it as `app({ rateLimit: limitSignIns })`. Return `null` to let a request through. Otherwise the client gets a `429` with a `retry-after` header and the error `rateLimited`, or the [error page](/docs/http/forms#error-pages) in a browser.
+
+It receives:
+
+| Field | Description |
+| --- | --- |
+| `name` | `<context>.<name>` of the operation or page, `openapi`, or `public` for a file |
+| `clientAddress` | The address that the connection comes from. `undefined` if the runtime does not tell |
+| `headers` | The request headers, with lowercase names |
+| `requestId`, `signal`, `deadline` | As for [adapters](/docs/production/logs#request-ids-and-time-limits) |
+
+- **Behind a proxy, `clientAddress` is the address of the proxy**, so everyone shares one limit. Use the header that your proxy sets instead. Only trust what the proxy itself adds: clients can send an `x-forwarded-for` of their own, which many proxies extend instead of replacing.
+- **It runs before the body is read and the actor is known**, so that a refused request costs little. To limit attempts for one account, whatever address they come from, count them in the sign-in command through a port, and return a declared error.
+- **If it throws, the request fails** with a `500`. To let requests through while Redis is down, catch the error and return `null`.

@@ -1,0 +1,63 @@
+# Forms & Error Pages
+
+Browsers can send forms to your operations without JavaScript, and get a page instead of JSON when something fails.
+
+## Query strings and forms
+
+Query strings of pages and queries, and `application/x-www-form-urlencoded` posts, arrive as strings, so they are converted using the `input` schema before parsing:
+
+- `t.int()` and `t.number()` fields become numbers, and `t.boolean()` fields accept `true` and `false`. A `t.literal()` is converted to the type of its value.
+- `t.array()` fields collect repeated keys: `?tag=a&tag=b`.
+- A field inside `t.nullable()` or `t.optional()` is converted like the field itself. The fields of a union stay strings.
+- Only top-level fields are supported, so nested objects need a JSON body.
+- A query that is called with `GET` gets `[]` for a missing `t.array()` field. If the field is optional, it is left out instead.
+
+A form post redirects with `303` instead of returning JSON when it has a target. Set the targets as query parameters on the action URL:
+
+| Parameter | Used for | Without it |
+| --- | --- | --- |
+| `redirect` | Success | The path of the `Referer` |
+| `errorRedirect` | A declared error (`422`), `invalidInput`, or `conflict`, with `?error=<name>` added | The target for success |
+
+A target must be a path on this site that starts with `/`; others are ignored. The remaining failures show the [error page](#error-pages), or return JSON without one.
+
+```html
+<form method="post" action="/rpc/ordering.placeOrder?redirect=/ordering/list">
+```
+
+## Error pages
+
+Failures are JSON by default. To show people a page instead, name a public page whose input is `{ status: t.int(), error: t.string() }`:
+
+```ts
+import { app, page, serve, t } from "fuchsiajs";
+
+const error = page({
+  access: "public",
+  input: t.object({ status: t.int(), error: t.string() }),
+  data: t.object({ status: t.int(), error: t.string() }),
+  errors: {},
+  uses: {},
+  load: ({ input, ok }) => ok(input),
+  view: ({ status }) => `<h1>${status}</h1>`,
+  examples: [
+    {
+      name: "shows the status",
+      input: { status: 404, error: "notFound" },
+      expect: { data: { status: 404, error: "notFound" } },
+    },
+  ],
+});
+
+const server = await serve(app({
+  contexts: {},
+  pages: { error },
+  errorPage: "error",
+  renderer: { render: (html: string) => html },
+}), { port: 0 });
+await server.close();
+```
+
+With a directory, this is `src/pages/error.page.ts`. A page of a context works too, such as `errorPage: "site.error"`.
+
+The error page is used for failed pages, unknown paths, and form posts without a redirect target, and keeps the status of the failure. Only requests whose `Accept` header includes `text/html` get it, which browsers send when they navigate. If the error page itself fails, the response is the original JSON.

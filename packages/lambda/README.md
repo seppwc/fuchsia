@@ -15,4 +15,4 @@ export const handler = lambda(application, { contexts: ["billing"] });
 
 It accepts payload format 2.0, from function URLs and API Gateway HTTP APIs. It stores events in an `outbox`, but never runs a relay.
 
-See [AWS Lambda](../../apps/docs/pages/docs/core/lambda.mdx).
+See [AWS Lambda](../../apps/docs/pages/docs/production/lambda.mdx).

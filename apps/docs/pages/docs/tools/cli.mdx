@@ -9,15 +9,15 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia new app <name>` | Create an app in a new directory |
 | `fuchsia new context <name>` | Create a context |
 | `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, `subscriber`, or `saga` |
-| `fuchsia new page <name>` | Create a [page that belongs to no context](/docs/core/layout#site-pages) |
-| `fuchsia new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/core/sagas) |
+| `fuchsia new page <name>` | Create a [page that belongs to no context](/docs/building-blocks/layout#site-pages) |
+| `fuchsia new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/building-blocks/sagas) |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check [--json]` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
 | `fuchsia openapi` | Print an OpenAPI description of the project |
-| `fuchsia rpc-types --url <openapi-url> --out <file>` | Generate a [typed client](/docs/rpc-client) for a running app |
-| `fuchsia mcp` | Serve the project to a [coding agent](/docs/coding-agents) |
+| `fuchsia rpc-types --url <openapi-url> --out <file>` | Generate a [typed client](/docs/http/typed-client) for a running app |
+| `fuchsia mcp` | Serve the project to a [coding agent](/docs/tools/coding-agents) |
 | `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
 
 A failed command exits with status `1`. So does one with an option it does not have, such as `fuchsia dev --prot 4000`.
@@ -39,7 +39,7 @@ fuchsia new agents
 
 - Names must be kebab-case: lowercase letters, digits, and hyphens, starting with a letter.
 - `new app` creates a directory with a `package.json`, `tsconfig.json`, `AGENTS.md`, `src/app.ts`, `src/server.ts`, one public query to try, and a home page. It does not install packages, and refuses a directory that has files.
-- `new context` creates the [standard folders](/docs/core/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
+- `new context` creates the [standard folders](/docs/building-blocks/layout) and an empty `events.ts` in `src/contexts/<name>/`. Existing files are kept.
 - Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
 - `new page about` creates `src/pages/about.page.ts`, which is served at `/about`. If the app has no site pages yet, add `pages: new URL("./pages", import.meta.url)` to `app()`.
 - `new factory` takes the name of the aggregate, and creates `domain/order-factory.ts` for `domain/order.ts`.
@@ -57,8 +57,8 @@ Runs `src/server.ts` using Node's built-in TypeScript support.
 
 ## `fuchsia check`
 
-1. Runs every [compiler rule](/docs/compiler#rules), including type checking.
-2. If nothing fails, loads `src/contexts/` and `src/pages/`, and runs the [examples](/docs/testing/examples) of every operation and template page.
+1. Runs every [compiler rule](/docs/tools/architecture-rules#rules), including type checking.
+2. If nothing fails, loads `src/contexts/` and `src/pages/`, and runs the [examples](/docs/testing) of every operation and template page.
 
 ```text
 Check passed: 8/8 examples passed
@@ -79,7 +79,7 @@ warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is w
   This will fail from version 2.0.0.
 ```
 
-Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing/examples#running-examples).
+Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing#running-examples).
 
 ### `--json`
 
@@ -140,7 +140,7 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
 - For this, `src/app.ts` has to contain `contexts: new URL("./contexts", import.meta.url)`, written like that. If there is a `src/pages/`, it also has to contain `pages: new URL("./pages", import.meta.url)`. Otherwise the build fails.
 - TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten.
 - Other files under `src/`, including page templates, are copied to the same relative path. Templates outside `src/` are not copied.
-- `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/core/server#static-files) at whichever copy you deploy.
+- `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/http/server#static-files) at whichever copy you deploy.
 - `*.test.*`, `*.spec.*`, and `.d.ts` files are left out.
 - The output directory is replaced on each build. The command refuses a non-empty directory that has no `server.js` from an earlier build, and one that overlaps your source files.
 
@@ -152,7 +152,7 @@ It does not check types. Run `fuchsia check` first.
 fuchsia openapi > openapi.json
 ```
 
-Loads `src/contexts/` and prints the [OpenAPI document](/docs/core/openapi) of its operations: their URL, HTTP method, input, output, and errors. The app does not have to run.
+Loads `src/contexts/` and prints the [OpenAPI document](/docs/http/openapi) of its operations: their URL, HTTP method, input, output, and errors. The app does not have to run.
 
 The title and version are the `name` and `version` in `package.json`. The command does not read `src/app.ts`, so it ignores a `name` or `version` in `app({ openapi })`.
 
@@ -164,7 +164,7 @@ What your modules print while they are loaded goes to standard error.
 fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
 ```
 
-Requests the [OpenAPI document](/docs/core/openapi) of a running app, and writes a [typed client](/docs/rpc-client) for its operations. Because it only needs the URL, you can run it in another project than the app. Run it again when operations change; the file is replaced.
+Requests the [OpenAPI document](/docs/http/openapi) of a running app, and writes a [typed client](/docs/http/typed-client) for its operations. Because it only needs the URL, you can run it in another project than the app. Run it again when operations change; the file is replaced.
 
 - `--url` is the full URL of the endpoint. The app has to turn it on with `app({ openapi: { access } })`.
 - `--header "<name>: <value>"` adds a header to the request, for a document that is not public. Repeat it for more headers.
@@ -173,7 +173,7 @@ If the request fails or the response is not the document of a FuchsiaJS app, not
 
 ## `fuchsia mcp`
 
-A [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output, for the project in the current directory. You do not run it yourself: a coding agent starts it. [Coding Agents](/docs/coding-agents) shows how to connect one, and lists the tools.
+A [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output, for the project in the current directory. You do not run it yourself: a coding agent starts it. [Coding Agents](/docs/tools/coding-agents) shows how to connect one, and lists the tools.
 
 ## Programmatic use
 
@@ -192,4 +192,4 @@ import { ProjectChecker } from "@fuchsiajs/cli";
 const { ok, diagnostics } = await new ProjectChecker(process.cwd()).check();
 ```
 
-For `build`, use [`buildProject()`](/docs/compiler#buildproject) from the compiler.
+For `build`, use [`buildProject()`](/docs/tools/architecture-rules#buildproject) from the compiler.

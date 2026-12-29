@@ -7,10 +7,5 @@
   "operations": "Operations",
   "subscribers": "Subscribers",
   "sagas": "Sagas",
-  "pages": "Pages",
-  "server": "HTTP Server",
-  "openapi": "OpenAPI",
-  "opentelemetry": "OpenTelemetry",
-  "lambda": "AWS Lambda",
-  "cloud-function": "Google Cloud Functions"
+  "pages": "Pages"
 }

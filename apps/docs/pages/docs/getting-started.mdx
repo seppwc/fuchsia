@@ -64,9 +64,9 @@ src/contexts/billing/
   events.ts
 ```
 
-`new agents` writes an `AGENTS.md` that teaches these conventions to coding agents. You can also [connect an agent](/docs/coding-agents) to the project. The generated command has no `access` yet, so `fuchsia check` fails until you decide who may call it.
+`new agents` writes an `AGENTS.md` that teaches these conventions to coding agents. You can also [connect an agent](/docs/tools/coding-agents) to the project. The generated command has no `access` yet, so `fuchsia check` fails until you decide who may call it.
 
-See [Context Layout](/docs/core/layout) for what belongs in each folder.
+See [Context Layout](/docs/building-blocks/layout) for what belongs in each folder.
 
 ## 4. Model the domain
 
@@ -246,7 +246,7 @@ The file `issue-invoice.op.ts` in `billing/` became `billing.issueInvoice`: keba
 
 ## 9. Try it in the browser
 
-The [API Explorer](/docs/core/openapi#api-explorer) shows your operations, and runs them without `curl`:
+The [API Explorer](/docs/http/openapi#api-explorer) shows your operations, and runs them without `curl`:
 
 ```bash
 npm install @fuchsiajs/explorer
@@ -266,11 +266,12 @@ export const invoicing = app({
 });
 ```
 
-Open `http://127.0.0.1:3000/openapi`, and run `billing.issueInvoice` with `inv_1` as the `invoiceId`. `access: "public"` shows the page to everyone, so [limit it](/docs/core/openapi#who-can-open-it) before you deploy.
+Open `http://127.0.0.1:3000/openapi`, and run `billing.issueInvoice` with `inv_1` as the `invoiceId`. `access: "public"` shows the page to everyone, so [limit it](/docs/http/openapi#who-can-open-it) before you deploy.
 
 ## Next steps
 
 - [Tutorials](/docs/tutorials): build a larger app with a real database, a cache, and messaging.
-- [Operations](/docs/core/operations): access, errors, and results.
-- [HTTP Server](/docs/core/server): authentication, transactions, and status codes.
-- [Examples](/docs/testing/examples): stubbing ports with `given`.
+- [Operations](/docs/building-blocks/operations): access, errors, and results.
+- [App & Server](/docs/http/server): options, URLs, and status codes.
+- [Authentication](/docs/security/authentication): find out who is calling.
+- [Testing](/docs/testing): stubbing ports with `given`.

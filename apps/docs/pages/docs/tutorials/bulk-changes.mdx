@@ -1,6 +1,6 @@
 # Change Many Things at Once
 
-When a customer leaves, close all of their open tickets with one command. This tutorial continues from [PostgreSQL](/docs/tutorials/postgres), and uses [entities](/docs/core/domain#entities).
+When a customer leaves, close all of their open tickets with one command. This tutorial continues from [PostgreSQL](/docs/tutorials/postgres), and uses [entities](/docs/building-blocks/domain#entities).
 
 A command saves one aggregate. So make **what you change together** the aggregate, and each thing in it an entity:
 
@@ -235,4 +235,4 @@ SELECT id, status FROM tickets WHERE requester_id = $1 AND status = 'open' ORDER
 ## When to do something else
 
 - **Each change calls a slow service**, such as charging 500 cards. Do not wait for that inside the transaction. Emit an event for each, and let a subscriber call the service. With an [outbox](/docs/tutorials/outbox), each is tried again on its own.
-- **There is no rule and no event**, such as deleting old log rows. Use a [`writePort()`](/docs/core/guards-and-ports#ports) with a method that runs the statement, without loading anything.
+- **There is no rule and no event**, such as deleting old log rows. Use a [`writePort()`](/docs/building-blocks/guards-and-ports#ports) with a method that runs the statement, without loading anything.

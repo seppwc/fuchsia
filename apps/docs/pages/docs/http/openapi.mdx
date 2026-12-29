@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [Document](#turn-it-on) | `/openapi.json` | Tools |
 | [API Explorer](#api-explorer) or [Swagger UI](#swagger-ui) | `/openapi` | People |
-| [`fuchsia openapi`](/docs/cli#fuchsia-openapi) | Your terminal | The document, without running the app |
+| [`fuchsia openapi`](/docs/tools/cli#fuchsia-openapi) | Your terminal | The document, without running the app |
 
 ## Turn it on
 
@@ -65,9 +65,9 @@ Every operation that the app serves, as [OpenAPI 3.1](https://spec.openapis.org/
 | `output` | The `200` response |
 | `errors` | The `422` response, with each error and its data |
 | Errors that every operation can have, such as `invalidInput` | Shared responses |
-| Limits in [`t`](/docs/core/schema), such as `t.string().max(120)` | The same limits, such as `maxLength` |
+| Limits in [`t`](/docs/building-blocks/schema), such as `t.string().max(120)` | The same limits, such as `maxLength` |
 | `command()` or `query()` | `x-fuchsia-kind` |
-| [`sunset`](/docs/core/operations#changing-an-operation) | `deprecated`, and the date in `x-sunset` |
+| [`sunset`](/docs/building-blocks/operations#changing-an-operation) | `deprecated`, and the date in `x-sunset` |
 
 These are not in it:
 
@@ -79,10 +79,10 @@ These are not in it:
 
 | To | Use |
 | --- | --- |
-| Call the app from TypeScript | [`fuchsia rpc-types`](/docs/rpc-client), which makes a typed client |
+| Call the app from TypeScript | [`fuchsia rpc-types`](/docs/http/typed-client), which makes a typed client |
 | Call it from another language | A client generator for that language that supports OpenAPI 3.1 |
 | Give it to an API tool | The URL of `/openapi.json`, or a file |
-| Connect a coding agent | [`fuchsia mcp`](/docs/coding-agents), which describes operations in a shorter form |
+| Connect a coding agent | [`fuchsia mcp`](/docs/tools/coding-agents), which describes operations in a shorter form |
 
 To make a file, for example to keep with your code or to compare in a pull request, run:
 
@@ -169,13 +169,13 @@ export const billing = app({
 });
 ```
 
-This needs a cookie [session](/docs/core/server#cookie-sessions), because a browser cannot send a token when it opens a page.
+This needs a cookie [session](/docs/security/sessions), because a browser cannot send a token when it opens a page.
 
 ### What it calls
 
-**The page calls your real app, and changes real data.** With a cookie session, it acts as the user who is signed in, and sends the [CSRF token](/docs/core/server#csrf-protection) for them. After you sign in or out, reload the page.
+**The page calls your real app, and changes real data.** With a cookie session, it acts as the user who is signed in, and sends the [CSRF token](/docs/security/sessions#csrf-protection) for them. After you sign in or out, reload the page.
 
-The [access](/docs/core/operations) of each operation still applies. Someone who can open the page can see every operation, but can only run those that they may.
+The [access](/docs/building-blocks/operations) of each operation still applies. Someone who can open the page can see every operation, but can only run those that they may.
 
 Your app serves everything. Nothing is loaded from other sites.
 

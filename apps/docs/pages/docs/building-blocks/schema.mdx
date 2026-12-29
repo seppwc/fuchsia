@@ -73,7 +73,7 @@ const Currency = t.string().pattern(/^[A-Z]{3}$/, "Expected a currency code");
 
 - **Start with `^` and end with `$`**, or a match anywhere in the string is enough.
 - The message is what callers see. Without one, they see the pattern.
-- `u` is the only flag allowed, because [`/openapi.json`](/docs/core/openapi) shows only the pattern itself.
+- `u` is the only flag allowed, because [`/openapi.json`](/docs/http/openapi) shows only the pattern itself.
 - Some patterns, such as `/^(a+)+$/`, take very long for certain input, and block the server meanwhile. Set `.max()`, which is checked first.
 - An email address in the right format may still not exist. Only a message sent there can tell.
 
@@ -109,7 +109,7 @@ if (result.ok) {
 
 - Objects and arrays report every issue, each with its `path`.
 - **Unknown object keys are removed**, not rejected.
-- Values are not coerced, except that `t.date()` turns date strings into `Date`. [Query strings and form posts](/docs/core/server#query-strings-and-forms) are coerced before parsing.
+- Values are not coerced, except that `t.date()` turns date strings into `Date`. [Query strings and form posts](/docs/http/forms#query-strings-and-forms) are coerced before parsing.
 
 | Issue code | Produced by |
 | --- | --- |
@@ -137,7 +137,7 @@ const orderId = "ord_1" as Id<"order">;
 
 ## Custom rules
 
-Schemas have no `.refine()`. Add rules with [`value()`](/docs/core/domain#value-objects), which is itself a schema and can be nested, or with aggregate [`invariants`](/docs/core/domain#invariants).
+Schemas have no `.refine()`. Add rules with [`value()`](/docs/building-blocks/domain#value-objects), which is itself a schema and can be nested, or with aggregate [`invariants`](/docs/building-blocks/domain#invariants).
 
 ## Serialization (`TypeIr`)
 
@@ -150,4 +150,4 @@ t.object({ total: t.int().min(0) }).toIr();
 // { kind: "object", fields: { total: { kind: "int", min: 0 } } }
 ```
 
-The [OpenAPI document](/docs/core/openapi) of an app is made from this. Refinements and invariants are not part of it.
+The [OpenAPI document](/docs/http/openapi) of an app is made from this. Refinements and invariants are not part of it.

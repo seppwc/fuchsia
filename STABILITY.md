@@ -34,9 +34,9 @@ A project that passes keeps passing until the next major version. A new or stric
 
 ### RPC and OpenAPI
 
-This covers the URLs, methods, status codes, and JSON of [operations](./apps/docs/pages/docs/core/operations.mdx#results-over-http), and the document that [`/openapi.json`](./apps/docs/pages/docs/core/server.mdx#openapijson) serves. Ignore fields that you do not know, because new ones may appear.
+This covers the URLs, methods, status codes, and JSON of [operations](./apps/docs/pages/docs/building-blocks/operations.mdx#results-over-http), and the document that [`/openapi.json`](./apps/docs/pages/docs/http/openapi.mdx) serves. Ignore fields that you do not know, because new ones may appear.
 
-How to change your own operations without breaking clients is described in [Changing an operation](./apps/docs/pages/docs/core/operations.mdx#changing-an-operation).
+How to change your own operations without breaking clients is described in [Changing an operation](./apps/docs/pages/docs/building-blocks/operations.mdx#changing-an-operation).
 
 ### Database tables
 

@@ -205,7 +205,7 @@ export const home = page({
 
 **Where is the CSRF token?** Signing out needs one, or another site could do it for the visitor. Templates add it to every form that posts to your own site, so there is nothing to write.
 
-Last, a page for everything that goes wrong. It belongs to no context, so it goes in [`src/pages/`](/docs/core/layout#site-pages):
+Last, a page for everything that goes wrong. It belongs to no context, so it goes in [`src/pages/`](/docs/building-blocks/layout#site-pages):
 
 ```ts filename="src/pages/error.page.ts"
 import { page, t } from "fuchsiajs";
@@ -284,7 +284,7 @@ process.once("SIGTERM", () => void server.close());
 
 `sessionCommands` is the only link between the commands and the cookie. When `accounts.signIn` succeeds, its output becomes the session, and its `id` and `role` become the actor of the requests that follow. When `accounts.signOut` succeeds, the cookie is removed.
 
-A session lasts a day, and browsers only send its cookie over HTTPS. Both are the [defaults](/docs/core/server#cookie-sessions).
+A session lasts a day, and browsers only send its cookie over HTTPS. Both are the [defaults](/docs/security/sessions).
 
 ## 5. Try it
 
@@ -304,10 +304,10 @@ Use Chrome or Firefox, which allow such a cookie at `127.0.0.1` without HTTPS. F
 
 - **Set `SESSION_SECRET`** to a long random value.
 - **Serve it over HTTPS.** Without it, browsers do not keep the cookie, and nobody can sign in.
-- **Limit sign-in attempts**, in your reverse proxy or with [`rateLimit`](/docs/core/server#rate-limits). There is no limit by default.
+- **Limit sign-in attempts**, in your reverse proxy or with [`rateLimit`](/docs/security/rate-limits). There is no limit by default.
 - **A signed-out cookie is only forgotten by the browser.** Sessions are not stored on the server, so a copied cookie works until it expires, a day after signing in. Set `maxAgeSeconds` to change that.
 
 ## Next steps
 
-- [Cookie sessions](/docs/core/server#cookie-sessions): every option, and how CSRF checks work.
-- [Pages](/docs/core/pages): what templates can do.
+- [Cookie sessions](/docs/security/sessions): every option, and how CSRF checks work.
+- [Pages](/docs/building-blocks/pages): what templates can do.

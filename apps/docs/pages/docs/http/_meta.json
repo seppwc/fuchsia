@@ -1,0 +1,7 @@
+{
+  "server": "App & Server",
+  "forms": "Forms & Error Pages",
+  "transactions": "Transactions & Idempotency",
+  "openapi": "OpenAPI",
+  "typed-client": "Typed Client"
+}

@@ -156,7 +156,7 @@ export function Landing() {
           </pre>
           <p>
             Add this to your agent&apos;s configuration, or{" "}
-            <Link href="/docs/coding-agents">read how to connect one</Link>.
+            <Link href="/docs/tools/coding-agents">read how to connect one</Link>.
           </p>
         </div>
         <dl className={styles.tools}>

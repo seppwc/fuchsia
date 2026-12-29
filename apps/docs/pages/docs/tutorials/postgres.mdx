@@ -126,7 +126,7 @@ export const postgresTicketLookup = adapter(TicketLookup, ({ tx }) => ({
 }));
 ```
 
-- **`({ tx }) => ({ ... })`:** An adapter that needs the transaction is a [function](/docs/core/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call.
+- **`({ tx }) => ({ ... })`:** An adapter that needs the transaction is a [function](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call), which runs for each call.
 - **The version is still needed.** A transaction does not stop others from changing the ticket between `get()` and `save()`. If one does, the `UPDATE` matches no row and the caller gets a `409`.
 - **`condition` is part of the SQL text**, so it must only ever be a constant from this file. Values go in `parameters`.
 
@@ -180,4 +180,4 @@ Exactly one succeeds. The other gets `conflict` if both loaded the ticket before
 ## Next steps
 
 - [Reliable Events](/docs/tutorials/outbox): save events in the same transaction as the ticket.
-- [Transactions](/docs/core/server#transactions): the `TransactionPort` contract.
+- [Transactions](/docs/http/transactions#transactions): the `TransactionPort` contract.
