@@ -1,18 +1,45 @@
 import { ContextLayout, SiteLayout, type ParsedContextLocation } from "fuchsiajs";
 import type ts from "typescript";
-import type { CheckRule, Diagnostic, RuleContext } from "../program";
+import type { CheckRule, Diagnostic, RuleContext, Version } from "../program";
 import {
   createDiagnostic,
   findModuleReferences,
   isProjectFile,
   resolveImportTarget,
 } from "./ast-helpers";
+import { findIndirectContextImport } from "./modules/indirect-imports";
 
 const RULE_NAME = "context-boundary";
+const EVENTS_FILE_FAILS_FROM: Version = "1.0.0";
 
 interface Violation {
   readonly message: string;
   readonly fix: string;
+  readonly failsFrom?: Version;
+}
+
+/** Until the events of a context are only in its module, subscribers may import both files. */
+function describeEventsFileViolation(context: string): Violation {
+  return {
+    message: `Import events of "${context}" from its index.ts, not from its events.ts.`,
+    fix: `Add the event to the events of the module() in src/contexts/${context}/index.ts, and use it as "<Module>.events.<Event>".`,
+    failsFrom: EVENTS_FILE_FAILS_FROM,
+  };
+}
+
+/** A file outside the contexts must not give an adapter what it may not import itself. */
+function describeIndirectViolation(
+  { context }: ParsedContextLocation,
+  targetFile: string,
+  ctx: RuleContext,
+): Violation | null {
+  const found = findIndirectContextImport(targetFile, context, ctx);
+  return (
+    found && {
+      message: `Context "${context}" reaches context "${found.context}" through ${found.path.join(" → ")}.`,
+      fix: `Call the module() of "${found.context}" in the adapter, imported from its index.ts, and keep files of a context out of what adapters share.`,
+    }
+  );
 }
 
 function describeContextViolation(
@@ -39,7 +66,10 @@ function describeContextViolation(
   }
   const to = ContextLayout.parseLocation(targetFile, ctx.projectRoot);
   if (!to) {
-    return from.layer === "adapters" || !isProjectFile(targetFile, ctx)
+    if (from.layer === "adapters") {
+      return describeIndirectViolation(from, targetFile, ctx);
+    }
+    return !isProjectFile(targetFile, ctx)
       ? null
       : {
           message: `Layer "${from.layer}" in context "${from.context}" cannot import a project file outside the context layout; only adapters may.`,
@@ -49,7 +79,7 @@ function describeContextViolation(
 
   const sameContext = from.context === to.context;
   if (ContextLayout.isImportAllowed(from.layer, to.layer, sameContext)) {
-    return null;
+    return sameContext || to.layer !== "events" ? null : describeEventsFileViolation(to.context);
   }
   return sameContext
     ? {
@@ -146,9 +176,11 @@ export const contextBoundaryRule: CheckRule = (ctx) => {
         (describeOutsideViolation(sourceFile, specifier, targetFile, ctx) ??
           describeViolation(targetFile));
       if (violation) {
-        diagnostics.push(
-          createDiagnostic(sourceFile, node, RULE_NAME, violation.message, violation.fix),
-        );
+        const { message, fix, ...expiry } = violation;
+        diagnostics.push({
+          ...createDiagnostic(sourceFile, node, RULE_NAME, message, fix),
+          ...expiry,
+        });
       }
     }
   }

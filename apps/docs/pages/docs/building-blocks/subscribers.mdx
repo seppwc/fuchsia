@@ -12,11 +12,11 @@ export const Mailer = writePort<{
 
 ```ts filename="src/contexts/notifications/subscribers/send-receipt.subscriber.ts"
 import { subscriber } from "fuchsiajs";
-import { OrderPlaced } from "@/ordering/events.ts";
+import { Ordering } from "@/ordering/index.ts";
 import { Mailer } from "../ports/mailer.ts";
 
 export const sendReceipt = subscriber({
-  on: OrderPlaced,
+  on: Ordering.events.OrderPlaced,
   uses: { mailer: Mailer },
   async run({ event, uses }) {
     const { customerId, orderId } = event.payload;
@@ -38,7 +38,7 @@ export const consoleMailer = adapter(Mailer, {
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `on` | Yes | The `event()` definition to subscribe to |
+| `on` | Yes | The `event()` definition to subscribe to. For one of another context, use the [module](/docs/building-blocks/modules) of that context (not released yet; in 0.1.0, import its `events.ts`) |
 | `uses` | Yes | Any kind of port; use `{}` for none |
 | `run({ event, uses, idempotencyKey })` | Yes | The handler; `event` is `{ type, payload }` |
 

@@ -1,9 +1,9 @@
 import { subscriber } from "fuchsiajs";
-import { TicketAnswered } from "@/tickets/events.ts";
+import { Tickets } from "@/tickets/index.ts";
 import { Notifier } from "../ports/notifier.ts";
 
 export const tellCustomer = subscriber({
-  on: TicketAnswered,
+  on: Tickets.events.TicketAnswered,
   uses: { notifier: Notifier },
   async run({ event, uses }) {
     const { requesterId, subject } = event.payload;

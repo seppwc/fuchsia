@@ -114,11 +114,11 @@ export const EventPublisher = writePort<{
 
 ```ts filename="src/contexts/integration/subscribers/publish-ticket-opened.subscriber.ts"
 import { subscriber } from "fuchsiajs";
-import { TicketOpened } from "@/tickets/events.ts";
+import { Tickets } from "@/tickets/index.ts";
 import { EventPublisher } from "../ports/event-publisher.ts";
 
 export const publishTicketOpened = subscriber({
-  on: TicketOpened,
+  on: Tickets.events.TicketOpened,
   uses: { eventPublisher: EventPublisher },
   run: ({ event, idempotencyKey, uses }) => uses.eventPublisher.publish(event, idempotencyKey),
 });
