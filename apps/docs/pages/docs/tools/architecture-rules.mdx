@@ -58,7 +58,7 @@ The other rules read definitions from source, so a definition they cannot read i
 
 A [package](/docs/building-blocks/layout#packages) here is anything from npm except `fuchsiajs`, or a module of Node.js, such as `node:fs`. Importing one is rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, and `src/pages/`, even for only its types. `domain/`, `src/shared/`, and `ports/` have the same limit through the next two rules.
 
-Pages may import `react`, `preact`, `vue`, `solid-js`, `lit`, `htm`, and `@kitajs/html`. There is no setting to allow other packages: use them in an adapter.
+Pages may import one package: the [view library](/docs/building-blocks/pages#view-libraries) that the `renderer` of `app()` names. There is no setting to allow others: use them in an adapter.
 
 ### `no-domain-io`
 

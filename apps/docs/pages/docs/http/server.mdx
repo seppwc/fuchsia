@@ -91,7 +91,7 @@ const handle = await createRequestHandler(orderDesk, {
 | `sagas` | None | `{ store }`: runs [sagas](/docs/building-blocks/sagas#setup). Requires `outbox` |
 | `idempotency` | None | An `IdempotencyStore`: accepts [idempotency keys](/docs/http/transactions#idempotency-keys) |
 | `eventDispatcher` | `SubscriberDispatcher` | Replaces subscriber dispatch. Not allowed with `outbox` |
-| `renderer` | None | Renders pages that use `view` |
+| `renderer` | None | Renders pages that use `view`. Its `library` names the [view library](/docs/building-blocks/pages#view-libraries) that pages may import |
 | `templateRenderer` | Built in | Renders pages that use `template` |
 | `publicDir` | None | Directory served at `/public/` |
 | `maxBodyBytes` | `1048576` | Larger request bodies get a `413` |

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkProject, packageImportsRule } from "../index";
+import { checkProject, packageImportsRule } from "../../index";
 
 describe("package imports", () => {
   const tempDirs: string[] = [];
@@ -34,7 +34,6 @@ describe("package imports", () => {
     ["a dynamic import", 'export const load = () => import("pg");\n', "pg"],
     ["a re-export", 'export { Pool } from "pg";\n', "pg"],
     ["a path to a package", 'export * from "../../../../node_modules/pg";\n', "../../../../node_modules/pg"],
-    ["a view library", 'import { h } from "preact";\n', "preact"],
   ])("are rejected in an operation for %s", (_, source, packageName) => {
     const messages = check("src/contexts/ordering/operations/list-orders.op.ts", source);
 
@@ -45,18 +44,42 @@ describe("package imports", () => {
     const messages = check("src/pages/about.page.ts", 'import { Pool } from "pg";\n');
 
     expect(messages).toEqual([
-      'src/pages/ cannot import the package "pg", because it is not a known view library.',
+      'src/pages/ cannot import the package "pg"; only adapters may.',
     ]);
   });
 
   it.each([
-    ["src/pages/components/heading.tsx", "react"],
+    ["src/pages/components/heading.tsx", "preact"],
     ["src/contexts/ordering/pages/orders.page.ts", "preact/hooks"],
-    ["src/contexts/ordering/pages/components/heading.ts", "@kitajs/html"],
-  ])("are allowed in %s for the view library %s", (path, packageName) => {
-    const messages = check(path, `export * from "${packageName}";\n`);
+  ])("are allowed in %s for the library of the renderer: %s", (path, packageName) => {
+    const messages = check(path, `export * from "${packageName}";\n`, {
+      "src/app.ts": 'app({ renderer: { library: "preact", render: String } });\n',
+    });
 
     expect(messages).toEqual([]);
+  });
+
+  it.each([
+    ["a constant", 'const renderer = { library: "preact" };\napp({ renderer });\n'],
+    ["another file", 'import { preactRenderer } from "./renderer";\napp({ renderer: preactRenderer });\n'],
+  ])("find the library of a renderer in %s", (_, appSource) => {
+    const messages = check("src/pages/about.page.ts", 'import { h } from "preact";\n', {
+      "src/app.ts": appSource,
+      "src/renderer.ts": 'export const preactRenderer = { library: "preact" };\n',
+    });
+
+    expect(messages).toEqual([]);
+  });
+
+  it.each([
+    ["another package", "src/pages/about.page.ts", "preact-router"],
+    ["the library outside pages", "src/contexts/ordering/operations/list-orders.op.ts", "preact"],
+  ])("are rejected for %s", (_, path, packageName) => {
+    const messages = check(path, `import "${packageName}";\n`, {
+      "src/app.ts": 'app({ renderer: { library: "preact" } });\n',
+    });
+
+    expect(messages).toEqual([expect.stringContaining(`cannot import the package "${packageName}"`)]);
   });
 
   it.each([
@@ -70,10 +93,15 @@ describe("package imports", () => {
     expect(messages).toEqual([]);
   });
 
-  function check(path: string, source: string): string[] {
+  function check(
+    path: string,
+    source: string,
+    otherFiles: Record<string, string> = {},
+  ): string[] {
     const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-package-imports-"));
     tempDirs.push(projectDir);
-    const files = { "tsconfig.json": JSON.stringify({ include: ["src"] }), [path]: source };
+    const tsconfig = JSON.stringify({ include: ["src"] });
+    const files = { ...otherFiles, "tsconfig.json": tsconfig, [path]: source };
     for (const [filePath, content] of Object.entries(files)) {
       const target = join(projectDir, filePath);
       mkdirSync(dirname(target), { recursive: true });

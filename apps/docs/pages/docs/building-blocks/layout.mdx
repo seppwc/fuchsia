@@ -102,7 +102,7 @@ In a context, only `adapters/` may import packages from npm and modules of Node.
 
 There are two exceptions:
 
-- Pages, and the components in their subfolders, may import a view library: `react`, `preact`, `vue`, `solid-js`, `lit`, `htm`, or `@kitajs/html`.
+- Pages, and the components in their subfolders, may import the [view library](/docs/building-blocks/pages#view-libraries) that the `renderer` of `app()` names.
 - Files outside `src/contexts/`, such as `src/app.ts` and `src/database.ts`, may import any package, except in `src/shared/`, `src/pages/`, and `src/access/roles.ts`.
 
 ## Shared code
