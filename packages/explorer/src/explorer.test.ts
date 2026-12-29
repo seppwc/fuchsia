@@ -7,9 +7,11 @@ describe("explorer", () => {
     const { renderPage, assets } = explorer();
 
     const html = renderPage({ title: "Billing", csrfToken: null });
-    const files = [...html.matchAll(/(?:src|href)="openapi\/([^"]+)"/g)].map(([, file]) => file);
+    const files = new Set(
+      [...html.matchAll(/(?:src|href)="openapi\/([^"]+)"/g)].map(([, file]) => file),
+    );
 
-    expect(files).toEqual(Object.keys(assets));
+    expect(files).toEqual(new Set(Object.keys(assets)));
     expect(Object.values(assets).filter((path) => !existsSync(path))).toEqual([]);
   });
 

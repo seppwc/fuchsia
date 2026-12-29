@@ -22,11 +22,14 @@ function renderPage({ title, csrfToken }: OpenApiPage): string {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">${csrfMeta}
     <title>${escapeHtml(title)}</title>
-    <link rel="icon" href="data:,">
+    <link rel="icon" type="image/svg+xml" href="openapi/fuchsia.svg">
     <link rel="stylesheet" href="openapi/explorer.css">
     <script type="module" src="openapi/explorer.mjs"></script>
   </head>
   <body>
+    <div class="brand">
+      <p><img src="openapi/fuchsia.svg" alt="Fuchsia" width="28" height="28"> Explorer</p>
+    </div>
     <main><p>Loading…</p></main>
     <noscript><p>This page needs JavaScript.</p></noscript>
   </body>
@@ -39,6 +42,7 @@ export function explorer(): OpenApiUi {
   return {
     renderPage,
     assets: {
+      "fuchsia.svg": fileURLToPath(new URL("../assets/fuchsia.svg", import.meta.url)),
       "explorer.css": fileURLToPath(new URL("../assets/explorer.css", import.meta.url)),
       // The build puts it there, which is the same path from `src/` and `dist/`.
       "explorer.mjs": fileURLToPath(new URL("../dist/browser/explorer.mjs", import.meta.url)),

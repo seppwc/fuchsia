@@ -29,6 +29,21 @@ body {
   font: 16px/1.5 system-ui, sans-serif;
 }
 
+.brand {
+  border-bottom: 1px solid var(--line);
+}
+
+.brand p {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
 main {
   max-width: 1000px;
   margin: 0 auto;
