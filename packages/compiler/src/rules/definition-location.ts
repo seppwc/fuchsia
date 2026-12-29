@@ -28,7 +28,7 @@ const LAYERS_BY_DEFINITION: ReadonlyMap<string, readonly ContextLayer[]> = new M
   ["adapter", ["adapters"]],
 ]);
 
-/** The rules no-domain-io and port-declaration already limit what these contain. */
+/** The rules no-domain-io and port-declaration already limit what these contain, and src/shared/. */
 const LAYERS_WITH_OWN_RULE: ReadonlySet<ContextLayer> = new Set(["domain", "ports"]);
 
 function describePlaces(definition: string, layers: readonly ContextLayer[]): string {
@@ -44,7 +44,8 @@ function checkFile(sourceFile: ts.SourceFile, { projectRoot }: RuleContext): Dia
   // The rule context-layout reports a file in a context that belongs to no layer.
   const isReportedElsewhere =
     layer === undefined ? path.startsWith(CONTEXTS_DIR) : LAYERS_WITH_OWN_RULE.has(layer);
-  if (TEST_FILE.test(path) || isReportedElsewhere) {
+  const isShared = ContextLayout.isSharedFile(sourceFile.fileName, projectRoot);
+  if (TEST_FILE.test(path) || isReportedElsewhere || isShared) {
     return [];
   }
 

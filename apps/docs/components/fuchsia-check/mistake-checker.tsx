@@ -1,22 +1,13 @@
 import React, { useState } from "react";
-import { CodeLine } from "./hero-editor";
-import styles from "./landing.module.css";
+import styles from "../landing.module.css";
+import { CheckResult, type Mistake } from "./check-result";
 
-interface Mistake {
+interface LabelledMistake extends Mistake {
   label: string;
-  file: string;
-  firstLine: number;
-  /** The position that `fuchsia check` reports. */
-  line: number;
-  column: number;
-  source: string;
-  rule: string;
-  message: string;
-  fix: string;
 }
 
 /** What the architecture rules of `fuchsia check` report for each mistake, made in examples/support-desk. */
-const MISTAKES: readonly Mistake[] = [
+const MISTAKES: readonly LabelledMistake[] = [
   {
     label: "Query the database from an endpoint",
     file: "src/contexts/tickets/operations/close-ticket.op.ts",
@@ -31,7 +22,7 @@ import { TicketRepository } from "../ports/ticket-repository.ts";`,
     rule: "context-boundary",
     message:
       'Layer "operations" in context "tickets" cannot import a project file outside the context layout; only adapters may.',
-    fix: "Move the file into a layer of this context, or put it behind a port and import it from the adapter.",
+    fix: "Put code without I/O in a layer of this context, or in src/shared/ if other contexts need it. Put the rest behind a port, and import it from the adapter.",
   },
   {
     label: "Read the clock inside a business rule",
@@ -103,31 +94,8 @@ export function MistakeChecker() {
           </button>
         ))}
       </div>
-      <div className={styles.result} aria-live="polite">
-        <div className={styles.file}>{mistake.file}</div>
-        <pre className={styles.code} tabIndex={0}>
-          <code>
-            {mistake.source.split("\n").map((line, index) => {
-              const lineNumber = mistake.firstLine + index;
-              return (
-                <CodeLine
-                  key={lineNumber}
-                  source={line}
-                  lineNumber={lineNumber}
-                  className={lineNumber === mistake.line ? styles.wrongLine : ""}
-                />
-              );
-            })}
-          </code>
-        </pre>
-        <div className={styles.output}>
-          <p className={styles.prompt}>$ fuchsia check</p>
-          <p>
-            {mistake.file}:{mistake.line}:{mistake.column}{" "}
-            <strong className={styles.rule}>[{mistake.rule}]</strong> {mistake.message}
-          </p>
-          <p className={styles.fix}>fix: {mistake.fix}</p>
-        </div>
+      <div className={styles.selected} aria-live="polite">
+        <CheckResult mistake={mistake} />
       </div>
     </div>
   );

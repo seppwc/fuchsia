@@ -4,7 +4,7 @@ description: A Node.js backend framework with strict boundaries, explicit capabi
 ---
 
 import { Logo } from "../../components/logo";
-import { HeroEditor } from "../../components/hero-editor";
+import { IntroExample } from "../../components/fuchsia-check/intro-example";
 
 <div style={{ display: "flex", justifyContent: "center", padding: "3.5rem 0 2.5rem" }}>
   <Logo style={{ width: "100%", maxWidth: "520px", height: "auto" }} />
@@ -16,11 +16,13 @@ import { HeroEditor } from "../../components/hero-editor";
 
 > Requires Node.js `>=22.6`.
 
-<HeroEditor />
-
 ## Architecture First, Not Convention by Hope
 
 Backend codebases drift when any file can import any table, call any external API, or mutate state without a transaction. FuchsiaJS makes the architecture executable: every bounded context separates pure domain rules, capability-typed ports, access guards, operations, and post-commit subscribers into fixed folders checked at compile time.
+
+<IntroExample />
+
+This endpoint queries the database directly. That works at first, but soon every endpoint knows your tables, and none can be tested without a database. `fuchsia check` stops it, and says where the query belongs: in an [adapter](/docs/building-blocks/guards-and-ports#adapters), behind a port. See [what else it finds](/docs/tools/architecture-rules#rules).
 
 ## Core Ideas
 

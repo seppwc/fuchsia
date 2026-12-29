@@ -120,7 +120,7 @@ If the visitor has a [cookie session](/docs/security/sessions), a hidden `_csrf`
 
 ## Custom renderers
 
-To use a view library, return its value from `view` and give `app()` a matching `renderer`:
+To build the HTML yourself, return any value from `view` and give `app()` a matching `renderer`:
 
 ```ts
 import { app, page, serve, t, type Renderer } from "fuchsiajs";
@@ -154,6 +154,31 @@ await server.close();
 ```
 
 A custom renderer is responsible for its own escaping. Inline `<script>` elements do not run, because of the [content security policy](/docs/security/cors-and-headers#security-headers). Put scripts in `publicDir` instead. It also adds its own CSRF field: `view` receives `{ csrfToken }` as its second argument, which is `null` without a session. Send it as the `_csrf` field of forms that post to a command. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data, { csrfToken })`, where `template` is the contents of the template file.
+
+### View libraries
+
+To use a library such as Preact, name it as the `library` of the renderer in `src/app.ts`:
+
+```ts
+import { render } from "preact-render-to-string";
+
+const application = app({
+  contexts: new URL("./contexts", import.meta.url),
+  renderer: { library: "preact", render },
+});
+```
+
+Pages and their components may then import `preact`, and parts of it such as `preact/hooks`:
+
+```ts
+import { h } from "preact";
+
+view: (data) => h("h1", null, `Welcome, ${data.name}`),
+```
+
+- `fuchsia check` rejects [any other package](/docs/building-blocks/layout#packages) in pages, and every package if there is no `library`.
+- Write the name as a string, because the check reads `src/app.ts` without running it. The renderer may be a constant, also from another file.
+- `library` changes nothing when the app runs.
 
 ## `PageExecutor`
 

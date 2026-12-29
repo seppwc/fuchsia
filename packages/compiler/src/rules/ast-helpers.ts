@@ -62,7 +62,7 @@ export function isOwnProjectReference(
   sourceFile: ts.SourceFile,
   ctx: RuleContext,
 ): boolean {
-  if (specifier.startsWith(".")) {
+  if (specifier.startsWith(".") && !specifier.includes("/node_modules/")) {
     return true;
   }
   const target = resolveImportTarget(specifier, sourceFile.fileName, ctx);

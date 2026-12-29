@@ -10,10 +10,12 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 - `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, every module in `src/pages/` to be a page or in a subfolder, and definitions to be written inline, with one named export that matches the file name.
 - `definition-location` (`definitionLocationRule`): Requires each definition, such as `command()` or `adapter()`, to be in its folder of the context layout, except in tests.
-- `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` and `sagas/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`. Pages in `src/pages/` may import only `src/access/roles.ts` and each other.
+- `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` and `sagas/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`. Every layer may import `src/shared/`, which may import only its own files. Pages in `src/pages/` may import only `src/access/roles.ts`, `src/shared/`, and each other.
+- `package-imports` (`packageImportsRule`): Allows only `adapters/` to import packages and modules of Node.js in a context. Pages may import the package that the `library` of the `renderer` in `src/app.ts` names, such as `preact`.
+- `adapter-io` (`adapterIoRule`): Allows only `adapters/` to use `fetch`, `WebSocket`, `XMLHttpRequest`, `EventSource`, and `process` in a context.
 - `global-roles` (`globalRolesRule`): Requires `defineRoles()` to be in `src/access/roles.ts`, which contexts share.
-- `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`.
-- `port-declaration` (`portDeclarationRule`): Allows only `readPort()`, `writePort()`, and `repository()` declarations and types in `ports/`, and imports only from `fuchsiajs` and the same context.
+- `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain, `src/shared/`, and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`. The same goes for `src/shared/`, which may use only `t` and types.
+- `port-declaration` (`portDeclarationRule`): Allows only `readPort()`, `writePort()`, and `repository()` declarations and types in `ports/`, and imports only from `fuchsiajs`, the same context, and `src/shared/`.
 - `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and `writePort()`).
 - `single-save` (`portUsageRule`): Limits the `run()` of a `command()` or `subscriber()`, and each `run()`, `undo()`, and `onFailed()` of a `saga()`, to one repository `.save()` call.
 - `checked-action-result` (`actionResultRule`): Requires the `run()` of a `command()` or `subscriber()` to use the result of every aggregate action that can fail.

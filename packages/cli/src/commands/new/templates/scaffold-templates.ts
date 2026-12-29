@@ -353,9 +353,13 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 Roles are shared by all contexts. Define them in \`src/access/roles.ts\` with \`defineRoles()\`, and
 nowhere else. \`access/\`, \`operations/\`, \`pages/\`, and \`adapters/\` may import that file.
 
+General helpers that several contexts need go in \`src/shared/\`, such as a function that makes a slug.
+Every layer may import it. It has the same limits as \`domain/\`, and may use only \`t\` and types from
+\`fuchsiajs\`. Business concepts, such as a \`value()\` for money, stay in the \`domain/\` of each context.
+
 Pages that belong to no context go in \`src/pages/<name>.page.ts\`: \`index.page.ts\` is served at \`/\`,
 and \`about.page.ts\` at \`/about\`. Create them with \`fuchsia new page <name>\`. From the project, they
-may import only \`src/access/roles.ts\`. A page that shows data of a context goes in that context.
+may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows data of a context goes in that context.
 
 ## Adding a feature
 
@@ -373,6 +377,10 @@ may import only \`src/access/roles.ts\`. A page that shows data of a context goe
 ## Rules
 
 - \`domain/\` has no I/O, clock, randomness, or packages. Pass times and IDs in as arguments.
+- Only \`adapters/\` may import packages, such as \`pg\`, \`lodash\`, or \`node:crypto\`. Elsewhere, use plain
+  JavaScript for a small helper, and a port for the rest. Pages may import only the view library
+  that the \`renderer\` of \`app()\` names, as in \`renderer: { library: "preact", render }\`.
+- Only \`adapters/\` may call \`fetch()\` or read \`process.env\`. Settings for \`app()\` are read in \`src/app.ts\`.
 - A port is an interface to something outside the application, such as a database or an email
   service. \`ports/\` has only port declarations and types. A business rule goes in \`domain/\`.
 - Use \`repository()\` to load and save an aggregate, \`readPort()\` to get something without

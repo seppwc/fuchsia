@@ -31,9 +31,11 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `typescript` | TypeScript errors in project files | Controlled by `typeCheck` |
 | `context-layout` | Files follow the [layout](/docs/building-blocks/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
 | `definition-location` | Each definition, such as `command()` or `adapter()`, is in [its folder](/docs/building-blocks/layout), except in tests | `definitionLocationRule` |
-| `context-boundary` | The [import rules](/docs/building-blocks/layout#import-rules) between layers and contexts, and for [site pages](/docs/building-blocks/layout#site-pages) | `contextBoundaryRule` |
+| `context-boundary` | The [import rules](/docs/building-blocks/layout#import-rules) between layers and contexts, and for [site pages](/docs/building-blocks/layout#site-pages) and [shared code](/docs/building-blocks/layout#shared-code) | `contextBoundaryRule` |
+| `package-imports` | In a context, only `adapters/` import [packages](#package-imports) | `packageImportsRule` |
+| `adapter-io` | In a context, only `adapters/` make [network requests or use `process`](#adapter-io) | `adapterIoRule` |
 | `global-roles` | [Roles](/docs/building-blocks/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts | `globalRolesRule` |
-| `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` | `domainPurityRule` |
+| `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` and [`src/shared/`](/docs/building-blocks/layout#shared-code) | `domainPurityRule` |
 | `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
 | `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber, and in each `run()`, `undo()`, and `onFailed()` of a [saga](/docs/building-blocks/sagas) | `portUsageRule` |
@@ -53,11 +55,24 @@ The other rules read definitions from source, so a definition they cannot read i
 - Operation, page, subscriber, saga, and step files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
 - `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline.
 
+### `package-imports`
+
+A [package](/docs/building-blocks/layout#packages) here is anything from npm except `fuchsiajs`, or a module of Node.js, such as `node:fs`. Importing one is rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, and `src/pages/`, even for only its types. `domain/`, `src/shared/`, and `ports/` have the same limit through `no-domain-io` and `port-declaration`.
+
+Pages may import one package: the [view library](/docs/building-blocks/pages#view-libraries) that the `renderer` of `app()` names. There is no setting to allow others: use them in an adapter.
+
+### `adapter-io`
+
+Rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, and `src/pages/`:
+
+- `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`. Declare a [port](/docs/building-blocks/guards-and-ports#ports), and make the request in its adapter.
+- `process`, such as `process.env`. Read settings in `src/app.ts` or in an adapter.
+
 ### `no-domain-io`
 
-Rejected in `domain/`:
+Rejected in `domain/` and `src/shared/`:
 
-- Importing anything except the module's own `domain/` and `t`, `value`, `event`, `aggregate`, `entity`, `factory`, `strategy`, and types from `fuchsiajs`.
+- Importing anything except the module's own `domain/`, `src/shared/`, and `t`, `value`, `event`, `aggregate`, `entity`, `factory`, `strategy`, and types from `fuchsiajs`. In `src/shared/`, only `t` and types.
 - `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`.
 - `setTimeout`, `setInterval`, and `setImmediate`.
 - `Date.now`, `new Date()` without arguments, and `performance`.
@@ -69,7 +84,7 @@ A port is an interface to something outside the application, so files in `ports/
 
 - `export const <Name> = readPort<...>("<Name>")`, `writePort<...>("<Name>")`, or `repository(<Aggregate>)`.
 - Interfaces, type aliases, and type exports.
-- Imports from `fuchsiajs`, `domain/`, and other ports. Importing a client library, even only its types, would tie the port to one implementation.
+- Imports from `fuchsiajs`, `domain/`, `src/shared/`, and other ports. Importing a client library, even only its types, would tie the port to one implementation.
 
 Put business rules in `domain/`, and code that talks to the outside in `adapters/`.
 
