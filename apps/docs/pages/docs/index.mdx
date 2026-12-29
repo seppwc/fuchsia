@@ -22,7 +22,7 @@ Backend codebases drift when any file can import any table, call any external AP
 
 <IntroExample />
 
-This business rule reads the clock, so its result depends on when it runs, and a test cannot repeat it. `fuchsia check` finds that before the code runs. See [what else it finds](/docs/tools/architecture-rules#rules).
+This endpoint queries the database directly. That works at first, but soon every endpoint knows your tables, and none can be tested without a database. `fuchsia check` stops it, and says where the query belongs: in an [adapter](/docs/building-blocks/guards-and-ports#adapters), behind a port. See [what else it finds](/docs/tools/architecture-rules#rules).
 
 ## Core Ideas
 

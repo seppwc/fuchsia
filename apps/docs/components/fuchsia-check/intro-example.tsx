@@ -2,36 +2,42 @@ import React from "react";
 import { CheckResult, type Mistake } from "./check-result";
 import styles from "./intro-example.module.css";
 
-const CLOCK_IN_DOMAIN: Mistake = {
-  file: "src/contexts/billing/domain/payment.ts",
+const DATABASE_IN_ENDPOINT: Mistake = {
+  file: "src/contexts/shop/operations/list-products.op.ts",
   firstLine: 1,
-  line: 11,
-  column: 17,
-  source: `import { aggregate, t } from "fuchsiajs";
+  line: 2,
+  column: 1,
+  source: `import { query, t } from "fuchsiajs";
+import { database } from "../../../database.ts";
 
-export const Payment = aggregate("Payment", {
-  state: t.object({ id: t.id("payment"), paidAt: t.nullable(t.date()) }),
-  errors: { alreadyPaid: t.void() },
-  actions: {
-    pay({ state, fail }) {
-      if (state.paidAt) return fail.alreadyPaid();
-      return {
-        ...state,
-        paidAt: new Date(),
-      };
-    },
+export const listProducts = query({
+  access: "public",
+  input: t.object({}),
+  output: t.array(t.object({ name: t.string(), price: t.int() })),
+  errors: {},
+  uses: {},
+  async run({ ok }) {
+    return ok(await database.query("SELECT name, price FROM products"));
   },
+  examples: [
+    {
+      name: "lists products",
+      input: {},
+      expect: { output: [{ name: "Mug", price: 12 }] },
+    },
+  ],
 });`,
-  rule: "no-domain-io",
-  message: "Domain modules must not use new Date().",
-  fix: "Pass the current time as a parameter from the operation or a clock port.",
+  rule: "context-boundary",
+  message:
+    'Layer "operations" in context "shop" cannot import a project file outside the context layout; only adapters may.',
+  fix: "Move the file into a layer of this context, or put it behind a port and import it from the adapter.",
 };
 
 /** One file with a mistake, for the introduction. */
 export function IntroExample() {
   return (
     <div className={styles.frame}>
-      <CheckResult mistake={CLOCK_IN_DOMAIN} />
+      <CheckResult mistake={DATABASE_IN_ENDPOINT} />
     </div>
   );
 }
