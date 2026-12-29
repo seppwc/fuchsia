@@ -15,14 +15,12 @@ div.nextra-banner-container {
   height: auto;
   padding: 6px 6px 12px 0 !important;
   color: #fff;
-  /* A synthwave sunset: scan lines, a grid at the bottom, a striped sun behind the close button, and the night sky. */
+  /* A synthwave night: scan lines, a grid at the bottom, and the night sky. */
   background:
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
     linear-gradient(#22d3ee, #22d3ee) 0 calc(100% - 9px) / 100% 1px no-repeat,
     repeating-linear-gradient(90deg, rgba(34, 211, 238, 0.55) 0 1px, transparent 1px 14px) 0 100% / 100% 9px no-repeat,
     linear-gradient(#12062e, #12062e) 0 100% / 100% 9px no-repeat,
-    repeating-linear-gradient(0deg, #2a0a55 0 2px, transparent 2px 6px) 100% calc(100% - 10px) / 44px 12px no-repeat,
-    radial-gradient(circle at calc(100% - 22px) calc(100% - 16px), #ff8a3d 0, #ff2fa8 19px, transparent 20px),
     linear-gradient(#12062e, #4a0f6b 75%, #7a1278) !important;
   border: 1px solid #ff2fd6;
   border-radius: 6px;
@@ -44,11 +42,6 @@ div.nextra-banner-container > div {
     0 1px 3px #12062e,
     0 0 4px #12062e,
     0 0 10px #ff2fd6;
-}
-
-div.nextra-banner-container > button {
-  opacity: 1;
-  filter: drop-shadow(0 0 2px #12062e) drop-shadow(0 0 1px #12062e);
 }
 
 /* On phones, the theme leaves room for a full-width banner. */
