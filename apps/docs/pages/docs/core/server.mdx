@@ -86,6 +86,7 @@ const handle = await createRequestHandler(orderDesk, {
 | `errorPage` | None | The page that browsers get for a [failure](#error-pages) |
 | `schema` | Off | `{ access }` serves [`/schema`](#schema) to those it allows |
 | `cors` | None | `{ origins }`: lets [other sites](#calls-from-other-sites) call operations from a browser. Unreleased |
+| `securityHeaders` | [See below](#security-headers) | Changes the security headers of every response. Unreleased |
 | `transaction` | None | Wraps every command and subscriber run |
 | `outbox` | None | `{ store, relay? }`: stores events and retries subscribers, using an [outbox](/docs/core/subscribers#outbox). Set `relay` to change its settings, or to `false` to run it elsewhere. Unreleased |
 | `sagas` | None | `{ store }`: runs [sagas](/docs/core/sagas#setup). Requires `outbox`. Unreleased |
@@ -304,7 +305,7 @@ const csrfToken = session.generateCsrfToken(token ?? undefined);
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `secret` | Required | Signing key; must not be empty |
+| `secret` | Required | Signing key, or a [list of them](#changing-the-secret); must not be empty |
 | `cookieName` | `"fuchsia_session"` | Cookie name |
 | `maxAgeSeconds` | `86400`, a day | How long after signing in the session ends, enforced on the server too |
 | `path` | `"/"` | Cookie path |
@@ -330,6 +331,20 @@ The defaults of `maxAgeSeconds` and `secure` are **unreleased**. Released versio
 Session data is signed, **not encrypted**, so clients can read it. Cookies are always `HttpOnly`. `parseCookies(header)` is exported for reading other cookies.
 
 Pass the session to `app({ session })`. Data containing string `id` and `role` fields becomes the actor. If you also pass `authenticate`, it decides the actor and `session` is used only for CSRF.
+
+### Changing the secret
+
+> **Unreleased.**
+
+A new secret signs everyone out, unless you keep accepting the old one. Pass both, with the new one first:
+
+```ts
+import { createCookieSession } from "fuchsiajs";
+
+const session = createCookieSession({ secret: ["new-secret", "old-secret"] });
+```
+
+The first secret signs, and all of them are accepted. Remove the old one once the sessions that it signed have expired, after `maxAgeSeconds`. If the old secret has leaked, remove it at once, because whoever has it can sign in as anyone.
 
 ### Signing in and out
 
@@ -373,6 +388,36 @@ await server.close();
 With `session` set, a **command** request carrying a valid session cookie must also send a CSRF token for that session, in the `x-csrf-token` header or a `_csrf` form field. Otherwise it gets a `403`. Queries, requests without a valid session, and requests with an `Authorization` header are exempt.
 
 [Templates](/docs/core/pages#forms) add the field to the forms of a page. A `view` receives the token as `csrfToken`. A page with a token is sent with `cache-control: no-store`.
+
+## Security headers
+
+> **Unreleased.**
+
+Every response has these headers:
+
+| Header | Value | Effect |
+| --- | --- | --- |
+| `content-security-policy` | `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'` | Browsers only load scripts, styles, images, and data from the app itself. Injected scripts do not run, and other sites cannot show a page in a frame |
+| `x-content-type-options` | `nosniff` | Browsers do not guess the type of a file |
+
+Pages that need more have to say so. `securityHeaders` replaces a header, adds one, or leaves one out with `null`:
+
+```ts
+import { app } from "fuchsiajs";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  securityHeaders: {
+    "content-security-policy":
+      "default-src 'self'; img-src 'self' https://images.example.com; form-action 'self'; frame-ancestors 'self'; object-src 'none'",
+    "strict-transport-security": "max-age=31536000",
+  },
+});
+```
+
+- **What the policy blocks shows up in the browser's console**, with the directive that blocked it. Common cases are images and fonts of another site, inline `<script>` elements from a `view`, and `fetch()` to another API.
+- A form whose post ends in a redirect to another site, such as a payment page, needs that site in `form-action`.
+- `strict-transport-security` is not a default, because browsers remember it: until it expires, they refuse to open the site without HTTPS.
 
 ## Request IDs and time limits
 
