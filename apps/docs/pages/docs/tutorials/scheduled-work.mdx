@@ -65,7 +65,7 @@ Nothing marks it as scheduled. Staff could call it too.
 
 ```ts filename="src/contexts/tickets/operations/close-stale-tickets.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 import { StaleTickets, staleTicketsIdAt } from "../domain/stale-tickets.ts";
 import { TicketClosed } from "../domain/ticket-events.ts";
 import { Clock } from "../ports/clock.ts";
@@ -138,7 +138,7 @@ If there is nothing to do, the list is empty, and that is a success. An error wo
 
 ```ts filename="src/contexts/tickets/adapters/postgres-stale-tickets.ts"
 import { adapter } from "fuchsiajs";
-import { connectionOf } from "../../../database/postgres.ts";
+import { connectionOf } from "~/database/postgres.ts";
 import { StaleTickets } from "../domain/stale-tickets.ts";
 import { StaleTicketsRepository } from "../ports/stale-tickets-repository.ts";
 

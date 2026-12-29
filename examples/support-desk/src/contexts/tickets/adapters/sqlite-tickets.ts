@@ -1,5 +1,5 @@
 import { adapter } from "fuchsiajs";
-import { database } from "../../../database/sqlite.ts";
+import { database } from "~/database/sqlite.ts";
 import { Ticket, type TicketState } from "../domain/ticket.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";

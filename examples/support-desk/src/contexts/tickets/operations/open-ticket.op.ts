@@ -1,5 +1,5 @@
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 import { TicketOpened } from "../domain/ticket-events.ts";
 import { TicketFactory } from "../domain/ticket-factory.ts";
 import { Clock } from "../ports/clock.ts";
