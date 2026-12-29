@@ -1,6 +1,6 @@
 import { guard, t } from "fuchsiajs";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 
 /** Staff see every ticket. Customers see their own, and cannot tell that others exist. */
 export const canViewTicket = guard({

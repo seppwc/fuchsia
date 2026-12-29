@@ -12,7 +12,7 @@ export const Mailer = writePort<{
 
 ```ts filename="src/contexts/notifications/subscribers/send-receipt.subscriber.ts"
 import { subscriber } from "fuchsiajs";
-import { Ordering } from "../../ordering/index.ts";
+import { Ordering } from "@/ordering/index.ts";
 import { Mailer } from "../ports/mailer.ts";
 
 export const sendReceipt = subscriber({

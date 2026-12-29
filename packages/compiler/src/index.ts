@@ -23,6 +23,7 @@ export {
   definitionLocationRule,
   domainPurityRule,
   globalRolesRule,
+  importPathsRule,
   moduleContractRule,
   noRehydrateRule,
   operationRulesRule,

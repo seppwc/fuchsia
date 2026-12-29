@@ -69,7 +69,7 @@ export function connectionOf(tx: unknown): Pick<pg.Pool, "query"> {
 
 ```ts filename="src/contexts/tickets/adapters/postgres-tickets.ts"
 import { adapter } from "fuchsiajs";
-import { connectionOf } from "../../../database/postgres.ts";
+import { connectionOf } from "~/database/postgres.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";

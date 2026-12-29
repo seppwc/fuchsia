@@ -365,6 +365,15 @@ Pages that belong to no context go in \`src/pages/<name>.page.ts\`: \`index.page
 and \`about.page.ts\` at \`/about\`. Create them with \`fuchsia new page <name>\`. From the project, they
 may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows data of a context goes in that context.
 
+## Import paths
+
+\`@/\` is \`src/contexts/\`, and \`~/\` is \`src/\`. Always write the extension, such as \`.ts\`.
+
+- In the same context, use \`./\` or one \`../\`, such as \`"../domain/order.ts"\`. For a file further
+  away, use \`"@/<context>/domain/order.ts"\`. Never write \`../../\`.
+- For another context, use \`"@/<context>/index.ts"\`.
+- For a file outside contexts, use \`~/\`, such as \`"~/access/roles.ts"\` or \`"~/shared/slugify.ts"\`.
+
 ## Adding a feature
 
 1. Model the rule in \`domain/\`. An action returns the next state or \`fail.<error>(payload)\`.

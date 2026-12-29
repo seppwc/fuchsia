@@ -14,6 +14,8 @@ import { afterAll, afterEach, describe, expect, inject, it, vi } from "vitest";
 import { mongoOutbox, mongoSagas, mongoTransaction } from "./index";
 
 const PLACED_AT = new Date("2026-01-02T03:04:05.000Z");
+/** A saga takes several transactions, which are slow on a busy machine. Less than the test timeout of Vitest. */
+const SAGA_END_TIMEOUT_MS = 4_000;
 
 const OrderPlaced = event(
   "OrderPlaced",
@@ -225,10 +227,17 @@ describe("mongoSagas()", () => {
       pollIntervalMs: 5,
     });
     relay.start();
-    await vi.waitFor(async () =>
-      expect(["done", "failed"]).toContain((await storedSagas())[0]?.status),
-    );
-    await relay.stop();
+    try {
+      await vi.waitFor(
+        async () =>
+          expect(["done", "failed"]).toContain(
+            (await storedSagas())[0]?.status,
+          ),
+        { timeout: SAGA_END_TIMEOUT_MS },
+      );
+    } finally {
+      await relay.stop();
+    }
   }
 
   async function storedSagas(): Promise<

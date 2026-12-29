@@ -83,7 +83,7 @@ export const EventPublisher = writePort<{
 
 ```ts filename="src/contexts/integration/subscribers/publish-ticket-opened.subscriber.ts"
 import { subscriber } from "fuchsiajs";
-import { Tickets } from "../../tickets/index.ts";
+import { Tickets } from "@/tickets/index.ts";
 import { EventPublisher } from "../ports/event-publisher.ts";
 
 export const publishTicketOpened = subscriber({
@@ -191,7 +191,7 @@ Run each in its own terminal, with the variables set:
 
 ```bash
 npx fuchsia dev
-node src/worker.ts
+node --import @fuchsiajs/cli/aliases src/worker.ts
 ```
 
 [Open a ticket](/docs/tutorials/support-desk#9-try-it). The worker prints the event. Stop the worker, open another ticket, and start it again: the message was waiting in the subscription.

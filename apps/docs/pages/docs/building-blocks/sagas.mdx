@@ -39,8 +39,8 @@ The saga says which event starts it, and lists its steps in the order in which t
 
 ```ts filename="src/contexts/ordering/sagas/fulfil-order/fulfil-order.saga.ts"
 import { saga } from "fuchsiajs";
-import { Payments } from "../../../payments/index.ts";
-import { OrderPlaced } from "../../events.ts";
+import { Payments } from "@/payments/index.ts";
+import { OrderPlaced } from "@/ordering/events.ts";
 import { FulfilOrderState } from "./fulfil-order.state.ts";
 import { chargeCard } from "./steps/charge-card.step.ts";
 import { reserveStock } from "./steps/reserve-stock.step.ts";
@@ -88,7 +88,7 @@ An event for an `id` that already has a saga does not start another.
 
 ```ts filename="src/contexts/ordering/sagas/fulfil-order/steps/reserve-stock.step.ts"
 import { step, t } from "fuchsiajs";
-import { Stock } from "../../../ports/stock.ts";
+import { Stock } from "@/ordering/ports/stock.ts";
 import { FulfilOrderState } from "../fulfil-order.state.ts";
 
 export const reserveStock = step("reserveStock", {
@@ -126,8 +126,8 @@ A step with `waitFor` pauses the saga after `run`, for minutes or weeks, until o
 
 ```ts filename="src/contexts/ordering/sagas/fulfil-order/steps/charge-card.step.ts"
 import { step, t } from "fuchsiajs";
-import { Payments as PaymentsContext } from "../../../../payments/index.ts";
-import { Payments } from "../../../ports/payments.ts";
+import { Payments as PaymentsContext } from "@/payments/index.ts";
+import { Payments } from "@/ordering/ports/payments.ts";
 import { FulfilOrderState } from "../fulfil-order.state.ts";
 
 export const chargeCard = step("chargeCard", {

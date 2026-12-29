@@ -12,12 +12,14 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import ts from "typescript";
 import { findAppEntry } from "./app-entry";
 import { MANIFEST_OUTPUT, needsManifest, renderManifest, useManifest } from "./app-manifest";
+import { rewriteAliases } from "./rewrite-aliases";
 import { IGNORED_DIRS, loadCompilerConfig, TEST_FILE } from "../program";
 
 const DEFAULT_OUT_DIR = "dist";
 const ENTRY_OUTPUT = "server.js";
 const APP_SOURCE = "app.ts";
 const TYPESCRIPT_FILE = /\.([cm]?)tsx?$/;
+const JAVASCRIPT_FILE = /\.[cm]?js$/;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 
 export interface BuildProjectOptions {
@@ -94,7 +96,7 @@ function transpile(filePath: string, source: string, options: ts.CompilerOptions
   return outputText;
 }
 
-/** Returns `src/app.ts`, the only file that is changed before it is compiled. */
+/** Returns `src/app.ts`, which has to use the manifest. */
 function findAppFile(sourceDir: string, sourceFiles: readonly string[]): string {
   const appFile = join(sourceDir, APP_SOURCE);
   if (!sourceFiles.includes(appFile)) {
@@ -111,7 +113,7 @@ function copyTo(source: string, target: string): string {
 
 /**
  * Compiles `src/` to JavaScript and copies its other files, such as page templates, to the same
- * relative paths. `public/` is copied to `<outDir>/public`. The app finds its operations, pages,
+ * relative paths. The aliases `@/` and `~/` become relative paths. `public/` is copied to `<outDir>/public`. The app finds its operations, pages,
  * and subscribers in a generated `manifest.js`, instead of reading `contexts/` and
  * `pages/` when it starts.
  * Types are not checked; use `checkProject()` for that.
@@ -140,7 +142,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
   const compiledModules = sourceFiles
     .filter((file) => TYPESCRIPT_FILE.test(file))
     .map((file) => {
-      const source = readFileSync(file, "utf8");
+      const source = rewriteAliases(readFileSync(file, "utf8"), file, sourceDir);
       return {
         target: join(outDir, relative(sourceDir, file).replace(TYPESCRIPT_FILE, ".$1js")),
         code: transpile(
@@ -169,6 +171,9 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
   const copiedTemplates: string[] = [];
   for (const file of otherFiles) {
     const target = copyTo(file, join(outDir, relative(sourceDir, file)));
+    if (JAVASCRIPT_FILE.test(file)) {
+      writeFileSync(target, rewriteAliases(readFileSync(file, "utf8"), file, sourceDir), "utf8");
+    }
     (file.endsWith(".html") ? copiedTemplates : emittedFiles).push(target);
   }
   const publicFiles = existsSync(publicDir) ? listFiles(publicDir) : [];
