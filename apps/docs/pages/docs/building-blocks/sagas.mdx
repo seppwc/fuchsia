@@ -39,7 +39,7 @@ The saga says which event starts it, and lists its steps in the order in which t
 
 ```ts filename="src/contexts/ordering/sagas/fulfil-order/fulfil-order.saga.ts"
 import { saga } from "fuchsiajs";
-import { PaymentTaken } from "../../../payments/events.ts";
+import { Payments } from "../../../payments/index.ts";
 import { OrderPlaced } from "../../events.ts";
 import { FulfilOrderState } from "./fulfil-order.state.ts";
 import { chargeCard } from "./steps/charge-card.step.ts";
@@ -56,7 +56,7 @@ export const fulfilOrder = saga({
       name: "fulfils a paid order",
       start: { orderId: "ord_1", total: 40 },
       given: { stock: { reserve: true }, payments: { charge: undefined } },
-      events: [PaymentTaken.create({ orderId: "ord_1", paymentId: "pay_1" })],
+      events: [Payments.events.PaymentTaken.create({ orderId: "ord_1", paymentId: "pay_1" })],
       expect: { state: { id: "ord_1", total: 40, paymentId: "pay_1" } },
     },
     {
@@ -126,7 +126,7 @@ A step with `waitFor` pauses the saga after `run`, for minutes or weeks, until o
 
 ```ts filename="src/contexts/ordering/sagas/fulfil-order/steps/charge-card.step.ts"
 import { step, t } from "fuchsiajs";
-import { PaymentDeclined, PaymentTaken } from "../../../../payments/events.ts";
+import { Payments as PaymentsContext } from "../../../../payments/index.ts";
 import { Payments } from "../../../ports/payments.ts";
 import { FulfilOrderState } from "../fulfil-order.state.ts";
 
@@ -139,11 +139,11 @@ export const chargeCard = step("chargeCard", {
     return ok();
   },
   waitFor: (when) => [
-    when(PaymentTaken, {
+    when(PaymentsContext.events.PaymentTaken, {
       id: ({ orderId }) => orderId,
       run: ({ event, ok }) => ok({ paymentId: event.payload.paymentId }),
     }),
-    when(PaymentDeclined, {
+    when(PaymentsContext.events.PaymentDeclined, {
       id: ({ orderId }) => orderId,
       run: ({ fail }) => fail.declined(),
     }),

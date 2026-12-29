@@ -20,7 +20,7 @@ src/
       adapters/      adapter() implementations
       subscribers/   <name>.subscriber.ts
       sagas/         <name>/<name>.saga.ts, with its state and steps
-      events.ts      events other contexts may subscribe to
+      events.ts      the events of the context that others may know
       export.ts      schemas of the queries other contexts may call
       index.ts       module(), which offers both to other contexts
 ```
@@ -89,7 +89,9 @@ Three layers may import something from another context, and only this:
 | From | May import from another context |
 | --- | --- |
 | `adapters/` | `index.ts`, to call its [module](/docs/building-blocks/modules) |
-| `subscribers/`, `sagas/` | `index.ts` or `events.ts`, for its events |
+| `subscribers/`, `sagas/` | `index.ts`, for the events of its module. Importing `events.ts` works until version 1.0.0, with a warning |
+
+A detour does not help: an adapter may not import a file outside `src/contexts/`, such as `src/bridge.ts`, that imports something from another context.
 
 `export.ts` and `index.ts` are part of what other contexts see, so they have the limits of `domain/`: no I/O and no packages. `export.ts` may use only `t` from `fuchsiajs`, and `index.ts` only `module`. Modules are not released yet.
 

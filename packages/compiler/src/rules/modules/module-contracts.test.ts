@@ -112,6 +112,51 @@ describe("modules", () => {
     },
   );
 
+  it("warns about an event from the events.ts of another context until 1.0.0", () => {
+    const files = {
+      "accounts/events.ts":
+        'import { event, t } from "fuchsiajs";\nexport const Closed = event("Closed", t.object({ id: t.string() }));\n',
+      "tickets/subscribers/close-tickets.subscriber.ts": `
+        import { subscriber } from "fuchsiajs";
+        import { Closed } from "../../accounts/events";
+        export const closeTickets = subscriber({ on: Closed, uses: {}, run() {} });
+      `,
+    };
+
+    const diagnostics = checkProject(createProject(files));
+
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        rule: "context-boundary",
+        message: 'Import events of "accounts" from its index.ts, not from its events.ts.',
+        failsFrom: "1.0.0",
+      }),
+    ]);
+  });
+
+  it("rejects an adapter that reaches another context through files outside the contexts", () => {
+    const diagnostics = check({
+      ...PROJECT,
+      "../bridge.ts": 'export * from "./lib/accounts";',
+      "../lib/accounts.ts": 'export * from "../contexts/accounts/operations/find-account.op";',
+      "tickets/adapters/other.ts": 'import "../../../bridge";',
+    });
+
+    expect(diagnostics).toEqual([
+      'context-boundary: Context "tickets" reaches context "accounts" through src/bridge.ts → src/lib/accounts.ts → src/contexts/accounts/operations/find-account.op.ts.',
+    ]);
+  });
+
+  it("allows shared files that use the context of the adapter", () => {
+    const diagnostics = check({
+      ...PROJECT,
+      "../database.ts": 'export * from "./contexts/tickets/ports/name-lookup";',
+      "tickets/adapters/other.ts": 'import "../../../database";',
+    });
+
+    expect(diagnostics).toEqual([]);
+  });
+
   it("rejects an operation that imports the index.ts of its own context", () => {
     const diagnostics = check({
       ...PROJECT,
@@ -230,6 +275,10 @@ describe("modules", () => {
 
   /** Checks files in `src/contexts/`, and returns each problem as `<rule>: <message>`. */
   function check(files: Readonly<Record<string, string>>): string[] {
+    return checkProject(createProject(files)).map(({ rule, message }) => `${rule}: ${message}`);
+  }
+
+  function createProject(files: Readonly<Record<string, string>>): string {
     const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-module-contracts-"));
     tempDirs.push(projectDir);
     const compilerOptions = {
@@ -255,6 +304,6 @@ describe("modules", () => {
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, content);
     }
-    return checkProject(projectDir).map(({ rule, message }) => `${rule}: ${message}`);
+    return projectDir;
   }
 });

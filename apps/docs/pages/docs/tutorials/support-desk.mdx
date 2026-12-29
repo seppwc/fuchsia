@@ -92,10 +92,19 @@ export const TicketFactory = factory("TicketFactory", {
 });
 ```
 
-Events can be imported by other contexts only through `events.ts`. Replace the empty one:
+`events.ts` says which events are public. Replace the empty one:
 
 ```ts filename="src/contexts/tickets/events.ts"
 export { TicketClosed, TicketOpened } from "./domain/ticket-events.ts";
+```
+
+Other contexts may import only `index.ts`, which offers those events in a [module](/docs/building-blocks/modules). Modules are not released yet. With version 0.1.0, leave this file out, and import the event from `events.ts` in step 6.
+
+```ts filename="src/contexts/tickets/index.ts"
+import { module } from "fuchsiajs";
+import { TicketClosed, TicketOpened } from "./events.ts";
+
+export const Tickets = module("tickets", { events: { TicketClosed, TicketOpened } });
 ```
 
 ## 3. Say what you need from outside
@@ -404,11 +413,11 @@ export const StaffNotifier = writePort<{
 
 ```ts filename="src/contexts/notifications/subscribers/alert-staff.subscriber.ts"
 import { subscriber } from "fuchsiajs";
-import { TicketOpened } from "../../tickets/events.ts";
+import { Tickets } from "../../tickets/index.ts";
 import { StaffNotifier } from "../ports/staff-notifier.ts";
 
 export const alertStaff = subscriber({
-  on: TicketOpened,
+  on: Tickets.events.TicketOpened,
   uses: { staffNotifier: StaffNotifier },
   async run({ event, uses }) {
     const { ticketId, subject } = event.payload;

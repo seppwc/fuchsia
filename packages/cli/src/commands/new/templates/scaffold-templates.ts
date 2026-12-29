@@ -241,7 +241,7 @@ function renderSubscriber(name: string): ScaffoldFile[] {
       content: `import { subscriber } from "fuchsiajs";
 
 export const ${toCamelCase(name)} = subscriber({
-  // Required: add on: <Event>, imported from an events.ts file.
+  // Required: add on: <Event>, from the events.ts of this context or the module() of another one.
   uses: {},
   async run() {},
 });
@@ -259,7 +259,7 @@ function renderSaga(name: string): ScaffoldFile[] {
 import { ${stateName} } from "./${name}.state.ts";
 
 export const ${toCamelCase(name)} = saga({
-  // Required: add on: <Event>, imported from an events.ts file, and map its payload to the first state.
+  // Required: add on: <Event>, from the events.ts of this context or the module() of another one, and map its payload to the first state.
   state: ${stateName},
   initialState: () => ({ id: "" }),
   // Required: add steps from steps/, in the order in which they run.
@@ -347,10 +347,10 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 | \`access/\` | \`guard()\` | \`domain\`, \`ports\`, \`access\` |
 | \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\`, \`export\` |
 | \`pages/<name>.page.ts\` | \`page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
-| \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`index.ts\` or \`events.ts\` of other contexts |
-| \`sagas/<name>/<name>.saga.ts\` | \`saga()\`, with its state in \`<name>.state.ts\` and each \`step()\` in \`steps/<step>.step.ts\` | \`domain\`, \`ports\`, \`events\`, \`sagas\`, and \`index.ts\` or \`events.ts\` of other contexts |
+| \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`index.ts\` of other contexts, for \`<Module>.events\` |
+| \`sagas/<name>/<name>.saga.ts\` | \`saga()\`, with its state in \`<name>.state.ts\` and each \`step()\` in \`steps/<step>.step.ts\` | \`domain\`, \`ports\`, \`events\`, \`sagas\`, and \`index.ts\` of other contexts, for \`<Module>.events\` |
 | \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, \`index.ts\` of other contexts, and files outside contexts |
-| \`events.ts\` | Events that other contexts may use | \`domain\` |
+| \`events.ts\` | The events that \`index.ts\` may offer to other contexts | \`domain\` |
 | \`export.ts\` | Schemas of the queries that other contexts may call | Nothing |
 | \`index.ts\` | One \`module()\` that offers both to other contexts | \`export\`, \`events\` |
 

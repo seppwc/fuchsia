@@ -31,7 +31,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `typescript` | TypeScript errors in project files | Controlled by `typeCheck` |
 | `context-layout` | Files follow the [layout](/docs/building-blocks/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
 | `definition-location` | Each definition, such as `command()` or `adapter()`, is in [its folder](/docs/building-blocks/layout), except in tests | `definitionLocationRule` |
-| `context-boundary` | The [import rules](/docs/building-blocks/layout#import-rules) between layers and contexts, and for [site pages](/docs/building-blocks/layout#site-pages) and [shared code](/docs/building-blocks/layout#shared-code) | `contextBoundaryRule` |
+| `context-boundary` | The [import rules](/docs/building-blocks/layout#import-rules) between layers and contexts, also through files outside them, and for [site pages](/docs/building-blocks/layout#site-pages) and [shared code](/docs/building-blocks/layout#shared-code) | `contextBoundaryRule` |
 | `module-contract` | Each method of a [module](#module-contract) has one query that answers it | `moduleContractRule` |
 | `package-imports` | In a context, only `adapters/` import [packages](#package-imports) | `packageImportsRule` |
 | `adapter-io` | In a context, only `adapters/` make [network requests or use `process`](#adapter-io) | `adapterIoRule` |
