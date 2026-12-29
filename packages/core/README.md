@@ -45,7 +45,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts _(unreleased)_, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
 - `loadContexts(directory)` — discovers operations, pages, subscribers, and sagas
 - `loadPages(directory)` — discovers the pages in `src/pages/` _(unreleased)_
-- `createCookieSession(options)` — signed cookie sessions and CSRF tokens; `sessionCommands` names the commands that sign in and out
+- `createCookieSession(options)` — signed cookie sessions and CSRF tokens. Sessions last a day, and need HTTPS outside `localhost`, by default _(unreleased)_; `sessionCommands` names the commands that sign in and out
 - `buildSchemaDocument(operations)` — the document served at `GET /schema`
 
 ### Testing

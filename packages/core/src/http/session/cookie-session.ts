@@ -5,6 +5,7 @@ import { constantTimeEqual, hmacSign } from "./signature";
 const DEFAULT_COOKIE_NAME = "fuchsia_session";
 const DEFAULT_PATH = "/";
 const DEFAULT_SAME_SITE = "Lax";
+const DEFAULT_MAX_AGE_SECONDS = 86_400;
 const CSRF_NONCE_BYTES = 16;
 
 export type CookieSameSite = "Lax" | "Strict" | "None";
@@ -12,9 +13,14 @@ export type CookieSameSite = "Lax" | "Strict" | "None";
 export interface CookieSessionOptions {
   readonly secret: string;
   readonly cookieName?: string;
+  /** How long after signing in a session ends. Defaults to a day. */
   readonly maxAgeSeconds?: number;
   readonly path?: string;
   readonly sameSite?: CookieSameSite;
+  /**
+   * Whether browsers only send the cookie over HTTPS. Defaults to `true`. Chrome and
+   * Firefox make an exception for `localhost`, and Safari does not.
+   */
   readonly secure?: boolean;
   readonly now?: () => number;
 }
@@ -37,7 +43,11 @@ export interface CookieSession<TData = Record<string, unknown>> {
 
 interface SignedEnvelope<TData> {
   readonly data: TData;
-  readonly exp?: number;
+  readonly exp: number;
+}
+
+function isPositiveInteger(value: number): boolean {
+  return Number.isInteger(value) && value > 0;
 }
 
 export function createCookieSession<TData = Record<string, unknown>>(
@@ -47,19 +57,23 @@ export function createCookieSession<TData = Record<string, unknown>>(
     throw new Error("Cookie session secret must be a non-empty string.");
   }
 
+  if (options.maxAgeSeconds !== undefined && !isPositiveInteger(options.maxAgeSeconds)) {
+    throw new Error("Cookie session maxAgeSeconds must be a positive integer.");
+  }
+
   const secret = options.secret;
   const cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME;
   const path = options.path ?? DEFAULT_PATH;
   const sameSite = options.sameSite ?? DEFAULT_SAME_SITE;
-  const secure = options.secure ?? false;
-  const maxAgeSeconds = options.maxAgeSeconds;
+  const secure = options.secure ?? true;
+  const maxAgeSeconds = options.maxAgeSeconds ?? DEFAULT_MAX_AGE_SECONDS;
   const now = options.now ?? Date.now;
 
   function sign(payload: TData): string {
-    const envelope: SignedEnvelope<TData> =
-      maxAgeSeconds !== undefined
-        ? { data: payload, exp: now() + maxAgeSeconds * 1000 }
-        : { data: payload };
+    const envelope: SignedEnvelope<TData> = {
+      data: payload,
+      exp: now() + maxAgeSeconds * 1000,
+    };
     const encoded = Buffer.from(JSON.stringify(envelope), "utf8").toString("base64url");
     const signature = hmacSign(secret, encoded);
     return `${encoded}.${signature}`;
@@ -82,8 +96,8 @@ export function createCookieSession<TData = Record<string, unknown>>(
     try {
       const parsed = JSON.parse(
         Buffer.from(encoded, "base64url").toString("utf8"),
-      ) as SignedEnvelope<TData>;
-      if (parsed.exp !== undefined && now() > parsed.exp) {
+      ) as Partial<SignedEnvelope<TData>>;
+      if (parsed.data === undefined || parsed.exp === undefined || now() > parsed.exp) {
         return null;
       }
       return parsed.data;
@@ -92,17 +106,14 @@ export function createCookieSession<TData = Record<string, unknown>>(
     }
   }
 
-  function formatCookieAttributes(value: string, overrideMaxAge?: number): string {
+  function formatCookieAttributes(value: string, cookieMaxAge: number): string {
     const parts = [
       `${cookieName}=${value}`,
       `Path=${path}`,
       "HttpOnly",
       `SameSite=${sameSite}`,
+      `Max-Age=${cookieMaxAge}`,
     ];
-    const effectiveMaxAge = overrideMaxAge ?? maxAgeSeconds;
-    if (effectiveMaxAge !== undefined) {
-      parts.push(`Max-Age=${effectiveMaxAge}`);
-    }
     if (secure) {
       parts.push("Secure");
     }
@@ -110,7 +121,7 @@ export function createCookieSession<TData = Record<string, unknown>>(
   }
 
   function createSessionCookie(payload: TData): string {
-    return formatCookieAttributes(sign(payload));
+    return formatCookieAttributes(sign(payload), maxAgeSeconds);
   }
 
   function clearSessionCookie(): string {

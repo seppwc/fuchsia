@@ -258,8 +258,6 @@ import { inMemoryCredentialChecker } from "./contexts/accounts/adapters/in-memor
 const session = createCookieSession({
   // Without a fixed secret, restarting the app signs everyone out.
   secret: process.env.SESSION_SECRET ?? randomBytes(32).toString("hex"),
-  maxAgeSeconds: 60 * 60 * 24,
-  secure: process.env.NODE_ENV === "production",
 });
 
 export const members = app({
@@ -286,6 +284,8 @@ process.once("SIGTERM", () => void server.close());
 
 `sessionCommands` is the only link between the commands and the cookie. When `accounts.signIn` succeeds, its output becomes the session, and its `id` and `role` become the actor of the requests that follow. When `accounts.signOut` succeeds, the cookie is removed.
 
+A session lasts a day, and browsers only send its cookie over HTTPS. Both are the [defaults](/docs/core/server#cookie-sessions).
+
 ## 5. Try it
 
 ```bash
@@ -298,11 +298,14 @@ npx fuchsia dev
 3. Use the password `correct horse`. You arrive at the members' page.
 4. Sign out, and open the members' page again.
 
+Use Chrome or Firefox, which allow such a cookie at `127.0.0.1` without HTTPS. For Safari, add `secure: false` to `createCookieSession()` while you develop.
+
 ## Before you go live
 
-- **Set `SESSION_SECRET`** to a long random value, and `NODE_ENV=production` so that the cookie is only sent over HTTPS.
+- **Set `SESSION_SECRET`** to a long random value.
+- **Serve it over HTTPS.** Without it, browsers do not keep the cookie, and nobody can sign in.
 - **Limit sign-in attempts**, for example in your reverse proxy. FuchsiaJS does not.
-- **A signed-out cookie is only forgotten by the browser.** Sessions are not stored on the server, so a copied cookie works until `maxAgeSeconds` passes.
+- **A signed-out cookie is only forgotten by the browser.** Sessions are not stored on the server, so a copied cookie works until it expires, a day after signing in. Set `maxAgeSeconds` to change that.
 
 ## Next steps
 
