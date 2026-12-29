@@ -173,7 +173,7 @@ export const getStatus = query({
 });
 ```
 
-- Every response has a `Sunset: Tue, 01 Jun 2027 00:00:00 GMT` header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)), and [`/openapi.json`](/docs/core/server#openapijson) marks the operation as deprecated, with the date.
+- Every response has a `Sunset: Tue, 01 Jun 2027 00:00:00 GMT` header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)), and [`/openapi.json`](/docs/core/openapi) marks the operation as deprecated, with the date.
 - [`fuchsia rpc-types`](/docs/rpc-client) marks the operation as `@deprecated`, so editors strike through calls to it.
 - The operation keeps working after that day, until you delete its file.
 

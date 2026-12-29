@@ -152,7 +152,7 @@ It does not check types. Run `fuchsia check` first.
 fuchsia openapi > openapi.json
 ```
 
-Loads `src/contexts/` and prints the [OpenAPI document](/docs/core/server#openapijson) of its operations: their URL, HTTP method, input, output, and errors. The app does not have to run.
+Loads `src/contexts/` and prints the [OpenAPI document](/docs/core/openapi) of its operations: their URL, HTTP method, input, output, and errors. The app does not have to run.
 
 The title and version are the `name` and `version` in `package.json`. The command does not read `src/app.ts`, so it ignores a `name` or `version` in `app({ openapi })`.
 
@@ -164,7 +164,7 @@ What your modules print while they are loaded goes to standard error.
 fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
 ```
 
-Requests the [OpenAPI document](/docs/core/server#openapijson) of a running app, and writes a [typed client](/docs/rpc-client) for its operations. Because it only needs the URL, you can run it in another project than the app. Run it again when operations change; the file is replaced.
+Requests the [OpenAPI document](/docs/core/openapi) of a running app, and writes a [typed client](/docs/rpc-client) for its operations. Because it only needs the URL, you can run it in another project than the app. Run it again when operations change; the file is replaced.
 
 - `--url` is the full URL of the endpoint. The app has to turn it on with `app({ openapi: { access } })`.
 - `--header "<name>: <value>"` adds a header to the request, for a document that is not public. Repeat it for more headers.

@@ -19,4 +19,4 @@ Command-line interface for FuchsiaJS.
 - `fuchsia build [--out <dir>]` — Compile the project to JavaScript in `dist/` or `<dir>`, and copy templates and `public/`. The generated `manifest.js` imports every operation, page, subscriber, and saga, so that the app does not search for them when it starts.
 - `fuchsia openapi` — Print an OpenAPI description of the operations of the project.
 - `fuchsia mcp` — Serve the project to a [coding agent](../../apps/docs/pages/docs/coding-agents.mdx) as Model Context Protocol tools, over standard input and output.
-- `fuchsia rpc-types --url <openapi-url> --out <file> [--header "<name>: <value>"]` — Request the [OpenAPI document](../../apps/docs/pages/docs/core/server.mdx) of a running app, and write a typed `createClient()` for its operations. The file uses [`@fuchsiajs/rpc-client`](../rpc-client/README.md).
+- `fuchsia rpc-types --url <openapi-url> --out <file> [--header "<name>: <value>"]` — Request the [OpenAPI document](../../apps/docs/pages/docs/core/openapi.mdx) of a running app, and write a typed `createClient()` for its operations. The file uses [`@fuchsiajs/rpc-client`](../rpc-client/README.md).

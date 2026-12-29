@@ -246,7 +246,7 @@ The file `issue-invoice.op.ts` in `billing/` became `billing.issueInvoice`: keba
 
 ## 9. Try it in the browser
 
-The [API Explorer](/docs/core/explorer) shows your operations, and runs them without `curl`:
+The [API Explorer](/docs/core/openapi#api-explorer) shows your operations, and runs them without `curl`:
 
 ```bash
 npm install @fuchsiajs/explorer
@@ -266,7 +266,7 @@ export const invoicing = app({
 });
 ```
 
-Open `http://127.0.0.1:3000/openapi`, and run `billing.issueInvoice` with `inv_1` as the `invoiceId`. `access: "public"` shows the page to everyone, so [limit it](/docs/core/explorer#who-can-open-it) before you deploy.
+Open `http://127.0.0.1:3000/openapi`, and run `billing.issueInvoice` with `inv_1` as the `invoiceId`. `access: "public"` shows the page to everyone, so [limit it](/docs/core/openapi#who-can-open-it) before you deploy.
 
 ## Next steps
 

@@ -22,4 +22,4 @@ It only reads the OpenAPI document of a FuchsiaJS app. For [Swagger UI](https://
 
 This package has only ES modules.
 
-See [API Explorer & Swagger UI](../../apps/docs/pages/docs/core/explorer.mdx).
+See [OpenAPI](../../apps/docs/pages/docs/core/openapi.mdx#pages-for-people).

@@ -20,4 +20,4 @@ Open `/openapi`. It has the same `access` as `/openapi.json`.
 
 This package has only ES modules.
 
-See [API Explorer & Swagger UI](../../apps/docs/pages/docs/core/explorer.mdx).
+See [OpenAPI](../../apps/docs/pages/docs/core/openapi.mdx#pages-for-people).

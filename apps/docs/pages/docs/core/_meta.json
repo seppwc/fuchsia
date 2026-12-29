@@ -9,7 +9,7 @@
   "sagas": "Sagas",
   "pages": "Pages",
   "server": "HTTP Server",
-  "explorer": "API Explorer & Swagger UI",
+  "openapi": "OpenAPI",
   "opentelemetry": "OpenTelemetry",
   "lambda": "AWS Lambda",
   "cloud-function": "Google Cloud Functions"
