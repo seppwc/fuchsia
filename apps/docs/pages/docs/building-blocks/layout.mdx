@@ -74,11 +74,11 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 | `sagas/` | `domain`, `ports`, `events`, `sagas` |
 | `adapters/` | `domain`, `ports`, `adapters` |
 
-`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`. It is the only place for [`defineRoles()`](/docs/building-blocks/guards-and-ports#roles).
+`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`, and has no functions or classes. It is the only place for [`defineRoles()`](/docs/building-blocks/guards-and-ports#roles).
 
 Every layer may import [`src/shared/`](#shared-code).
 
-Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. Only `adapters/` may import [packages](#packages) too.
+Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. Only they may import files outside the project by a relative path, such as those of another app in a monorepo. Only `adapters/` may import [packages](#packages) too.
 
 The only allowed cross-context import is a subscriber or a saga importing another context's `events.ts`.
 

@@ -15,6 +15,7 @@ import {
   type DefinitionCall,
   type DefinitionKind,
 } from "./ast-helpers";
+import { findUncheckedFiles } from "./unchecked-files";
 
 const RULE_NAME = "context-layout";
 
@@ -77,16 +78,9 @@ function checkOnlyExport(
   ctx: RuleContext,
 ): Diagnostic[] {
   const sourceFile = ctx.program.getSourceFile(filePath);
+  // findUncheckedFiles() reports a file that is not in the program.
   if (!sourceFile) {
-    return [
-      {
-        file: filePath,
-        rule: RULE_NAME,
-        message:
-          "This file is not part of the TypeScript project, so it cannot be checked.",
-        fix: 'Include it in tsconfig.json, for example with "include": ["src"].',
-      },
-    ];
+    return [];
   }
 
   const definition = findExportedDefinition(sourceFile, exportName, ctx);
@@ -228,6 +222,7 @@ export const contextLayoutRule: CheckRule = (ctx) => {
       SiteLayout.isSiteFile(fileName, ctx.projectRoot),
   );
   return [
+    ...findUncheckedFiles(RULE_NAME, ctx),
     ...listPaths(contextsDir).flatMap((path) => checkContextFile(contextsDir, path, ctx)),
     ...sitePaths.flatMap((path) => checkSiteFile(pagesDir, path, ctx)),
     ...checkedSourceFiles.flatMap((sourceFile) =>

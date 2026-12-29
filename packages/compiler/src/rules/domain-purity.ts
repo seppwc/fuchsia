@@ -67,7 +67,7 @@ const SHARED: PureCode = {
   ownFiles: "other files in src/shared/",
 };
 
-interface Impurity {
+export interface Impurity {
   readonly name: string;
   readonly fix: string;
 }
@@ -114,6 +114,17 @@ function findImpurity(use: GlobalUse): Impurity | null {
   return name === "Date"
     ? findDateImpurity(node)
     : { name: `${name} as a value`, fix: `Use its members by name, such as ${name}.max().` };
+}
+
+/** Finds I/O, clocks, randomness, and settings that a file gets from globals. */
+export function findImpurities(
+  sourceFile: ts.SourceFile,
+  ctx: RuleContext,
+): (Impurity & { readonly node: ts.Node })[] {
+  return findGlobalUses(sourceFile, ctx).flatMap((use) => {
+    const impurity = findImpurity(use);
+    return impurity ? [{ ...impurity, node: use.node }] : [];
+  });
 }
 
 function findForbiddenFrameworkImports(
@@ -215,19 +226,16 @@ export const domainPurityRule: CheckRule = (ctx) => {
     for (const reference of findModuleReferences(sourceFile)) {
       diagnostics.push(...checkImport(sourceFile, reference, pureCode, ctx));
     }
-    for (const use of findGlobalUses(sourceFile, ctx)) {
-      const impurity = findImpurity(use);
-      if (impurity) {
-        diagnostics.push(
-          createDiagnostic(
-            sourceFile,
-            use.node,
-            RULE_NAME,
-            `${pureCode.name} modules must not use ${impurity.name}.`,
-            impurity.fix,
-          ),
-        );
-      }
+    for (const { node, name, fix } of findImpurities(sourceFile, ctx)) {
+      diagnostics.push(
+        createDiagnostic(
+          sourceFile,
+          node,
+          RULE_NAME,
+          `${pureCode.name} modules must not use ${name}.`,
+          fix,
+        ),
+      );
     }
   }
 
