@@ -21,12 +21,14 @@ The rules look at what a name refers to. They find a definition or a global unde
 - `port-declaration` (`portDeclarationRule`): Allows only `readPort()`, `writePort()`, and `repository()` declarations and types in `ports/`, and imports only from `fuchsiajs`, the same context, and `src/shared/`.
 - `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and `writePort()`).
 - `single-save` (`portUsageRule`): Limits the `run()` of a `command()` or `subscriber()`, and each `run()`, `undo()`, and `onFailed()` of a `saga()`, to one repository `.save()` call.
+- `no-rehydrate` (`noRehydrateRule`): Forbids `rehydrate()` of an aggregate in the same functions, because it skips the actions.
 - `checked-action-result` (`actionResultRule`): Requires the `run()` of a `command()` or `subscriber()` to use the result of every aggregate action that can fail.
 - `saga-steps` (`sagaStepsRule`): Requires a `saga()` to list exactly the steps in its `steps/` folder.
 - `use-factory` (`useFactoryRule`): Forbids `create()` of an aggregate that has a `factory()` in the `run()` of a `command()` or `subscriber()`.
 - `single-create` (`singleCreateRule`): Limits each method of a `factory()` to one kind of aggregate.
 - `thin-run` (`thinRunRule`): Enforces thin coordination in `run()` and `page()` `load()` (at most 15 statements, failure-guard `if` only, no loops, ternaries, arithmetic, `switch`, array logic, or helper functions).
 - `operation-rules` (`operationRulesRule`): Requires `access` and non-empty `examples`, and forbids operation-to-operation calls and `actor.role` inside `run()` and `load()`.
+- `success-example` (`successExampleRule`): Requires an example that succeeds, unless the operation only returns failures. Warns until version 1.0.0.
 - `template-and-public` (`templateAndPublicRule`): Requires page template files to exist, validates their markup, checks their expressions against `data`, and requires static `/public/` paths to exist.
 
 ## `buildProject({ projectRoot, outDir? })`

@@ -40,12 +40,14 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
 | `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber, and in each `run()`, `undo()`, and `onFailed()` of a [saga](/docs/building-blocks/sagas) | `portUsageRule` |
+| `no-rehydrate` | The same functions do not call [`rehydrate()`](/docs/building-blocks/domain#aggregates), which skips the actions of an aggregate | `noRehydrateRule` |
 | `checked-action-result` | The same functions use the result of [every action that can fail](#checked-action-result) | `actionResultRule` |
 | `use-factory` | The same functions do not call `create()` of an aggregate that has a [factory](/docs/building-blocks/domain#factories) | `useFactoryRule` |
 | `single-create` | A [factory](/docs/building-blocks/domain#factories) method creates one kind of aggregate | `singleCreateRule` |
 | `saga-steps` | A saga lists [exactly the steps in its folder](#saga-steps) | `sagaStepsRule` |
 | `thin-run` | `run()` and `load()` only coordinate | `thinRunRule` |
 | `operation-rules` | Operations and pages declare `access` and `examples`, do not call operations, and do not read `actor.role` | `operationRulesRule` |
+| `success-example` | Every operation and page has an [example that succeeds](#success-example). Warns until version 1.0.0 | `successExampleRule` |
 | `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
 
 ### `context-layout`
@@ -162,6 +164,12 @@ export const rename = command({
   ],
 });
 ```
+
+### `success-example`
+
+An example such as `expect: { error: "unauthenticated" }` stops before `run()`. If all examples expect an error, none shows that the operation works, so at least one must expect `{ output }`, or `{ contains }` or `{ data }` for a page.
+
+An operation whose `run()` only returns `fail`, and does not throw, needs no success. That is for one that you retired.
 
 ### `template-and-public`
 

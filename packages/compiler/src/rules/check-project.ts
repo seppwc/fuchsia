@@ -15,12 +15,14 @@ import { singleCreateRule } from "./factories/single-create";
 import { useFactoryRule } from "./factories/use-factory";
 import { globalRolesRule } from "./global-roles";
 import { importPathsRule } from "./import-paths";
+import { noRehydrateRule } from "./no-rehydrate";
 import { operationRulesRule } from "./operation-rules";
 import { adapterIoRule } from "./adapters-only/adapter-io";
 import { packageImportsRule } from "./adapters-only/package-imports";
 import { portDeclarationRule } from "./port-declaration";
 import { portUsageRule } from "./port-usage";
 import { sagaStepsRule } from "./saga-steps";
+import { successExampleRule } from "./success-example";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
 import { expireWarning } from "./warnings";
@@ -34,12 +36,14 @@ export { singleCreateRule } from "./factories/single-create";
 export { useFactoryRule } from "./factories/use-factory";
 export { globalRolesRule } from "./global-roles";
 export { importPathsRule } from "./import-paths";
+export { noRehydrateRule } from "./no-rehydrate";
 export { operationRulesRule } from "./operation-rules";
 export { adapterIoRule } from "./adapters-only/adapter-io";
 export { packageImportsRule } from "./adapters-only/package-imports";
 export { portDeclarationRule } from "./port-declaration";
 export { portUsageRule } from "./port-usage";
 export { sagaStepsRule } from "./saga-steps";
+export { successExampleRule } from "./success-example";
 export { templateAndPublicRule } from "./template-and-public";
 export { thinRunRule } from "./thin-run";
 
@@ -61,11 +65,13 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   portDeclarationRule,
   portUsageRule,
   actionResultRule,
+  noRehydrateRule,
   useFactoryRule,
   singleCreateRule,
   sagaStepsRule,
   thinRunRule,
   operationRulesRule,
+  successExampleRule,
   templateAndPublicRule,
 ]);
 

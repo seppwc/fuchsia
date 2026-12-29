@@ -1,6 +1,6 @@
 # Testing
 
-Operations and pages carry their own `examples`: executable specifications that run in memory, with no server or database. Every operation and page needs at least one example. `command()`, `query()`, and `page()` throw without one.
+Operations and pages carry their own `examples`: executable specifications that run in memory, with no server or database. Every operation and page needs at least one example. `command()`, `query()`, and `page()` throw without one. `fuchsia check` also [warns](/docs/tools/architecture-rules#success-example) if none of them succeeds.
 
 ```ts filename="src/contexts/ordering/operations/cancel-order.op.ts"
 import { command, t, type Id } from "fuchsiajs";
