@@ -535,6 +535,36 @@ The first argument says what runs:
 - **It cannot break a request.** If it throws, `onError` receives the error, and the work still runs once.
 - Requests that never reach an operation or page are left out: public files, unknown paths, and those refused by `rateLimit` or a CSRF check.
 
+### OpenTelemetry
+
+`@fuchsiajs/opentelemetry` turns the same information into traces and metrics:
+
+```bash
+npm install @fuchsiajs/opentelemetry @opentelemetry/api @opentelemetry/auto-instrumentations-node
+```
+
+```ts
+import { observeWithOpenTelemetry } from "@fuchsiajs/opentelemetry";
+import { app } from "fuchsiajs";
+
+export const orderDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  observe: observeWithOpenTelemetry(),
+});
+```
+
+It only reports. Something else has to collect and send the data, such as OpenTelemetry's own package, which needs no code:
+
+```bash
+OTEL_SERVICE_NAME=order-desk \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
+node --import @opentelemetry/auto-instrumentations-node/register dist/server.js
+```
+
+See the [package README](https://github.com/seppwc/fuchsia/tree/main/packages/opentelemetry#readme) for the names of the spans, metrics, and attributes.
+
+### Errors
+
 Without `onError`, errors are written to stderr with the name and request ID, but without the input, which can contain secrets.
 
 ## Transactions
