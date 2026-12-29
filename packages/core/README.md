@@ -40,12 +40,13 @@ Core runtime and framework primitives for FuchsiaJS.
 
 - `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@fuchsiajs/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@fuchsiajs/cloud-function`](../cloud-function/README.md) _(unreleased)_
 - `app({ cors: { origins } })` — lets other sites call operations from a browser, without cookies _(unreleased)_
+- `app({ securityHeaders })` — changes the default content security policy and other security headers _(unreleased)_
 - `app({ requestTimeoutMs })` — a time limit for adapters. Every request has an ID, from `X-Request-Id` or new, which `onError` and adapters receive _(unreleased)_
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes _(unreleased)_
 - `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts _(unreleased)_, `GET /public/*`, and, if turned on with `schema: { access }`, `GET /schema`
 - `loadContexts(directory)` — discovers operations, pages, subscribers, and sagas
 - `loadPages(directory)` — discovers the pages in `src/pages/` _(unreleased)_
-- `createCookieSession(options)` — signed cookie sessions and CSRF tokens. Sessions last a day, and need HTTPS outside `localhost`, by default _(unreleased)_; `sessionCommands` names the commands that sign in and out
+- `createCookieSession(options)` — signed cookie sessions and CSRF tokens. Sessions last a day, and need HTTPS outside `localhost`, by default _(unreleased)_; `secret` can be a list, to change it without signing everyone out _(unreleased)_; `sessionCommands` names the commands that sign in and out
 - `buildSchemaDocument(operations)` — the document served at `GET /schema`
 
 ### Testing

@@ -10,6 +10,10 @@ import { assertOneAdapterPerPort } from "../application/ports/adapter-registry";
 import type { PortAdapter, PortKind } from "../application/ports/ports";
 import type { TransactionPort } from "../application/transaction";
 import { assertCorsOrigins, type CorsOptions } from "../http/cors/cors";
+import {
+  resolveSecurityHeaders,
+  type SecurityHeaders,
+} from "../http/security-headers/security-headers";
 import type { SessionCommandNames } from "../http/session/session-commands";
 import type { SessionStore } from "../http/session/session-store";
 import type { LoadedContexts } from "../node/context-loader";
@@ -67,6 +71,12 @@ export interface AppOptions<TView = unknown> {
    * cookie, so they need another way to authenticate, such as a token.
    */
   readonly cors?: CorsOptions;
+  /**
+   * Changes the security headers of every response. `null` leaves out a default one.
+   * By default, a content security policy limits pages to scripts, styles, and images
+   * of the app itself.
+   */
+  readonly securityHeaders?: SecurityHeaders;
   /** Served at `/public/`. */
   readonly publicDir?: string;
   readonly maxBodyBytes?: number;
@@ -109,6 +119,7 @@ function assertCompatibleOptions(options: AppOptions<never>): void {
   if (cors) {
     assertCorsOrigins(cors);
   }
+  resolveSecurityHeaders(options.securityHeaders);
 }
 
 /**

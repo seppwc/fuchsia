@@ -153,7 +153,7 @@ const server = await serve(app({
 await server.close();
 ```
 
-A custom renderer is responsible for its own escaping. It also adds its own CSRF field: `view` receives `{ csrfToken }` as its second argument, which is `null` without a session. Send it as the `_csrf` field of forms that post to a command. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data, { csrfToken })`, where `template` is the contents of the template file.
+A custom renderer is responsible for its own escaping. Inline `<script>` elements do not run, because of the [content security policy](/docs/core/server#security-headers) _(unreleased)_. Put scripts in `publicDir` instead. It also adds its own CSRF field: `view` receives `{ csrfToken }` as its second argument, which is `null` without a session. Send it as the `_csrf` field of forms that post to a command. One `renderer` handles every `view` page. To replace the built-in template language instead, pass a `templateRenderer` with `render(template, data, { csrfToken })`, where `template` is the contents of the template file.
 
 ## `PageExecutor`
 
