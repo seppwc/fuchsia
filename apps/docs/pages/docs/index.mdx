@@ -16,13 +16,13 @@ import { IntroExample } from "../../components/fuchsia-check/intro-example";
 
 > Requires Node.js `>=22.6`.
 
-<IntroExample />
-
-This business rule reads the clock, so its result depends on when it runs, and a test cannot repeat it. `fuchsia check` finds that before the code runs. See [what else it finds](/docs/tools/architecture-rules#rules).
-
 ## Architecture First, Not Convention by Hope
 
 Backend codebases drift when any file can import any table, call any external API, or mutate state without a transaction. FuchsiaJS makes the architecture executable: every bounded context separates pure domain rules, capability-typed ports, access guards, operations, and post-commit subscribers into fixed folders checked at compile time.
+
+<IntroExample />
+
+This business rule reads the clock, so its result depends on when it runs, and a test cannot repeat it. `fuchsia check` finds that before the code runs. See [what else it finds](/docs/tools/architecture-rules#rules).
 
 ## Core Ideas
 
