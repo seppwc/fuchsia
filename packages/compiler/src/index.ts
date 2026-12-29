@@ -23,6 +23,7 @@ export {
   domainPurityRule,
   globalRolesRule,
   operationRulesRule,
+  packageImportsRule,
   portDeclarationRule,
   portUsageRule,
   sagaStepsRule,

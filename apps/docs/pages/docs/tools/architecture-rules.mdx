@@ -32,6 +32,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `context-layout` | Files follow the [layout](/docs/building-blocks/layout#discovery-and-naming), and definitions are [written inline](#context-layout) | `contextLayoutRule` |
 | `definition-location` | Each definition, such as `command()` or `adapter()`, is in [its folder](/docs/building-blocks/layout), except in tests | `definitionLocationRule` |
 | `context-boundary` | The [import rules](/docs/building-blocks/layout#import-rules) between layers and contexts, and for [site pages](/docs/building-blocks/layout#site-pages) and [shared code](/docs/building-blocks/layout#shared-code) | `contextBoundaryRule` |
+| `package-imports` | In a context, only `adapters/` import [packages](#package-imports) | `packageImportsRule` |
 | `global-roles` | [Roles](/docs/building-blocks/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts | `globalRolesRule` |
 | `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` and [`src/shared/`](/docs/building-blocks/layout#shared-code) | `domainPurityRule` |
 | `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
@@ -52,6 +53,12 @@ The other rules read definitions from source, so a definition they cannot read i
 - `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/building-blocks/layout#site-pages), or be in a subfolder.
 - Operation, page, subscriber, saga, and step files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
 - `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline.
+
+### `package-imports`
+
+A [package](/docs/building-blocks/layout#packages) here is anything from npm except `fuchsiajs`, or a module of Node.js, such as `node:fs`. Importing one is rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, and `src/pages/`, even for only its types. `domain/`, `src/shared/`, and `ports/` have the same limit through the next two rules.
+
+Pages may import `react`, `preact`, `vue`, `solid-js`, `lit`, `htm`, and `@kitajs/html`. There is no setting to allow other packages: use them in an adapter.
 
 ### `no-domain-io`
 

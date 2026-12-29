@@ -17,6 +17,8 @@ const TIME_FIX =
 const RANDOMNESS_FIX = "Pass generated IDs or random values in from a port.";
 const IO_FIX =
   "Move I/O behind a port in ports/ and implement it in adapters/.";
+const PACKAGE_FIX =
+  "For a small helper, use plain JavaScript or write a function. For anything else, use the package in an adapter, behind a port, and pass in the result.";
 const CONFIGURATION_FIX =
   "Pass configuration values into the domain as parameters.";
 
@@ -170,7 +172,7 @@ function checkImport(
           node,
           RULE_NAME,
           `${codeName} modules must not import "${specifier}".`,
-          `${codeName} modules may import only "${FRAMEWORK_MODULE}" and ${ownFiles}. ${IO_FIX}`,
+          `${codeName} modules may import only "${FRAMEWORK_MODULE}" and ${ownFiles}. ${PACKAGE_FIX}`,
         ),
       ];
 }

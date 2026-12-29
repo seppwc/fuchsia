@@ -78,7 +78,7 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 
 Every layer may import [`src/shared/`](#shared-code).
 
-Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. `domain/` may not import [packages](/docs/tools/architecture-rules#no-domain-io) either.
+Only `adapters/` may import other project files outside `src/contexts/`, such as a database client, but not `src/pages/`. Only `adapters/` may import [packages](#packages) too.
 
 The only allowed cross-context import is a subscriber or a saga importing another context's `events.ts`.
 
@@ -87,6 +87,23 @@ Because `domain/` cannot import `events.ts`, define events in `domain/` and re-e
 ```ts filename="src/contexts/ordering/events.ts"
 export { OrderCancelled, OrderPlaced } from "./domain/order-events.ts";
 ```
+
+## Packages
+
+In a context, only `adapters/` may import packages from npm and modules of Node.js, such as `pg` or `node:fs`. Everything else gets what it needs through a [port](/docs/building-blocks/guards-and-ports#ports), so business rules and operations can be tested without the package, and it is easy to replace. The [`package-imports`](/docs/tools/architecture-rules#package-imports) rule checks this.
+
+| You need | Do this |
+| --- | --- |
+| A small helper, such as those of Lodash | Use plain JavaScript, or write a function in [`src/shared/`](#shared-code) |
+| Calculations with money | Use whole cents, as in [`Money`](/docs/building-blocks/domain#value-objects) |
+| A simple date rule | Use `Date`, and pass in the current time |
+| Time zones, holidays, or other complex date rules | Declare a `readPort()`, such as `BusinessCalendar`, and use a date library in its adapter |
+| A database, an API, or a file | Declare a port, and use the package in its adapter |
+
+There are two exceptions:
+
+- Pages, and the components in their subfolders, may import a view library: `react`, `preact`, `vue`, `solid-js`, `lit`, `htm`, or `@kitajs/html`.
+- Files outside `src/contexts/`, such as `src/app.ts` and `src/database.ts`, may import any package, except in `src/shared/`, `src/pages/`, and `src/access/roles.ts`.
 
 ## Shared code
 

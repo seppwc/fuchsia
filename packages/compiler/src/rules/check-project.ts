@@ -15,6 +15,7 @@ import { singleCreateRule } from "./factories/single-create";
 import { useFactoryRule } from "./factories/use-factory";
 import { globalRolesRule } from "./global-roles";
 import { operationRulesRule } from "./operation-rules";
+import { packageImportsRule } from "./package-imports";
 import { portDeclarationRule } from "./port-declaration";
 import { portUsageRule } from "./port-usage";
 import { sagaStepsRule } from "./saga-steps";
@@ -31,6 +32,7 @@ export { singleCreateRule } from "./factories/single-create";
 export { useFactoryRule } from "./factories/use-factory";
 export { globalRolesRule } from "./global-roles";
 export { operationRulesRule } from "./operation-rules";
+export { packageImportsRule } from "./package-imports";
 export { portDeclarationRule } from "./port-declaration";
 export { portUsageRule } from "./port-usage";
 export { sagaStepsRule } from "./saga-steps";
@@ -47,6 +49,7 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   contextLayoutRule,
   definitionLocationRule,
   contextBoundaryRule,
+  packageImportsRule,
   globalRolesRule,
   domainPurityRule,
   portDeclarationRule,
