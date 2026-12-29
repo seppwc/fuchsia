@@ -1,6 +1,8 @@
 import type { GuardAccess } from "../application/access/guard";
 import type { Authenticate, EntryPointCall } from "../application/entry-point";
 import type { EventDispatcherPort } from "../application/events/event-ports";
+import { logError } from "../application/error-log";
+import type { Observe } from "../application/observation";
 import type { OutboxStore } from "../application/events/outbox";
 import type { RelaySettings } from "../application/events/outbox-relay";
 import type { SagaStore } from "../application/sagas/saga-store";
@@ -91,7 +93,12 @@ export interface AppOptions<TView = unknown> {
    * the signal. There is no limit by default.
    */
   readonly requestTimeoutMs?: number;
-  /** Without it, the errors behind a `500` are not logged. */
+  /**
+   * Wraps every operation, page, subscriber, and saga step, with its name, outcome, and
+   * duration. Use it for logs, metrics, and traces.
+   */
+  readonly observe?: Observe;
+  /** Receives everything that is thrown. By default, errors are written to stderr. */
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
@@ -135,5 +142,5 @@ function assertCompatibleOptions(options: AppOptions<never>): void {
 export function app<TView = unknown>(options: AppOptions<TView>): App<TView> {
   assertCompatibleOptions(options as AppOptions<never>);
   assertOneAdapterPerPort(options.adapters ?? []);
-  return Object.freeze({ ...options, kind: "app" as const });
+  return Object.freeze({ ...options, onError: options.onError ?? logError, kind: "app" as const });
 }

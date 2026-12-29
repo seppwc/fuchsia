@@ -10,6 +10,7 @@ import {
 } from "../entry-point";
 import { executeOnce, findKeyProblem, type IdempotencyStore } from "./idempotency";
 import type { OperationDefinition } from "./operation";
+import { observeWork, outcomeOf, type Observe } from "../observation";
 import {
   builtinFailure,
   toOutcome,
@@ -33,6 +34,7 @@ export interface OperationExecutorOptions {
   readonly eventRecorder?: EventRecorderPort;
   /** Accepts calls with an `idempotencyKey`. Needs a `transaction`. */
   readonly idempotency?: IdempotencyStore;
+  readonly observe?: Observe;
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
@@ -57,6 +59,7 @@ export class OperationExecutor {
   private readonly eventDispatcher?: EventDispatcherPort;
   private readonly eventRecorder?: EventRecorderPort;
   private readonly idempotency?: IdempotencyStore;
+  private readonly observe?: Observe;
   private readonly onError?: (error: unknown, call: EntryPointCall) => void;
 
   constructor(options: OperationExecutorOptions) {
@@ -77,26 +80,38 @@ export class OperationExecutor {
     this.eventDispatcher = options.eventDispatcher;
     this.eventRecorder = options.eventRecorder;
     this.idempotency = options.idempotency;
+    this.observe = options.observe;
     this.onError = options.onError;
   }
 
   async execute(request: EntryPointCall): Promise<OperationOutcome> {
     const call = identifyCall(request);
+    const { name, requestId, headers } = call;
+    const reportError = (error: unknown) => this.onError?.(error, call);
     try {
-      const admission = await this.gate.admit(call);
-      if (!admission.admitted) {
-        return admission.failure;
-      }
-      const { definition, context } = admission;
-      if (definition.kind === "command") {
-        return await this.executeCommand(call, admission);
-      }
-      const uses = this.adapters.bindUses(definition.uses, createCallContext(call));
-      return toOutcome(definition, await definition.run({ ...context, uses }));
+      return await observeWork(
+        { observe: this.observe, reportError },
+        { kind: "operation", name, requestId, headers },
+        () => this.admitAndRun(call),
+        outcomeOf,
+      );
     } catch (error) {
-      this.onError?.(error, call);
+      reportError(error);
       return builtinFailure("internal");
     }
+  }
+
+  private async admitAndRun(call: IdentifiedCall): Promise<OperationOutcome> {
+    const admission = await this.gate.admit(call);
+    if (!admission.admitted) {
+      return admission.failure;
+    }
+    const { definition, context } = admission;
+    if (definition.kind === "command") {
+      return this.executeCommand(call, admission);
+    }
+    const uses = this.adapters.bindUses(definition.uses, createCallContext(call));
+    return toOutcome(definition, await definition.run({ ...context, uses }));
   }
 
   private async executeCommand(
