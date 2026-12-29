@@ -101,6 +101,23 @@ function findImportCheck(
   return from && ((targetFile) => describeContextViolation(from, targetFile, ctx));
 }
 
+/** A file outside the project, such as `../../../../../lib/io.ts`, is not checked at all. */
+function describeOutsideViolation(
+  { fileName }: ts.SourceFile,
+  specifier: string,
+  targetFile: string,
+  ctx: RuleContext,
+): Violation | null {
+  const isAdapter = ContextLayout.parseLocation(fileName, ctx.projectRoot)?.layer === "adapters";
+  // The rules about packages check the other specifiers.
+  return isAdapter || !specifier.startsWith(".") || isProjectFile(targetFile, ctx)
+    ? null
+    : {
+        message: `"${specifier}" is outside the project, where the rules do not apply; only adapters may import it.`,
+        fix: "Put code without I/O in src/shared/. Put the rest behind a port, and import it from the adapter.",
+      };
+}
+
 export const contextBoundaryRule: CheckRule = (ctx) => {
   const diagnostics: Diagnostic[] = [];
 
@@ -124,7 +141,10 @@ export const contextBoundaryRule: CheckRule = (ctx) => {
         continue;
       }
       const targetFile = resolveImportTarget(specifier, sourceFile.fileName, ctx);
-      const violation = targetFile && describeViolation(targetFile);
+      const violation =
+        targetFile &&
+        (describeOutsideViolation(sourceFile, specifier, targetFile, ctx) ??
+          describeViolation(targetFile));
       if (violation) {
         diagnostics.push(
           createDiagnostic(sourceFile, node, RULE_NAME, violation.message, violation.fix),

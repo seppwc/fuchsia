@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import { join, normalize, relative, resolve } from "node:path";
+import { join, normalize, relative, resolve, sep } from "node:path";
 import { ImportAliases } from "fuchsiajs";
 import ts from "typescript";
 
@@ -66,7 +66,8 @@ export function loadCompilerConfig(projectRoot: string): {
       );
       return {
         fileNames: parsed.fileNames,
-        options: { ...parsed.options, noEmit: true },
+        // `noCheck` makes `tsc` faster, but would hide type errors here.
+        options: { ...parsed.options, noEmit: true, noCheck: false },
       };
     }
   }
@@ -98,7 +99,7 @@ function isProjectSourceFile(file: ts.SourceFile, resolvedRoot: string): boolean
   }
   const normalizedFile = normalize(file.fileName);
   const rel = relative(resolvedRoot, normalizedFile);
-  if (rel.startsWith("..") || rel.includes("node_modules")) {
+  if (rel.startsWith("..") || rel.split(sep).includes("node_modules")) {
     return false;
   }
   return true;
