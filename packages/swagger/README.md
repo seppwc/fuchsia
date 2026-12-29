@@ -15,8 +15,9 @@ export const billing = app({
 Open `/openapi`. It has the same `access` as `/openapi.json`.
 
 - **"Try it out" calls the real app.** With a cookie session, it acts as the user who is signed in. There is no button to enter a token.
-- **It loads nothing from other sites.** The package contains the files of Swagger UI 5.36.0, without the analytics that installing `swagger-ui-dist` runs.
+- **It loads nothing from other sites.** The files come from `swagger-ui-dist`, which you can update with `npm update swagger-ui-dist`.
+- **Installing `swagger-ui-dist` reports the installation** to an analytics service. Set `SCARF_ANALYTICS=false` to turn that off.
 
-This package has only ES modules. Swagger UI is licensed under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). Its license and notice are in `dist/assets/`.
+This package has only ES modules.
 
 See [Swagger UI](../../apps/docs/pages/docs/core/server.mdx#swagger-ui).

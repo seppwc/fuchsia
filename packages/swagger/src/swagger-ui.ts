@@ -1,8 +1,7 @@
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { OpenApiPage, OpenApiUi } from "fuchsiajs";
-
-/** The build puts them there, which is the same path from `src/` and `dist/`. */
-const ASSETS_DIR = fileURLToPath(new URL("../dist/assets", import.meta.url));
 
 const HTML_ENTITIES: Readonly<Record<string, string>> = {
   "&": "&amp;",
@@ -37,5 +36,15 @@ function renderPage({ title, csrfToken }: OpenApiPage): string {
 
 /** Shows the operations of an app with Swagger UI, for `app({ openapi: { access, ui } })`. */
 export function swaggerUi(): OpenApiUi {
-  return { renderPage, assetsDir: ASSETS_DIR };
+  const swaggerUiDir = dirname(
+    createRequire(import.meta.url).resolve("swagger-ui-dist/package.json"),
+  );
+  return {
+    renderPage,
+    assets: {
+      "swagger-ui.css": join(swaggerUiDir, "swagger-ui.css"),
+      "swagger-ui-bundle.js": join(swaggerUiDir, "swagger-ui-bundle.js"),
+      "start.js": fileURLToPath(new URL("../assets/start.js", import.meta.url)),
+    },
+  };
 }

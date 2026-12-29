@@ -1,3 +1,4 @@
+import { basename, dirname } from "node:path";
 import { evaluateOperationAccess } from "../../application/access/access";
 import { assertRoleAccess, type GuardAccess } from "../../application/access/guard";
 import type { Authenticate } from "../../application/entry-point";
@@ -19,6 +20,14 @@ const ASSETS_PREFIX = `${PAGE_PATH}/`;
 const ROUTE_NAME = "openapi";
 
 type Respond = (headers: RequestHeaders) => Promise<HttpResponse> | HttpResponse;
+
+function findAsset(ui: OpenApiUi | undefined, file: string): string | undefined {
+  return ui && Object.hasOwn(ui.assets, file) ? ui.assets[file] : undefined;
+}
+
+async function respondWithFile(path: string, headers: RequestHeaders): Promise<HttpResponse> {
+  return withRevalidation(await readPublicFile(basename(path), dirname(path)), headers);
+}
 
 export interface OpenApiRouteOptions {
   readonly access: GuardAccess;
@@ -56,12 +65,10 @@ export class OpenApiRoute implements Route {
         return htmlResponse(200, ui.renderPage({ title, csrfToken }), NOT_CACHED);
       };
     }
-    if (ui && pathname.startsWith(ASSETS_PREFIX)) {
-      const file = pathname.slice(ASSETS_PREFIX.length);
-      return async (headers) =>
-        withRevalidation(await readPublicFile(file, ui.assetsDir), headers);
-    }
-    return null;
+    const assetPath = pathname.startsWith(ASSETS_PREFIX)
+      ? findAsset(ui, pathname.slice(ASSETS_PREFIX.length))
+      : undefined;
+    return assetPath === undefined ? null : (headers) => respondWithFile(assetPath, headers);
   }
 
   private async respondIfAllowed(

@@ -9,10 +9,10 @@ export interface OpenApiPage {
 export interface OpenApiUi {
   /**
    * Returns the HTML of `/openapi`. It finds the document at `openapi.json`, and the
-   * files of `assetsDir` at `openapi/<file>`. Links without a `/` at the start also work
+   * `assets` at `openapi/<file>`. Links without a `/` at the start also work
    * behind a proxy that adds a prefix.
    */
   renderPage(page: OpenApiPage): string;
-  /** The path of the directory with the scripts and styles of the page. */
-  readonly assetsDir: string;
+  /** The paths of the scripts and styles of the page, by the file name in their URL. */
+  readonly assets: Readonly<Record<string, string>>;
 }

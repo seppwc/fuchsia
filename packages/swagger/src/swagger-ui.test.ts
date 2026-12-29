@@ -1,24 +1,16 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { swaggerUi } from "./swagger-ui";
 
 describe("swaggerUi", () => {
   it("has every file that its page loads", () => {
-    const { renderPage, assetsDir } = swaggerUi();
+    const { renderPage, assets } = swaggerUi();
 
     const html = renderPage({ title: "Billing", csrfToken: null });
     const files = [...html.matchAll(/(?:src|href)="openapi\/([^"]+)"/g)].map(([, file]) => file);
 
-    expect(files).toEqual(["swagger-ui.css", "swagger-ui-bundle.js", "start.js"]);
-    expect(files.filter((file = "") => !existsSync(join(assetsDir, file)))).toEqual([]);
-  });
-
-  it("contains the licenses of Swagger UI", () => {
-    const { assetsDir } = swaggerUi();
-
-    expect(existsSync(join(assetsDir, "LICENSE"))).toBe(true);
-    expect(existsSync(join(assetsDir, "NOTICE"))).toBe(true);
+    expect(files).toEqual(Object.keys(assets));
+    expect(Object.values(assets).filter((path) => !existsSync(path))).toEqual([]);
   });
 
   it("escapes the name of the app", () => {

@@ -16,15 +16,15 @@ const roles = defineRoles("staff");
 const session = createCookieSession({ secret: "a-secret-of-at-least-32-characters" });
 
 describe("app({ openapi: { ui } })", () => {
-  let assetsDir: string;
+  let directory: string;
 
   beforeEach(() => {
-    assetsDir = mkdtempSync(join(tmpdir(), "fuchsia-openapi-ui-"));
-    writeFileSync(join(assetsDir, "ui.js"), "start();");
+    directory = mkdtempSync(join(tmpdir(), "fuchsia-openapi-ui-"));
+    writeFileSync(join(directory, "ui.js"), "start();");
   });
 
   afterEach(() => {
-    rmSync(assetsDir, { recursive: true, force: true });
+    rmSync(directory, { recursive: true, force: true });
   });
 
   it("serves the page of the UI with the name of the app", async () => {
@@ -63,6 +63,14 @@ describe("app({ openapi: { ui } })", () => {
     expect(response.status).toBe(401);
   });
 
+  it("serves only the files that the UI names", async () => {
+    writeFileSync(join(directory, "secret.txt"), "secret");
+
+    const response = await get("/openapi/secret.txt", { access: "public", ui: createUi() });
+
+    expect(response.status).toBe(404);
+  });
+
   it("has no page without a UI", async () => {
     const response = await get("/openapi", { access: "public" });
 
@@ -71,7 +79,7 @@ describe("app({ openapi: { ui } })", () => {
 
   function createUi(): OpenApiUi {
     return {
-      assetsDir,
+      assets: { "ui.js": join(directory, "ui.js") },
       renderPage: ({ title, csrfToken }) => `${title} ${csrfToken ?? "without a session"}`,
     };
   }

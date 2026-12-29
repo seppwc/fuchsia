@@ -201,8 +201,10 @@ await server.close();
 - **"Try it out" calls the real app**, and changes real data. It acts as the user who is signed in, and sends the [CSRF token](#csrf-protection) for them. After you sign in or out, reload the page.
 - It has no button to enter a token, so without a cookie session you can only call public operations.
 - Everything is served by your app, and nothing is loaded from other sites.
+- To update Swagger UI, run `npm update swagger-ui-dist`.
+- Installing `swagger-ui-dist` [reports the installation](https://github.com/scarf-sh/scarf-js) to an analytics service, unless your package manager blocks install scripts. To turn it off, set the environment variable `SCARF_ANALYTICS=false`, or add `"scarfSettings": { "enabled": false }` to the `package.json` of your app.
 
-`ui` accepts any `OpenApiUi`: an object with a `renderPage({ title, csrfToken })` that returns HTML, and an `assetsDir`, whose files are served at `/openapi/`.
+`ui` accepts any `OpenApiUi`: an object with a `renderPage({ title, csrfToken })` that returns HTML, and `assets`, the paths of its files by name. They are served at `/openapi/<name>`.
 
 ## Query strings and forms
 
