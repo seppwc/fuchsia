@@ -14,5 +14,9 @@
   "compiler": "Compiler",
   "cli": "CLI",
   "coding-agents": "Coding Agents",
-  "rpc-client": "Typed Client"
+  "rpc-client": "Typed Client",
+  "stability": {
+    "title": "Stability",
+    "href": "https://github.com/seppwc/fuchsia/blob/main/STABILITY.md"
+  }
 }

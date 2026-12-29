@@ -137,6 +137,7 @@ export const issueInvoice = command({
 - [Compiler](./apps/docs/pages/docs/compiler.mdx)
 - [CLI](./apps/docs/pages/docs/cli.mdx)
 - [Coding Agents](./apps/docs/pages/docs/coding-agents.mdx)
+- [Stability](./STABILITY.md)
 - [Typed Client](./apps/docs/pages/docs/rpc-client.mdx)
 
 The [Support Desk example](./examples/support-desk/README.md) is a complete app with pages, sign-in, and a database that you can run from a local checkout.
