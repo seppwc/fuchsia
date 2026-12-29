@@ -4,7 +4,7 @@ description: A Node.js backend framework with strict boundaries, explicit capabi
 ---
 
 import { Logo } from "../../components/logo";
-import { HeroEditor } from "../../components/hero-editor";
+import { IntroExample } from "../../components/fuchsia-check/intro-example";
 
 <div style={{ display: "flex", justifyContent: "center", padding: "3.5rem 0 2.5rem" }}>
   <Logo style={{ width: "100%", maxWidth: "520px", height: "auto" }} />
@@ -16,7 +16,9 @@ import { HeroEditor } from "../../components/hero-editor";
 
 > Requires Node.js `>=22.6`.
 
-<HeroEditor />
+<IntroExample />
+
+This business rule reads the clock, so its result depends on when it runs, and a test cannot repeat it. `fuchsia check` finds that before the code runs. See [what else it finds](/docs/tools/architecture-rules#rules).
 
 ## Architecture First, Not Convention by Hope
 

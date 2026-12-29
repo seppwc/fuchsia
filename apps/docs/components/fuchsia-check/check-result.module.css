@@ -1,0 +1,59 @@
+.result {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #141418;
+  color: #e4e4e7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+}
+
+.file {
+  padding: 11px 18px;
+  border-bottom: 1px solid #2b2b32;
+  color: #a1a1aa;
+  overflow-wrap: anywhere;
+}
+
+.code {
+  flex: 1;
+  overflow-x: auto;
+  padding: 16px 0;
+  line-height: 1.7;
+}
+
+.code code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+
+.code code > div {
+  padding: 0 18px;
+}
+
+.code .wrongLine {
+  background: rgba(248, 113, 113, 0.14);
+  box-shadow: inset 3px 0 #f87171;
+}
+
+.output {
+  padding: 16px 18px 20px;
+  border-top: 1px solid #2b2b32;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.prompt {
+  margin-bottom: 6px;
+  color: #a1a1aa;
+}
+
+.rule {
+  color: #fca5a5;
+}
+
+.fix {
+  margin-top: 6px;
+  color: #86efac;
+}

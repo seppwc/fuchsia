@@ -5,7 +5,7 @@ import screenshot from "../../../examples/support-desk/screenshot.png";
 import { HeroEditor } from "./hero-editor";
 import { HeadlineMark } from "./headline-mark/headline-mark";
 import styles from "./landing.module.css";
-import { MistakeChecker } from "./mistake-checker";
+import { MistakeChecker } from "./fuchsia-check/mistake-checker";
 
 const REPOSITORY_URL = "https://github.com/seppwc/fuchsia";
 
