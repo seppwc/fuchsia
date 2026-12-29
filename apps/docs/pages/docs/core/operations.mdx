@@ -208,7 +208,7 @@ export const getStatus = query({
 Consequences to know about:
 
 - **A command that does not return `ok` rolls back.** Returning `fail`, throwing, a save conflict, and an invalid result all make the transaction callback reject, and no events are dispatched. A returned `fail` still produces its `422`.
-- **A command saves at most one aggregate.** A second `save()` throws. Update other aggregates from a [subscriber](/docs/core/subscribers).
+- **A command saves at most one aggregate.** A second `save()` throws. Update other aggregates from a [subscriber](/docs/core/subscribers), or make what you [change together](/docs/tutorials/bulk-changes) one aggregate.
 - **Invalid results count as errors.** Output or an error payload that doesn't match its schema responds `500`, makes the transaction callback reject, and is passed to `onError`.
 
 ## Results over HTTP

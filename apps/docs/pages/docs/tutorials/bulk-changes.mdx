@@ -1,0 +1,232 @@
+# Change Many Things at Once
+
+When a customer leaves, close all of their open tickets with one command. This tutorial continues from [PostgreSQL](/docs/tutorials/postgres), and uses [entities](/docs/core/domain#entities), which are _unreleased_.
+
+A command saves one aggregate. So make **what you change together** the aggregate, and each thing in it an entity:
+
+```text
+CustomerTickets       the aggregate: one get, one save
+  CustomerTicket      an entity
+  CustomerTicket
+```
+
+The adapter decides how to store it. Here, one `UPDATE` changes every row.
+
+**Is a ticket not an aggregate already?** It still is, for the commands that work on one ticket. `CustomerTickets` is another view of the same rows, for another job, and has only the fields that this job needs.
+
+## 1. Model it
+
+```ts filename="src/contexts/tickets/domain/customer-tickets.ts"
+import { aggregate, entity, t } from "fuchsiajs";
+import { TicketClosed } from "./ticket-events.ts";
+
+export const CustomerTicket = entity(
+  "CustomerTicket",
+  t.object({ id: t.id("ticket"), status: t.enum(["open", "closed"]) }),
+  {
+    isOpen: ({ entity: ticket }) => ticket.status === "open",
+    close: ({ update }) => update({ status: "closed" }),
+  },
+);
+
+/** The open tickets of one customer. Its ID is that of the customer. */
+export const CustomerTickets = aggregate("CustomerTickets", {
+  state: t.object({ id: t.id("customer"), tickets: CustomerTicket.list }),
+  errors: {},
+  actions: {
+    closeAll({ state, emit }) {
+      const openTickets = state.tickets.filter((ticket) => ticket.isOpen());
+      openTickets.forEach(({ id }) => emit(TicketClosed.create({ ticketId: id })));
+      return { ...state, tickets: state.tickets.map((ticket) => ticket.close()) };
+    },
+  },
+});
+```
+
+Each ticket has its own `TicketClosed`, so subscribers cannot tell whether it was closed alone or with others.
+
+```ts filename="src/contexts/tickets/ports/customer-tickets-repository.ts"
+import { repository } from "fuchsiajs";
+import { CustomerTickets } from "../domain/customer-tickets.ts";
+
+export const CustomerTicketsRepository = repository(CustomerTickets);
+```
+
+## 2. Write the command
+
+It loads, changes, and saves, like any other:
+
+```ts filename="src/contexts/tickets/operations/close-customer-tickets.op.ts"
+import { command, t, type Id } from "fuchsiajs";
+import { roles } from "../../../access/roles.ts";
+import { CustomerTickets } from "../domain/customer-tickets.ts";
+import { TicketClosed } from "../domain/ticket-events.ts";
+import { CustomerTicketsRepository } from "../ports/customer-tickets-repository.ts";
+
+const customerId = "cus_1" as Id<"customer">;
+const firstId = "tkt_1" as Id<"ticket">;
+const secondId = "tkt_2" as Id<"ticket">;
+
+export const closeCustomerTickets = command({
+  access: roles.any("staff"),
+  input: t.object({ customerId: t.id("customer") }),
+  output: t.object({ closed: t.int() }),
+  errors: { noOpenTickets: t.void() },
+  uses: { customerTickets: CustomerTicketsRepository },
+  async run({ input, uses, ok, fail }) {
+    const customerTickets = await uses.customerTickets.get(input.customerId);
+    if (!customerTickets) return fail.noOpenTickets();
+
+    customerTickets.closeAll();
+    await uses.customerTickets.save(customerTickets);
+    return ok({ closed: customerTickets.state.tickets.length });
+  },
+  examples: [
+    {
+      name: "closes every open ticket of the customer",
+      actor: { id: "stf_1", role: "staff" },
+      input: { customerId },
+      given: {
+        customerTickets: {
+          get: CustomerTickets.rehydrate(
+            {
+              id: customerId,
+              tickets: [
+                { id: firstId, status: "open" },
+                { id: secondId, status: "open" },
+              ],
+            },
+            1,
+          ),
+        },
+      },
+      expect: {
+        output: { closed: 2 },
+        saved: {
+          id: customerId,
+          tickets: [
+            { id: firstId, status: "closed" },
+            { id: secondId, status: "closed" },
+          ],
+        },
+        events: [
+          TicketClosed.create({ ticketId: firstId }),
+          TicketClosed.create({ ticketId: secondId }),
+        ],
+      },
+    },
+    {
+      name: "reports a customer without open tickets",
+      actor: { id: "stf_1", role: "staff" },
+      input: { customerId },
+      given: { customerTickets: { get: null } },
+      expect: { error: "noOpenTickets" },
+    },
+  ],
+});
+```
+
+## 3. Save with one statement
+
+```ts filename="src/contexts/tickets/adapters/postgres-customer-tickets.ts"
+import { adapter } from "fuchsiajs";
+import { connectionOf } from "../../../database/postgres.ts";
+import { CustomerTickets } from "../domain/customer-tickets.ts";
+import { CustomerTicketsRepository } from "../ports/customer-tickets-repository.ts";
+
+/** There is no row for the list as a whole. Each ticket has its own version. */
+const LIST_VERSION = 1;
+
+export const postgresCustomerTicketsRepository = adapter(CustomerTicketsRepository, ({ tx }) => ({
+  async get(id) {
+    const { rows } = await connectionOf(tx).query(
+      "SELECT id, status FROM tickets WHERE requester_id = $1 AND status = 'open'",
+      [id],
+    );
+    return rows.length === 0 ? null : CustomerTickets.rehydrate({ id, tickets: rows }, LIST_VERSION);
+  },
+  async save({ state }) {
+    const closedIds = state.tickets.filter((ticket) => !ticket.isOpen()).map(({ id }) => id);
+    const { rowCount } = await connectionOf(tx).query(
+      `UPDATE tickets SET status = 'closed', version = version + 1
+       WHERE id = ANY($1) AND status = 'open'`,
+      [closedIds],
+    );
+    if (rowCount !== closedIds.length) return { ok: false, error: "conflict" };
+  },
+}));
+```
+
+Three things keep this as safe as saving one ticket:
+
+- **`AND status = 'open'`** skips a ticket that someone else has closed since `get`.
+- **Comparing `rowCount`** notices that. The command answers `conflict`, and its transaction undoes the whole update.
+- **`version = version + 1`** makes sure that someone who is saving an older copy of one of the tickets gets a conflict too.
+
+Your ORM has a method for this. With Prisma, `save` would be:
+
+```ts
+const { count } = await tx.ticket.updateMany({
+  where: { id: { in: closedIds }, status: "open" },
+  data: { status: "closed", version: { increment: 1 } },
+});
+if (count !== closedIds.length) return { ok: false, error: "conflict" };
+```
+
+`updateMany` gives every row the same values. If they differ, such as a new price for each product, update them one by one in the same transaction, or write the SQL yourself.
+
+## 4. Try it
+
+Add the adapter:
+
+```ts filename="src/app.ts"
+import { app } from "fuchsiajs";
+import { authenticate } from "./access/authenticate.ts";
+import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
+import { postgresCustomerTicketsRepository } from "./contexts/tickets/adapters/postgres-customer-tickets.ts";
+import {
+  postgresTicketLookup,
+  postgresTicketRepository,
+} from "./contexts/tickets/adapters/postgres-tickets.ts";
+import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
+import { transaction } from "./database/postgres.ts";
+
+export const supportDesk = app({
+  contexts: new URL("./contexts", import.meta.url),
+  adapters: [
+    postgresTicketRepository,
+    postgresTicketLookup,
+    postgresCustomerTicketsRepository,
+    randomTicketIdGenerator,
+    consoleStaffNotifier,
+  ],
+  transaction,
+  authenticate,
+  onError: (error, call) => console.error(call.name, error),
+});
+```
+
+Run `npx fuchsia check` and `npx fuchsia dev`, open two tickets [as before](/docs/tutorials/support-desk#9-try-it), and close them:
+
+```bash
+curl -X POST http://127.0.0.1:3000/rpc/tickets.closeCustomerTickets \
+  -H "authorization: Bearer staff" \
+  -H "content-type: application/json" \
+  -d '{"customerId":"cus_1"}'
+# {"ok":true,"data":{"closed":2}}
+```
+
+## When there are very many
+
+One command is one transaction: all tickets are closed, or none. The more there are, the more likely it is that someone changes one of them meanwhile, and the longer others wait for the locked rows.
+
+Load a limited number, and call the command until it answers `noOpenTickets`:
+
+```sql
+SELECT id, status FROM tickets WHERE requester_id = $1 AND status = 'open' ORDER BY id LIMIT 500
+```
+
+## When to do something else
+
+- **Each change calls a slow service**, such as charging 500 cards. Do not wait for that inside the transaction. Emit an event for each, and let a subscriber call the service. With an [outbox](/docs/tutorials/outbox), each is tried again on its own.
+- **There is no rule and no event**, such as deleting old log rows. Use a [`writePort()`](/docs/core/guards-and-ports#ports) with a method that runs the statement, without loading anything.

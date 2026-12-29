@@ -282,7 +282,7 @@ Keep in mind:
 - Only the aggregate has actions, so only it can `fail` or `emit`. Check what a caller can get wrong before you call a method that would throw.
 - `replace()` and `remove()` throw if no entity has that `id`. Call `find()` first, and return a failure.
 - Add one with `[...state.lines, line]`. Pass its `id` in as an argument.
-- An entity is stored with its aggregate, and has no repository. If something has to be loaded or changed on its own, make it an aggregate.
+- An entity is stored with its aggregate, and has no repository. If something has to be loaded or changed on its own, make it an aggregate. To also [change many of them at once](/docs/tutorials/bulk-changes), make another aggregate with a list.
 
 ## Factories
 
