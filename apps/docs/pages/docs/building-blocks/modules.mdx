@@ -94,7 +94,7 @@ An adapter connects that port to the module, and translates between the two. Nam
 
 ```ts filename="src/contexts/notifications/adapters/ordering-order-progress.adapter.ts"
 import { adapter, t } from "fuchsiajs";
-import { Ordering } from "../../ordering/index.ts";
+import { Ordering } from "@/ordering/index.ts";
 import { OrderProgress } from "../ports/order-progress.ts";
 
 const OrderId = t.id("order");

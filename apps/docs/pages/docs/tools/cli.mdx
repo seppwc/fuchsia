@@ -53,6 +53,7 @@ Runs `src/server.ts` using Node's built-in TypeScript support.
 
 - `--port` (or `-p`) sets the `PORT` environment variable. Your entry file has to read it.
 - Changes to `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.html`, and `.css` files under `src/` restart the process, so in-memory state is lost.
+- The [import aliases](/docs/building-blocks/layout#import-paths) `@/` and `~/` work.
 - It does not type-check. Run `fuchsia check` for that.
 
 ## `fuchsia check`
@@ -140,7 +141,7 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
   ```
 
 - For this, `src/app.ts` has to contain `contexts: new URL("./contexts", import.meta.url)`, written like that. If there is a `src/pages/`, it also has to contain `pages: new URL("./pages", import.meta.url)`. Otherwise the build fails.
-- TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten.
+- TypeScript under `src/` becomes JavaScript at the same relative path, with `.ts` import extensions rewritten, and [import aliases](/docs/building-blocks/layout#import-paths) replaced with relative paths.
 - Other files under `src/`, including page templates, are copied to the same relative path. Templates outside `src/` are not copied.
 - `public/` is copied to `<out>/public/`. Point [`publicDir`](/docs/http/server#static-files) at whichever copy you deploy.
 - `*.test.*`, `*.spec.*`, and `.d.ts` files are left out.

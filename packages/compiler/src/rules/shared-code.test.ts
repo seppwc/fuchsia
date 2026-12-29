@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { ImportAliases } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../index";
 
@@ -25,7 +26,7 @@ describe("src/shared/", () => {
   ])("can be imported by %s", (path) => {
     const messages = check({
       "src/shared/slugify.ts": SLUGIFY,
-      [path]: `export { slugify } from "${"../".repeat(path.split("/").length - 2)}shared/slugify";\n`,
+      [path]: `export { slugify } from "~/shared/slugify";\n`,
     });
 
     expect(messages).toEqual([]);
@@ -41,12 +42,12 @@ describe("src/shared/", () => {
       `,
       "src/contexts/ordering/ports/prices.ts": `
         import { readPort } from "fuchsiajs";
-        import type { Cents } from "../../../shared/price";
+        import type { Cents } from "~/shared/price";
         export const Prices = readPort<{ find(): Promise<Cents> }>("Prices");
       `,
       "src/contexts/ordering/operations/get-price.op.ts": `
         import { query, t } from "fuchsiajs";
-        import { double, PriceSchema } from "../../../shared/price";
+        import { double, PriceSchema } from "~/shared/price";
         export const getPrice = query({
           access: "public",
           schema: {
@@ -136,7 +137,7 @@ describe("src/shared/", () => {
         strict: true,
         skipLibCheck: true,
         noEmit: true,
-        paths: { fuchsiajs: [CORE_ENTRY] },
+        paths: { ...ImportAliases.tsconfigPaths, fuchsiajs: [CORE_ENTRY] },
       },
       include: ["src"],
     });

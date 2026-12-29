@@ -41,7 +41,7 @@ It also **runs the command again** when MongoDB reports a temporary error, such 
 ```ts filename="src/contexts/tickets/adapters/mongo-tickets.ts"
 import { MongoServerError, type ClientSession, type WithId } from "mongodb";
 import { adapter } from "fuchsiajs";
-import { database } from "../../../database/mongo.ts";
+import { database } from "~/database/mongo.ts";
 import { Ticket, type TicketState } from "../domain/ticket.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";

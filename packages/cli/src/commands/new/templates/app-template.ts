@@ -1,4 +1,4 @@
-import { VERSION } from "fuchsiajs";
+import { ImportAliases, VERSION } from "fuchsiajs";
 
 export interface AppFile {
   /** Relative to the app directory. */
@@ -43,6 +43,7 @@ const TSCONFIG = renderJson({
     allowImportingTsExtensions: true,
     verbatimModuleSyntax: true,
     types: ["node"],
+    paths: ImportAliases.tsconfigPaths,
   },
   include: ["src"],
 });

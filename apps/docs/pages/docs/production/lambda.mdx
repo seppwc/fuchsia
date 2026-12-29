@@ -77,7 +77,7 @@ import { TextMessages } from "../ports/text-messages.ts";
 
 export const snsTextMessages = adapter(TextMessages, {
   async send(phoneNumber, text) {
-    const { sns, PublishCommand } = await import("../../../text-messages/sns.ts");
+    const { sns, PublishCommand } = await import("~/text-messages/sns.ts");
     await sns.send(new PublishCommand({ PhoneNumber: phoneNumber, Message: text }));
   },
 });

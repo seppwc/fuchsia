@@ -43,6 +43,28 @@ describe("buildProject", () => {
     expect(run.stdout).toBe("Hello, Ada\n");
   });
 
+  it("turns import aliases into paths that run as JavaScript", () => {
+    const projectRoot = createProject({
+      "src/app.ts": APP,
+      "src/server.ts": 'import { greet } from "@/greeting/adapters/greeter.ts";\nawait greet();',
+      "src/contexts/greeting/adapters/greeter.ts": `import { name } from "~/name.ts";
+import { mark } from "../domain/mark.js";
+export const greet = async () => {
+  const { greeting } = await import('@/greeting/domain/greeting.ts');
+  console.log(greeting + name + mark, "~/name.ts");
+};`,
+      "src/contexts/greeting/domain/greeting.ts": 'export const greeting = "Hello, ";',
+      "src/contexts/greeting/domain/mark.js": 'export { mark } from "~/mark.js";',
+      "src/mark.js": 'export const mark = "!";',
+      "src/name.ts": 'export const name = "Ada";',
+    });
+
+    const { outDir } = buildProject({ projectRoot });
+
+    const run = spawnSync(process.execPath, [join(outDir, "server.js")], { encoding: "utf8" });
+    expect(run.stdout).toBe("Hello, Ada! ~/name.ts\n");
+  });
+
   it("copies templates and public files to matching paths", () => {
     const projectRoot = createProject({
       "src/server.ts": "export {};",
