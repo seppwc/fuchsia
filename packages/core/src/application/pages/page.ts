@@ -11,6 +11,7 @@ import {
 import {
   assertAccess,
   type ActorOf,
+  type CallerAccess,
   type GuardInputOf,
   type OperationAccess,
   type ResourceOf,
@@ -109,7 +110,7 @@ export type PageRenderOption<TData, TView = unknown> =
   | { readonly template?: never; readonly view: (data: TData, context: PageRenderContext) => TView };
 
 export type PageConfig<
-  TAccess extends OperationAccess,
+  TAccess extends CallerAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TDataSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
@@ -143,7 +144,7 @@ export type PageConfig<
 } & PageRenderOption<Infer<TDataSchema>, TView>;
 
 export interface PageDef<
-  TAccess extends OperationAccess = OperationAccess,
+  TAccess extends CallerAccess = CallerAccess,
   TInput = unknown,
   TData = unknown,
   TErrors extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
@@ -173,7 +174,7 @@ export interface PageDef<
 
 export type PageDefinition = {
   readonly kind: "page";
-  readonly access: OperationAccess;
+  readonly access: CallerAccess;
   readonly input: Schema<unknown>;
   readonly data: Schema<unknown>;
   readonly errors: Readonly<Record<string, Schema<unknown>>>;
@@ -208,7 +209,7 @@ function isTemplateReference(template: unknown): template is string | URL {
  * `template` file or a `view` renders it.
  */
 export function page<
-  TAccess extends OperationAccess,
+  TAccess extends CallerAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TDataSchema extends Schema<unknown>,
   TUses extends QueryUsesConstraint<TUses>,

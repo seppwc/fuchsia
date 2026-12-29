@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import type { App } from "../../composition/app";
+import { connectApp } from "../../composition/connect-app";
 import { createEventDelivery } from "../../composition/event-delivery";
 import { resolveDefinitions } from "../../node/context-loader";
 import { HealthChecks } from "../health/health-checks";
@@ -28,10 +29,11 @@ const DEFAULT_HOSTNAME = "127.0.0.1";
 
 /** Starts a `node:http` server for the operations, pages, subscribers, and sagas of an app. */
 export async function serve<TView = unknown>(
-  app: App<TView>,
+  definedApp: App<TView>,
   { port: requestedPort = DEFAULT_PORT, hostname = DEFAULT_HOSTNAME }: ListenOptions = {},
 ): Promise<FuchsiaServer> {
-  const contexts = await resolveDefinitions(app);
+  const contexts = await resolveDefinitions(definedApp);
+  const app = connectApp(definedApp, contexts);
   const eventDelivery = createEventDelivery(contexts, app);
   const { health: healthOptions, onError } = app;
   const health = healthOptions && new HealthChecks(healthOptions, onError);

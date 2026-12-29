@@ -15,6 +15,7 @@ import {
 import {
   assertAccess,
   type ActorOf,
+  type CallerAccess,
   type GuardInputOf,
   type OperationAccess,
   type ResourceOf,
@@ -22,6 +23,7 @@ import {
 import type { Actor } from "../access/roles";
 import type { BuiltinExampleError, ExampleGiven } from "../examples";
 import type { OperationResult } from "../outcome";
+import type { OperationSchema } from "./operation-schema";
 import type { Port, PortKind, ReadPort } from "../ports/ports";
 import type { InferBoundPortMethods } from "../ports/repository";
 import type { BoundUses, CommandUsesConstraint, QueryUsesConstraint } from "../ports/uses";
@@ -87,18 +89,6 @@ export interface OperationRunContext<
   readonly fail: Fail<TErrors>;
 }
 
-/** What callers of an operation see: what goes in, what comes out, and how it can fail. */
-export interface OperationSchema<
-  TInputSchema extends Schema<unknown> = Schema<unknown>,
-  TOutputSchema extends Schema<unknown> = Schema<unknown>,
-  TErrors extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
-> {
-  readonly input: TInputSchema;
-  readonly output: TOutputSchema;
-  /** Error name to payload schema; `{}` for none. */
-  readonly errors: Readonly<TErrors>;
-}
-
 export interface OperationConfig<
   TAccess extends OperationAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
@@ -136,7 +126,7 @@ export interface OperationConfig<
 }
 
 export type CommandConfig<
-  TAccess extends OperationAccess,
+  TAccess extends CallerAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TOutputSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
@@ -186,7 +176,7 @@ export interface OperationDef<
 }
 
 export type CommandDefinition<
-  TAccess extends OperationAccess = OperationAccess,
+  TAccess extends CallerAccess = CallerAccess,
   TInput = unknown,
   TOutput = unknown,
   TErrors extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
@@ -234,7 +224,9 @@ function defineOperation<TConfig extends OperationConfigShape>(
   method: OperationMethod,
   config: TConfig,
 ) {
-  assertAccess(kind, config.access);
+  if (kind !== "query" || config.access !== "internal") {
+    assertAccess(kind, config.access);
+  }
   assertOperationSchema(kind, config.schema);
   assertUses(kind, config.uses, kind === "query" ? "read" : "write");
   assertHandler(kind, "run", config.run);
@@ -255,7 +247,7 @@ function defineOperation<TConfig extends OperationConfigShape>(
 
 /** Changes state. Load an aggregate, change it with its actions, and save it. */
 export function command<
-  TAccess extends OperationAccess,
+  TAccess extends CallerAccess,
   TInputSchema extends Schema<GuardInputOf<TAccess>>,
   TOutputSchema extends Schema<unknown>,
   TErrors extends Record<string, Schema<unknown>>,
@@ -287,7 +279,9 @@ export function query<
     throw new Error('query() requires method to be "GET" or "POST".');
   }
   const definition = defineOperation("query", method, config);
-  const unfitFields = method === "GET" ? findFieldsUnfitForUrl(config.schema.input.toIr()) : [];
+  // An internal query has no URL.
+  const hasUrl = method === "GET" && config.access !== "internal";
+  const unfitFields = hasUrl ? findFieldsUnfitForUrl(config.schema.input.toIr()) : [];
   if (unfitFields.length > 0) {
     throw new Error(
       `query() cannot take ${unfitFields.map((name) => `"${name}"`).join(", ")} from a URL. ` +

@@ -4,7 +4,6 @@ import { AccountLookup } from "../ports/account-lookup.ts";
 
 export const demoAccountLookup = adapter(AccountLookup, {
   async findById(accountId) {
-    const person = demoPeople.find(({ id }) => id === accountId);
-    return person ? { id: person.id, role: person.role } : null;
+    return demoPeople.find(({ id }) => id === accountId) ?? null;
   },
 });

@@ -13,13 +13,13 @@ export const signIn = command({
   async run({ input, uses, ok, fail }) {
     const account = await uses.accountLookup.findById(input.accountId);
     if (!account) return fail.unknownAccount();
-    return ok(account);
+    return ok({ id: account.id, role: account.role });
   },
   examples: [
     {
       name: "returns who signed in",
       input: { accountId: "cus_ada" },
-      given: { accountLookup: { findById: { id: "cus_ada", role: "customer" } } },
+      given: { accountLookup: { findById: { id: "cus_ada", name: "Ada", role: "customer" } } },
       expect: { output: { id: "cus_ada", role: "customer" } },
     },
     {

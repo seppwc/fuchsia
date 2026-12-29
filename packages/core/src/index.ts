@@ -46,6 +46,8 @@ export {
   type PortKind,
   type AdapterContext,
   type AdapterImplementation,
+  type ModuleAdapter,
+  type ModuleAdapterContext,
   type PortMethod,
   type PortMethodsConstraint,
   type ReadPort,
@@ -88,14 +90,35 @@ export {
   type OperationDefinition,
   type OperationExample,
   type OperationRunContext,
-  type OperationSchema,
   type QueryConfig,
   type QueryDefinition,
   type SavedState,
 } from "./application/operations/operation";
+export type { OperationSchema } from "./application/operations/operation-schema";
+export {
+  isModule,
+  module,
+  type ModuleConfig,
+  type ModuleDefinition,
+  type ModuleEvents,
+} from "./application/modules/module";
+export type {
+  BoundModules,
+  ModuleClient,
+  ModuleMethods,
+  ModuleSchemas,
+  ModuleUses,
+} from "./application/modules/module-methods";
+export { connectModules, type ModuleContexts } from "./application/modules/connect-modules";
 export type { Actor } from "./application/access/roles";
 export type { BuiltinExampleError, ExampleGiven, PortStub } from "./application/examples";
-export type { GuardInputOf, GuardUsesOf, OperationAccess } from "./application/access/access";
+export type {
+  CallerAccess,
+  GuardInputOf,
+  GuardUsesOf,
+  InternalAccess,
+  OperationAccess,
+} from "./application/access/access";
 export type { OperationResult } from "./application/outcome";
 export {
   CONTEXT_FOLDERS,
