@@ -14,5 +14,6 @@
   "compiler": "Compiler",
   "cli": "CLI",
   "coding-agents": "Coding Agents",
-  "rpc-client": "Typed Client"
+  "rpc-client": "Typed Client",
+  "stability": "Stability"
 }
