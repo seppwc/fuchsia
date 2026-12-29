@@ -68,9 +68,10 @@ function isResultIgnored(
 }
 
 /** A failed action leaves the aggregate unchanged, so saving it would lose the failure. */
-export const actionResultRule: CheckRule = ({ sourceFiles, checker }) =>
-  sourceFiles.flatMap((sourceFile) =>
-    findTransactions(sourceFile).flatMap(({ body }) => {
+export const actionResultRule: CheckRule = (ctx) =>
+  ctx.sourceFiles.flatMap((sourceFile) =>
+    findTransactions(sourceFile, ctx).flatMap(({ body }) => {
+      const { checker } = ctx;
       const ignoredCalls: ts.CallExpression[] = [];
       forEachDescendant(body, (node) => {
         if (

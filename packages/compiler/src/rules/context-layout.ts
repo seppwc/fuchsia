@@ -6,8 +6,10 @@ import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {
   createDiagnostic,
   findDefinitionCalls,
+  FRAMEWORK_MODULE,
   getFunctionProperty,
   HANDLER_BY_KIND,
+  isFrameworkImport,
   toDefinitionCall,
   unwrapExpression,
   type DefinitionCall,
@@ -52,6 +54,7 @@ function listValueExports(
 function findExportedDefinition(
   sourceFile: ts.SourceFile,
   exportName: string,
+  ctx: RuleContext,
 ): DefinitionCall | null {
   const declaration = sourceFile.statements
     .filter(ts.isVariableStatement)
@@ -63,7 +66,7 @@ function findExportedDefinition(
     .flatMap((statement) => [...statement.declarationList.declarations])
     .find(({ name }) => ts.isIdentifier(name) && name.text === exportName);
   return declaration?.initializer
-    ? toDefinitionCall(unwrapExpression(declaration.initializer))
+    ? toDefinitionCall(unwrapExpression(declaration.initializer), ctx)
     : null;
 }
 
@@ -86,7 +89,7 @@ function checkOnlyExport(
     ];
   }
 
-  const definition = findExportedDefinition(sourceFile, exportName);
+  const definition = findExportedDefinition(sourceFile, exportName, ctx);
   const isOnlyExport =
     listValueExports(sourceFile, ctx.program.getTypeChecker()).length === 1;
   if (definition && kinds.includes(definition.kind) && isOnlyExport) {
@@ -109,10 +112,22 @@ function describeCall(kind: DefinitionKind): string {
 }
 
 /** The other rules read definitions from source, so everything must be written inline. */
-function checkDefinitionIsInline(
+function checkDefinitionIsReadable(
   sourceFile: ts.SourceFile,
   { kind, call, config }: DefinitionCall,
+  ctx: RuleContext,
 ): Diagnostic[] {
+  if (!isFrameworkImport(call.expression, ctx)) {
+    return [
+      createDiagnostic(
+        sourceFile,
+        call,
+        RULE_NAME,
+        `${kind}() must be called as imported from "${FRAMEWORK_MODULE}", not through a variable or a wrapper.`,
+        `Write import { ${kind} } from "${FRAMEWORK_MODULE}", and call ${kind}() directly.`,
+      ),
+    ];
+  }
   if (!config || config.properties.some(ts.isSpreadAssignment)) {
     return [
       createDiagnostic(
@@ -216,8 +231,8 @@ export const contextLayoutRule: CheckRule = (ctx) => {
     ...listPaths(contextsDir).flatMap((path) => checkContextFile(contextsDir, path, ctx)),
     ...sitePaths.flatMap((path) => checkSiteFile(pagesDir, path, ctx)),
     ...checkedSourceFiles.flatMap((sourceFile) =>
-      findDefinitionCalls(sourceFile).flatMap((definition) =>
-        checkDefinitionIsInline(sourceFile, definition),
+      findDefinitionCalls(sourceFile, ctx).flatMap((definition) =>
+        checkDefinitionIsReadable(sourceFile, definition, ctx),
       ),
     ),
   ];

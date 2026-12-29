@@ -1,5 +1,5 @@
 import { isAbsolute, relative } from "node:path";
-import { ContextLayout, ImportAliases } from "fuchsiajs";
+import { ImportAliases } from "fuchsiajs";
 import ts from "typescript";
 import type { Diagnostic, RuleContext } from "../program";
 
@@ -83,6 +83,63 @@ export function unwrapExpression(expr: ts.Expression): ts.Expression {
   return current;
 }
 
+const functionNamesByProgram = new WeakMap<ts.Program, ReadonlyMap<ts.Symbol, string>>();
+
+function collectFunctionNames({ sourceFiles, checker }: RuleContext): ReadonlyMap<ts.Symbol, string> {
+  const names = new Map<ts.Symbol, string>();
+  const frameworkModules = new Set<ts.Symbol>();
+  for (const statement of sourceFiles.flatMap((sourceFile) => [...sourceFile.statements])) {
+    const specifier =
+      ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
+        ? statement.moduleSpecifier
+        : undefined;
+    if (specifier && ts.isStringLiteral(specifier) && specifier.text === FRAMEWORK_MODULE) {
+      const moduleSymbol = checker.getSymbolAtLocation(specifier);
+      if (moduleSymbol) {
+        frameworkModules.add(moduleSymbol);
+      }
+    }
+  }
+  for (const exported of [...frameworkModules].flatMap((module) => checker.getExportsOfModule(module))) {
+    const symbol = resolveSymbol(exported, checker);
+    if (symbol && symbol.flags & ts.SymbolFlags.Function) {
+      names.set(symbol, exported.name);
+    }
+  }
+  return names;
+}
+
+function getFunctionNames(ctx: RuleContext): ReadonlyMap<ts.Symbol, string> {
+  const known = functionNamesByProgram.get(ctx.program);
+  if (known) {
+    return known;
+  }
+  const names = collectFunctionNames(ctx);
+  functionNamesByProgram.set(ctx.program, names);
+  return names;
+}
+
+/**
+ * The name in `fuchsiajs` of the function that an expression has the type of, whatever the file
+ * calls it. A function of the project that is only named `query` has none.
+ */
+export function getFrameworkFunctionName(
+  expression: ts.Expression,
+  ctx: RuleContext,
+): string | null {
+  const { symbol } = ctx.checker.getTypeAtLocation(expression);
+  return (symbol && getFunctionNames(ctx).get(symbol)) ?? null;
+}
+
+/** Whether an expression names an import from `fuchsiajs`, and not a variable or a wrapper. */
+export function isFrameworkImport(expression: ts.Expression, ctx: RuleContext): boolean {
+  const symbol = resolveSymbol(
+    ctx.checker.getSymbolAtLocation(unwrapExpression(expression)),
+    ctx.checker,
+  );
+  return symbol !== undefined && getFunctionNames(ctx).has(symbol);
+}
+
 export type DefinitionKind = "command" | "query" | "page" | "subscriber" | "saga" | "step" | "guard";
 
 export interface DefinitionCall {
@@ -116,23 +173,18 @@ const TRANSACTIONS_BY_KIND: Readonly<Partial<Record<DefinitionKind, readonly str
   saga: ["onFailed"],
 };
 
-/** "step" is a common word, so it only counts in the files where steps belong. */
-function isDefinitionName(name: string, node: ts.Node): name is DefinitionKind {
-  return (
-    Object.hasOwn(HANDLER_BY_KIND, name) &&
-    (name !== "step" || ContextLayout.parseStepPath(node.getSourceFile().fileName) !== null)
-  );
+function isDefinitionKind(name: string | null): name is DefinitionKind {
+  return name !== null && Object.hasOwn(HANDLER_BY_KIND, name);
 }
 
-export function toDefinitionCall(node: ts.Node): DefinitionCall | null {
-  if (
-    !ts.isCallExpression(node) ||
-    !ts.isIdentifier(node.expression) ||
-    !isDefinitionName(node.expression.text, node)
-  ) {
+export function toDefinitionCall(node: ts.Node, ctx: RuleContext): DefinitionCall | null {
+  if (!ts.isCallExpression(node)) {
     return null;
   }
-  const kind = node.expression.text as DefinitionKind;
+  const kind = getFrameworkFunctionName(node.expression, ctx);
+  if (!isDefinitionKind(kind)) {
+    return null;
+  }
   const configArgument = node.arguments[kind === "step" ? 1 : 0];
   const argument = configArgument && unwrapExpression(configArgument);
   const config = argument && ts.isObjectLiteralExpression(argument) ? argument : null;
@@ -146,10 +198,13 @@ export function forEachDescendant(root: ts.Node, visit: (node: ts.Node) => void)
   });
 }
 
-export function findDefinitionCalls(sourceFile: ts.SourceFile): DefinitionCall[] {
+export function findDefinitionCalls(
+  sourceFile: ts.SourceFile,
+  ctx: RuleContext,
+): DefinitionCall[] {
   const calls: DefinitionCall[] = [];
   forEachDescendant(sourceFile, (node) => {
-    const call = toDefinitionCall(node);
+    const call = toDefinitionCall(node, ctx);
     if (call) {
       calls.push(call);
     }
@@ -160,8 +215,9 @@ export function findDefinitionCalls(sourceFile: ts.SourceFile): DefinitionCall[]
 export function findDefinitions(
   sourceFile: ts.SourceFile,
   kinds: readonly DefinitionKind[],
+  ctx: RuleContext,
 ): Definition[] {
-  return findDefinitionCalls(sourceFile).filter(
+  return findDefinitionCalls(sourceFile, ctx).filter(
     (definition): definition is Definition =>
       definition.config !== null && kinds.includes(definition.kind),
   );
@@ -310,8 +366,11 @@ export interface TransactionBody {
   readonly body: ts.ConciseBody;
 }
 
-export function findTransactions(sourceFile: ts.SourceFile): TransactionBody[] {
-  return findDefinitions(sourceFile, ["command", "subscriber", "step", "saga"]).flatMap(
+export function findTransactions(
+  sourceFile: ts.SourceFile,
+  ctx: RuleContext,
+): TransactionBody[] {
+  return findDefinitions(sourceFile, ["command", "subscriber", "step", "saga"], ctx).flatMap(
     ({ kind, config }) =>
       (TRANSACTIONS_BY_KIND[kind] ?? []).flatMap((name) => {
         const body = getFunctionProperty(config, name)?.body;

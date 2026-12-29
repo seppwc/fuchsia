@@ -34,9 +34,9 @@ function findCreatedAggregates(method: ts.Node, checker: ts.TypeChecker): string
  * A caller saves what a factory method returns in one repository, so a second
  * kind of aggregate would be lost, or leave the caller guessing which it got.
  */
-export const singleCreateRule: CheckRule = ({ sourceFiles, checker }) =>
-  sourceFiles.flatMap((sourceFile) =>
-    findFactoryCalls(sourceFile).flatMap((factoryCall) => {
+export const singleCreateRule: CheckRule = (ctx) =>
+  ctx.sourceFiles.flatMap((sourceFile) =>
+    findFactoryCalls(sourceFile, ctx).flatMap((factoryCall) => {
       const methods = getFactoryObject(factoryCall, "methods");
       return (methods?.properties ?? []).flatMap((property) => {
         const methodName = property.name?.getText(sourceFile);
@@ -44,7 +44,7 @@ export const singleCreateRule: CheckRule = ({ sourceFiles, checker }) =>
         if (!method) {
           return [];
         }
-        const created = findCreatedAggregates(method, checker);
+        const created = findCreatedAggregates(method, ctx.checker);
         if (created.length <= 1) {
           return [];
         }

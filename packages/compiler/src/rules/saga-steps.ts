@@ -74,7 +74,7 @@ export const sagaStepsRule: CheckRule = (ctx) => {
   const lists = ctx.sourceFiles
     .filter(({ fileName }) => ContextLayout.parseSagaPath(fileName) !== null)
     .flatMap((sourceFile) =>
-      findDefinitions(sourceFile, ["saga"]).map((definition) =>
+      findDefinitions(sourceFile, ["saga"], ctx).map((definition) =>
         readStepList(sourceFile, definition, ctx),
       ),
     );

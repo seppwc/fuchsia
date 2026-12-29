@@ -93,9 +93,8 @@ describe("domain-purity and port-usage rules", () => {
         });
       `,
       "src/contexts/ordering/pages/orders.page.ts": `
-        import { t } from "fuchsiajs";
+        import { page, t } from "fuchsiajs";
         import { orderRepo, orderViews } from "../ports/order-ports";
-        function page<T>(cfg: T): T { return cfg; }
         export const orders = page({
           access: "public",
           input: t.object({}),
@@ -214,8 +213,7 @@ describe("domain-purity and port-usage rules", () => {
   it("rejects actor.role in page load", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/pages/admin.page.ts": `
-        import { t } from "fuchsiajs";
-        function page<T>(cfg: T): T { return cfg; }
+        import { page, t } from "fuchsiajs";
         export const admin = page({
           access: "public",
           input: t.object({}),
@@ -240,8 +238,7 @@ describe("domain-purity and port-usage rules", () => {
   it("rejects ctx.actor.role in page load", () => {
     const projectDir = createTempProject(tempDirs, {
       "src/contexts/ordering/pages/admin.page.ts": `
-        import { t } from "fuchsiajs";
-        function page<T>(cfg: T): T { return cfg; }
+        import { page, t } from "fuchsiajs";
         export const admin = page({
           access: "public",
           input: t.object({}),
