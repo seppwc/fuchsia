@@ -11,6 +11,8 @@ export interface HttpRequest {
   readonly headers: RequestHeaders;
   /** A stream, or the whole body if the runtime has already read it. */
   readonly body: Readable | Uint8Array;
+  /** The address that the connection comes from, in runtimes that can tell. */
+  readonly clientAddress?: string;
   /** Aborts when the client disconnects, in runtimes that can tell. */
   readonly signal?: AbortSignal;
 }
