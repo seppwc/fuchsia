@@ -244,6 +244,30 @@ Call it again and the domain rule rejects the request with status `422`:
 
 The file `issue-invoice.op.ts` in `billing/` became `billing.issueInvoice`: kebab-case on disk, camelCase in the RPC name.
 
+## 9. Try it in the browser
+
+The [API Explorer](/docs/core/openapi#api-explorer) shows your operations, and runs them without `curl`:
+
+```bash
+npm install @fuchsiajs/explorer
+```
+
+Add it to `app()`:
+
+```ts filename="src/app.ts"
+import { explorer } from "@fuchsiajs/explorer";
+import { app } from "fuchsiajs";
+import { inMemoryInvoiceRepository } from "./contexts/billing/adapters/in-memory-invoice-repository.ts";
+
+export const invoicing = app({
+  contexts: new URL("./contexts", import.meta.url),
+  adapters: [inMemoryInvoiceRepository],
+  openapi: { access: "public", ui: explorer() },
+});
+```
+
+Open `http://127.0.0.1:3000/openapi`, and run `billing.issueInvoice` with `inv_1` as the `invoiceId`. `access: "public"` shows the page to everyone, so [limit it](/docs/core/openapi#who-can-open-it) before you deploy.
+
 ## Next steps
 
 - [Tutorials](/docs/tutorials): build a larger app with a real database, a cache, and messaging.

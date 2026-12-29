@@ -106,6 +106,7 @@ html.dark .fuchsia-logo-outline {
 
 .fuchsia-hero-editor-scene,
 .nextra-code-block,
+main img,
 main pre {
   position: relative;
   z-index: 2;
