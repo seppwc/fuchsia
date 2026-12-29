@@ -1,16 +1,21 @@
 import ts from "typescript";
-import { forEachDescendant, getPropertyByName, unwrapExpression } from "../ast-helpers";
+import type { RuleContext } from "../../program";
+import {
+  forEachDescendant,
+  getFrameworkFunctionName,
+  getPropertyByName,
+  unwrapExpression,
+} from "../ast-helpers";
 
 export interface FactoryCall {
   readonly name: string;
   readonly config: ts.ObjectLiteralExpression;
 }
 
-function toFactoryCall(node: ts.Node): FactoryCall | null {
+function toFactoryCall(node: ts.Node, ctx: RuleContext): FactoryCall | null {
   if (
     !ts.isCallExpression(node) ||
-    !ts.isIdentifier(node.expression) ||
-    node.expression.text !== "factory"
+    getFrameworkFunctionName(node.expression, ctx) !== "factory"
   ) {
     return null;
   }
@@ -23,10 +28,10 @@ function toFactoryCall(node: ts.Node): FactoryCall | null {
 }
 
 /** Finds each `factory("<name>", { ... })` in a file. */
-export function findFactoryCalls(sourceFile: ts.SourceFile): FactoryCall[] {
+export function findFactoryCalls(sourceFile: ts.SourceFile, ctx: RuleContext): FactoryCall[] {
   const calls: FactoryCall[] = [];
   forEachDescendant(sourceFile, (node) => {
-    const call = toFactoryCall(node);
+    const call = toFactoryCall(node, ctx);
     if (call) {
       calls.push(call);
     }

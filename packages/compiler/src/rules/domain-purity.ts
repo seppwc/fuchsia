@@ -4,12 +4,19 @@ import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {
   createDiagnostic,
   findModuleReferences,
-  forEachDescendant,
   FRAMEWORK_MODULE,
   isOwnProjectReference,
   type ModuleReference,
 } from "./ast-helpers";
-import { describeGlobalUse, isGlobalReference, NETWORK_GLOBALS } from "./global-references";
+import {
+  describeGlobalUse,
+  findGlobalUses,
+  getOutermostExpression,
+  GLOBAL_OBJECT,
+  GLOBAL_OBJECT_FIX,
+  NETWORK_GLOBALS,
+  type GlobalUse,
+} from "./global-references";
 
 const RULE_NAME = "no-domain-io";
 
@@ -31,12 +38,15 @@ const IMPURE_GLOBALS: ReadonlyMap<string, string> = new Map([
   ["crypto", RANDOMNESS_FIX],
   ["performance", TIME_FIX],
   ["process", CONFIGURATION_FIX],
+  [GLOBAL_OBJECT, GLOBAL_OBJECT_FIX],
 ]);
 
-const IMPURE_MEMBERS: ReadonlyMap<string, string> = new Map([
-  ["Date.now", TIME_FIX],
-  ["Math.random", RANDOMNESS_FIX],
-]);
+/** Globals that are pure except for one member. */
+const IMPURE_MEMBERS: ReadonlyMap<string, { readonly member: string; readonly fix: string }> =
+  new Map([
+    ["Date", { member: "now", fix: TIME_FIX }],
+    ["Math", { member: "random", fix: RANDOMNESS_FIX }],
+  ]);
 
 /** The code that must be pure, and what it may import. */
 interface PureCode {
@@ -62,35 +72,48 @@ interface Impurity {
   readonly fix: string;
 }
 
-function findImpurity(node: ts.Node, ctx: RuleContext): Impurity | null {
-  const readsCurrentTime =
-    (ts.isNewExpression(node) && !node.arguments?.length) ||
-    ts.isCallExpression(node);
-  if (
-    readsCurrentTime &&
-    ts.isIdentifier(node.expression) &&
-    node.expression.text === "Date"
-  ) {
-    return {
-      name: ts.isNewExpression(node) ? "new Date()" : "Date()",
-      fix: TIME_FIX,
-    };
-  }
+/** Whether the global is on the right of `instanceof`, which only compares it. */
+function isInstanceCheck(node: ts.Expression): boolean {
+  const { parent } = node;
+  return (
+    ts.isBinaryExpression(parent) &&
+    parent.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword &&
+    parent.right === node
+  );
+}
 
-  if (ts.isPropertyAccessExpression(node)) {
-    const name = node.getText().replace(/^globalThis\./, "");
-    const fix = IMPURE_MEMBERS.get(name);
-    return fix === undefined ? null : { name, fix };
+function findDateImpurity(node: ts.Expression): Impurity | null {
+  const { parent } = node;
+  if (ts.isNewExpression(parent) && parent.expression === node) {
+    return parent.arguments?.length ? null : { name: "new Date()", fix: TIME_FIX };
   }
+  return ts.isCallExpression(parent) && parent.expression === node
+    ? { name: "Date()", fix: TIME_FIX }
+    : { name: "Date as a value", fix: "Call it where you need it, such as new Date(timestamp)." };
+}
 
-  if (!ts.isIdentifier(node)) {
+function findImpurity(use: GlobalUse): Impurity | null {
+  const { name, members } = use;
+  const fix = IMPURE_GLOBALS.get(name);
+  if (fix !== undefined) {
+    return { name: describeGlobalUse(use), fix };
+  }
+  const impure = IMPURE_MEMBERS.get(name);
+  if (!impure) {
     return null;
   }
-  const fix = IMPURE_GLOBALS.get(node.text);
-  if (fix === undefined || !isGlobalReference(node, ctx)) {
+  if (members !== null) {
+    return members.includes(impure.member)
+      ? { name: `${name}.${impure.member}`, fix: impure.fix }
+      : null;
+  }
+  const node = getOutermostExpression(use.node);
+  if (isInstanceCheck(node)) {
     return null;
   }
-  return { name: describeGlobalUse(node), fix };
+  return name === "Date"
+    ? findDateImpurity(node)
+    : { name: `${name} as a value`, fix: `Use its members by name, such as ${name}.max().` };
 }
 
 function findForbiddenFrameworkImports(
@@ -192,20 +215,20 @@ export const domainPurityRule: CheckRule = (ctx) => {
     for (const reference of findModuleReferences(sourceFile)) {
       diagnostics.push(...checkImport(sourceFile, reference, pureCode, ctx));
     }
-    forEachDescendant(sourceFile, (node) => {
-      const impurity = findImpurity(node, ctx);
+    for (const use of findGlobalUses(sourceFile, ctx)) {
+      const impurity = findImpurity(use);
       if (impurity) {
         diagnostics.push(
           createDiagnostic(
             sourceFile,
-            node,
+            use.node,
             RULE_NAME,
             `${pureCode.name} modules must not use ${impurity.name}.`,
             impurity.fix,
           ),
         );
       }
-    });
+    }
   }
 
   return diagnostics;

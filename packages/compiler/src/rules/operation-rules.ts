@@ -11,9 +11,9 @@ import {
   getPropertyType,
   HANDLER_BY_KIND,
   resolveImportTarget,
-  unwrapExpression,
   type Definition,
 } from "./ast-helpers";
+import { bindsContextMember, isContextMember, type HandlerScope } from "./handler-context";
 
 const RULE_NAME = "operation-rules";
 const SHARED_BEHAVIOR_FIX =
@@ -52,17 +52,6 @@ function isOperationType(type: ts.Type, checker: ts.TypeChecker): boolean {
   return isOperationKindType(kindType) && runType.getCallSignatures().length > 0;
 }
 
-function isActor(node: ts.Node | undefined): boolean {
-  if (!node) {
-    return false;
-  }
-  const target = ts.isExpression(node) ? unwrapExpression(node) : node;
-  return (
-    (ts.isIdentifier(target) && target.text === "actor") ||
-    (ts.isPropertyAccessExpression(target) && target.name.text === "actor")
-  );
-}
-
 function bindsRole(name: ts.BindingName): boolean {
   return (
     ts.isObjectBindingPattern(name) &&
@@ -70,7 +59,8 @@ function bindsRole(name: ts.BindingName): boolean {
   );
 }
 
-function readsActorRole(node: ts.Node): boolean {
+function readsActorRole(node: ts.Node, scope: HandlerScope): boolean {
+  const isActor = (expression: ts.Expression) => isContextMember(expression, "actor", scope);
   if (ts.isPropertyAccessExpression(node)) {
     return node.name.text === "role" && isActor(node.expression);
   }
@@ -79,9 +69,9 @@ function readsActorRole(node: ts.Node): boolean {
     return ts.isStringLiteralLike(key) && key.text === "role" && isActor(node.expression);
   }
   if (ts.isVariableDeclaration(node)) {
-    return isActor(node.initializer) && bindsRole(node.name);
+    return node.initializer !== undefined && bindsRole(node.name) && isActor(node.initializer);
   }
-  return ts.isBindingElement(node) && isActor(node.propertyName) && bindsRole(node.name);
+  return ts.isBindingElement(node) && bindsRole(node.name) && bindsContextMember(node, "actor", scope);
 }
 
 function callsOperation(node: ts.Node, checker: ts.TypeChecker): boolean {
@@ -160,7 +150,7 @@ function checkHandler(
   }
 
   forEachDescendant(handler, (node) => {
-    if (readsActorRole(node)) {
+    if (readsActorRole(node, { handler, checker: ctx.checker })) {
       diagnostics.push(
         createDiagnostic(
           sourceFile,
@@ -191,7 +181,7 @@ export const operationRulesRule: CheckRule = (ctx) =>
     const isOperationFile = ContextLayout.parseOperationPath(sourceFile.fileName) !== null;
     return [
       ...(isOperationFile ? checkOperationImports(sourceFile, ctx) : []),
-      ...findDefinitions(sourceFile, ["command", "query", "page"]).flatMap((definition) => [
+      ...findDefinitions(sourceFile, ["command", "query", "page"], ctx).flatMap((definition) => [
         ...checkRequiredProperties(sourceFile, definition),
         ...checkHandler(sourceFile, definition, ctx),
       ]),

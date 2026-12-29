@@ -129,7 +129,7 @@ export const templateAndPublicRule: CheckRule = (ctx) => {
   const diagnostics: Diagnostic[] = [];
 
   for (const sourceFile of ctx.sourceFiles) {
-    for (const { config } of findDefinitions(sourceFile, ["page"])) {
+    for (const { config } of findDefinitions(sourceFile, ["page"], ctx)) {
       const template = findPageTemplate(config, sourceFile);
       if (!template) {
         continue;

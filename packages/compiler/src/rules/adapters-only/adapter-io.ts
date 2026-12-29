@@ -1,7 +1,12 @@
-import ts from "typescript";
 import type { CheckRule } from "../../program";
-import { createDiagnostic, forEachDescendant } from "../ast-helpers";
-import { describeGlobalUse, isGlobalReference, NETWORK_GLOBALS } from "../global-references";
+import { createDiagnostic } from "../ast-helpers";
+import {
+  describeGlobalUse,
+  findGlobalUses,
+  GLOBAL_OBJECT,
+  GLOBAL_OBJECT_FIX,
+  NETWORK_GLOBALS,
+} from "../global-references";
 import { findLimitedPlace } from "./limited-place";
 
 const RULE_NAME = "adapter-io";
@@ -13,6 +18,7 @@ const PROCESS_FIX =
 const FIXES_BY_GLOBAL: ReadonlyMap<string, string> = new Map([
   ...NETWORK_GLOBALS.map((name) => [name, NETWORK_FIX] as const),
   ["process", PROCESS_FIX],
+  [GLOBAL_OBJECT, GLOBAL_OBJECT_FIX],
 ]);
 
 /** Keeps network requests and the use of `process` in `adapters/`. */
@@ -22,18 +28,12 @@ export const adapterIoRule: CheckRule = (ctx) =>
     if (!place) {
       return [];
     }
-    const identifiers: ts.Identifier[] = [];
-    forEachDescendant(sourceFile, (node) => {
-      if (ts.isIdentifier(node)) {
-        identifiers.push(node);
-      }
-    });
-    return identifiers.flatMap((identifier) => {
-      const fix = FIXES_BY_GLOBAL.get(identifier.text);
-      if (fix === undefined || !isGlobalReference(identifier, ctx)) {
+    return findGlobalUses(sourceFile, ctx).flatMap((use) => {
+      const fix = FIXES_BY_GLOBAL.get(use.name);
+      if (fix === undefined) {
         return [];
       }
-      const message = `${place.name} cannot use ${describeGlobalUse(identifier)}; only adapters may.`;
-      return [createDiagnostic(sourceFile, identifier, RULE_NAME, message, fix)];
+      const message = `${place.name} cannot use ${describeGlobalUse(use)}; only adapters may.`;
+      return [createDiagnostic(sourceFile, use.node, RULE_NAME, message, fix)];
     });
   });

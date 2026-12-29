@@ -204,10 +204,10 @@ export const portUsageRule: CheckRule = (ctx) => {
       "query",
       "guard",
       "page",
-    ])) {
+    ], ctx)) {
       checkReadPortOnly(sourceFile, kind, config, ctx, diagnostics);
     }
-    for (const transaction of findTransactions(sourceFile)) {
+    for (const transaction of findTransactions(sourceFile, ctx)) {
       checkSingleSave(sourceFile, transaction, ctx, diagnostics);
     }
   }

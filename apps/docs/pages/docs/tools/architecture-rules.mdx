@@ -53,7 +53,9 @@ The other rules read definitions from source, so a definition they cannot read i
 
 - `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/building-blocks/layout#site-pages), or be in a subfolder.
 - Operation, page, subscriber, saga, and step files must be part of the TypeScript project and export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
-- `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline.
+- `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline. Call them as imported from `fuchsiajs`, under any name, and not through a variable or a wrapper.
+
+The rules look at what a name refers to, so your own function named `query()` or `page()` is not a definition.
 
 ### `package-imports`
 
@@ -67,6 +69,7 @@ Rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `event
 
 - `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`. Declare a [port](/docs/building-blocks/guards-and-ports#ports), and make the request in its adapter.
 - `process`, such as `process.env`. Read settings in `src/app.ts` or in an adapter.
+- `globalThis` as a value, such as `const scope = globalThis`, because it hides which globals the code uses. `globalThis.structuredClone()` is allowed.
 
 ### `no-domain-io`
 
@@ -77,6 +80,7 @@ Rejected in `domain/` and `src/shared/`:
 - `setTimeout`, `setInterval`, and `setImmediate`.
 - `Date.now`, `new Date()` without arguments, and `performance`.
 - `Math.random`, `crypto`, and `process`.
+- `Date`, `Math`, and `globalThis` as values, such as `const Clock = Date`, because they hide a clock or randomness. `new Date(timestamp)`, `value instanceof Date`, and `const { max } = Math` are allowed.
 
 ### `port-declaration`
 

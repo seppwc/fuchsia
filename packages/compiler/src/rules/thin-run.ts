@@ -10,6 +10,7 @@ import {
   unwrapExpression,
   type HandlerNode,
 } from "./ast-helpers";
+import { isContextMember, type HandlerScope } from "./handler-context";
 
 const RULE_NAME = "thin-run";
 const MAX_STATEMENTS = 15;
@@ -62,12 +63,11 @@ function getSingleReturn(statement: ts.Statement): ts.ReturnStatement | null {
   return first && rest.length === 0 && ts.isReturnStatement(first) ? first : null;
 }
 
-function isFailCall(expression: ts.Expression): boolean {
+function isFailCall(expression: ts.Expression, scope: HandlerScope): boolean {
   return (
     ts.isCallExpression(expression) &&
     ts.isPropertyAccessExpression(expression.expression) &&
-    ts.isIdentifier(expression.expression.expression) &&
-    expression.expression.expression.text === "fail"
+    isContextMember(expression.expression.expression, "fail", scope)
   );
 }
 
@@ -77,12 +77,12 @@ function isFailedResult(expression: ts.Expression, checker: ts.TypeChecker): boo
   return okType !== undefined && checker.typeToString(okType) === "false";
 }
 
-function isFailureGuard(node: ts.IfStatement, checker: ts.TypeChecker): boolean {
+function isFailureGuard(node: ts.IfStatement, scope: HandlerScope): boolean {
   const returned = getSingleReturn(node.thenStatement)?.expression;
   return (
     node.elseStatement === undefined &&
     returned !== undefined &&
-    (isFailCall(returned) || isFailedResult(returned, checker))
+    (isFailCall(returned, scope) || isFailedResult(returned, scope.checker))
   );
 }
 
@@ -123,7 +123,7 @@ function isConditionalStatement(node: ts.Node): boolean {
 function findViolation(
   node: ts.Node,
   handlerName: string,
-  checker: ts.TypeChecker,
+  scope: HandlerScope,
 ): Violation | null {
   const where = `inside ${handlerName}()`;
 
@@ -136,7 +136,7 @@ function findViolation(
   if (ts.isSwitchStatement(node)) {
     return { message: `switch statements are not allowed ${where}.`, fix: BRANCHING_FIX };
   }
-  if (ts.isIfStatement(node) && !isFailureGuard(node, checker)) {
+  if (ts.isIfStatement(node) && !isFailureGuard(node, scope)) {
     return {
       message: `Only single-return failure guard if statements are allowed ${where}.`,
       fix: BRANCHING_FIX,
@@ -151,7 +151,7 @@ function findViolation(
   ) {
     return { message: `Arithmetic operations are not allowed ${where}.`, fix: CALCULATION_FIX };
   }
-  const arrayMethod = getArrayMethod(node, checker);
+  const arrayMethod = getArrayMethod(node, scope.checker);
   if (arrayMethod !== null) {
     return {
       message: `Array .${arrayMethod}() is not allowed ${where}.`,
@@ -207,7 +207,7 @@ function checkHandlerBody(
   }
 
   function visit(node: ts.Node): void {
-    const violation = findViolation(node, handlerName, checker);
+    const violation = findViolation(node, handlerName, { handler, checker });
     if (violation) {
       diagnostics.push(
         createDiagnostic(sourceFile, node, RULE_NAME, violation.message, violation.fix),
@@ -247,7 +247,7 @@ export const thinRunRule: CheckRule = (ctx) =>
     const isOperationFile = ContextLayout.parseOperationPath(sourceFile.fileName) !== null;
     return [
       ...(isOperationFile ? checkTopLevelHelpers(sourceFile) : []),
-      ...findDefinitions(sourceFile, ["command", "query", "page", "saga", "step"]).flatMap(
+      ...findDefinitions(sourceFile, ["command", "query", "page", "saga", "step"], ctx).flatMap(
         ({ kind, config }) =>
           [HANDLER_BY_KIND[kind], ...(kind === "step" ? ["waitFor"] : [])].flatMap((handlerName) => {
             const handler = getFunctionProperty(config, handlerName);

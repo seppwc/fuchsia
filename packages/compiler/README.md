@@ -8,6 +8,8 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 ### Built-in rules (`DEFAULT_CHECK_RULES`)
 
+The rules look at what a name refers to. They find a definition or a global under another name, and ignore your own function that is only named `query()`.
+
 - `context-layout` (`contextLayoutRule`): Requires every module in `src/contexts/` to belong to a layer, every module in `src/pages/` to be a page or in a subfolder, and definitions to be written inline, with one named export that matches the file name.
 - `definition-location` (`definitionLocationRule`): Requires each definition, such as `command()` or `adapter()`, to be in its folder of the context layout, except in tests.
 - `context-boundary` (`contextBoundaryRule`): Enforces same-context layer imports, cross-context isolation (only `subscribers/` and `sagas/` can import another context's `events.ts`), and that only `adapters/` import project files outside `src/contexts/`. Every layer may import `src/shared/`, which may import only its own files. Pages in `src/pages/` may import only `src/access/roles.ts`, `src/shared/`, and each other.

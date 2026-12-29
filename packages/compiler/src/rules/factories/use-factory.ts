@@ -1,5 +1,5 @@
 import ts from "typescript";
-import type { CheckRule } from "../../program";
+import type { CheckRule, RuleContext } from "../../program";
 import { createDiagnostic, findTransactions, resolveSymbol } from "../ast-helpers";
 import { findFactoryCalls, getFactoryObject } from "./factory-calls";
 
@@ -17,14 +17,11 @@ function getAggregateSymbol(
     : undefined;
 }
 
-function findFactoryByAggregate(
-  sourceFiles: readonly ts.SourceFile[],
-  checker: ts.TypeChecker,
-): ReadonlyMap<ts.Symbol, string> {
+function findFactoryByAggregate(ctx: RuleContext): ReadonlyMap<ts.Symbol, string> {
   const factoryByAggregate = new Map<ts.Symbol, string>();
-  for (const factoryCall of sourceFiles.flatMap(findFactoryCalls)) {
+  for (const factoryCall of ctx.sourceFiles.flatMap((file) => findFactoryCalls(file, ctx))) {
     for (const property of getFactoryObject(factoryCall, "creates")?.properties ?? []) {
-      const aggregate = getAggregateSymbol(property, checker);
+      const aggregate = getAggregateSymbol(property, ctx.checker);
       if (aggregate) {
         factoryByAggregate.set(aggregate, factoryCall.name);
       }
@@ -34,11 +31,12 @@ function findFactoryByAggregate(
 }
 
 /** `Order.create()` in a transaction would skip the rules and events of the factory for `Order`. */
-export const useFactoryRule: CheckRule = ({ sourceFiles, checker }) => {
-  const factoryByAggregate = findFactoryByAggregate(sourceFiles, checker);
+export const useFactoryRule: CheckRule = (ctx) => {
+  const { sourceFiles, checker } = ctx;
+  const factoryByAggregate = findFactoryByAggregate(ctx);
 
   return sourceFiles.flatMap((sourceFile) =>
-    findTransactions(sourceFile).flatMap(({ body }) => {
+    findTransactions(sourceFile, ctx).flatMap(({ body }) => {
       return findCreateCalls(body).flatMap(({ call, aggregate }) => {
         const symbol = resolveSymbol(checker.getSymbolAtLocation(aggregate), checker);
         const factoryName = symbol && factoryByAggregate.get(symbol);
