@@ -10,6 +10,7 @@ import { assertOneAdapterPerPort } from "../application/ports/adapter-registry";
 import type { PortAdapter, PortKind } from "../application/ports/ports";
 import type { TransactionPort } from "../application/transaction";
 import { assertCorsOrigins, type CorsOptions } from "../http/cors/cors";
+import type { RateLimit } from "../http/rate-limit/rate-limit";
 import {
   resolveSecurityHeaders,
   type SecurityHeaders,
@@ -80,6 +81,11 @@ export interface AppOptions<TView = unknown> {
   /** Served at `/public/`. */
   readonly publicDir?: string;
   readonly maxBodyBytes?: number;
+  /**
+   * Decides whether a client has sent too many requests, which then get a `429`. It runs
+   * before the body is read. If it throws, the request fails.
+   */
+  readonly rateLimit?: RateLimit;
   /**
    * Aborts the `signal` of adapters after this time. It does not stop work that ignores
    * the signal. There is no limit by default.

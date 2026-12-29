@@ -348,6 +348,7 @@ describe("serve (node:http)", () => {
       method: "POST",
       url: "/rpc/inventory.searchStock",
       headers: { "x-actor": "customer" },
+      socket: {},
     });
     let statusCode = 0;
     let rawResponse = "";

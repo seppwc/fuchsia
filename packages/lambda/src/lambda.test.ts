@@ -122,6 +122,24 @@ describe("lambda", () => {
     rmSync(publicDir, { recursive: true });
   });
 
+  it("tells a rate limit the address of the client", async () => {
+    const event = httpEvent("GET", "/public/logo.png", {
+      requestContext: { http: { method: "GET", sourceIp: "203.0.113.7" } },
+    });
+    const isBlocked = (address?: string) => address === "203.0.113.7";
+    const handler = lambda(
+      app({
+        contexts: {},
+        rateLimit: ({ clientAddress }) =>
+          isBlocked(clientAddress) ? { retryAfterSeconds: 60 } : null,
+      }),
+    );
+
+    const result = await handler(event);
+
+    expect(result).toMatchObject({ statusCode: 429, headers: { "retry-after": "60" } });
+  });
+
   it("rejects events in another payload format", async () => {
     const handler = lambda(app({ contexts: {} }));
 

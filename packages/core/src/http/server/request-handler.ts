@@ -10,6 +10,13 @@ import { fileTemplateLoader, resolveTemplatePath } from "../../node/template-fil
 import { HtmlTemplateRenderer } from "../../template/html-renderer";
 import { withCors } from "../cors/cors";
 import type { HttpResponse, RequestHandler } from "../http-message";
+import {
+  checkRateLimit,
+  RATE_LIMITED,
+  TOO_MANY_REQUESTS,
+  withRetryAfter,
+  type RateLimit,
+} from "../rate-limit/rate-limit";
 import { receiveRequest, REQUEST_ID_HEADER, type ReceivedRequest } from "../requests/received-request";
 import { PayloadTooLargeError } from "../requests/request-body";
 import { parseRequestUrl } from "../requests/request-url";
@@ -32,6 +39,7 @@ export type OnError = AppOptions["onError"];
 interface RoutedApp<TView> {
   readonly routes: readonly Route[];
   readonly failureResponder: FailureResponder<TView>;
+  readonly rateLimit?: RateLimit;
   readonly onError: OnError;
 }
 
@@ -101,11 +109,11 @@ function routeApp<TView>(
       sessionCommands,
     }),
   ];
-  return { routes, failureResponder, onError };
+  return { routes, failureResponder, rateLimit: app.rateLimit, onError };
 }
 
 async function respond<TView>(
-  { routes, failureResponder, onError }: RoutedApp<TView>,
+  { routes, failureResponder, rateLimit, onError }: RoutedApp<TView>,
   request: ReceivedRequest,
 ): Promise<HttpResponse> {
   let name = "";
@@ -119,6 +127,13 @@ async function respond<TView>(
       const match = route.match(method, url);
       if (match) {
         name = match.name;
+        const exceeded = rateLimit && (await checkRateLimit(rateLimit, name, request));
+        if (exceeded) {
+          return withRetryAfter(
+            await failureResponder.respond(request, TOO_MANY_REQUESTS, RATE_LIMITED),
+            exceeded,
+          );
+        }
         return await match.respond(request);
       }
     }
