@@ -15,6 +15,7 @@ const PACKAGE_JSON_PATHS = [
   "packages/jwt/package.json",
   "packages/opentelemetry/package.json",
   "packages/swagger/package.json",
+  "packages/api-explorer/package.json",
 ];
 
 const VERSION_SOURCE_PATHS = [
