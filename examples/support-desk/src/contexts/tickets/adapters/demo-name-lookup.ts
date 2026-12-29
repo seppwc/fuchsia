@@ -1,5 +1,5 @@
 import { adapter } from "fuchsiajs";
-import { demoPeople } from "../../../demo-people.ts";
+import { demoPeople } from "~/demo-people.ts";
 import { NameLookup } from "../ports/name-lookup.ts";
 
 export const demoNameLookup = adapter(NameLookup, {

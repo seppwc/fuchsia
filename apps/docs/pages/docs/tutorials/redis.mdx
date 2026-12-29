@@ -31,7 +31,7 @@ The cache is another adapter for the same `TicketLookup` port. It answers what i
 
 ```ts filename="src/contexts/tickets/adapters/redis-ticket-cache.ts"
 import { adapter, type InferPortMethods, type PortAdapter } from "fuchsiajs";
-import { redis } from "../../../database/redis.ts";
+import { redis } from "~/database/redis.ts";
 import { Ticket, type TicketState } from "../domain/ticket.ts";
 import { TicketCache } from "../ports/ticket-cache.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";

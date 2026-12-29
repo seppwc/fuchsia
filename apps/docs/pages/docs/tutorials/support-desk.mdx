@@ -146,7 +146,7 @@ A role is enough for most operations. Viewing a ticket also depends on whose tic
 ```ts filename="src/contexts/tickets/access/can-view-ticket.ts"
 import { guard, t } from "fuchsiajs";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 
 export const canViewTicket = guard({
   access: roles.any("customer", "staff"),
@@ -171,7 +171,7 @@ Each operation follows the same steps: load, ask the domain, save, answer. The `
 
 ```ts filename="src/contexts/tickets/operations/open-ticket.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 import { TicketOpened } from "../domain/ticket-events.ts";
 import { TicketFactory } from "../domain/ticket-factory.ts";
 import { TicketIdGenerator } from "../ports/ticket-id-generator.ts";
@@ -225,7 +225,7 @@ export const openTicket = command({
 
 ```ts filename="src/contexts/tickets/operations/close-ticket.op.ts"
 import { command, t, type Id } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 import { TicketClosed } from "../domain/ticket-events.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";
@@ -340,7 +340,7 @@ export const getTicket = query({
 
 ```ts filename="src/contexts/tickets/operations/list-open-tickets.op.ts"
 import { query, t, type Id } from "fuchsiajs";
-import { roles } from "../../../access/roles.ts";
+import { roles } from "~/access/roles.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 
 const ticketId = "tkt_1" as Id<"ticket">;
@@ -396,7 +396,7 @@ export const StaffNotifier = writePort<{
 
 ```ts filename="src/contexts/notifications/subscribers/alert-staff.subscriber.ts"
 import { subscriber } from "fuchsiajs";
-import { TicketOpened } from "../../tickets/events.ts";
+import { TicketOpened } from "@/tickets/events.ts";
 import { StaffNotifier } from "../ports/staff-notifier.ts";
 
 export const alertStaff = subscriber({
@@ -441,7 +441,7 @@ One adapter file serves both ports, because both read the same table:
 
 ```ts filename="src/contexts/tickets/adapters/sqlite-tickets.ts"
 import { adapter } from "fuchsiajs";
-import { database } from "../../../database/sqlite.ts";
+import { database } from "~/database/sqlite.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 import { TicketRepository } from "../ports/ticket-repository.ts";

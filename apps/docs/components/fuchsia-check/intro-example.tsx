@@ -8,7 +8,7 @@ const DATABASE_IN_ENDPOINT: Mistake = {
   line: 2,
   column: 1,
   source: `import { query, t } from "fuchsiajs";
-import { database } from "../../../database.ts";
+import { database } from "~/database.ts";
 
 export const listProducts = query({
   access: "public",
