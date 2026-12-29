@@ -15,6 +15,7 @@ export {
 } from "./program";
 export {
   actionResultRule,
+  adapterIoRule,
   checkProject,
   contextBoundaryRule,
   contextLayoutRule,
@@ -24,6 +25,7 @@ export {
   globalRolesRule,
   importPathsRule,
   operationRulesRule,
+  packageImportsRule,
   portDeclarationRule,
   portUsageRule,
   sagaStepsRule,

@@ -28,6 +28,9 @@ function describeContextViolation(
           fix: "Decide who may do something with the access of an operation or a page, or in a guard().",
         };
   }
+  if (ContextLayout.isSharedFile(targetFile, ctx.projectRoot)) {
+    return null;
+  }
   if (SiteLayout.isSiteFile(targetFile, ctx.projectRoot)) {
     return {
       message: `Context "${from.context}" cannot import from src/pages/, whose pages belong to no context.`,
@@ -40,7 +43,7 @@ function describeContextViolation(
       ? null
       : {
           message: `Layer "${from.layer}" in context "${from.context}" cannot import a project file outside the context layout; only adapters may.`,
-          fix: "Move the file into a layer of this context, or put it behind a port and import it from the adapter.",
+          fix: "Put code without I/O in a layer of this context, or in src/shared/ if other contexts need it. Put the rest behind a port, and import it from the adapter.",
         };
   }
 
@@ -62,13 +65,24 @@ function describeContextViolation(
 function describeSiteViolation(targetFile: string, ctx: RuleContext): Violation | null {
   const isAllowed =
     ContextLayout.isRolesFile(targetFile, ctx.projectRoot) ||
+    ContextLayout.isSharedFile(targetFile, ctx.projectRoot) ||
     SiteLayout.isSiteFile(targetFile, ctx.projectRoot) ||
     !isProjectFile(targetFile, ctx);
   return isAllowed
     ? null
     : {
-        message: "src/pages/ may import only src/access/roles.ts and its own files from the project.",
+        message: "src/pages/ may import only src/access/roles.ts, src/shared/, and its own files from the project.",
         fix: "Move the page to the pages/ folder of the context that it needs something from.",
+      };
+}
+
+/** Every context can import these files, so they must not give them access to anything else. */
+function describeSharedViolation(targetFile: string, ctx: RuleContext): Violation | null {
+  return ContextLayout.isSharedFile(targetFile, ctx.projectRoot) || !isProjectFile(targetFile, ctx)
+    ? null
+    : {
+        message: "src/shared/ may import only its own files from the project.",
+        fix: "Pass what the shared code needs as an argument, or move the code to the context that needs it.",
       };
 }
 
@@ -79,6 +93,9 @@ function findImportCheck(
 ): ((targetFile: string) => Violation | null) | null {
   if (SiteLayout.isSiteFile(fileName, ctx.projectRoot)) {
     return (targetFile) => describeSiteViolation(targetFile, ctx);
+  }
+  if (ContextLayout.isSharedFile(fileName, ctx.projectRoot)) {
+    return (targetFile) => describeSharedViolation(targetFile, ctx);
   }
   const from = ContextLayout.parseLocation(fileName, ctx.projectRoot);
   return from && ((targetFile) => describeContextViolation(from, targetFile, ctx));

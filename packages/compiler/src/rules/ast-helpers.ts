@@ -1,5 +1,5 @@
 import { isAbsolute, relative } from "node:path";
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout, ImportAliases } from "fuchsiajs";
 import ts from "typescript";
 import type { Diagnostic, RuleContext } from "../program";
 
@@ -62,7 +62,8 @@ export function isOwnProjectReference(
   sourceFile: ts.SourceFile,
   ctx: RuleContext,
 ): boolean {
-  if (specifier.startsWith(".")) {
+  const isProjectPath = specifier.startsWith(".") || ImportAliases.toSourcePath(specifier) !== null;
+  if (isProjectPath && !specifier.includes("/node_modules/")) {
     return true;
   }
   const target = resolveImportTarget(specifier, sourceFile.fileName, ctx);
