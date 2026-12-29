@@ -9,6 +9,8 @@ export interface Diagnostic {
   readonly rule: string;
   readonly message: string;
   readonly fix: string;
+  /** The version from which this fails `fuchsia check`, such as `"2.0.0"`. Until then, it only warns. */
+  readonly failsFrom?: string;
 }
 
 export interface RuleContext {

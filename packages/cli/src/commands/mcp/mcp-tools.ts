@@ -27,7 +27,7 @@ export function createMcpTools(
     {
       name: "fuchsia_check",
       description:
-        "Type-checks the project, enforces the architecture rules, and runs all examples. Call it after every change. Returns JSON: each diagnostic has a file, line, rule, message and fix. Examples only run when there are no diagnostics.",
+        "Type-checks the project, enforces the architecture rules, and runs all examples. Call it after every change. Returns JSON: each diagnostic has a file, line, rule, message and fix. A diagnostic with failsFrom is a warning, which fails the check from that version. Examples only run when all diagnostics are warnings.",
       inputSchema: NO_ARGUMENTS,
       run: () => cliProcess.run(["check", "--json"], projectRoot),
     },
