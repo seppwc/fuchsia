@@ -77,9 +77,11 @@ const SAY_HELLO = `import { query, t } from "fuchsiajs";
 
 export const sayHello = query({
   access: "public",
-  input: t.object({ name: t.string().min(1) }),
-  output: t.object({ name: t.string(), greeting: t.string() }),
-  errors: {},
+  schema: {
+    input: t.object({ name: t.string().min(1) }),
+    output: t.object({ name: t.string(), greeting: t.string() }),
+    errors: {},
+  },
   uses: {},
   run: ({ input, ok }) => ok({ name: input.name, greeting: "Hello" }),
   examples: [

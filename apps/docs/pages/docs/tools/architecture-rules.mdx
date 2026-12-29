@@ -150,9 +150,11 @@ import { command, t } from "fuchsiajs";
 
 export const rename = command({
   access: "public",
-  input: t.object({ name: t.string() }),
-  output: t.object({ name: t.string() }),
-  errors: { emptyName: t.void() },
+  schema: {
+    input: t.object({ name: t.string() }),
+    output: t.object({ name: t.string() }),
+    errors: { emptyName: t.void() },
+  },
   uses: {},
   run({ input, ok, fail }) {
     if (input.name === "") return fail.emptyName();

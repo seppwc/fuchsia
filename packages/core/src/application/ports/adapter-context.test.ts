@@ -38,9 +38,11 @@ const AuditLog = writePort<{ add(entry: string): void }>("AuditLog");
 
 const placeOrder = command({
   access: "public",
-  input: t.object({}),
-  output: t.object({}),
-  errors: {},
+  schema: {
+    input: t.object({}),
+    output: t.object({}),
+    errors: {},
+  },
   uses: { orders: OrderRepository, prices: Prices, auditLog: AuditLog },
   async run({ uses, ok }) {
     const order = (await uses.orders.get("ord_1")) ?? Order.create({ id: "ord_1" });
@@ -76,9 +78,11 @@ describe("adapter context", () => {
         uses: { prices: Prices },
         check: ({ uses }) => uses.prices.of("ord_1"),
       }),
-      input: t.object({}),
-      output: t.string(),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.string(),
+        errors: {},
+      },
       uses: { prices: Prices },
       run: ({ uses, ok }) => ok(uses.prices.of("ord_1")),
       examples: [{ name: "invalid", input: [] as never, expect: { error: "invalidInput" } }],

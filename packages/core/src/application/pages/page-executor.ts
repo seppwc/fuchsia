@@ -47,6 +47,7 @@ export class PageExecutor<TView = unknown> {
     this.gate = new EntryPointGate({
       label: "Page",
       definitions: options.pages,
+      schemaOf: (definition) => definition,
       adapters: this.adapters,
       authenticate: options.authenticate,
     });

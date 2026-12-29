@@ -32,6 +32,15 @@ export function assertErrors(owner: string, errors: unknown): void {
   }
 }
 
+export function assertOperationSchema(owner: string, schema: unknown): void {
+  if (!isRecord(schema)) {
+    throw new Error(`${owner}() requires a schema object with input, output, and errors.`);
+  }
+  assertSchema(owner, "input", schema.input);
+  assertSchema(owner, "output", schema.output);
+  assertErrors(owner, schema.errors);
+}
+
 /** `allowed: "read"` rejects write ports and repositories. */
 export function assertUses(
   owner: string,

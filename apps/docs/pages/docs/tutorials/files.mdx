@@ -91,17 +91,19 @@ const ticket: TicketState = {
 export const requestAttachmentUpload = query({
   method: "POST",
   access: canViewTicket,
-  input: t.object({
-    ticketId: t.id("ticket"),
-    fileName: t
-      .string()
-      .min(1)
-      .max(MAX_FILE_NAME_LENGTH)
-      .pattern(/^[\p{L}\p{N} ._-]+$/u, "Expected letters, digits, spaces, and . _ -"),
-    contentType: AttachmentTypeSchema,
-  }),
-  output: t.object({ url: t.string(), fields: t.record(t.string()) }),
-  errors: {},
+  schema: {
+    input: t.object({
+      ticketId: t.id("ticket"),
+      fileName: t
+        .string()
+        .min(1)
+        .max(MAX_FILE_NAME_LENGTH)
+        .pattern(/^[\p{L}\p{N} ._-]+$/u, "Expected letters, digits, spaces, and . _ -"),
+      contentType: AttachmentTypeSchema,
+    }),
+    output: t.object({ url: t.string(), fields: t.record(t.string()) }),
+    errors: {},
+  },
   uses: { attachmentStorage: AttachmentStorage.pick("signUpload") },
   run: async ({ input, uses, ok }) => ok(await uses.attachmentStorage.signUpload(input)),
   examples: [
@@ -155,13 +157,15 @@ const attachment: Attachment = {
 
 export const listAttachments = query({
   access: canViewTicket,
-  input: t.object({ ticketId: t.id("ticket") }),
-  output: t.object({
-    attachments: t.array(
-      t.object({ fileName: t.string(), sizeBytes: t.int(), downloadUrl: t.string() }),
-    ),
-  }),
-  errors: {},
+  schema: {
+    input: t.object({ ticketId: t.id("ticket") }),
+    output: t.object({
+      attachments: t.array(
+        t.object({ fileName: t.string(), sizeBytes: t.int(), downloadUrl: t.string() }),
+      ),
+    }),
+    errors: {},
+  },
   uses: { attachmentStorage: AttachmentStorage.pick("listByTicket") },
   run: async ({ input, uses, ok }) =>
     ok({ attachments: [...(await uses.attachmentStorage.listByTicket(input.ticketId))] }),

@@ -72,6 +72,7 @@ export class OperationExecutor {
     this.gate = new EntryPointGate({
       label: "Operation",
       definitions: options.operations,
+      schemaOf: ({ schema }) => schema,
       adapters: this.adapters,
       authenticate: options.authenticate,
     });
@@ -111,7 +112,7 @@ export class OperationExecutor {
       return this.executeCommand(call, admission);
     }
     const uses = this.adapters.bindUses(definition.uses, createCallContext(call));
-    return toOutcome(definition, await definition.run({ ...context, uses }));
+    return toOutcome(definition.schema, await definition.run({ ...context, uses }));
   }
 
   private async executeCommand(
@@ -127,7 +128,7 @@ export class OperationExecutor {
     const runCommand = async (tx: unknown): Promise<Success> => {
       unitOfWork = new UnitOfWork(tx);
       const uses = unitOfWork.bindUses(definition.uses, this.adapters, createCallContext(call));
-      const outcome = toOutcome(definition, await definition.run({ ...context, uses }));
+      const outcome = toOutcome(definition.schema, await definition.run({ ...context, uses }));
       if (!outcome.ok) {
         throw new CommandFailedError(outcome);
       }
@@ -145,7 +146,7 @@ export class OperationExecutor {
       const { input, actor } = context;
       const outcome = await executeOnce(
         this.idempotency,
-        { name, idempotencyKey, actor, input, output: definition.output },
+        { name, idempotencyKey, actor, input, output: definition.schema.output },
         tx,
         () => runCommand(tx),
       );

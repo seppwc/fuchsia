@@ -1,6 +1,6 @@
 # OpenAPI
 
-[OpenAPI](https://www.openapis.org) is a standard way to describe an HTTP API, which many tools can read. FuchsiaJS writes the description for you, from the `input`, `output`, and `errors` of your operations. It cannot be out of date, because the same definitions check each request.
+[OpenAPI](https://www.openapis.org) is a standard way to describe an HTTP API, which many tools can read. FuchsiaJS writes the description for you, from the `schema` of your operations. It cannot be out of date, because the same definitions check each request.
 
 | What | Where | For |
 | --- | --- | --- |
@@ -61,9 +61,9 @@ Every operation that the app serves, as [OpenAPI 3.1](https://spec.openapis.org/
 | In your app | In the document |
 | --- | --- |
 | Context | A tag, which tools use to group operations |
-| `input` | The JSON body, or query parameters for a `GET` query |
-| `output` | The `200` response |
-| `errors` | The `422` response, with each error and its data |
+| `schema.input` | The JSON body, or query parameters for a `GET` query |
+| `schema.output` | The `200` response |
+| `schema.errors` | The `422` response, with each error and its data |
 | Errors that every operation can have, such as `invalidInput` | Shared responses |
 | Limits in [`t`](/docs/building-blocks/schema), such as `t.string().max(120)` | The same limits, such as `maxLength` |
 | `command()` or `query()` | `x-fuchsia-kind` |

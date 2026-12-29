@@ -35,9 +35,11 @@ describe("global roles", () => {
         import { roles } from "~/access/roles";
         export const countOrders = query({
           access: roles.any("staff"),
-          input: t.object({}),
-          output: t.object({}),
-          errors: {},
+          schema: {
+            input: t.object({}),
+            output: t.object({}),
+            errors: {},
+          },
           uses: {},
           run: ({ ok }) => ok({}),
           examples: [

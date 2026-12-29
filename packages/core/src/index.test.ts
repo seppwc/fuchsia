@@ -88,9 +88,11 @@ describe("fuchsiajs", () => {
     const viewsAdapter = adapter(Views, { async ping() { return "pong"; } });
     const ping = query({
       access: roles.any("customer"),
-      input: t.object({}),
-      output: t.object({ reply: t.string() }),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({ reply: t.string() }),
+        errors: {},
+      },
       uses: { views: Views },
       async run({ uses, ok }) {
         return ok({ reply: await uses.views.ping() });
@@ -107,9 +109,11 @@ describe("fuchsiajs", () => {
     });
     const noop = command({
       access: "public",
-      input: t.object({ id: t.string() }),
-      output: t.object({ ok: t.boolean() }),
-      errors: {},
+      schema: {
+        input: t.object({ id: t.string() }),
+        output: t.object({ ok: t.boolean() }),
+        errors: {},
+      },
       uses: { store: Store },
       async run({ input, uses, ok }) {
         await uses.store.save(input.id);

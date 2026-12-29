@@ -74,9 +74,11 @@ const input = { email: "ada@example.com", password: "correct horse" };
 
 export const signIn = command({
   access: "public",
-  input: t.object({ email: t.string().min(1), password: t.string().min(1).max(200) }),
-  output: t.object({ id: t.string(), role: t.string() }),
-  errors: { wrongCredentials: t.void() },
+  schema: {
+    input: t.object({ email: t.string().min(1), password: t.string().min(1).max(200) }),
+    output: t.object({ id: t.string(), role: t.string() }),
+    errors: { wrongCredentials: t.void() },
+  },
   uses: { credentialChecker: CredentialChecker },
   async run({ input, uses, ok, fail }) {
     const member = await uses.credentialChecker.check(input.email, input.password);
@@ -105,9 +107,11 @@ import { command, t } from "fuchsiajs";
 
 export const signOut = command({
   access: "public",
-  input: t.object({}),
-  output: t.object({}),
-  errors: {},
+  schema: {
+    input: t.object({}),
+    output: t.object({}),
+    errors: {},
+  },
   uses: {},
   run: ({ ok }) => ok({}),
   examples: [{ name: "signs out", input: {}, expect: { output: {} } }],

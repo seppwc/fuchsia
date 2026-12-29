@@ -153,9 +153,11 @@ describe("what the rules apply to", () => {
     return `import { command, t } from "fuchsiajs";
       export const show = command({
         access: "public",
-        input: t.object({ part: t.string() }),
-        output: t.object({ part: t.string() }),
-        errors: { noPart: t.void() },
+        schema: {
+          input: t.object({ part: t.string() }),
+          output: t.object({ part: t.string() }),
+          errors: { noPart: t.void() },
+        },
         uses: {},
         run({ input, actor, ok, fail }) {
           ${body}

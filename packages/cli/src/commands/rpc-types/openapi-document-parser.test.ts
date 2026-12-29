@@ -17,9 +17,11 @@ describe("parseOpenApiDocument", () => {
     });
     const place = command({
       access: "public",
-      input,
-      output: t.void(),
-      errors: { full: t.void(), late: t.object({ days: t.int() }) },
+      schema: {
+        input,
+        output: t.void(),
+        errors: { full: t.void(), late: t.object({ days: t.int() }) },
+      },
       uses: {},
       run: ({ ok }) => ok(undefined),
       examples: [{ name: "invalid", input: {} as never, expect: { error: "invalidInput" } }],
@@ -48,9 +50,11 @@ describe("parseOpenApiDocument", () => {
     const input = t.object({ ids: t.array(t.string()), since: t.optional(t.date()) });
     const search = query({
       access: "public",
-      input,
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input,
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       sunset: "2027-06-01",
       run: ({ ok }) => ok({}),

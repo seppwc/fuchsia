@@ -16,9 +16,11 @@ const Reports = readPort<{ load(): Promise<string> }>("Reports");
 
 const showReport = query({
   access: "public",
-  input: t.object({}),
-  output: t.string(),
-  errors: {},
+  schema: {
+    input: t.object({}),
+    output: t.string(),
+    errors: {},
+  },
   uses: { reports: Reports },
   run: async ({ uses, ok }) => ok(await uses.reports.load()),
   examples: [{ name: "shows", input: {}, given: { reports: { load: "" } }, expect: { output: "" } }],

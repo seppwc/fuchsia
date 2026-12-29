@@ -23,10 +23,12 @@ describe("command and query operations", () => {
   it("creates a frozen command definition with typed ok() and fail() returns", async () => {
     const placeOrder = command({
       access: roles.any("customer"),
-      input: t.object({ orderId: t.id("order") }),
-      output: t.object({ orderId: t.id("order") }),
-      errors: {
-        alreadyPlaced: t.object({ orderId: t.string() }),
+      schema: {
+        input: t.object({ orderId: t.id("order") }),
+        output: t.object({ orderId: t.id("order") }),
+        errors: {
+          alreadyPlaced: t.object({ orderId: t.string() }),
+        },
       },
       uses: { store: OrderStore, views: OrderViews },
       async run({ input, ok: succeed, fail }) {
@@ -81,9 +83,11 @@ describe("command and query operations", () => {
   it("creates a frozen query definition with readPort uses", () => {
     const listOrders = query({
       access: "public",
-      input: t.object({ customerId: t.string() }),
-      output: t.array(t.object({ orderId: t.string(), status: t.string() })),
-      errors: {},
+      schema: {
+        input: t.object({ customerId: t.string() }),
+        output: t.array(t.object({ orderId: t.string(), status: t.string() })),
+        errors: {},
+      },
       uses: { views: OrderViews },
       async run({ input, uses, ok: succeed }) {
         const rows = await uses.views.forCustomer(input.customerId);
@@ -111,9 +115,11 @@ describe("command and query operations", () => {
     expect(() =>
       query({
         access: roles.any("customer"),
-        input: t.object({}),
-        output: t.object({ id: t.string() }),
-        errors: {},
+        schema: {
+          input: t.object({}),
+          output: t.object({ id: t.string() }),
+          errors: {},
+        },
         // @ts-expect-error write ports are forbidden on query()
         uses: { store: OrderStore },
         run: ({ ok: succeed }) => succeed({ id: "1" }),
@@ -132,9 +138,11 @@ describe("command and query operations", () => {
   it("rejects unbranded one-liner returns in run() via @ts-expect-error", () => {
     const badQuery = query({
       access: "public",
-      input: t.object({}),
-      output: t.array(t.object({ orderId: t.string(), status: t.string() })),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.array(t.object({ orderId: t.string(), status: t.string() })),
+        errors: {},
+      },
       uses: { views: OrderViews },
       // @ts-expect-error unbranded one-liner return is forbidden; must return ok(...) or fail.<err>(...)
       run: ({ uses }) => uses.views.forCustomer("cust_1"),
@@ -154,9 +162,11 @@ describe("command and query operations", () => {
   it("rejects undeclared fail keys and wrong ok() output shapes via @ts-expect-error", () => {
     const op = command({
       access: "public",
-      input: t.object({ id: t.string() }),
-      output: t.object({ id: t.string() }),
-      errors: { notReady: t.object({ reason: t.string() }) },
+      schema: {
+        input: t.object({ id: t.string() }),
+        output: t.object({ id: t.string() }),
+        errors: { notReady: t.object({ reason: t.string() }) },
+      },
       uses: {},
       run: ({ ok: succeed, fail }) => {
         if (Math.random() < 0) {
@@ -183,9 +193,11 @@ describe("command and query operations", () => {
     expect(() =>
       command({
         access: roles.any("staff"),
-        input: t.object({}),
-        output: t.object({}),
-        errors: {},
+        schema: {
+          input: t.object({}),
+          output: t.object({}),
+          errors: {},
+        },
         uses: {},
         run: ({ ok: succeed }) => succeed({}),
         examples: [],
@@ -197,9 +209,11 @@ describe("command and query operations", () => {
     expect(() =>
       query({
         access: "public",
-        input: t.object({}),
-        output: t.object({}),
-        errors: { notFound: t.object({}) },
+        schema: {
+          input: t.object({}),
+          output: t.object({}),
+          errors: { notFound: t.object({}) },
+        },
         uses: {},
         run: ({ ok: succeed }) => succeed({}),
         examples: [{ name: "finds it", input: {}, expect: { output: {} } }],
@@ -211,9 +225,11 @@ describe("command and query operations", () => {
     expect(() =>
       query({
         access: "public",
-        input: t.object({}),
-        output: t.object({}),
-        errors: {},
+        schema: {
+          input: t.object({}),
+          output: t.object({}),
+          errors: {},
+        },
         uses: {},
         run: ({ ok: succeed }) => succeed({}),
         examples: [
@@ -286,12 +302,25 @@ describe("command and query operations", () => {
     });
   });
 
+  it.each([
+    ["no schema", undefined, "requires a schema object with input, output, and errors"],
+    ["no input", { output: t.void(), errors: {} }, "requires a valid input schema"],
+    ["no output", { input: t.void(), errors: {} }, "requires a valid output schema"],
+    ["no errors", { input: t.void(), output: t.void() }, "requires an errors object"],
+  ])("refuses an operation with %s", (_name, schema, message) => {
+    const config = { access: "public", schema, uses: {}, run: () => undefined, examples: [] };
+
+    expect(() => command(config as never)).toThrow(message);
+  });
+
   it("calls queries with GET unless they say POST, and commands always with POST", () => {
     const config = {
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }: { ok: (value: object) => Ok<object> }) => ok({}),
       examples: [{ name: "runs", input: {}, expect: { output: {} } }],
@@ -312,9 +341,11 @@ describe("command and query operations", () => {
   ])("requires POST for a query that takes %s", (_name, filter) => {
     const config = {
       access: "public",
-      input: t.object({ page: t.int(), filter }),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({ page: t.int(), filter }),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       run: ({ ok: succeed }: { ok: (value: object) => Ok<object> }) => succeed({}),
       examples: [{ name: "runs", input: { page: 1, filter: "" }, expect: { output: {} } }],
@@ -329,9 +360,11 @@ describe("command and query operations", () => {
     (sunset) => {
       const config = {
         access: "public",
-        input: t.object({}),
-        output: t.object({}),
-        errors: {},
+        schema: {
+          input: t.object({}),
+          output: t.object({}),
+          errors: {},
+        },
         uses: {},
         sunset,
         run: ({ ok: succeed }: { ok: (value: object) => Ok<object> }) => succeed({}),

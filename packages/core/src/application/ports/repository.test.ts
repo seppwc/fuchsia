@@ -72,9 +72,11 @@ describe("repository and UnitOfWork", () => {
     expect(() =>
       query({
         access: "public",
-        input: t.object({}),
-        output: t.object({}),
-        errors: {},
+        schema: {
+          input: t.object({}),
+          output: t.object({}),
+          errors: {},
+        },
         // @ts-expect-error repository is a write port and must be rejected on query
         uses: { orders: OrderRepository },
         async run({ ok }) {
@@ -87,9 +89,11 @@ describe("repository and UnitOfWork", () => {
     expect(() =>
       query({
         access: "public",
-        input: t.object({}),
-        output: t.object({}),
-        errors: {},
+        schema: {
+          input: t.object({}),
+          output: t.object({}),
+          errors: {},
+        },
         // @ts-expect-error narrowed repository is still a write port and must be rejected on query
         uses: { orders: NarrowedOrderRepository },
         async run({ ok }) {
@@ -373,9 +377,11 @@ describe("repository and UnitOfWork", () => {
   function createPlaceOrderCommand(OrderRepository: ReturnType<typeof repository<"Order", OrderState>>) {
     return command({
       access: "public",
-      input: t.object({ id: t.string(), customerEmail: t.string() }),
-      output: t.object({ id: t.string() }),
-      errors: Order.errors.pick("alreadyPlaced"),
+      schema: {
+        input: t.object({ id: t.string(), customerEmail: t.string() }),
+        output: t.object({ id: t.string() }),
+        errors: Order.errors.pick("alreadyPlaced"),
+      },
       uses: { orders: OrderRepository },
       async run({ input, uses, ok, fail }) {
         const draft = Order.create({

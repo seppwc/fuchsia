@@ -14,9 +14,11 @@ describe("buildOpenApiDocument", () => {
   it("describes a command with its body, its data, and the errors it declares", () => {
     const issueInvoice = command({
       access: "public",
-      input: t.object({ customerId: t.string().min(1) }),
-      output: t.object({ invoiceId: t.string() }),
-      errors: { blocked: t.void(), overLimit: t.object({ limit: t.int() }) },
+      schema: {
+        input: t.object({ customerId: t.string().min(1) }),
+        output: t.object({ invoiceId: t.string() }),
+        errors: { blocked: t.void(), overLimit: t.object({ limit: t.int() }) },
+      },
       uses: {},
       run: ({ ok }) => ok({ invoiceId: "inv_1" }),
       examples: INVALID_EXAMPLE,
@@ -100,9 +102,11 @@ describe("buildOpenApiDocument", () => {
   it("describes the input of a GET query as parameters", () => {
     const search = query({
       access: "public",
-      input: t.object({ ids: t.array(t.id("order")), since: t.optional(t.date()) }),
-      output: t.void(),
-      errors: {},
+      schema: {
+        input: t.object({ ids: t.array(t.id("order")), since: t.optional(t.date()) }),
+        output: t.void(),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }) => ok(undefined),
       examples: [{ name: "finds nothing", input: { ids: [] }, expect: { output: undefined } }],
@@ -137,9 +141,11 @@ describe("buildOpenApiDocument", () => {
   it("marks an operation with a sunset as deprecated", () => {
     const ping = query({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       sunset: "2027-06-01",
       run: ({ ok }) => ok({}),

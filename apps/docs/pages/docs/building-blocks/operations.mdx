@@ -15,9 +15,11 @@ const orderId = "ord_1" as Id<"order">;
 
 export const placeOrder = command({
   access: roles.any("customer"),
-  input: t.object({ total: Money }),
-  output: t.object({ orderId: t.id("order") }),
-  errors: Order.errors.pick("notDraft"),
+  schema: {
+    input: t.object({ total: Money }),
+    output: t.object({ orderId: t.id("order") }),
+    errors: Order.errors.pick("notDraft"),
+  },
   uses: {
     orderIdGenerator: OrderIdGenerator,
     orderRepository: OrderRepository.pick("save"),
@@ -71,9 +73,11 @@ const orderId = "ord_1" as Id<"order">;
 
 export const getOrder = query({
   access: canViewOrder,
-  input: t.object({ orderId: t.id("order") }),
-  output: t.object({ status: t.string(), totalCents: t.int() }),
-  errors: {},
+  schema: {
+    input: t.object({ orderId: t.id("order") }),
+    output: t.object({ status: t.string(), totalCents: t.int() }),
+    errors: {},
+  },
   uses: {},
   run: ({ resource: order, ok }) =>
     ok({ status: order.status, totalCents: order.total.amountCents }),
@@ -107,14 +111,15 @@ export const getOrder = query({
 
 ## Configuration
 
-Every field except `method` and `sunset` is required. Use `{}` when there are no `errors` or `uses`.
+Every field except `method` and `sunset` is required. Use `{}` when there are no `schema.errors` or `uses`.
 
 | Field | Description |
 | --- | --- |
 | `access` | `"public"`, `roles.any(...)`, or a [`guard()`](/docs/building-blocks/guards-and-ports#guards) |
-| `input` | Schema for the request |
-| `output` | Schema for the success value; keys it does not list are removed from the response |
-| `errors` | Map of error name to payload schema; use `t.void()` for an error without one. The [built-in error names](#results-over-http) are reserved |
+| `schema` | What callers see: the `input`, `output`, and `errors` below |
+| `schema.input` | Schema for the request |
+| `schema.output` | Schema for the success value; keys it does not list are removed from the response |
+| `schema.errors` | Map of error name to payload schema; use `t.void()` for an error without one. The [built-in error names](#results-over-http) are reserved |
 | `uses` | Map of ports. Queries accept only `readPort()`s |
 | `run` | The handler, sync or async |
 | `method` | Queries only: `"GET"` (the default) or `"POST"`. See [Queries over HTTP](#queries-over-http) |
@@ -135,9 +140,11 @@ import { query, t } from "fuchsiajs";
 export const findByEmail = query({
   method: "POST",
   access: "public",
-  input: t.object({ email: t.string() }),
-  output: t.object({ found: t.boolean() }),
-  errors: {},
+  schema: {
+    input: t.object({ email: t.string() }),
+    output: t.object({ found: t.boolean() }),
+    errors: {},
+  },
   uses: {},
   run: ({ ok }) => ok({ found: false }),
   examples: [
@@ -164,9 +171,11 @@ import { query, t } from "fuchsiajs";
 export const getStatus = query({
   sunset: "2027-06-01",
   access: "public",
-  input: t.object({}),
-  output: t.object({ open: t.boolean() }),
-  errors: {},
+  schema: {
+    input: t.object({}),
+    output: t.object({ open: t.boolean() }),
+    errors: {},
+  },
   uses: {},
   run: ({ ok }) => ok({ open: true }),
   examples: [{ name: "is open", input: {}, expect: { output: { open: true } } }],

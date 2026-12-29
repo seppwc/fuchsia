@@ -10,9 +10,11 @@ const session = createCookieSession({ secret: "a-secret-of-at-least-32-character
 
 const issueInvoice = command({
   access: roles.any("staff"),
-  input: t.object({ customerId: t.string() }),
-  output: t.object({ invoiceId: t.string() }),
-  errors: {},
+  schema: {
+    input: t.object({ customerId: t.string() }),
+    output: t.object({ invoiceId: t.string() }),
+    errors: {},
+  },
   uses: {},
   run: ({ input, ok }) => ok({ invoiceId: `inv_${input.customerId}` }),
   examples: [

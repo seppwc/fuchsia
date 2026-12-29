@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { EntryPointCall } from "../entry-point";
-import type { OperationDefinition } from "./operation";
+import type { OperationSchema } from "./operation";
 import { builtinFailure, type Failure, type Success } from "../outcome";
 import type { Actor } from "../access/roles";
 
@@ -54,7 +54,7 @@ export interface IdempotentCommand {
   readonly idempotencyKey: string;
   readonly actor: Actor | null;
   readonly input: unknown;
-  readonly output: OperationDefinition["output"];
+  readonly output: OperationSchema["output"];
 }
 
 /** Runs `execute` in `tx`, or returns what it returned for the same key before. */

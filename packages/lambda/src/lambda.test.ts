@@ -17,9 +17,11 @@ const roles = defineRoles("member");
 
 const findOrders = query({
   access: "public",
-  input: t.object({ limit: t.int(), tag: t.array(t.string()) }),
-  output: t.object({ limit: t.int(), tags: t.array(t.string()) }),
-  errors: {},
+  schema: {
+    input: t.object({ limit: t.int(), tag: t.array(t.string()) }),
+    output: t.object({ limit: t.int(), tags: t.array(t.string()) }),
+    errors: {},
+  },
   uses: {},
   run: ({ input, ok }) => ok({ limit: input.limit, tags: input.tag }),
   examples: [{ name: "rejects", input: {} as never, expect: { error: "invalidInput" } }],
@@ -27,9 +29,11 @@ const findOrders = query({
 
 const signIn = command({
   access: "public",
-  input: t.object({ id: t.string() }),
-  output: t.object({ id: t.string(), role: t.string() }),
-  errors: {},
+  schema: {
+    input: t.object({ id: t.string() }),
+    output: t.object({ id: t.string(), role: t.string() }),
+    errors: {},
+  },
   uses: {},
   run: ({ input, ok }) => ok({ id: input.id, role: "member" }),
   examples: [{ name: "rejects", input: {} as never, expect: { error: "invalidInput" } }],

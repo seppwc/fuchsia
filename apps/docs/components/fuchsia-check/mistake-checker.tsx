@@ -65,9 +65,11 @@ export const alertAgents = subscriber({
     source: `import { command, t } from "fuchsiajs";
 
 export const signOut = command({
-  input: t.object({}),
-  output: t.object({}),
-  errors: {},`,
+  schema: {
+    input: t.object({}),
+    output: t.object({}),
+    errors: {},
+  },`,
     rule: "operation-rules",
     message: "command() is missing the required 'access' property.",
     fix: `Add 'access: roles.any("<role>")', a guard(), or 'access: "public"' if anyone may call it.`,

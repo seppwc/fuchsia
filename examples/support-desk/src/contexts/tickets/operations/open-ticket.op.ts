@@ -18,9 +18,11 @@ const given = {
 
 export const openTicket = command({
   access: roles.any("customer"),
-  input: t.object({ subject: t.string().max(120), body: t.string().max(5000) }),
-  output: t.object({ ticketId: t.id("ticket") }),
-  errors: TicketFactory.errors.pick("emptySubject", "emptyMessage"),
+  schema: {
+    input: t.object({ subject: t.string().max(120), body: t.string().max(5000) }),
+    output: t.object({ ticketId: t.id("ticket") }),
+    errors: TicketFactory.errors.pick("emptySubject", "emptyMessage"),
+  },
   uses: {
     clock: Clock,
     nameLookup: NameLookup,

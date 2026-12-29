@@ -111,9 +111,11 @@ describe("rateLimit", () => {
   function createApp(options: Partial<AppOptions<string>>, onSignIn?: (id: string) => void) {
     const signInCommand = command({
       access: "public",
-      input: t.object({ id: t.string() }),
-      output: t.object({ id: t.string() }),
-      errors: {},
+      schema: {
+        input: t.object({ id: t.string() }),
+        output: t.object({ id: t.string() }),
+        errors: {},
+      },
       uses: {},
       run({ input, ok }) {
         onSignIn?.(input.id);

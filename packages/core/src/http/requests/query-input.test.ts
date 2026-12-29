@@ -28,9 +28,11 @@ describe("query string input", () => {
     const define = () =>
       query({
         access: "public",
-        input: t.object({ field }),
-        output: t.object({}),
-        errors: {},
+        schema: {
+          input: t.object({ field }),
+          output: t.object({}),
+          errors: {},
+        },
         uses: {},
         run: ({ ok }) => ok({}),
         examples: [{ name: "invalid", input: {} as never, expect: { error: "invalidInput" } }],

@@ -12,9 +12,11 @@ import { database } from "~/database.ts";
 
 export const listProducts = query({
   access: "public",
-  input: t.object({}),
-  output: t.array(t.object({ name: t.string(), price: t.int() })),
-  errors: {},
+  schema: {
+    input: t.object({}),
+    output: t.array(t.object({ name: t.string(), price: t.int() })),
+    errors: {},
+  },
   uses: {},
   async run({ ok }) {
     return ok(await database.query("SELECT name, price FROM products"));

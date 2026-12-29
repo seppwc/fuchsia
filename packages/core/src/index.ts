@@ -88,6 +88,7 @@ export {
   type OperationDefinition,
   type OperationExample,
   type OperationRunContext,
+  type OperationSchema,
   type QueryConfig,
   type QueryDefinition,
   type SavedState,

@@ -75,9 +75,11 @@ const secondId = "tkt_2" as Id<"ticket">;
 
 export const closeCustomerTickets = command({
   access: roles.any("staff"),
-  input: t.object({ customerId: t.id("customer") }),
-  output: t.object({ closed: t.int() }),
-  errors: { noOpenTickets: t.void() },
+  schema: {
+    input: t.object({ customerId: t.id("customer") }),
+    output: t.object({ closed: t.int() }),
+    errors: { noOpenTickets: t.void() },
+  },
   uses: { customerTickets: CustomerTicketsRepository },
   async run({ input, uses, ok, fail }) {
     const customerTickets = await uses.customerTickets.get(input.customerId);

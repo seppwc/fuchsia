@@ -12,9 +12,11 @@ const roles = defineRoles("customer", "staff");
 function makeStaffNoteCommand() {
   return command({
     access: roles.any("staff"),
-    input: t.object({ note: t.string() }),
-    output: t.object({ saved: t.boolean() }),
-    errors: {},
+    schema: {
+      input: t.object({ note: t.string() }),
+      output: t.object({ saved: t.boolean() }),
+      errors: {},
+    },
     uses: {},
     run: ({ ok }) => ok({ saved: true }),
     examples: [
@@ -31,10 +33,12 @@ function makeStaffNoteCommand() {
 function makePlaceOrderCommand(CartViews: ReturnType<typeof readPort<{ countItems(cartId: string): Promise<number> }>>) {
   return command({
     access: roles.any("customer"),
-    input: t.object({ cartId: t.string() }),
-    output: t.object({ orderId: t.string(), itemCount: t.int() }),
-    errors: {
-      emptyCart: t.object({ cartId: t.string() }),
+    schema: {
+      input: t.object({ cartId: t.string() }),
+      output: t.object({ orderId: t.string(), itemCount: t.int() }),
+      errors: {
+        emptyCart: t.object({ cartId: t.string() }),
+      },
     },
     uses: { cartViews: CartViews },
     async run({ input, uses, ok, fail }) {
@@ -71,12 +75,14 @@ describe("OperationExecutor", () => {
   it("returns invalidInput on schema failure", async () => {
     const createItem = command({
       access: "public",
-      input: t.object({
-        name: t.string(),
-        quantity: t.int().min(1),
-      }),
-      output: t.object({ id: t.string() }),
-      errors: {},
+      schema: {
+        input: t.object({
+          name: t.string(),
+          quantity: t.int().min(1),
+        }),
+        output: t.object({ id: t.string() }),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }) => ok({ id: "item_1" }),
       examples: [
@@ -206,9 +212,11 @@ describe("OperationExecutor", () => {
   it("skips TransactionPort when executing a query", async () => {
     const ping = query({
       access: "public",
-      input: t.object({}),
-      output: t.object({ pong: t.boolean() }),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({ pong: t.boolean() }),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }) => ok({ pong: true }),
       examples: [{ name: "pings", input: {}, actor: null, expect: { output: { pong: true } } }],
@@ -234,9 +242,11 @@ describe("OperationExecutor", () => {
   it("maps invalid operation output to internal without becoming", async () => {
     const badOutputOp = query({
       access: "public",
-      input: t.object({}),
-      output: t.object({ count: t.int().min(1) }),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({ count: t.int().min(1) }),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }) => ok({ count: 0 }),
       examples: [{ name: "valid", input: {}, actor: null, expect: { output: { count: 1 } } }],
@@ -252,9 +262,11 @@ describe("OperationExecutor", () => {
   it("maps undeclared error results to internal", async () => {
     const undeclaredErrOp = query({
       access: "public",
-      input: t.object({}),
-      output: t.object({ ok: t.boolean() }),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({ ok: t.boolean() }),
+        errors: {},
+      },
       uses: {},
       run: () => err("secretFailure", { detail: "internal" }) as never,
       examples: [{ name: "valid", input: {}, actor: null, expect: { output: { ok: true } } }],
@@ -270,9 +282,11 @@ describe("OperationExecutor", () => {
   it("maps invalid declared-error payload to internal", async () => {
     const badErrPayloadOp = query({
       access: "public",
-      input: t.object({}),
-      output: t.object({ ok: t.boolean() }),
-      errors: { invalidState: t.object({ code: t.int().min(100) }) },
+      schema: {
+        input: t.object({}),
+        output: t.object({ ok: t.boolean() }),
+        errors: { invalidState: t.object({ code: t.int().min(100) }) },
+      },
       uses: {},
       run: () => err("invalidState", { code: 1 }) as never,
       examples: [
@@ -290,9 +304,11 @@ describe("OperationExecutor", () => {
   it("rolls back the transaction and reports the error when command output is invalid", async () => {
     const saveNote = command({
       access: "public",
-      input: t.object({}),
-      output: t.object({ count: t.int().min(1) }),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({ count: t.int().min(1) }),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }) => ok({ count: 0 }),
       examples: [{ name: "valid", input: {}, expect: { output: { count: 1 } } }],
@@ -330,9 +346,11 @@ describe("OperationExecutor", () => {
   it("maps unexpected exceptions to internal without leaking error details", async () => {
     const throwingOp = command({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       run: () => {
         throw new Error("DB password leaked: secret123");
@@ -352,9 +370,11 @@ describe("OperationExecutor", () => {
     const CartViews = readPort<{ countItems(cartId: string): Promise<number> }>("cartViews");
     const countCart = query({
       access: "public",
-      input: t.object({ cartId: t.string() }),
-      output: t.object({ count: t.int() }),
-      errors: {},
+      schema: {
+        input: t.object({ cartId: t.string() }),
+        output: t.object({ count: t.int() }),
+        errors: {},
+      },
       uses: { cartViews: CartViews },
       async run({ input, uses, ok }) {
         return ok({ count: await uses.cartViews.countItems(input.cartId) });
@@ -379,9 +399,11 @@ describe("OperationExecutor", () => {
     const boom = new Error("DB connection lost");
     const throwingOp = command({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       run: () => {
         throw boom;
@@ -414,9 +436,11 @@ describe("OperationExecutor", () => {
     expect(() =>
       query({
         access: malformedGuard as unknown as OperationAccess,
-        input: t.object({ id: t.string() }),
-        output: t.object({ ok: t.boolean() }),
-        errors: {},
+        schema: {
+          input: t.object({ id: t.string() }),
+          output: t.object({ ok: t.boolean() }),
+          errors: {},
+        },
         uses: {},
         run: ({ ok }) => ok({ ok: true }),
         examples: [

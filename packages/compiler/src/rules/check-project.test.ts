@@ -120,8 +120,10 @@ describe("checkProject", () => {
         import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles("customer");
         export const placeOrder = command({
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+          },
           access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok, fail }) {
@@ -149,8 +151,10 @@ describe("checkProject", () => {
         import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles("customer");
         export const fifteen = command({
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+          },
           access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok }) {
@@ -259,8 +263,10 @@ describe("checkProject", () => {
         import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles("customer");
         export const test = command({
-          input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
+            output: t.object({ id: t.string() }),
+          },
           access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1", count: 1, items: [] }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok, fail }) {
@@ -287,8 +293,10 @@ describe("checkProject", () => {
           return id;
         }
         export const withHelper = command({
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+          },
           access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok }) {
@@ -311,8 +319,10 @@ describe("checkProject", () => {
         import { defineRoles, query, t } from "fuchsiajs";
         const roles = defineRoles("customer");
         export const getOrder = query({
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+          },
           access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, ok }) {
@@ -325,8 +335,10 @@ describe("checkProject", () => {
         import { getOrder } from "./get-order.op";
         const roles = defineRoles("customer");
         export const placeOrder = command({
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+          },
           access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { id: "1" } } }],
           async run({ input, actor, ok }) {
@@ -353,8 +365,10 @@ describe("checkProject", () => {
         import { command, defineRoles, t } from "fuchsiajs";
         const roles = defineRoles("customer");
         export const checkRole = command({
-          input: t.object({ id: t.string() }),
-          output: t.object({ role: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ role: t.string() }),
+          },
           access: roles.any("customer"),
           examples: [{ name: "ok", input: { id: "1" }, actor: { id: "u1", role: "customer" }, expect: { output: { role: "customer" } } }],
           async run({ actor, ok }) {
@@ -376,8 +390,10 @@ describe("checkProject", () => {
       "src/contexts/ordering/operations/missing-access.op.ts": `
         import { query, t } from "fuchsiajs";
         export const missingAccess = query({
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+          },
           examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
           async run({ input, ok }) {
             return ok({ id: input.id });
@@ -400,8 +416,10 @@ describe("checkProject", () => {
         import { query, t } from "fuchsiajs";
         export const missingExamples = query({
           access: "public",
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+          },
           async run({ input, ok }) {
             return ok({ id: input.id });
           },
@@ -422,8 +440,10 @@ describe("checkProject", () => {
         import { query, t } from "fuchsiajs";
         export const emptyExamples = query({
           access: "public",
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+          },
           examples: [],
           async run({ input, ok }) {
             return ok({ id: input.id });
@@ -454,7 +474,7 @@ describe("checkProject", () => {
     expect(diagnostics).toEqual([
       expect.objectContaining({
         rule: "checked-action-result",
-        line: 12,
+        line: 14,
         message: "The result of order.place() is ignored, but the action can fail.",
       }),
     ]);
@@ -517,7 +537,7 @@ describe("checkProject", () => {
     expect(diagnostics).toEqual([
       expect.objectContaining({
         rule: "use-factory",
-        line: 11,
+        line: 13,
         message: "Order.create() skips the rules of OrderFactory.",
       }),
     ]);
@@ -534,9 +554,11 @@ describe("checkProject", () => {
         const expected = Order.create({ id: "1", placed: false });
         export const draftOrder = command({
           access: "public",
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
-          errors: OrderFactory.errors.pick("emptyId"),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+            errors: OrderFactory.errors.pick("emptyId"),
+          },
           uses: {},
           run({ input, ok }) {
             const drafted = OrderFactory.draft(input.id);
@@ -607,9 +629,11 @@ describe("checkProject", () => {
         import { Order } from "../domain/order";
         export const placeOrder = command({
           access: "public",
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
-          errors: Order.errors.pick("alreadyPlaced"),
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+            errors: Order.errors.pick("alreadyPlaced"),
+          },
           uses: {},
           examples: [{ name: "ok", input: { id: "1" }, expect: { output: { id: "1" } } }],
           run({ input, ok }) {
@@ -654,9 +678,11 @@ describe("checkProject", () => {
         import { command, t } from "fuchsiajs";
         export const test = command({
           access: "public",
-          input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
-          output: t.object({ id: t.string() }),
-          errors: {},
+          schema: {
+            input: t.object({ id: t.string(), count: t.int(), items: t.array(t.string()) }),
+            output: t.object({ id: t.string() }),
+            errors: {},
+          },
           uses: {},
           examples: [{ name: "ok", input: { id: "1", count: 1, items: [] }, expect: { output: { id: "1" } } }],
           run({ input, ok }) {
@@ -681,9 +707,11 @@ describe("checkProject", () => {
         import { query, t } from "fuchsiajs";
         export const readRole = query({
           access: "public",
-          input: t.object({}),
-          output: t.object({ role: t.string() }),
-          errors: {},
+          schema: {
+            input: t.object({}),
+            output: t.object({ role: t.string() }),
+            errors: {},
+          },
           uses: {},
           examples: [{ name: "ok", input: {}, expect: { output: { role: "staff" } } }],
           run({ actor, ok }) { ${body} },
@@ -832,9 +860,11 @@ function placeOrderSource(body: string): string {
     import { Order } from "../domain/order";
     export const placeOrder = command({
       access: "public",
-      input: t.object({ id: t.string() }),
-      output: t.object({ id: t.string() }),
-      errors: Order.errors.pick("alreadyPlaced"),
+      schema: {
+        input: t.object({ id: t.string() }),
+        output: t.object({ id: t.string() }),
+        errors: Order.errors.pick("alreadyPlaced"),
+      },
       uses: {},
       run({ input, ok }) {
         const order = Order.create({ id: input.id, placed: false });

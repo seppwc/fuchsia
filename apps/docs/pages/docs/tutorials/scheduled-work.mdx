@@ -78,9 +78,11 @@ const ticketId = "tkt_1" as Id<"ticket">;
 
 export const closeStaleTickets = command({
   access: roles.any("staff"),
-  input: t.object({}),
-  output: t.object({ closed: t.int() }),
-  errors: { listNotFound: t.void() },
+  schema: {
+    input: t.object({}),
+    output: t.object({ closed: t.int() }),
+    errors: { listNotFound: t.void() },
+  },
   uses: { clock: Clock, staleTickets: StaleTicketsRepository },
   async run({ uses, ok, fail }) {
     const staleTicketsId = staleTicketsIdAt(uses.clock.now());

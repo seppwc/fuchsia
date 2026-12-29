@@ -147,9 +147,11 @@ describe("close()", () => {
   function startServer(finish: () => Promise<void>, options: Partial<AppOptions> = {}) {
     const run = query({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: { work: Work },
       async run({ uses, ok }) {
         await uses.work.finish();

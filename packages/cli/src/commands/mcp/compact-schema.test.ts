@@ -6,14 +6,16 @@ describe("createCompactSchema", () => {
   it("describes a command with the limits of its input and its errors", () => {
     const issueInvoice = command({
       access: "public",
-      input: t.object({
-        subject: t.string().min(1).max(80),
-        email: t.optional(t.string().format("email")),
-        code: t.string().pattern(/^[A-Z ]+$/),
-        quantity: t.int().min(1),
-      }),
-      output: t.void(),
-      errors: { blocked: t.void(), overLimit: t.object({ limit: t.int() }) },
+      schema: {
+        input: t.object({
+          subject: t.string().min(1).max(80),
+          email: t.optional(t.string().format("email")),
+          code: t.string().pattern(/^[A-Z ]+$/),
+          quantity: t.int().min(1),
+        }),
+        output: t.void(),
+        errors: { blocked: t.void(), overLimit: t.object({ limit: t.int() }) },
+      },
       uses: {},
       run: ({ ok }) => ok(undefined),
       examples: [{ name: "invalid", input: {} as never, expect: { error: "invalidInput" } }],
@@ -38,14 +40,16 @@ describe("createCompactSchema", () => {
   it("describes a query with every structure, and its sunset", () => {
     const search = query({
       access: "public",
-      input: t.object({ ids: t.array(t.string()), since: t.optional(t.date()) }),
-      output: t.object({
-        kind: t.enum(["open", "closed"]),
-        ratios: t.record(t.number()),
-        cursor: t.nullable(t.string()),
-        version: t.literal(2),
-      }),
-      errors: {},
+      schema: {
+        input: t.object({ ids: t.array(t.string()), since: t.optional(t.date()) }),
+        output: t.object({
+          kind: t.enum(["open", "closed"]),
+          ratios: t.record(t.number()),
+          cursor: t.nullable(t.string()),
+          version: t.literal(2),
+        }),
+        errors: {},
+      },
       uses: {},
       sunset: "2027-06-01",
       run: ({ ok }) => ok({ kind: "open", ratios: {}, cursor: null, version: 2 }),

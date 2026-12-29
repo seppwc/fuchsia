@@ -232,9 +232,11 @@ describe("serve sign-in, page forms, and error pages", () => {
   function createSignIn() {
     return command({
       access: "public",
-      input: t.object({ password: t.string() }),
-      output: t.object({ id: t.string(), role: t.literal("member") }),
-      errors: { wrongPassword: t.object({}) },
+      schema: {
+        input: t.object({ password: t.string() }),
+        output: t.object({ id: t.string(), role: t.literal("member") }),
+        errors: { wrongPassword: t.object({}) },
+      },
       uses: {},
       run({ input, ok, fail }) {
         if (input.password !== "correct") return fail.wrongPassword({});
@@ -253,9 +255,11 @@ describe("serve sign-in, page forms, and error pages", () => {
   function createSignOut() {
     return command({
       access: "public",
-      input: t.object({}),
-      output: t.object({}),
-      errors: {},
+      schema: {
+        input: t.object({}),
+        output: t.object({}),
+        errors: {},
+      },
       uses: {},
       run: ({ ok }) => ok({}),
       examples: [{ name: "signs out", input: {}, expect: { output: {} } }],

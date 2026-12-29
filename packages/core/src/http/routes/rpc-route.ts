@@ -93,8 +93,8 @@ export class RpcRoute<TView> implements Route {
     const outcome = await this.executor.execute({
       name,
       input: withEmptyArrays(
-        parseSearchParamsInput(url.searchParams, operation.input.toIr()),
-        operation.input.toIr(),
+        parseSearchParamsInput(url.searchParams, operation.schema.input.toIr()),
+        operation.schema.input.toIr(),
       ),
       headers: request.headers,
       ...request.context,

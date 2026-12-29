@@ -21,9 +21,11 @@ const Stock = readPort<{ check(id: string): Promise<void> }>("Stock");
 
 const placeOrder = command({
   access: "public",
-  input: t.object({ id: t.string() }),
-  output: t.object({ id: t.string() }),
-  errors: { soldOut: t.void() },
+  schema: {
+    input: t.object({ id: t.string() }),
+    output: t.object({ id: t.string() }),
+    errors: { soldOut: t.void() },
+  },
   uses: { stock: Stock },
   async run({ input, uses, ok, fail }) {
     if (input.id === "sold-out") return fail.soldOut();

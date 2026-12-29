@@ -68,9 +68,11 @@ const shipOrder = subscriber({
 
 const placeOrder = command({
   access: "public",
-  input: t.object({ id: t.string(), reject: t.optional(t.boolean()) }),
-  output: t.object({ id: t.string() }),
-  errors: { rejected: t.object({}) },
+  schema: {
+    input: t.object({ id: t.string(), reject: t.optional(t.boolean()) }),
+    output: t.object({ id: t.string() }),
+    errors: { rejected: t.object({}) },
+  },
   uses: { orders: OrderRepository },
   async run({ input, uses, ok, fail }) {
     const order = Order.create({ id: input.id });

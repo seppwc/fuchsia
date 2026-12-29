@@ -18,11 +18,13 @@ const ticket = Ticket.rehydrate(
 
 export const closeTicket = command({
   access: roles.any("staff"),
-  input: t.object({ ticketId: t.id("ticket") }),
-  output: t.object({ status: t.string() }),
-  errors: {
-    ...Ticket.errors.pick("ticketClosed"),
-    ticketNotFound: t.void(),
+  schema: {
+    input: t.object({ ticketId: t.id("ticket") }),
+    output: t.object({ status: t.string() }),
+    errors: {
+      ...Ticket.errors.pick("ticketClosed"),
+      ticketNotFound: t.void(),
+    },
   },
   uses: { ticketRepository: TicketRepository },
   async run({ input, uses, ok, fail }) {

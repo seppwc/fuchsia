@@ -82,9 +82,11 @@ describe("domain-purity and port-usage rules", () => {
         import { emailPort, orderRepo, orderViews } from "../ports/order-ports";
         export const getOrder = query({
           access: "public",
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
-          errors: {},
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+            errors: {},
+          },
           uses: { orders: orderRepo, email: emailPort, views: orderViews } as never,
           examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
           async run({ input, ok }) {
@@ -145,9 +147,11 @@ describe("domain-purity and port-usage rules", () => {
         import { orderRepo, paymentRepo } from "../ports/order-ports";
         export const twoSaves = command({
           access: "public",
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
-          errors: {},
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+            errors: {},
+          },
           uses: { orders: orderRepo, payments: paymentRepo },
           examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
           async run({ input, uses, ok }) {
@@ -190,9 +194,11 @@ describe("domain-purity and port-usage rules", () => {
         import { auditPort, orderRepo } from "../ports/order-ports";
         export const oneSave = command({
           access: "public",
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
-          errors: {},
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+            errors: {},
+          },
           uses: { orders: orderRepo, audit: auditPort },
           examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
           async run({ input, uses, ok }) {
@@ -316,9 +322,11 @@ describe("domain-purity and port-usage rules", () => {
         });
         export const guarded = query({
           access: orderGuard,
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
-          errors: {},
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+            errors: {},
+          },
           uses: {},
           examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
           run: ({ input, ok }) => ok({ id: input.id }),
@@ -363,9 +371,11 @@ describe("domain-purity and port-usage rules", () => {
         import { orderRepo, paymentRepo } from "../ports/order-ports";
         export const destructuredSaves = command({
           access: "public",
-          input: t.object({ id: t.string() }),
-          output: t.object({ id: t.string() }),
-          errors: {},
+          schema: {
+            input: t.object({ id: t.string() }),
+            output: t.object({ id: t.string() }),
+            errors: {},
+          },
           uses: { orders: orderRepo, payments: paymentRepo },
           examples: [{ name: "ok", input: { id: "1" }, actor: null, expect: { output: { id: "1" } } }],
           async run({ input, uses, ok }) {
