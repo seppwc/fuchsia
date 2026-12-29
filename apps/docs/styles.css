@@ -13,12 +13,42 @@ div.nextra-banner-container {
   width: max-content;
   max-width: calc(100vw - 32px);
   height: auto;
-  padding: 2px 6px 2px 0 !important;
-  color: #f4f4f5;
-  background: #141418;
-  border: 1px solid rgba(240, 30, 220, 0.35);
-  border-radius: 12px;
-  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.5);
+  padding: 6px 6px 12px 0 !important;
+  color: #fff;
+  /* A synthwave sunset: scan lines, a grid at the bottom, a striped sun behind the close button, and the night sky. */
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    linear-gradient(#22d3ee, #22d3ee) 0 calc(100% - 9px) / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, rgba(34, 211, 238, 0.55) 0 1px, transparent 1px 14px) 0 100% / 100% 9px no-repeat,
+    linear-gradient(#12062e, #12062e) 0 100% / 100% 9px no-repeat,
+    repeating-linear-gradient(0deg, #2a0a55 0 2px, transparent 2px 6px) 100% calc(100% - 10px) / 44px 12px no-repeat,
+    radial-gradient(circle at calc(100% - 22px) calc(100% - 16px), #ff8a3d 0, #ff2fa8 19px, transparent 20px),
+    linear-gradient(#12062e, #4a0f6b 75%, #7a1278) !important;
+  border: 1px solid #ff2fd6;
+  border-radius: 6px;
+  box-shadow:
+    0 0 6px rgba(255, 47, 214, 0.8),
+    0 0 22px rgba(255, 47, 214, 0.45),
+    0 0 10px rgba(34, 211, 238, 0.35) inset;
+}
+
+div.nextra-banner-container > div {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: normal;
+  text-shadow:
+    0 1px 3px #12062e,
+    0 0 4px #12062e,
+    0 0 10px #ff2fd6;
+}
+
+div.nextra-banner-container > button {
+  opacity: 1;
+  filter: drop-shadow(0 0 2px #12062e) drop-shadow(0 0 1px #12062e);
 }
 
 /* On phones, the theme leaves room for a full-width banner. */
