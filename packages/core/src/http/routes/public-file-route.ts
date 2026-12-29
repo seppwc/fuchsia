@@ -1,4 +1,5 @@
 import { readPublicFile } from "../responses/public-files";
+import { withRevalidation } from "../responses/revalidation";
 import type { Route, RouteMatch } from "./route";
 
 const PUBLIC_PREFIX = "/public/";
@@ -13,7 +14,8 @@ export class PublicFileRoute implements Route {
     const subpath = url.pathname.slice(PUBLIC_PREFIX.length);
     return {
       name: "public",
-      respond: () => readPublicFile(subpath, this.publicDir),
+      respond: async ({ headers }) =>
+        withRevalidation(await readPublicFile(subpath, this.publicDir), headers),
     };
   }
 }
