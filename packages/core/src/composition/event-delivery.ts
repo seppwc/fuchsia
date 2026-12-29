@@ -12,15 +12,17 @@ function createSubscriberDispatcher(
   {
     adapters,
     transaction,
-    observe,
+    onActivity,
+    tracing,
     onError,
-  }: Pick<AppOptions, "adapters" | "transaction" | "observe" | "onError">,
+  }: Pick<AppOptions, "adapters" | "transaction" | "onActivity" | "tracing" | "onError">,
 ): SubscriberDispatcher {
   return new SubscriberDispatcher({
     subscribers,
     adapters,
     transaction,
-    observe,
+    onActivity,
+    tracing,
     onError: (error, domainEvent, requestId) =>
       onError?.(error, { name: `subscriber:${domainEvent.type}`, input: domainEvent, requestId }),
   });
@@ -50,11 +52,18 @@ export function createEventDelivery(
   { subscribers, sagas }: Pick<LoadedContexts, "subscribers" | "sagas">,
   options: Pick<
     AppOptions,
-    "adapters" | "transaction" | "observe" | "onError" | "eventDispatcher" | "outbox" | "sagas"
+    | "adapters"
+    | "transaction"
+    | "onActivity"
+    | "tracing"
+    | "onError"
+    | "eventDispatcher"
+    | "outbox"
+    | "sagas"
   >,
 ): EventDelivery {
   assertSagaStore(sagas, options);
-  const { adapters, transaction, observe, onError, eventDispatcher, outbox } = options;
+  const { adapters, transaction, onActivity, tracing, onError, eventDispatcher, outbox } = options;
   // `app()` rejects an outbox without a transaction.
   if (!outbox || !transaction) {
     return { eventDispatcher: eventDispatcher ?? createSubscriberDispatcher(subscribers, options) };
@@ -73,7 +82,8 @@ export function createEventDelivery(
     sagaStore: options.sagas?.store,
     adapters,
     transaction,
-    observe,
+    onActivity,
+    tracing,
     onError: (error, delivery) =>
       onError?.(error, {
         name: delivery ? nameOf(delivery) : "outbox",

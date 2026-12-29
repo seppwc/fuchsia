@@ -123,6 +123,7 @@ export const issueInvoice = command({
 | [`@fuchsiajs/lambda`](./packages/lambda/README.md) | Runs an app, or part of it, on AWS Lambda _(unreleased)_ |
 | [`@fuchsiajs/cloud-function`](./packages/cloud-function/README.md) | Runs an app, or part of it, on Google Cloud Functions _(unreleased)_ |
 | [`@fuchsiajs/jwt`](./packages/jwt/README.md) | Finds the actor of a request in a JSON Web Token _(unreleased)_ |
+| [`@fuchsiajs/opentelemetry`](./packages/opentelemetry/README.md) | Sends traces and metrics to OpenTelemetry _(unreleased)_ |
 | [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
 ## Documentation

@@ -3,7 +3,7 @@ import { aggregate } from "../../domain/aggregates/aggregate";
 import { event, type DomainEvent } from "../../domain/events/event";
 import { t, type Infer } from "../../schema/t";
 import { OutboxRecorder, type ClaimedDelivery, type OutboxStore } from "../events/outbox";
-import type { Observe } from "../observation";
+import type { Tracing } from "../activity";
 import { DeliveryAbandonedError, OutboxRelay } from "../events/outbox-relay";
 import { adapter } from "../ports/ports";
 import { repository } from "../ports/repository";
@@ -76,12 +76,12 @@ describe("sagas", () => {
     expect(database.outbox.map(({ delivery }) => delivery.event.type)).toEqual(["saga:timeout"]);
   });
 
-  it("lets observe wrap every step, undo, and onFailed", async () => {
+  it("lets tracing wrap every step, undo, and onFailed", async () => {
     const observed: unknown[] = [];
     const { emit, statusOf } = startSagas({
       steps: [simpleStep("reserve", []), simpleStep("charge", [], { fails: true })],
       onFailed: () => undefined,
-      observe: async ({ kind, name, event, step: stepName }, run) => {
+      tracing: async ({ kind, name, event, step: stepName }, run) => {
         await run();
         observed.push([kind, name, event, stepName]);
       },
@@ -430,7 +430,7 @@ describe("sagas", () => {
     onFailed,
     subscribers = {},
     maxAttempts,
-    observe,
+    tracing,
     reported = [],
     requestIds = [],
   }: {
@@ -438,7 +438,7 @@ describe("sagas", () => {
     readonly onFailed?: (failure: SagaFailure) => unknown;
     readonly subscribers?: SubscriberRecord;
     readonly maxAttempts?: number;
-    readonly observe?: Observe;
+    readonly tracing?: Tracing;
     readonly reported?: unknown[];
     readonly requestIds?: string[];
   }) {
@@ -460,7 +460,7 @@ describe("sagas", () => {
       ],
       pollIntervalMs: 2,
       maxAttempts,
-      observe,
+      tracing,
       onError: (error) => reported.push(error),
     });
     relay.start();

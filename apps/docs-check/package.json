@@ -16,6 +16,7 @@
     "@fuchsiajs/jwt": "workspace:*",
     "@fuchsiajs/lambda": "workspace:*",
     "@fuchsiajs/mongo": "workspace:*",
+    "@fuchsiajs/opentelemetry": "workspace:*",
     "@fuchsiajs/postgres": "workspace:*",
     "@google-cloud/pubsub": "^6.0.0",
     "@types/node": "^22.0.0",

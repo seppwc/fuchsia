@@ -6,7 +6,7 @@ import {
   type EntryPointCall,
   type IdentifiedCall,
 } from "../entry-point";
-import { observeWork, outcomeOf, type Observe } from "../observation";
+import { outcomeOf, runActivity, type ActivityHooks } from "../activity";
 import { builtinFailure, toOutcome, type Failure } from "../outcome";
 import type {
   PageDefinition,
@@ -24,7 +24,7 @@ export type PageOutcome =
 
 const NO_SESSION: PageRenderContext = Object.freeze({ csrfToken: null });
 
-export interface PageExecutorOptions<TView = unknown> {
+export interface PageExecutorOptions<TView = unknown> extends ActivityHooks {
   readonly pages: Readonly<Record<string, PageDefinition>>;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   readonly authenticate?: Authenticate;
@@ -33,7 +33,6 @@ export interface PageExecutorOptions<TView = unknown> {
   readonly templateRenderer?: TemplateRenderer;
   /** Required for pages that use `view`. */
   readonly renderer?: Renderer<TView>;
-  readonly observe?: Observe;
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
@@ -62,8 +61,9 @@ export class PageExecutor<TView = unknown> {
     const { name, requestId, headers } = call;
     const reportError = (error: unknown) => this.options.onError?.(error, call);
     try {
-      return await observeWork(
-        { observe: this.options.observe, reportError },
+      return await runActivity(
+        this.options,
+        reportError,
         { kind: "page", name, requestId, headers },
         () => this.admitAndRender(call, context),
         outcomeOf,

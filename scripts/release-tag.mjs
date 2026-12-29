@@ -13,6 +13,7 @@ const PACKAGE_JSON_PATHS = [
   "packages/lambda/package.json",
   "packages/cloud-function/package.json",
   "packages/jwt/package.json",
+  "packages/opentelemetry/package.json",
 ];
 
 const VERSION_SOURCE_PATHS = [

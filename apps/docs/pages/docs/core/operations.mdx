@@ -264,7 +264,7 @@ const outcome = await executor.execute({
 | `eventDispatcher` | `{ dispatch(events, requestId) }`, such as a `SubscriberDispatcher`; runs after the commit |
 | `eventRecorder` | `{ record(events, tx, requestId) }`, such as an `OutboxRecorder`; runs before the commit and needs a `transaction`. Unreleased |
 | `idempotency` | An [`IdempotencyStore`](/docs/core/server#idempotency-keys), for calls with an `idempotencyKey`; needs a `transaction`. Unreleased |
-| `observe` | Wraps every call, as for [`app()`](/docs/core/server#logs-metrics-and-traces). Unreleased |
+| `onActivity`, `tracing` | As for [`app()`](/docs/core/server#logs-and-errors). Unreleased |
 | `onError` | Called with thrown errors and the call. Without it, they are not logged |
 
 `execute()` does not reject for errors thrown by your handlers; it returns `{ ok: false, error: "internal" }`. Outcomes are the response bodies [above](#results-over-http); only `serve()` knows about status codes.

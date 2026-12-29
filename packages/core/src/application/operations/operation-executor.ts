@@ -10,7 +10,7 @@ import {
 } from "../entry-point";
 import { executeOnce, findKeyProblem, type IdempotencyStore } from "./idempotency";
 import type { OperationDefinition } from "./operation";
-import { observeWork, outcomeOf, type Observe } from "../observation";
+import { outcomeOf, runActivity, type ActivityHooks } from "../activity";
 import {
   builtinFailure,
   toOutcome,
@@ -24,7 +24,7 @@ import type { EventDispatcherPort, EventRecorderPort } from "../events/event-por
 import type { TransactionPort } from "../transaction";
 import { RepositoryConflictError, UnitOfWork } from "../unit-of-work";
 
-export interface OperationExecutorOptions {
+export interface OperationExecutorOptions extends ActivityHooks {
   readonly operations: Readonly<Record<string, OperationDefinition>>;
   readonly adapters?: readonly PortAdapter<unknown, PortKind>[];
   readonly authenticate?: Authenticate;
@@ -34,7 +34,6 @@ export interface OperationExecutorOptions {
   readonly eventRecorder?: EventRecorderPort;
   /** Accepts calls with an `idempotencyKey`. Needs a `transaction`. */
   readonly idempotency?: IdempotencyStore;
-  readonly observe?: Observe;
   readonly onError?: (error: unknown, call: EntryPointCall) => void;
 }
 
@@ -59,7 +58,7 @@ export class OperationExecutor {
   private readonly eventDispatcher?: EventDispatcherPort;
   private readonly eventRecorder?: EventRecorderPort;
   private readonly idempotency?: IdempotencyStore;
-  private readonly observe?: Observe;
+  private readonly activityHooks: ActivityHooks;
   private readonly onError?: (error: unknown, call: EntryPointCall) => void;
 
   constructor(options: OperationExecutorOptions) {
@@ -80,7 +79,7 @@ export class OperationExecutor {
     this.eventDispatcher = options.eventDispatcher;
     this.eventRecorder = options.eventRecorder;
     this.idempotency = options.idempotency;
-    this.observe = options.observe;
+    this.activityHooks = options;
     this.onError = options.onError;
   }
 
@@ -89,8 +88,9 @@ export class OperationExecutor {
     const { name, requestId, headers } = call;
     const reportError = (error: unknown) => this.onError?.(error, call);
     try {
-      return await observeWork(
-        { observe: this.observe, reportError },
+      return await runActivity(
+        this.activityHooks,
+        reportError,
         { kind: "operation", name, requestId, headers },
         () => this.admitAndRun(call),
         outcomeOf,

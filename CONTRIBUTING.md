@@ -49,6 +49,7 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 - `packages/lambda`: Handlers for AWS Lambda (`@fuchsiajs/lambda`)
 - `packages/cloud-function`: HTTP functions for Google Cloud (`@fuchsiajs/cloud-function`)
 - `packages/jwt`: Authentication with JSON Web Tokens (`@fuchsiajs/jwt`)
+- `packages/opentelemetry`: Traces and metrics with OpenTelemetry (`@fuchsiajs/opentelemetry`)
 - `apps/docs`: Documentation site
 - `apps/docs-check`: Assembles the apps in the documentation from their code blocks, and runs `fuchsia check` on them. Also tests `examples/support-desk`: `pnpm test:browser` clicks through it in Google Chrome, or in the browser that `CHROME_PATH` names
 - `examples/support-desk`: An app to run and learn from
