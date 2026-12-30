@@ -14,14 +14,14 @@ export class CliProcess {
 
   /**
    * Resolves to what the command prints, also if it exits with a failure.
-   * Rejects with its error message if it prints nothing.
+   * Rejects with its error message if it prints nothing. The signal stops it.
    */
-  run(args: readonly string[], projectRoot: string): Promise<string> {
+  run(args: readonly string[], projectRoot: string, signal?: AbortSignal): Promise<string> {
     return new Promise((resolve, reject) => {
       const child = spawn(
         process.execPath,
         [...process.execArgv, this.binPath, ...args],
-        { cwd: projectRoot, stdio: ["ignore", "pipe", "pipe"] },
+        { cwd: projectRoot, stdio: ["ignore", "pipe", "pipe"], signal, killSignal: "SIGKILL" },
       );
       let stdout = "";
       let stderr = "";
@@ -53,6 +53,23 @@ export class CliProcess {
         }
         resolve(stdout);
       });
+    });
+  }
+
+  /**
+   * Lets the command print to the output of this process, without a time limit.
+   * Resolves when it exits, also with a failure. The signal stops it.
+   */
+  runAttached(args: readonly string[], projectRoot: string, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [...process.execArgv, this.binPath, ...args], {
+        cwd: projectRoot,
+        stdio: ["ignore", "inherit", "inherit"],
+        signal,
+        killSignal: "SIGKILL",
+      });
+      child.once("error", reject);
+      child.once("close", () => resolve());
     });
   }
 }

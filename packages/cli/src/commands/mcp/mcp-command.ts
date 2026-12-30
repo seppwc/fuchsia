@@ -6,7 +6,7 @@ import {
   type CommandContext,
 } from "../../command-line/cli-command";
 import type { CommandArguments } from "../../command-line/command-arguments";
-import type { CliProcess } from "./cli-process";
+import type { CliProcess } from "../../command-line/cli-process";
 import { McpServer } from "./mcp-server";
 import { createMcpTools } from "./mcp-tools";
 

@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { afterEach, describe, expect, it } from "vitest";
-import { CliProcess } from "./cli-process";
+import { CliProcess } from "../../command-line/cli-process";
 
 const CLI_PACKAGE_ROOT = resolve(__dirname, "../../..");
 const BIN_PATH = join(CLI_PACKAGE_ROOT, "dist/bin.mjs");

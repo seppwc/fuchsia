@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
 import { findAppEntry } from "@fuchsiajs/compiler";
 import { AppProcess } from "./app-process";
-import { watchDirectory, type DirectoryWatcher } from "./dev-watcher";
+import { watchDirectory, type DirectoryWatcher } from "../../file-watching/watch-directory";
 
 export interface DevServerOptions {
   /** Passed to the app as the `PORT` environment variable. */
