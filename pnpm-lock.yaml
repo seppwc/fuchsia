@@ -470,6 +470,31 @@ importers:
 
   packages/typescript-config: {}
 
+  packages/typescript-plugin:
+    dependencies:
+      '@fuchsiajs/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+    devDependencies:
+      '@fuchsiajs/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@fuchsiajs/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      fuchsiajs:
+        specifier: workspace:*
+        version: link:../core
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      unbuild:
+        specifier: ^2.0.0
+        version: 2.0.0(typescript@5.9.3)
+
 packages:
 
   '@aws-sdk/checksums@3.1003.1':

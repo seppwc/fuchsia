@@ -22,7 +22,11 @@ for (const { file, line, rule, message, fix } of diagnostics) {
 | `extraRules` | `[]` | Adds rules after them, such as [your own](#your-own-rules) |
 | `typeCheck` | `true` | Set to `false` to skip TypeScript errors. `noCheck` in `tsconfig.json` has no effect |
 
-Each diagnostic has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`. A [rule of your team](/docs/tools/team-rules) also adds its `why`. The `severity` is `"error"` or `"warning"`, and only an error fails `fuchsia check`. A warning with `failsFrom`, such as `"2.0.0"`, is an error from that version of FuchsiaJS.
+Each diagnostic has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line`, `column`, `endLine`, and `endColumn`. The `endColumn` is the one after the last character. A problem with a whole file has no end. A [rule of your team](/docs/tools/team-rules) also adds its `why`. The `severity` is `"error"` or `"warning"`, and only an error fails `fuchsia check`. A warning with `failsFrom`, such as `"2.0.0"`, is an error from that version of FuchsiaJS.
+
+## `checkProgram()`
+
+`checkProgram(program, projectRoot)` runs the built-in rules on a `ts.Program` that you have already, and returns the same diagnostics. It leaves out TypeScript errors and the [rules of your team](/docs/tools/team-rules). Create the program with the minor version of TypeScript in `TYPESCRIPT_VERSION`, because the rules misread the code of others. The [editor plugin](/docs/tools/editor) uses it.
 
 ## Rules
 

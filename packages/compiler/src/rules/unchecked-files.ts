@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ContextLayout, SiteLayout } from "fuchsiajs";
 import ts from "typescript";
 import type { Diagnostic, RuleContext } from "../program";
-import { createDiagnostic } from "./ast-helpers";
+import { createDiagnostic, toDiagnosticRange } from "./ast-helpers";
 
 const MODULE_FILE = /\.[cm]?[jt]sx?$/;
 const NO_CHECK_COMMENT = /^\/\/\/?\s*@ts-nocheck\b/i;
@@ -40,7 +40,6 @@ function checkFile(filePath: string, ruleName: string, ctx: RuleContext): Diagno
   if (!comment) {
     return [];
   }
-  const { line, character } = sourceFile.getLineAndCharacterOfPosition(comment.pos);
   return [
     {
       ...createDiagnostic(
@@ -50,8 +49,7 @@ function checkFile(filePath: string, ruleName: string, ctx: RuleContext): Diagno
         "@ts-nocheck hides type errors, and the rules need correct types.",
         "Remove the comment and fix the type errors. Put generated code outside src/contexts/, and import it from an adapter.",
       ),
-      line: line + 1,
-      column: character + 1,
+      ...toDiagnosticRange(sourceFile, comment.pos, comment.end),
     },
   ];
 }

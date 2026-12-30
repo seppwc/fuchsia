@@ -12,6 +12,9 @@
     "@fuchsiajs/explorer#test": {
       "dependsOn": ["build"]
     },
+    "@fuchsiajs/typescript-plugin#test": {
+      "dependsOn": ["build"]
+    },
     "docs-check#test": {
       "dependsOn": ["^build"],
       "cache": false

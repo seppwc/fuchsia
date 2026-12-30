@@ -30,7 +30,7 @@ pnpm release:tag 0.1.0
 
 The script performs these actions in order:
 
-- Bumps `"version"` in `packages/core`, `packages/compiler`, `packages/cli`, `packages/rpc-client`, `packages/postgres`, `packages/mongo`, `packages/lambda`, `packages/cloud-function`, `packages/jwt`, `packages/opentelemetry`, `packages/swagger`, and `packages/explorer`, and the matching version constant in the source of the first three.
+- Bumps `"version"` in `packages/core`, `packages/compiler`, `packages/cli`, `packages/rpc-client`, `packages/postgres`, `packages/mongo`, `packages/lambda`, `packages/cloud-function`, `packages/jwt`, `packages/opentelemetry`, `packages/swagger`, `packages/explorer`, and `packages/typescript-plugin`, and the matching version constant in the source of the first three.
 - Prepends a grouped release section to `CHANGELOG.md` from commits since the previous `v*` tag.
 - Creates commit `chore(release): v<version>`.
 - Creates tag `v<version>`.

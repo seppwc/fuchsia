@@ -10,6 +10,10 @@ export interface Diagnostic {
   readonly file: string;
   readonly line?: number;
   readonly column?: number;
+  /** Where the code with the problem ends. Not set if the problem is about a whole file. */
+  readonly endLine?: number;
+  /** The column after the last character. */
+  readonly endColumn?: number;
   readonly rule: string;
   readonly message: string;
   readonly fix: string;

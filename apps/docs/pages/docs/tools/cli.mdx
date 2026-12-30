@@ -123,6 +123,8 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
       "file": "/app/src/contexts/ordering/domain/order.ts",
       "line": 12,
       "column": 20,
+      "endLine": 12,
+      "endColumn": 24,
       "rule": "no-domain-io",
       "message": "Domain modules must not call Date.now(); inject time as an input.",
       "fix": "Pass the current timestamp as a parameter from the operation or a clock port.",
@@ -146,7 +148,7 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
 - The `severity` is `"error"` or `"warning"`. `ok` can be `true` when there are only warnings. One with `failsFrom`, such as `"2.0.0"`, is an error from that version.
 - A [rule of your team](/docs/tools/team-rules) adds its reason as `why`.
 - `disabledRules` has the rules that [`fuchsia.config.json`](/docs/tools/architecture-rules#configure-rules) turns off.
-- `line` and `column` are left out if a diagnostic is about a whole file.
+- `line`, `column`, `endLine`, and `endColumn` are left out if they are not known, such as for a file that is not part of the project. A problem with a whole file can have only `line` and `column`.
 - What your modules print while they are checked goes to standard error.
 - If a module throws while it is loaded, there is no JSON, only the message of the error on standard error.
 

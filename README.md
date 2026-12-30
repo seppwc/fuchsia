@@ -130,6 +130,7 @@ export const issueInvoice = command({
 | [`@fuchsiajs/opentelemetry`](./packages/opentelemetry/README.md) | Sends traces and metrics to OpenTelemetry |
 | [`@fuchsiajs/swagger`](./packages/swagger/README.md) | Shows your operations with Swagger UI, and lets you try them |
 | [`@fuchsiajs/explorer`](./packages/explorer/README.md) | The same with a small page made for FuchsiaJS |
+| [`@fuchsiajs/typescript-plugin`](./packages/typescript-plugin/README.md) | Shows the problems that `fuchsia check` finds in your editor |
 | [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
 ## Documentation
