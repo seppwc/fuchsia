@@ -1,0 +1,66 @@
+# FuchsiaJS & DDD
+
+This page is for readers who know domain-driven design (DDD), or want to read about it. It says which pattern each part of FuchsiaJS comes from, and where FuchsiaJS does something else. You do not need it to build an app: [Core Concepts](/docs/core-concepts) explains the same parts in plain words.
+
+> Factories, strategies, entities, sagas, and contracts are not released yet. They come with the next version after 0.1.0.
+
+## Inside a context
+
+| Pattern | In FuchsiaJS | Read more in |
+| --- | --- | --- |
+| Entity | [`entity()`](/docs/building-blocks/domain#entities), or the root of an `aggregate()` | Evans, chapter 5 |
+| Value Object | [`value()`](/docs/building-blocks/domain#value-objects) | Evans, chapter 5 |
+| Aggregate | [`aggregate()`](/docs/building-blocks/domain#aggregates) | Evans, chapter 6; Vernon, chapter 10 |
+| Factory | [`factory()`](/docs/building-blocks/domain#factories) | Evans, chapter 6; Vernon, chapter 11 |
+| Repository | [`repository()`](/docs/building-blocks/guards-and-ports#repositories) | Evans, chapter 6; Vernon, chapter 12 |
+| Policy, also called Strategy | [`strategy()`](/docs/building-blocks/domain#strategies) | Evans, chapter 12 |
+| Domain Event | [`event()`](/docs/building-blocks/domain#events) | Vernon, chapter 8 |
+| Domain Service | A function in `domain/` | Evans, chapter 5 |
+| Module | A subfolder of `domain/` for a group of related concepts, such as `domain/pricing/` | Evans, chapter 5 |
+
+## Between contexts
+
+A folder in `src/contexts/` is a Bounded Context. Evans describes the ways in which contexts can work together in chapter 14. Three of them have a place in FuchsiaJS:
+
+| Pattern | What it is | In FuchsiaJS |
+| --- | --- | --- |
+| Open Host Service | One interface that every other context can use | The [`contract()`](/docs/building-blocks/contracts) of a context |
+| Published Language | The documented format in which contexts exchange data | The schemas in `schemas.ts`, and the events of the contract |
+| Anticorruption Layer | A translation that keeps the model of another context out of yours | A port of your own, with an [adapter that calls the contract](/docs/building-blocks/contracts#ask-another-context) |
+
+A contract is for contexts in the same app. For other systems, your public [operations](/docs/building-blocks/operations) do the same job over HTTP, with the [OpenAPI document](/docs/http/openapi) as the Published Language.
+
+## Where FuchsiaJS differs
+
+FuchsiaJS is stricter than the books in some places. These are choices of the framework, not rules of DDD.
+
+| In the books | In FuchsiaJS | Why |
+| --- | --- | --- |
+| A repository can also have methods that search | A repository has only `get` and `save`. Every other lookup is a [`readPort()`](/docs/building-blocks/guards-and-ports#other-lookups) | Reading to show something does not need an aggregate, and queries, guards, and pages cannot get hold of anything that saves |
+| A factory can choose the type of object for you | Each method of a factory creates one kind of aggregate, such as `byCard()` and `byBank()` | A repository saves one kind, so the caller has to know which one it got |
+| An Open Host Service can offer anything | A contract offers only queries and events. To cause a change in another context, let it react to an event | Each context changes its own data, in its own transaction |
+| Application services call the domain | A `command()` or `query()` is the application service, and cannot call another one | Each command has one transaction, and each operation has one access check |
+
+Some parts do not come from Evans' book: ports and adapters (Cockburn), the separation of commands and queries (CQRS, which Fowler credits to Greg Young), and [sagas](/docs/building-blocks/sagas) (Garcia-Molina and Salem).
+
+## What is still up to you
+
+`fuchsia check` can tell that a file is in the wrong folder. It cannot tell that a model is wrong. These parts of DDD are conversations, not code:
+
+- **Ubiquitous Language:** use the words of the people who know the business in the names of your contexts, aggregates, actions, and events.
+- **The boundaries of your contexts:** if a word means two things, such as "customer" in sales and in support, you probably have two contexts.
+- **The size of your aggregates:** put together only what must be correct in the same transaction.
+- **Core Domain:** decide which part makes your business different, and give that part the most attention. Evans covers this in chapter 15.
+
+## References
+
+| Source | Read it for |
+| --- | --- |
+| Eric Evans, *Domain-Driven Design: Tackling Complexity in the Heart of Software*, 2003 | Where the vocabulary comes from |
+| Eric Evans, [*Domain-Driven Design Reference*](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf), 2015 | A free, short summary of every pattern. Start here |
+| Vaughn Vernon, *Implementing Domain-Driven Design*, 2013 | The same patterns with more code, and domain events |
+| Martin Fowler and others, *Patterns of Enterprise Application Architecture*, 2002 | [Repository](https://www.martinfowler.com/eaaCatalog/repository.html), by Edward Hieatt and Rob Mee |
+| Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, *Design Patterns*, 1994 | Strategy, and the factory patterns of object-oriented programming |
+| Alistair Cockburn, [*Hexagonal Architecture*](https://alistair.cockburn.us/hexagonal-architecture/), 2005 | Ports and adapters |
+| Martin Fowler, [*CQRS*](https://www.martinfowler.com/bliki/CQRS.html), 2011 | Separate models for reading and changing data, and when not to use them |
+| Hector Garcia-Molina and Kenneth Salem, [*Sagas*](https://dl.acm.org/doi/10.1145/38713.38742), 1987 | Long processes that can be undone step by step |
