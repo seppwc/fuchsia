@@ -30,7 +30,7 @@ export function createMcpTools(
     {
       name: "fuchsia_check",
       description:
-        "Type-checks the project, enforces the architecture rules, and runs all examples. Call it after every change. Returns JSON: each diagnostic has a file, line, rule, message and fix. A diagnostic with failsFrom is a warning, which fails the check from that version. Examples only run when all diagnostics are warnings. disabledRules are off in fuchsia.config.json: do not add to them without asking.",
+        "Type-checks the project, enforces the architecture rules, and runs all examples. Call it after every change. Returns JSON: each diagnostic has a file, line, rule, message and fix. A diagnostic with failsFrom is a warning, which fails the check from that version. Examples only run when all diagnostics are warnings. disabledRules are off in fuchsia.config.json. Never edit that file: only a developer does.",
       inputSchema: NO_ARGUMENTS,
       run: () => cliProcess.run(["check", "--json"], projectRoot),
     },
