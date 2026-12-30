@@ -55,6 +55,21 @@ describe("import aliases in a new app", () => {
     expect(result.stdout).toBe("Hello\n");
   });
 
+  it("lets node import a context by its name", () => {
+    const appDir = createApp({
+      "src/contexts/greeting/index.ts": 'export const Greeting = "Hello from the context";',
+      "src/started.ts": 'import { Greeting } from "@/greeting";\nconsole.log(Greeting);',
+    });
+
+    const result = spawnSync(
+      process.execPath,
+      ["--import", "@fuchsiajs/cli/aliases", "src/started.ts"],
+      { cwd: appDir, encoding: "utf8" },
+    );
+
+    expect(result.stdout).toBe("Hello from the context\n");
+  });
+
   function runCli(command: string, cwd: string) {
     return spawnSync(process.execPath, [BIN_PATH, command], { cwd, encoding: "utf8" });
   }

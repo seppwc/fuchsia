@@ -74,6 +74,7 @@ The rules look at what a name refers to, so your own function named `query()` or
 | --- | --- |
 | More than one `../`, such as `"../../../access/roles.ts"` | `"~/access/roles.ts"` |
 | A relative path out of a context, such as `"../ordering/events.ts"` in `billing/events.ts` | `"@/ordering/events.ts"` |
+| `"@/ordering/index.ts"` | `"@/ordering"` |
 | `"~/contexts/ordering/events.ts"` | `"@/ordering/events.ts"` |
 | `.` or `..` after an alias, such as `"@/ordering/../../database.ts"` | `"~/database.ts"` |
 | Another way to name a file in `src/`, such as an alias of your own | A relative path, `@/`, or `~/` |

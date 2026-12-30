@@ -49,7 +49,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
       "src/contexts/ordering/index.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
       "src/contexts/ordering/ports/order-repo.ts": `import type { Order } from "../domain/order";\nexport type OrderRepo = { find(id: string): Promise<Order | null> };\n`,
-      "src/contexts/inventory/subscribers/on-order-placed.subscriber.ts": `import { orderPlaced } from "@/ordering/index";\nexport const subscriber = orderPlaced;\n`,
+      "src/contexts/inventory/subscribers/on-order-placed.subscriber.ts": `import { orderPlaced } from "@/ordering";\nexport const subscriber = orderPlaced;\n`,
     });
 
     const diagnostics = checkProject(projectDir);

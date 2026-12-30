@@ -25,4 +25,4 @@ Command-line interface for FuchsiaJS.
 
 > Unreleased: not in a published version yet.
 
-In a project, `@/` is `src/contexts/`, and `~/` is `src/`. The commands resolve them. To run a file yourself, use `node --import @fuchsiajs/cli/aliases src/worker.ts`. The [layout](../../apps/docs/pages/docs/building-blocks/layout.mdx#import-paths) describes when to use them.
+In a project, `@/` is `src/contexts/`, and `~/` is `src/`. `@/ordering` is the `index.ts` of that context. The commands resolve them. To run a file yourself, use `node --import @fuchsiajs/cli/aliases src/worker.ts`. The [layout](../../apps/docs/pages/docs/building-blocks/layout.mdx#import-paths) describes when to use them.

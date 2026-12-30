@@ -37,7 +37,7 @@ const PORT = `
 `;
 const ADAPTER = `
   import { adapter } from "fuchsiajs";
-  import { Accounts } from "@/accounts/index";
+  import { Accounts } from "@/accounts";
   import { NameLookup } from "../ports/name-lookup";
   export const names = adapter(
     NameLookup,
@@ -77,7 +77,7 @@ describe("contracts", () => {
       ),
       "tickets/subscribers/close-tickets.subscriber.ts": `
         import { subscriber } from "fuchsiajs";
-        import { Accounts } from "@/accounts/index";
+        import { Accounts } from "@/accounts";
         export const closeTickets = subscriber({
           on: Accounts.events.AccountClosed,
           uses: {},
@@ -90,9 +90,9 @@ describe("contracts", () => {
   });
 
   it.each([
-    ["an operation", "tickets/operations/open.op.ts", "@/accounts/index"],
-    ["the domain", "tickets/domain/ticket.ts", "@/accounts/index"],
-    ["a port", "tickets/ports/accounts.ts", "@/accounts/index"],
+    ["an operation", "tickets/operations/open.op.ts", "@/accounts"],
+    ["the domain", "tickets/domain/ticket.ts", "@/accounts"],
+    ["a port", "tickets/ports/accounts.ts", "@/accounts"],
   ])("rejects the contract of another context in %s", (_name, path, specifier) => {
     const diagnostics = check({ ...PROJECT, [path]: `import type { Accounts } from "${specifier}";` });
 
@@ -129,7 +129,7 @@ describe("contracts", () => {
     expect(diagnostics).toEqual([
       expect.objectContaining({
         rule: "context-boundary",
-        message: 'Import events of "accounts" from its index.ts, not from its events.ts.',
+        message: 'Import events of "accounts" from "@/accounts", not from its events.ts.',
         failsFrom: "1.0.0",
       }),
     ]);

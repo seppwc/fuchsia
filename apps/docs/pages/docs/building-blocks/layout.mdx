@@ -110,13 +110,14 @@ Two aliases name the folders that files import from:
 
 | Alias | Folder | Example |
 | --- | --- | --- |
-| `@/` | `src/contexts/` | `import { Ordering } from "@/ordering/index.ts"` |
+| `@/` | `src/contexts/` | `import { Ordering } from "@/ordering"` |
 | `~/` | `src/` | `import { roles } from "~/access/roles.ts"` |
 
 `fuchsia check` enforces how files in `src/` use them, through the [`import-paths`](/docs/tools/architecture-rules#import-paths) rule:
 
 - A relative import goes up one folder at most: `"../domain/order.ts"` is fine, and `"../../events.ts"` is not.
 - A relative import stays in its context. Use `@/` for another context, and `~/` for a file outside contexts.
+- `"@/ordering"` stands for the `index.ts` of that context, which has its [contract](/docs/building-blocks/contracts). Leave out `/index.ts`. Every other import names a file, with its extension.
 - An alias also works in the same context, which the files of a [saga](/docs/building-blocks/sagas#files) need: `"@/ordering/ports/stock.ts"`.
 - Files in contexts are imported with `@/`, not `~/contexts/`, and an alias is not followed by `../`.
 

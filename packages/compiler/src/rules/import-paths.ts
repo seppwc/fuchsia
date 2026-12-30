@@ -42,7 +42,9 @@ function describeAliasViolation(
   const shortest = ImportAliases.fromSourcePath(sourcePath);
   if (shortest !== specifier) {
     return {
-      message: `"${specifier}" must use the alias for src/contexts/.`,
+      message: specifier.startsWith("@/")
+        ? `"${specifier}" must name only the context, without its index.ts.`
+        : `"${specifier}" must use the alias for src/contexts/.`,
       fix: describeAliasFix(sourcePath),
     };
   }

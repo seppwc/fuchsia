@@ -39,7 +39,7 @@ The saga says which event starts it, and lists its steps in the order in which t
 
 ```ts filename="src/contexts/ordering/sagas/fulfil-order/fulfil-order.saga.ts"
 import { saga } from "fuchsiajs";
-import { Payments } from "@/payments/index.ts";
+import { Payments } from "@/payments";
 import { OrderPlaced } from "@/ordering/events.ts";
 import { FulfilOrderState } from "./fulfil-order.state.ts";
 import { chargeCard } from "./steps/charge-card.step.ts";
@@ -126,7 +126,7 @@ A step with `waitFor` pauses the saga after `run`, for minutes or weeks, until o
 
 ```ts filename="src/contexts/ordering/sagas/fulfil-order/steps/charge-card.step.ts"
 import { step, t } from "fuchsiajs";
-import { Payments as PaymentsContext } from "@/payments/index.ts";
+import { Payments as PaymentsContext } from "@/payments";
 import { Payments } from "@/ordering/ports/payments.ts";
 import { FulfilOrderState } from "../fulfil-order.state.ts";
 

@@ -96,7 +96,7 @@ An adapter connects that port to the contract, and translates between the two. N
 
 ```ts filename="src/contexts/notifications/adapters/ordering-order-progress.adapter.ts"
 import { adapter, t } from "fuchsiajs";
-import { Ordering } from "@/ordering/index.ts";
+import { Ordering } from "@/ordering";
 import { OrderProgress } from "../ports/order-progress.ts";
 
 const OrderId = t.id("order");

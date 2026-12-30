@@ -65,6 +65,19 @@ export const greet = async () => {
     expect(run.stdout).toBe("Hello, Ada! ~/name.ts\n");
   });
 
+  it.each(["index.ts", "index.js"])("turns the name of a context into the path of its %s", (fileName) => {
+    const projectRoot = createProject({
+      "src/app.ts": APP,
+      "src/server.ts": 'import { Greeting } from "@/greeting";\nconsole.log(Greeting);',
+      [`src/contexts/greeting/${fileName}`]: 'export const Greeting = "Hello";',
+    });
+
+    const { outDir } = buildProject({ projectRoot });
+
+    const run = spawnSync(process.execPath, [join(outDir, "server.js")], { encoding: "utf8" });
+    expect(run.stdout).toBe("Hello\n");
+  });
+
   it("copies templates and public files to matching paths", () => {
     const projectRoot = createProject({
       "src/server.ts": "export {};",

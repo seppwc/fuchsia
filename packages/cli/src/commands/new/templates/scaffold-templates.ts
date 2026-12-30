@@ -367,11 +367,12 @@ may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows d
 
 ## Import paths
 
-\`@/\` is \`src/contexts/\`, and \`~/\` is \`src/\`. Always write the extension, such as \`.ts\`.
+\`@/\` is \`src/contexts/\`, and \`~/\` is \`src/\`. Always write the extension, such as \`.ts\`,
+except for the name of a context.
 
 - In the same context, use \`./\` or one \`../\`, such as \`"../domain/order.ts"\`. For a file further
   away, use \`"@/<context>/domain/order.ts"\`. Never write \`../../\`.
-- For another context, use \`"@/<context>/index.ts"\`.
+- For another context, use \`"@/<context>"\`, which is its \`index.ts\`.
 - For a file outside contexts, use \`~/\`, such as \`"~/access/roles.ts"\` or \`"~/shared/slugify.ts"\`.
 
 ## Adding a feature
