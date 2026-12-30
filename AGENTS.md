@@ -166,7 +166,7 @@ const route = RouteDefinition.create(routeInput);
 
 - **Sync with packages**: When adding, changing, or removing public APIs, options, or commands in `packages/*`, update `README.md`, `packages/*/README.md`, and `apps/docs/pages/**` to match.
 - **Check release status**: Verify the latest published version in `packages/*/package.json` or `CHANGELOG.md` before documenting a feature as available.
-- **Mark unreleased features**: If a feature is implemented on a branch or `main` but not yet released in a published version, label it clearly as unreleased (or specify the upcoming version) instead of presenting it as shipped.
+- **Mark unreleased features**: Until the first release, the banner of the documentation site and the notice in `README.md` are enough, so do not add notes to single features. After that, label a feature that is not yet in a published version as unreleased (or specify the upcoming version) instead of presenting it as shipped.
 - **Remove stale examples**: Do not leave outdated signatures, removed options, or unimplemented placeholders undocumented as current behavior.
 
 ## Branch Names
