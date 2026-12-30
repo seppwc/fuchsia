@@ -110,7 +110,7 @@ export function Landing() {
         <MistakeChecker />
         <p className={styles.caption}>
           Pick a mistake to see what the check says. These are{" "}
-          <Link href="/docs/why-fuchsia">some of the rules</Link> it enforces.
+          <Link href="/docs/tools/architecture-rules#rules">some of the rules</Link> it enforces.
         </p>
       </section>
 

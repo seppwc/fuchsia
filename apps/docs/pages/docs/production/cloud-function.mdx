@@ -19,7 +19,7 @@ export const everything = cloudFunction(orderDesk);
 export const ordering = cloudFunction(orderDesk, { contexts: ["ordering"] });
 ```
 
-For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/http/server#serve-part-of-an-app).
+You can also name single operations and pages. See [Serve part of an app](/docs/http/server#serve-part-of-an-app).
 
 ## Run and deploy
 

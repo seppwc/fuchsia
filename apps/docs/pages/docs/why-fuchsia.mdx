@@ -1,44 +1,77 @@
 # Why FuchsiaJS
 
-Traditional Node.js frameworks leave architecture up to team discipline. Controllers import database clients directly, services reach across module boundaries, and authorization checks sit in ad-hoc middleware. Over time, business logic tangles with I/O and becomes hard to test or refactor safely.
+Most bugs in a backend are easy to understand once you see them. Somebody forgot something, in a file that looked fine. Teams write rules to prevent this, and rely on code review to catch the rest.
 
-FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so both human engineers and coding agents stay inside safe rails.
+FuchsiaJS turns such rules into checks. Some run in `fuchsia check`, before you deploy, and others while the app runs. This page shows the mistakes that they prevent. For the choices behind the design, and what they cost you, read [FuchsiaJS & DDD](/docs/fuchsia-and-ddd).
 
-## What `@fuchsiajs/compiler` Catches Early
+## An endpoint that anyone can call
 
-| Risk | Typical Backend Failure | FuchsiaJS Guardrail |
-| --- | --- | --- |
-| Leaked module internals | Services query another module's tables directly | `context-boundary` allows imports only of what another context offers, and only in `adapters/`, `subscribers/`, and `sagas/`. |
-| Hidden side effects in domain | Entities call `fetch`, `Date.now()`, `Math.random()`, or `node:fs` | `no-domain-io` blocks I/O, clocks, network APIs, and randomness in `domain/`. |
-| Mutations inside read paths | A read endpoint writes to storage through a shared service | `read-port-only` limits `query()`, `guard()`, and `page()` `uses` to `readPort()`. |
-| Split-brain writes | One handler saves two aggregates without atomicity | `single-save` limits each `command()` to one repository `.save()`, in the compiler and at run time. |
-| Business logic in handlers | Loops, retries, and calculations accumulate in route handlers | `thin-run` caps `run()` at 15 statements and allows only `if` checks that return a failure. |
-| Unprotected routes | New endpoints ship without auth or ownership checks | `operation-rules` requires `access` (`"public"`, `roles.any(...)`, or a `guard()`). |
-| Missing test coverage | Endpoints ship without automated checks | `operation-rules` requires non-empty `examples`, executed by `fuchsia check`. |
+In most frameworks, a new route works without any access check. It works for everyone, and no test fails, because nobody wrote a test for the check that is missing.
 
-## Predictable Structure Across Every Context
+In FuchsiaJS, an operation has to say who may call it, even if that is everyone:
 
-### 1. Fixed Context Layout
+```text
+close-ticket.op.ts:19:36 [operation-rules] command() is missing the required 'access' property.
+  fix: Add 'access: roles.any("<role>")', a guard(), or 'access: "public"' if anyone may call it.
+```
 
-Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `access/`, `operations/`, `pages/`, `subscribers/`, and `adapters/`. Contexts react to each other's events in subscribers that run after a commit, and ask each other for data through a port and a [contract](/docs/building-blocks/contracts) (not released yet).
+A public endpoint is now a decision that you can see in a review, and not something that was forgotten.
 
-### 2. Least-Privilege Ports
+## A read that changes something
 
-Operations never receive a full database handle. Instead, they declare `uses` with `writePort()`, `readPort()`, or `repository()`, and can narrow any port with `.pick(...)` to expose only the required methods.
+A page shows a ticket. Later, somebody makes it also save when the ticket was last viewed. Now a crawler or a page that reloads changes your data, and nothing in the name of the endpoint warns you.
 
-### 3. Explicit `UnitOfWork` Transactions
+Queries, guards, and pages accept only ports that read, so they have nothing to save with:
 
-Each `command()` runs inside a `UnitOfWork`, and inside a database transaction when you configure one. Operations call `.save(aggregate)`; the adapter receives the transaction as `tx`, without ambient `AsyncLocalStorage`. A version conflict returns HTTP `409`, and any failure rolls back the transaction and discards the events.
+```ts
+export const getTicket = query({
+  uses: { ticketRepository: TicketRepository }, // rejected: use a readPort(), or a command()
+  // ...
+});
+```
 
-### 4. Events That Survive a Crash
+## A rule that hides in an endpoint
 
-A handler that saves to the database and then calls another service can stop in between, and the call is lost. With an [outbox](/docs/building-blocks/subscribers#outbox), a command's events are stored in its own transaction, and each subscriber is tried again until it succeeds or reaches its retry limit. [Idempotency keys](/docs/http/transactions#idempotency-keys) do the same for callers: a command that is sent again with the same key after a timeout changes nothing more.
+A discount is calculated in the endpoint that places an order. Months later, a second endpoint places orders too, for example for a mobile app. Nobody remembers the discount.
 
-## Why AI Agents Write FuchsiaJS Reliably
+The `run()` of an operation can only [coordinate](/docs/tools/architecture-rules#thin-run). Calculations and decisions are rejected there, so they end up in `domain/`, where every endpoint uses the same ones.
 
-AI coding agents struggle when a framework offers five ways to structure a feature, hides dependencies in ambient context, or requires heavy test-harness setup to verify a change. FuchsiaJS removes those failure points:
+## An endpoint that nobody tried
 
-- **Zero ambiguity about where code goes:** Fixed context folders (`domain/`, `ports/`, `access/`, `operations/`, `pages/`, `subscribers/`, `adapters/`) and deterministic `/rpc/<context>.<operation>` routing eliminate structural guesswork.
-- **Actionable compiler diagnostics:** Every `@fuchsiajs/compiler` diagnostic includes its `rule`, location, `message`, and a concrete `fix` instruction so an agent can repair boundary or purity violations in one pass.
-- **Single-command verification (`fuchsia check`):** Co-located `examples` run in-memory against `given` stubs without spinning up HTTP servers or databases, closing the write-check-fix loop.
-- **An MCP server (`fuchsia mcp`):** Agents get the check, the list of operations, and scaffolding as tools with structured results. See [Coding Agents](/docs/tools/coding-agents).
+Tests are easy to put off when they need a database and a running server. So an operation carries its own [examples](/docs/testing), which run in memory, and it cannot exist without one:
+
+```ts
+examples: [
+  {
+    name: "reports an unknown ticket",
+    actor: staff,
+    input: { ticketId },
+    given: { ticketRepository: { get: null } },
+    expect: { error: "ticketNotFound" },
+  },
+],
+```
+
+`fuchsia check` runs all of them, and tells you which errors no example covers.
+
+## Two people who change the same thing
+
+Two staff members open the same ticket. One closes it, and the other saves an old copy over it. Nothing fails, and the ticket is open again.
+
+Every aggregate has a version. When your adapter reports that the stored version has changed, the second person gets a `409`, and nothing is overwritten. See [Repositories](/docs/building-blocks/guards-and-ports#repositories).
+
+## An email that is never sent
+
+An endpoint saves an order, and then calls the mail service. If the process stops between the two, the order exists, and the customer never hears about it.
+
+With an [outbox](/docs/building-blocks/subscribers#outbox), what has to happen next is stored together with the order, and is tried again until it works.
+
+## An order that is placed twice
+
+A request times out, so the client sends it again. The first one had worked, and now there are two orders.
+
+With an [idempotency key](/docs/http/transactions#idempotency-keys), the second request gets the answer of the first one, and changes nothing.
+
+## A good fit for coding agents
+
+These mistakes are even easier to make for a coding agent, which sees only a part of your project. The same checks help it: there is one place for each kind of code, one command that says whether the work is done, and a suggested fix for every problem. [Coding Agents](/docs/tools/coding-agents) shows how to connect one.

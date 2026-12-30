@@ -87,7 +87,7 @@ Each call creates a separate port, even with the same name. Export the port once
 
 `OrderRepository.pick("get")` returns the same port restricted to those methods, in types and at runtime. An adapter for the original port also serves the narrowed one.
 
-That queries, guards, and pages only take read ports is a rule of the types: a cast such as `as any` gets around it, and nothing checks what the methods of a `readPort()` do.
+That queries, guards, and pages only take read ports is a rule of the types, so a cast such as `as any` gets around it.
 
 ## Adapters
 
