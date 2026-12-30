@@ -45,6 +45,29 @@ src/
 - `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts`. An app in a single file still runs, but cannot pass the check.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
+## Splitting a large domain
+
+Keep `domain/` flat until it clearly has several groups of concepts. Then give each group a folder:
+
+```text
+src/contexts/ordering/
+  domain/
+    pricing/     discount.ts, shipping-cost.ts
+    orders/      order.ts, order-line.ts, order-factory.ts, order-events.ts
+  ports/
+    pricing/     discount-repository.ts
+    orders/      order-repository.ts, order-lookup.ts
+```
+
+Eric Evans calls such a group a Module in *Domain-Driven Design*. `fuchsia new aggregate ordering/pricing/discount` creates files in one.
+
+- **Name a folder after a concept that the business knows**, not after a type of code, such as `entities/` or `helpers/`.
+- **Keep an aggregate together** with its entities, factory, and events.
+- **Let the folders depend on each other in one direction.** Here, `orders` may use `pricing`. If `pricing` needs `orders` too, they are one group.
+- **Use the same names** for subfolders of `ports/` and `access/`.
+
+These are conventions: `fuchsia check` does not look at them. All folders of a context still share one model, and can import each other. If a word means something else in each group, make them separate contexts, which ask each other through a [contract](/docs/building-blocks/contracts).
+
 ## Site pages
 
 Pages that belong to no context, such as a home page or an error page, go in `src/pages/`:

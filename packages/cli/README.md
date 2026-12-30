@@ -11,6 +11,7 @@ Command-line interface for FuchsiaJS.
 - `fuchsia new app <name>` — Create a runnable app in a new directory.
 - `fuchsia new context <name>` — Create a bounded context directory with standard subfolders and `events.ts`. Names must be kebab-case.
 - `fuchsia new <kind> <context>/<name>` — Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, `subscriber`, or `saga` in its folder. `fuchsia check` fails until you choose its `access` (or, for a subscriber or saga, its event).
+- `fuchsia new <kind> <context>/<folder>/<name>` — The same in a subfolder, such as `domain/pricing/`, for an `aggregate`, `entity`, `factory`, `strategy`, `port`, or `guard` (unreleased).
 - `fuchsia new page <name>` — Create a page that belongs to no context in `src/pages/`, served at `/<name>`, or at `/` for `index`.
 - `fuchsia new step <context>/<saga>/<name>` — Create a step of a saga. `fuchsia check` fails until you write its `undo` and list it in the saga.
 - `fuchsia new agents` — Create an `AGENTS.md` that teaches the conventions to coding agents.

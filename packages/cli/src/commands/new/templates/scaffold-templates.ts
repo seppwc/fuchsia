@@ -14,6 +14,22 @@ export const SCAFFOLD_KINDS = Object.freeze([
 
 export type ScaffoldKind = (typeof SCAFFOLD_KINDS)[number];
 
+/** Kinds in `domain/`, `ports/`, and `access/`, the layers that a large context can split. */
+export const KINDS_WITH_FOLDERS: readonly ScaffoldKind[] = Object.freeze([
+  "aggregate",
+  "entity",
+  "factory",
+  "strategy",
+  "port",
+  "guard",
+] as const);
+
+/** A subfolder of the layers of a context, such as `pricing` for `domain/pricing/`. */
+export interface ScaffoldFolder {
+  readonly context: string;
+  readonly name: string;
+}
+
 export interface ScaffoldFile {
   /** Relative to the context directory, or to `src/` for a page outside contexts. */
   readonly path: string;
@@ -68,8 +84,12 @@ export const ${toCamelCase(name)} = ${kind}({
   ];
 }
 
-function renderAggregate(name: string): ScaffoldFile[] {
+function renderAggregate(name: string, folder?: ScaffoldFolder): ScaffoldFile[] {
   const typeName = toPascalCase(name);
+  // From a subfolder of ports/, a relative import would go up two folders.
+  const aggregatePath = folder
+    ? `@/${folder.context}/domain/${folder.name}/${name}.ts`
+    : `../domain/${name}.ts`;
   return [
     {
       path: `domain/${name}.ts`,
@@ -87,7 +107,7 @@ export const ${typeName} = aggregate("${typeName}", {
     {
       path: `ports/${name}-repository.ts`,
       content: `import { repository } from "fuchsiajs";
-import { ${typeName} } from "../domain/${name}.ts";
+import { ${typeName} } from "${aggregatePath}";
 
 export const ${typeName}Repository = repository(${typeName});
 `,
@@ -307,7 +327,7 @@ export const ${stepName} = step("${stepName}", {
 }
 
 const SCAFFOLD_RENDERERS: Readonly<
-  Record<ScaffoldKind, (name: string) => readonly ScaffoldFile[]>
+  Record<ScaffoldKind, (name: string, folder?: ScaffoldFolder) => readonly ScaffoldFile[]>
 > = {
   aggregate: renderAggregate,
   entity: renderEntity,
@@ -325,8 +345,12 @@ const SCAFFOLD_RENDERERS: Readonly<
 export function renderScaffold(
   kind: ScaffoldKind,
   name: string,
+  folder?: ScaffoldFolder,
 ): readonly ScaffoldFile[] {
-  return SCAFFOLD_RENDERERS[kind](name);
+  const files = SCAFFOLD_RENDERERS[kind](name, folder);
+  return folder
+    ? files.map(({ path, content }) => ({ path: path.replace("/", `/${folder.name}/`), content }))
+    : files;
 }
 
 export const AGENTS_GUIDE = `# FuchsiaJS project guide
@@ -389,6 +413,20 @@ except for the name of a context.
 5. Implement the ports in \`adapters/<name>.adapter.ts\`. The app finds every \`adapter()\` that such a file
    exports, so do not list them in \`src/app.ts\`. Give an alternative for a port, such as one for tests or
    another database, a name without \`.adapter\`, and list it in the \`adapters\` of \`app()\` to use it instead.
+
+## Splitting a large domain
+
+Keep \`domain/\` flat until it clearly has several groups of concepts. Then give each group a folder, such as
+\`domain/pricing/\` and \`domain/orders/\`. Create files in it with \`fuchsia new <kind> <context>/<folder>/<name>\`.
+
+- Name a folder after a concept that the business knows, never after a type of code, such as \`entities/\`
+  or \`helpers/\`.
+- Keep an aggregate together with its entities, factory, and events.
+- Let the folders depend on each other in one direction. If two need each other, merge them.
+- Use the same names for subfolders of \`ports/\` and \`access/\`. \`operations/\` and \`subscribers/\` cannot have any.
+- If a word means something else in each group, they may be separate contexts. Suggest that, and ask before you
+  create one.
+- Do not split \`domain/\` or move its files as part of another change, unless you are asked to.
 
 ## Asking another context for data
 
