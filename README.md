@@ -144,7 +144,7 @@ export const issueInvoice = command({
 - Security: [Authentication](./apps/docs/pages/docs/security/authentication.mdx), [Sessions & Sign-in](./apps/docs/pages/docs/security/sessions.mdx), [CORS & Security Headers](./apps/docs/pages/docs/security/cors-and-headers.mdx), [Rate Limits](./apps/docs/pages/docs/security/rate-limits.mdx)
 - Production: [Logs & Request IDs](./apps/docs/pages/docs/production/logs.mdx), [Health Checks & Shutdown](./apps/docs/pages/docs/production/health.mdx), [OpenTelemetry](./apps/docs/pages/docs/production/opentelemetry.mdx), [AWS Lambda](./apps/docs/pages/docs/production/lambda.mdx), [Google Cloud Functions](./apps/docs/pages/docs/production/cloud-function.mdx)
 - [Testing](./apps/docs/pages/docs/testing.mdx)
-- Tools: [CLI](./apps/docs/pages/docs/tools/cli.mdx), [Architecture Rules](./apps/docs/pages/docs/tools/architecture-rules.mdx), [Coding Agents](./apps/docs/pages/docs/tools/coding-agents.mdx)
+- Tools: [CLI](./apps/docs/pages/docs/tools/cli.mdx), [Architecture Rules](./apps/docs/pages/docs/tools/architecture-rules.mdx), [Rules of Your Team](./apps/docs/pages/docs/tools/team-rules.mdx), [Coding Agents](./apps/docs/pages/docs/tools/coding-agents.mdx)
 - [Stability](./STABILITY.md)
 
 The [Support Desk example](./examples/support-desk/README.md) is a complete app with pages, sign-in, and a database that you can run from a local checkout.

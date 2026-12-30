@@ -12,6 +12,8 @@ export interface Diagnostic {
   readonly rule: string;
   readonly message: string;
   readonly fix: string;
+  /** The reason for a rule of your team. Built-in rules have none. */
+  readonly why?: string;
   /**
    * The version of FuchsiaJS from which this fails `fuchsia check`, such as `"2.0.0"`. Until
    * then, it only warns. `checkProject()` leaves it out once that version is reached.
@@ -51,6 +53,24 @@ function collectTypeScriptFiles(dir: string, acc: string[]): void {
   }
 }
 
+/** For a project without a `tsconfig.json`. */
+export function createDefaultOptions(projectRoot: string): ts.CompilerOptions {
+  return {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    paths: Object.fromEntries(
+      Object.entries(ImportAliases.tsconfigPaths).map(([pattern, targets]) => [
+        pattern,
+        targets.map((target) => join(projectRoot, target)),
+      ]),
+    ),
+  };
+}
+
 export function loadCompilerConfig(projectRoot: string): {
   fileNames: string[];
   options: ts.CompilerOptions;
@@ -76,20 +96,7 @@ export function loadCompilerConfig(projectRoot: string): {
   collectTypeScriptFiles(projectRoot, fileNames);
   return {
     fileNames,
-    options: {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      strict: true,
-      noEmit: true,
-      skipLibCheck: true,
-      paths: Object.fromEntries(
-        Object.entries(ImportAliases.tsconfigPaths).map(([pattern, targets]) => [
-          pattern,
-          targets.map((target) => join(projectRoot, target)),
-        ]),
-      ),
-    },
+    options: createDefaultOptions(projectRoot),
   };
 }
 
@@ -108,7 +115,14 @@ function isProjectSourceFile(file: ts.SourceFile, resolvedRoot: string): boolean
 export function createProjectProgram(projectRoot: string): RuleContext {
   const resolvedRoot = resolve(projectRoot);
   const { fileNames, options } = loadCompilerConfig(resolvedRoot);
-  const program = ts.createProgram(fileNames, options);
+  return toRuleContext(ts.createProgram(fileNames, options), resolvedRoot, options);
+}
+
+export function toRuleContext(
+  program: ts.Program,
+  resolvedRoot: string,
+  options: ts.CompilerOptions,
+): RuleContext {
   const checker = program.getTypeChecker();
   const sourceFiles = program
     .getSourceFiles()

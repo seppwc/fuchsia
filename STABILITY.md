@@ -26,6 +26,8 @@ All packages are released together and have the same version. Upgrade them toget
 
 This covers everything that the documentation or the README of a package describes, including types and command-line options. Something that is exported but not described may change at any time.
 
+Some of them pass on a part of another package, such as the `checker` of TypeScript in a [rule of your team](./apps/docs/pages/docs/tools/team-rules.mdx). That part changes with the other package.
+
 Some interfaces are for you to implement, such as `OutboxStore` or `IdempotencyStore`. They get new methods only as optional ones.
 
 ### `fuchsia check`

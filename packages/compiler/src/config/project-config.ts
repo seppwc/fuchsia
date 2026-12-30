@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isTeamRuleName } from "../team-rules/rule-name";
 
 export const CONFIG_FILE = "fuchsia.config.json";
 
-/** The IDs of the rules that `fuchsia.config.json` can turn off. */
+/** The IDs of the built-in rules that `fuchsia.config.json` can configure. */
 export const CONFIGURABLE_RULES = Object.freeze([
   "definition-location",
   "context-boundary",
@@ -34,10 +35,19 @@ export type ConfigurableRule = (typeof CONFIGURABLE_RULES)[number];
 export const REQUIRED_RULES: readonly string[] = Object.freeze(["typescript", "context-layout"]);
 
 export interface ProjectConfig {
-  readonly disabledRules: readonly ConfigurableRule[];
+  /** The packages with rules to add. */
+  readonly extends: readonly string[];
+  /** Every rule that the file names, whatever it sets it to. */
+  readonly configuredRules: readonly string[];
+  readonly disabledRules: readonly string[];
+  /** The rules that only warn. */
+  readonly warningRules: readonly string[];
 }
 
-const DEFAULT_CONFIG: ProjectConfig = { disabledRules: [] };
+const RULE_SETTINGS = ["on", "warn", "off"] as const;
+type RuleSetting = (typeof RULE_SETTINGS)[number];
+
+const CONFIG_FIELDS = ["extends", "rules"];
 
 function fail(problem: string): never {
   throw new Error(`Invalid ${CONFIG_FILE}: ${problem}`);
@@ -59,42 +69,56 @@ function parseJson(text: string): unknown {
   }
 }
 
-function assertConfigurable(rule: string): asserts rule is ConfigurableRule {
+function assertConfigurable(rule: string): void {
   if (REQUIRED_RULES.includes(rule)) {
     fail(`"${rule}" cannot be configured, because the other rules rely on it.`);
   }
-  if (!isConfigurableRule(rule)) {
-    fail(`there is no rule "${rule}". Expected one of: ${CONFIGURABLE_RULES.join(", ")}.`);
+  if (!isConfigurableRule(rule) && !isTeamRuleName(rule)) {
+    fail(
+      `there is no rule "${rule}". Expected <team>/<name>, or one of: ${CONFIGURABLE_RULES.join(", ")}.`,
+    );
   }
 }
 
-function findDisabledRules(rules: unknown): ConfigurableRule[] {
+function parseRuleSettings(rules: unknown): (readonly [rule: string, setting: RuleSetting])[] {
   if (!isRecord(rules)) {
     return fail('"rules" must be an object, such as { "thin-run": "off" }.');
   }
-  return Object.entries(rules).flatMap(([rule, setting]) => {
+  return Object.entries(rules).map(([rule, value]) => {
     assertConfigurable(rule);
-    if (setting !== "on" && setting !== "off") {
-      return fail(`"${rule}" must be "on" or "off".`);
-    }
-    return setting === "off" ? [rule] : [];
+    const setting = RULE_SETTINGS.find((known) => known === value);
+    return setting === undefined
+      ? fail(`"${rule}" must be "on", "warn", or "off".`)
+      : ([rule, setting] as const);
   });
+}
+
+function parseExtends(packages: unknown): readonly string[] {
+  if (!Array.isArray(packages) || !packages.every((name) => typeof name === "string" && name !== "")) {
+    return fail('"extends" must be a list of packages, such as ["@acme/fuchsia-rules"].');
+  }
+  return packages;
 }
 
 /** Reads `fuchsia.config.json` in `projectRoot`. Without that file, every rule is on. */
 export function loadProjectConfig(projectRoot: string): ProjectConfig {
   const configPath = join(projectRoot, CONFIG_FILE);
-  if (!existsSync(configPath)) {
-    return DEFAULT_CONFIG;
-  }
-
-  const config = parseJson(readFileSync(configPath, "utf8"));
+  const config = existsSync(configPath) ? parseJson(readFileSync(configPath, "utf8")) : {};
   if (!isRecord(config)) {
     return fail("it must contain an object.");
   }
-  const unknownField = Object.keys(config).find((field) => field !== "rules");
+  const unknownField = Object.keys(config).find((field) => !CONFIG_FIELDS.includes(field));
   if (unknownField !== undefined) {
-    return fail(`there is no option "${unknownField}". Expected "rules".`);
+    return fail(`there is no option "${unknownField}". Expected one of: ${CONFIG_FIELDS.join(", ")}.`);
   }
-  return { disabledRules: findDisabledRules(config.rules ?? {}) };
+
+  const settings = parseRuleSettings(config.rules ?? {});
+  const namesWith = (wanted: RuleSetting) =>
+    settings.filter(([, setting]) => setting === wanted).map(([rule]) => rule);
+  return {
+    extends: parseExtends(config.extends ?? []),
+    configuredRules: settings.map(([rule]) => rule),
+    disabledRules: namesWith("off"),
+    warningRules: namesWith("warn"),
+  };
 }

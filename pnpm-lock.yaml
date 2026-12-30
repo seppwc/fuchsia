@@ -87,6 +87,9 @@ importers:
       '@fuchsiajs/cloud-function':
         specifier: workspace:*
         version: link:../../packages/cloud-function
+      '@fuchsiajs/compiler':
+        specifier: workspace:*
+        version: link:../../packages/compiler
       '@fuchsiajs/explorer':
         specifier: workspace:*
         version: link:../../packages/explorer

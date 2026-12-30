@@ -16,22 +16,35 @@ describe("fuchsia.config.json", () => {
   it("leaves every rule on without a file", () => {
     const projectDir = createProject();
 
-    expect(loadProjectConfig(projectDir)).toEqual({ disabledRules: [] });
+    expect(loadProjectConfig(projectDir)).toEqual({
+      extends: [],
+      configuredRules: [],
+      disabledRules: [],
+      warningRules: [],
+    });
   });
 
-  it("turns off only the rules that are off", () => {
-    const projectDir = createProject('{ "rules": { "thin-run": "off", "single-save": "on" } }');
+  it("reads the packages and what each rule is set to", () => {
+    const projectDir = createProject(
+      '{ "extends": ["@acme/rules"], "rules": { "thin-run": "off", "single-save": "on", "acme/names": "warn" } }',
+    );
 
-    expect(loadProjectConfig(projectDir)).toEqual({ disabledRules: ["thin-run"] });
+    expect(loadProjectConfig(projectDir)).toEqual({
+      extends: ["@acme/rules"],
+      configuredRules: ["thin-run", "single-save", "acme/names"],
+      disabledRules: ["thin-run"],
+      warningRules: ["acme/names"],
+    });
   });
 
   it.each([
     ['{ "rules": ', "it is not valid JSON"],
     ["[]", "it must contain an object"],
-    ['{ "rule": {} }', 'there is no option "rule". Expected "rules".'],
+    ['{ "rule": {} }', 'there is no option "rule". Expected one of: extends, rules.'],
+    ['{ "extends": "@acme/rules" }', '"extends" must be a list of packages'],
     ['{ "rules": ["thin-run"] }', '"rules" must be an object'],
-    ['{ "rules": { "thin-runs": "off" } }', 'there is no rule "thin-runs". Expected one of:'],
-    ['{ "rules": { "thin-run": false } }', '"thin-run" must be "on" or "off".'],
+    ['{ "rules": { "thin-runs": "off" } }', 'there is no rule "thin-runs". Expected <team>/<name>, or one of:'],
+    ['{ "rules": { "thin-run": false } }', '"thin-run" must be "on", "warn", or "off".'],
     ['{ "rules": { "typescript": "off" } }', '"typescript" cannot be configured'],
     ['{ "rules": { "context-layout": "off" } }', '"context-layout" cannot be configured'],
   ])("rejects %s", (config, message) => {
@@ -46,6 +59,17 @@ describe("fuchsia.config.json", () => {
     const diagnostics = checkProject(projectDir, { typeCheck: false });
 
     expect(diagnostics.map(({ rule }) => rule)).toEqual(["import-paths"]);
+  });
+
+  it("only warns about a rule that is set to warn", () => {
+    const projectDir = createProject('{ "rules": { "no-domain-io": "warn" } }');
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics.map(({ rule, severity }) => `${severity} ${rule}`)).toEqual([
+      "error import-paths",
+      "warning no-domain-io",
+    ]);
   });
 
   it("tells apart two rules that one function checks", () => {

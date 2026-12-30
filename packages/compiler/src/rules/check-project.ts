@@ -28,6 +28,7 @@ import { sagaStepsRule } from "./saga-steps";
 import { successExampleRule } from "./success-example";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
+import { isTeamRule } from "../team-rules/rule";
 import { expireWarning } from "./warnings";
 
 export { actionResultRule } from "./action-result";
@@ -56,6 +57,12 @@ export interface CheckProjectOptions {
   readonly rules?: readonly CheckRule[];
   readonly extraRules?: readonly CheckRule[];
   readonly typeCheck?: boolean;
+}
+
+/** What `checkProject()` found. */
+export interface CheckedDiagnostic extends Diagnostic {
+  /** A warning does not fail `fuchsia check`. */
+  readonly severity: "error" | "warning";
 }
 
 export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
@@ -109,14 +116,28 @@ function collectTypeScriptDiagnostics(ctx: RuleContext): Diagnostic[] {
   return diagnostics;
 }
 
-/** Runs the rules on a project, except those that its `fuchsia.config.json` turns off. */
+function withSeverity(
+  diagnostic: Diagnostic,
+  warningRules: readonly string[],
+): CheckedDiagnostic {
+  const current = expireWarning(diagnostic, COMPILER_VERSION);
+  if (warningRules.includes(current.rule)) {
+    return { ...current, failsFrom: undefined, severity: "warning" };
+  }
+  return { ...current, severity: current.failsFrom === undefined ? "error" : "warning" };
+}
+
+/** Runs the rules on a project, as its `fuchsia.config.json` configures them. */
 export function checkProject(
   projectRoot: string,
   options: CheckProjectOptions = {},
-): Diagnostic[] {
-  const disabledRules: readonly string[] = loadProjectConfig(projectRoot).disabledRules;
+): CheckedDiagnostic[] {
+  const { disabledRules, warningRules } = loadProjectConfig(projectRoot);
+  const isOff = (ruleName: string) => disabledRules.includes(ruleName);
   const ctx = createProjectProgram(projectRoot);
-  const rules = [...(options.rules ?? DEFAULT_CHECK_RULES), ...(options.extraRules ?? [])];
+  const rules = [...(options.rules ?? DEFAULT_CHECK_RULES), ...(options.extraRules ?? [])].filter(
+    (rule) => !isTeamRule(rule) || !isOff(rule.ruleName),
+  );
   const diagnostics: Diagnostic[] = [];
 
   if (options.typeCheck !== false) {
@@ -124,8 +145,10 @@ export function checkProject(
   }
 
   for (const rule of rules) {
-    diagnostics.push(...rule(ctx).map((found) => expireWarning(found, COMPILER_VERSION)));
+    diagnostics.push(...rule(ctx));
   }
 
-  return diagnostics.filter(({ rule }) => !disabledRules.includes(rule));
+  return diagnostics
+    .filter(({ rule }) => !isOff(rule))
+    .map((diagnostic) => withSeverity(diagnostic, warningRules));
 }

@@ -3,8 +3,9 @@ import { join, resolve } from "node:path";
 import {
   checkProject,
   loadProjectConfig,
+  loadTeamRules,
+  type CheckedDiagnostic,
   type CheckProjectOptions,
-  type Diagnostic,
 } from "@fuchsiajs/compiler";
 import {
   loadContexts,
@@ -17,8 +18,8 @@ import { enableAliases } from "../../import-aliases/enable-aliases";
 
 export interface ProjectCheckResult {
   readonly ok: boolean;
-  /** Those with `failsFrom` are warnings, which do not affect `ok`. */
-  readonly diagnostics: readonly Diagnostic[];
+  /** Warnings do not affect `ok`. */
+  readonly diagnostics: readonly CheckedDiagnostic[];
   readonly examples: RunExamplesResult;
   /** View pages. Their renderer is only known to the `app()` call. */
   readonly skippedPages: readonly string[];
@@ -35,7 +36,7 @@ const NO_EXAMPLES: RunExamplesResult = {
   uncoveredErrors: [],
 };
 
-/** Runs the compiler rules on a project and, if there are only warnings, its examples. */
+/** Runs the built-in rules and those of the team on a project and, if there are only warnings, its examples. */
 export class ProjectChecker {
   private readonly root: string;
 
@@ -48,8 +49,13 @@ export class ProjectChecker {
 
   async check(): Promise<ProjectCheckResult> {
     const { disabledRules } = loadProjectConfig(this.root);
-    const diagnostics = checkProject(this.root, this.options);
-    if (diagnostics.some(({ failsFrom }) => failsFrom === undefined)) {
+    await enableAliases();
+    const teamRules = await loadTeamRules(this.root);
+    const diagnostics = checkProject(this.root, {
+      ...this.options,
+      extraRules: [...(this.options.extraRules ?? []), ...teamRules],
+    });
+    if (diagnostics.some(({ severity }) => severity === "error")) {
       return {
         ok: false,
         diagnostics,
@@ -71,7 +77,6 @@ export class ProjectChecker {
   }
 
   private async loadDefinitions(): Promise<LoadedContexts> {
-    await enableAliases();
     const contexts = await loadContexts(join(this.root, "src/contexts"));
     const pagesDir = join(this.root, "src/pages");
     const sitePages = existsSync(pagesDir) ? await loadPages(pagesDir) : {};

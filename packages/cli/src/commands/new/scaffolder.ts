@@ -5,6 +5,7 @@ import { ContextTarget } from "./targets/context-target";
 import type { ScaffoldResult } from "./targets/create-files";
 import type { NewTarget } from "./targets/new-target";
 import { PageTarget } from "./targets/page-target";
+import { RuleTarget } from "./targets/rule-target";
 import { StepTarget } from "./targets/step-target";
 import { SCAFFOLD_KINDS } from "./templates/scaffold-templates";
 
@@ -17,6 +18,7 @@ export class Scaffolder {
       kind === "page" ? new PageTarget() : new ContextFileTarget(kind),
     ),
     new StepTarget(),
+    new RuleTarget(),
     new AgentsTarget(),
   ];
 

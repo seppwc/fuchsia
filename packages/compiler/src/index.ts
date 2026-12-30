@@ -44,5 +44,24 @@ export {
   templateAndPublicRule,
   thinRunRule,
   useFactoryRule,
+  type CheckedDiagnostic,
   type CheckProjectOptions,
 } from "./rules/check-project";
+export type {
+  CodeFinder,
+  DefinitionFunction,
+  FoundCode,
+  FoundDefinition,
+  FoundGlobal,
+  FoundImport,
+} from "./team-rules/code-finder";
+export { loadTeamRules } from "./team-rules/load-team-rules";
+export {
+  rule,
+  type RuleProblem,
+  type TeamRule,
+  type TeamRuleConfig,
+  type TeamRuleContext,
+} from "./team-rules/rule";
+export type { TeamRuleName } from "./team-rules/rule-name";
+export { testRule } from "./team-rules/test-rule";
