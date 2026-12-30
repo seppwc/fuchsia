@@ -37,9 +37,20 @@ describe("fuchsia.config.json", () => {
     });
   });
 
+  it("allows comments and trailing commas", () => {
+    const projectDir = createProject(`{
+      "rules": {
+        // Remove this once billing has moved to domain/.
+        "thin-run": "off",
+      },
+    }`);
+
+    expect(loadProjectConfig(projectDir).disabledRules).toEqual(["thin-run"]);
+  });
+
   it.each([
-    ['{ "rules": ', "it is not valid JSON"],
-    ["[]", "it must contain an object"],
+    ['{\n"rules": ', "line 2: Expression expected."],
+    ["[]", "it must contain an object."],
     ['{ "rule": {} }', 'there is no option "rule". Expected one of: extends, rules.'],
     ['{ "extends": "@acme/rules" }', '"extends" must be a list of packages'],
     ['{ "rules": ["thin-run"] }', '"rules" must be an object'],

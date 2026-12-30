@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { isTeamRuleName } from "../team-rules/rule-name";
 
 export const CONFIG_FILE = "fuchsia.config.json";
@@ -61,12 +62,26 @@ function isConfigurableRule(rule: string): rule is ConfigurableRule {
   return CONFIGURABLE_RULES.some((configurable) => configurable === rule);
 }
 
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    return fail(`it is not valid JSON. ${error instanceof Error ? error.message : String(error)}`);
+/** The code of a TypeScript error, whose text always names `tsconfig.json`. */
+const ROOT_IS_NOT_AN_OBJECT = 5092;
+
+function describeSyntaxError({ code, file, start, messageText }: ts.Diagnostic): string {
+  if (code === ROOT_IS_NOT_AN_OBJECT) {
+    return "it must contain an object.";
   }
+  const reason = ts.flattenDiagnosticMessageText(messageText, "\n");
+  return file && start !== undefined
+    ? `line ${file.getLineAndCharacterOfPosition(start).line + 1}: ${reason}`
+    : reason;
+}
+
+/** Allows comments and trailing commas, as `tsconfig.json` does. */
+function parseConfig(text: string): Readonly<Record<string, unknown>> {
+  const { config, error } = ts.parseConfigFileTextToJson(CONFIG_FILE, text);
+  if (error) {
+    return fail(describeSyntaxError(error));
+  }
+  return config;
 }
 
 function assertConfigurable(rule: string): void {
@@ -103,10 +118,7 @@ function parseExtends(packages: unknown): readonly string[] {
 /** Reads `fuchsia.config.json` in `projectRoot`. Without that file, every rule is on. */
 export function loadProjectConfig(projectRoot: string): ProjectConfig {
   const configPath = join(projectRoot, CONFIG_FILE);
-  const config = existsSync(configPath) ? parseJson(readFileSync(configPath, "utf8")) : {};
-  if (!isRecord(config)) {
-    return fail("it must contain an object.");
-  }
+  const config = existsSync(configPath) ? parseConfig(readFileSync(configPath, "utf8")) : {};
   const unknownField = Object.keys(config).find((field) => !CONFIG_FIELDS.includes(field));
   if (unknownField !== undefined) {
     return fail(`there is no option "${unknownField}". Expected one of: ${CONFIG_FIELDS.join(", ")}.`);

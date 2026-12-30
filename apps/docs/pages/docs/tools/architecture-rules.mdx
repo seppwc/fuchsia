@@ -56,9 +56,10 @@ Each diagnostic has `file`, `rule`, `message`, and `fix`, plus an optional 1-bas
 
 Every rule is on. To change that, name the rule in a `fuchsia.config.json` in the root of the project, next to `package.json`:
 
-```json
+```jsonc
 {
   "rules": {
+    // Old billing code. Remove this once it has moved to domain/.
     "thin-run": "off",
     "import-paths": "warn"
   }
@@ -66,6 +67,7 @@ Every rule is on. To change that, name the rule in a `fuchsia.config.json` in th
 ```
 
 - **`"off"`** does not check the rule. **`"warn"`** prints what it finds, but passes. **`"on"`** is the same as leaving it out.
+- **Say why in a comment**, so that others know when a line can go. Comments and trailing commas are allowed, as in `tsconfig.json`. If VS Code underlines them, set `"files.associations": { "fuchsia.config.json": "jsonc" }`.
 - **It applies to the whole project**, and also to [rules of your team](/docs/tools/team-rules).
 - **`fuchsia check` names the rules that are off** each time, so that nobody forgets them.
 - **`typescript` and `context-layout` are always on.** The others need them to find and understand your code.
