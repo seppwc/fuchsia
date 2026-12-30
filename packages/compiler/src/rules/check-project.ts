@@ -1,4 +1,6 @@
+import { isTeamRule, type TeamRule } from "fuchsiajs/rules";
 import ts from "typescript";
+import { loadProjectConfig } from "../config/project-config";
 import {
   createProjectProgram,
   type CheckRule,
@@ -27,6 +29,7 @@ import { sagaStepsRule } from "./saga-steps";
 import { successExampleRule } from "./success-example";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
+import { runTeamRule } from "../team-rules/run-team-rule";
 import { expireWarning } from "./warnings";
 
 export { actionResultRule } from "./action-result";
@@ -53,8 +56,14 @@ export { thinRunRule } from "./thin-run";
 
 export interface CheckProjectOptions {
   readonly rules?: readonly CheckRule[];
-  readonly extraRules?: readonly CheckRule[];
+  readonly extraRules?: readonly (CheckRule | TeamRule)[];
   readonly typeCheck?: boolean;
+}
+
+/** What `checkProject()` found. */
+export interface CheckedDiagnostic extends Diagnostic {
+  /** A warning does not fail `fuchsia check`. */
+  readonly severity: "error" | "warning";
 }
 
 export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
@@ -108,12 +117,28 @@ function collectTypeScriptDiagnostics(ctx: RuleContext): Diagnostic[] {
   return diagnostics;
 }
 
+function withSeverity(
+  diagnostic: Diagnostic,
+  warningRules: readonly string[],
+): CheckedDiagnostic {
+  const current = expireWarning(diagnostic, COMPILER_VERSION);
+  if (warningRules.includes(current.rule)) {
+    return { ...current, failsFrom: undefined, severity: "warning" };
+  }
+  return { ...current, severity: current.failsFrom === undefined ? "error" : "warning" };
+}
+
+/** Runs the rules on a project, as its `fuchsia.config.json` configures them. */
 export function checkProject(
   projectRoot: string,
   options: CheckProjectOptions = {},
-): Diagnostic[] {
+): CheckedDiagnostic[] {
+  const { disabledRules, warningRules } = loadProjectConfig(projectRoot);
+  const isOff = (ruleName: string) => disabledRules.includes(ruleName);
   const ctx = createProjectProgram(projectRoot);
-  const rules = [...(options.rules ?? DEFAULT_CHECK_RULES), ...(options.extraRules ?? [])];
+  const rules = [...(options.rules ?? DEFAULT_CHECK_RULES), ...(options.extraRules ?? [])].filter(
+    (rule) => !isTeamRule(rule) || !isOff(rule.name),
+  );
   const diagnostics: Diagnostic[] = [];
 
   if (options.typeCheck !== false) {
@@ -121,8 +146,10 @@ export function checkProject(
   }
 
   for (const rule of rules) {
-    diagnostics.push(...rule(ctx).map((found) => expireWarning(found, COMPILER_VERSION)));
+    diagnostics.push(...(isTeamRule(rule) ? runTeamRule(rule, ctx) : rule(ctx)));
   }
 
-  return diagnostics;
+  return diagnostics
+    .filter(({ rule }) => !isOff(rule))
+    .map((diagnostic) => withSeverity(diagnostic, warningRules));
 }

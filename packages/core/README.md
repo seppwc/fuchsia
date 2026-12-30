@@ -57,3 +57,12 @@ Core runtime and framework primitives for FuchsiaJS.
 ### Testing
 
 - `runExamples(entries, options?)` — runs the `examples` of a record of operations, pages, or sagas in memory, with `given` port stubs, and compares output, saved state, and events
+
+### Rules (`fuchsiajs/rules`)
+
+A separate entry point, so that an app does not load it:
+
+- `rule("<team>/<name>", { why, check })` defines a rule of your team for `fuchsia check`.
+- `testRule(rule, files)` runs it on a few files, given as `{ path: code }`. It needs `@fuchsiajs/compiler` in the project.
+
+[Rules of Your Team](../../apps/docs/pages/docs/tools/team-rules.mdx) describes them.

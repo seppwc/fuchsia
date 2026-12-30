@@ -1,6 +1,12 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { checkProject, type CheckProjectOptions, type Diagnostic } from "@fuchsiajs/compiler";
+import {
+  checkProject,
+  loadProjectConfig,
+  loadTeamRules,
+  type CheckedDiagnostic,
+  type CheckProjectOptions,
+} from "@fuchsiajs/compiler";
 import {
   loadContexts,
   loadPages,
@@ -12,11 +18,13 @@ import { enableAliases } from "../../import-aliases/enable-aliases";
 
 export interface ProjectCheckResult {
   readonly ok: boolean;
-  /** Those with `failsFrom` are warnings, which do not affect `ok`. */
-  readonly diagnostics: readonly Diagnostic[];
+  /** Warnings do not affect `ok`. */
+  readonly diagnostics: readonly CheckedDiagnostic[];
   readonly examples: RunExamplesResult;
   /** View pages. Their renderer is only known to the `app()` call. */
   readonly skippedPages: readonly string[];
+  /** The rules that `fuchsia.config.json` turns off. */
+  readonly disabledRules: readonly string[];
 }
 
 const NO_EXAMPLES: RunExamplesResult = {
@@ -28,7 +36,7 @@ const NO_EXAMPLES: RunExamplesResult = {
   uncoveredErrors: [],
 };
 
-/** Runs the compiler rules on a project and, if there are only warnings, its examples. */
+/** Runs the built-in rules and those of the team on a project and, if there are only warnings, its examples. */
 export class ProjectChecker {
   private readonly root: string;
 
@@ -40,13 +48,20 @@ export class ProjectChecker {
   }
 
   async check(): Promise<ProjectCheckResult> {
-    const diagnostics = checkProject(this.root, this.options);
-    if (diagnostics.some(({ failsFrom }) => failsFrom === undefined)) {
+    const { disabledRules } = loadProjectConfig(this.root);
+    await enableAliases();
+    const teamRules = await loadTeamRules(this.root);
+    const diagnostics = checkProject(this.root, {
+      ...this.options,
+      extraRules: [...(this.options.extraRules ?? []), ...teamRules],
+    });
+    if (diagnostics.some(({ severity }) => severity === "error")) {
       return {
         ok: false,
         diagnostics,
         examples: NO_EXAMPLES,
         skippedPages: [],
+        disabledRules,
       };
     }
 
@@ -57,11 +72,11 @@ export class ProjectChecker {
       diagnostics,
       examples,
       skippedPages: this.findViewPages(contexts),
+      disabledRules,
     };
   }
 
   private async loadDefinitions(): Promise<LoadedContexts> {
-    await enableAliases();
     const contexts = await loadContexts(join(this.root, "src/contexts"));
     const pagesDir = join(this.root, "src/pages");
     const sitePages = existsSync(pagesDir) ? await loadPages(pagesDir) : {};

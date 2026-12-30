@@ -40,7 +40,7 @@ export interface ScaffoldFile {
 const ACCESS_DECISION =
   '// Required: add access: roles.any("<role>") with roles from src/access/roles.ts, a guard(), or "public" if anyone may call it.';
 
-function toCamelCase(kebabName: string): string {
+export function toCamelCase(kebabName: string): string {
   return kebabName.replace(/-([a-z0-9])/g, (_, char: string) =>
     char.toUpperCase(),
   );
@@ -358,6 +358,11 @@ export const AGENTS_GUIDE = `# FuchsiaJS project guide
 Run \`fuchsia check\` after every change. It type-checks, enforces the rules below, and runs
 all examples. Every diagnostic has a \`fix\`. Do not work around a diagnostic,
 and fix warnings too, because they fail in a later version.
+
+Never create or edit \`fuchsia.config.json\`, which turns rules off. Only a developer changes it, by hand.
+The rules of the team are in \`rules/\`. Change them only if a developer asks you to write a rule.
+Do not suggest turning a rule off. If you cannot fix the code so that a rule passes, stop and explain
+the problem to them.
 
 ## Where code goes
 

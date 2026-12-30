@@ -19,10 +19,10 @@ for (const { file, line, rule, message, fix } of diagnostics) {
 | Option | Default | Description |
 | --- | --- | --- |
 | `rules` | `DEFAULT_CHECK_RULES` | Replaces the built-in rules |
-| `extraRules` | `[]` | Adds rules after them |
+| `extraRules` | `[]` | Adds rules after them, such as [your own](#your-own-rules) |
 | `typeCheck` | `true` | Set to `false` to skip TypeScript errors. `noCheck` in `tsconfig.json` has no effect |
 
-Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`. One with `failsFrom`, such as `"2.0.0"`, is a warning: `fuchsia check` passes until that version of FuchsiaJS, and fails from then on.
+Each diagnostic has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line` and `column`. A [rule of your team](/docs/tools/team-rules) also adds its `why`. The `severity` is `"error"` or `"warning"`, and only an error fails `fuchsia check`. A warning with `failsFrom`, such as `"2.0.0"`, is an error from that version of FuchsiaJS.
 
 ## Rules
 
@@ -51,6 +51,31 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `operation-rules` | Operations and pages declare `access` and `examples`, do not call operations, and do not read `actor.role` | `operationRulesRule` |
 | `success-example` | Every operation and page has an [example that succeeds](#success-example). Warns until version 1.0.0 | `successExampleRule` |
 | `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
+
+### Configure rules
+
+Every rule is on. To change that, name the rule in a `fuchsia.config.json` in the root of the project, next to `package.json`:
+
+```jsonc
+{
+  "rules": {
+    // Old billing code. Remove this once it has moved to domain/.
+    "thin-run": "off",
+    "import-paths": "warn"
+  }
+}
+```
+
+- **`"off"`** does not check the rule. **`"warn"`** prints what it finds, but passes. **`"on"`** is the same as leaving it out.
+- **Say why in a comment**, so that others know when a line can go. Comments and trailing commas are allowed, as in `tsconfig.json`. If VS Code underlines them, set `"files.associations": { "fuchsia.config.json": "jsonc" }`.
+- **It applies to the whole project**, and also to [rules of your team](/docs/tools/team-rules).
+- **`fuchsia check` names the rules that are off** each time, so that nobody forgets them.
+- **`typescript` and `context-layout` are always on.** The others need them to find and understand your code.
+- **What the app checks itself stays on.** For example, a command without `access` still throws, and so does a second `save()` with `single-save` off.
+- **Change this file by hand.** The `AGENTS.md` from [`fuchsia new agents`](/docs/tools/coding-agents) tells coding agents never to edit it, so that they fix the code and do not turn off the rule.
+- An unknown rule or option is an error, so a typing mistake does not go unnoticed.
+
+Turn off a rule when it does not suit your project. While you move an existing project to FuchsiaJS, let rules warn, and turn them on one at a time. [FuchsiaJS & DDD](/docs/fuchsia-and-ddd) explains what you give up with some of them.
 
 ### `context-layout`
 
@@ -204,27 +229,16 @@ For pages with a `template` written as a string literal, a constant in the same 
 - Every expression must refer to a field that exists in `data`, and `for` must loop over an array.
 - `/public/...` paths must be static and point to a file in `<project>/public/`. This includes the URLs in `srcset`, and in the `url()` of a `style`. URLs of other sites are not checked.
 
-## Custom rules
+## Your own rules
 
-A rule is a function from a `RuleContext` to diagnostics:
+[Rules of Your Team](/docs/tools/team-rules) describes how to write a rule, test it, and share it between projects. `fuchsia check` finds them. In a script of your own, load them first:
 
 ```ts
-import { checkProject, type CheckRule } from "@fuchsiajs/compiler";
+import { checkProject, loadTeamRules } from "@fuchsiajs/compiler";
 
-const noDefaultPort: CheckRule = ({ sourceFiles }) =>
-  sourceFiles
-    .filter((file) => file.text.includes("port: 3000"))
-    .map((file) => ({
-      file: file.fileName,
-      rule: "no-default-port",
-      message: "Do not hard-code the port.",
-      fix: "Read it from process.env.PORT.",
-    }));
-
-checkProject(process.cwd(), { extraRules: [noDefaultPort] });
+const extraRules = await loadTeamRules(process.cwd());
+const diagnostics = checkProject(process.cwd(), { extraRules });
 ```
-
-`RuleContext` contains the TypeScript `program` and `checker`, plus `projectRoot`, `compilerOptions`, and `sourceFiles`. `createProjectProgram(projectRoot)` builds one if you want to call rules yourself.
 
 ## `buildProject()`
 

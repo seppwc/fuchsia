@@ -14,9 +14,10 @@ Command-line interface for FuchsiaJS.
 - `fuchsia new <kind> <context>/<folder>/<name>` — The same in a subfolder, such as `domain/pricing/`, for an `aggregate`, `entity`, `factory`, `strategy`, `port`, or `guard`.
 - `fuchsia new page <name>` — Create a page that belongs to no context in `src/pages/`, served at `/<name>`, or at `/` for `index`.
 - `fuchsia new step <context>/<saga>/<name>` — Create a step of a saga. `fuchsia check` fails until you write its `undo` and list it in the saga.
+- `fuchsia new rule <team>/<name>` — Create a rule of your team in `rules/<name>/`, with a test. `fuchsia check` fails until you write its `why`.
 - `fuchsia new agents` — Create an `AGENTS.md` that teaches the conventions to coding agents.
 - `fuchsia dev [--port <port>]` — Run `src/server.ts` with Node native type-stripping and restart on source changes. `--port` sets the `PORT` environment variable.
-- `fuchsia check [--json]` — Run compiler diagnostics (`@fuchsiajs/compiler`) and the examples of operations and template pages (`fuchsiajs`). Pages with a `view` are skipped with a warning. `--json` prints the result as JSON.
+- `fuchsia check [--json]` — Run compiler diagnostics (`@fuchsiajs/compiler`) and the examples of operations and template pages (`fuchsiajs`). Pages with a `view` are skipped with a warning. `--json` prints the result as JSON. A `fuchsia.config.json` can [turn rules off, or let them warn](../../apps/docs/pages/docs/tools/architecture-rules.mdx#configure-rules). Also runs the [rules of your team](../../apps/docs/pages/docs/tools/team-rules.mdx).
 - `fuchsia build [--out <dir>]` — Compile the project to JavaScript in `dist/` or `<dir>`, and copy templates and `public/`. The generated `manifest.js` imports every operation, page, subscriber, saga, contract, and adapter file, so that the app does not search for them when it starts.
 - `fuchsia openapi` — Print an OpenAPI description of the operations of the project.
 - `fuchsia mcp` — Serve the project to a [coding agent](../../apps/docs/pages/docs/tools/coding-agents.mdx) as Model Context Protocol tools, over standard input and output.

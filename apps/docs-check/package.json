@@ -16,6 +16,7 @@
     "@aws-sdk/s3-request-presigner": "^3.0.0",
     "@fuchsiajs/explorer": "workspace:*",
     "@fuchsiajs/cli": "workspace:*",
+    "@fuchsiajs/compiler": "workspace:*",
     "@fuchsiajs/cloud-function": "workspace:*",
     "@fuchsiajs/jwt": "workspace:*",
     "@fuchsiajs/lambda": "workspace:*",

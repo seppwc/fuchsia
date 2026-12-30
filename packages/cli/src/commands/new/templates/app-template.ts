@@ -45,7 +45,7 @@ const TSCONFIG = renderJson({
     types: ["node"],
     paths: ImportAliases.tsconfigPaths,
   },
-  include: ["src"],
+  include: ["src", "rules"],
 });
 
 const GITIGNORE = `node_modules/

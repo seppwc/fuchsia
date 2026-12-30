@@ -1,5 +1,14 @@
 {
   "extends": "@fuchsiajs/typescript-config/library.json",
-  "include": ["src"],
-  "exclude": ["dist", "build", "node_modules"]
+  "compilerOptions": {
+    "moduleResolution": "Bundler"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "dist",
+    "build",
+    "node_modules"
+  ]
 }

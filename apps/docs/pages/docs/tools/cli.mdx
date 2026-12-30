@@ -12,6 +12,7 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia new <kind> <context>/<folder>/<name>` | The same in a [subfolder](/docs/building-blocks/layout#splitting-a-large-domain), for an `aggregate`, `entity`, `factory`, `strategy`, `port`, or `guard` |
 | `fuchsia new page <name>` | Create a [page that belongs to no context](/docs/building-blocks/layout#site-pages) |
 | `fuchsia new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/building-blocks/sagas) |
+| `fuchsia new rule <team>/<name>` | Create a [rule of your team](/docs/tools/team-rules), with a test |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check [--json]` | Run diagnostics and examples |
@@ -36,6 +37,7 @@ fuchsia new strategy order-desk/shipping-cost
 fuchsia new page about
 fuchsia new saga order-desk/fulfil-order
 fuchsia new step order-desk/fulfil-order/reserve-stock
+fuchsia new rule acme/no-moment
 fuchsia new agents
 ```
 
@@ -45,6 +47,7 @@ fuchsia new agents
 - Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
 - `new page about` creates `src/pages/about.page.ts`, which is served at `/about`. If the app has no site pages yet, add `pages: new URL("./pages", import.meta.url)` to `app()`.
 - `new factory` takes the name of the aggregate, and creates `domain/order-factory.ts` for `domain/order.ts`.
+- `new rule` creates `rules/no-moment/no-moment.rule.ts` and its test. The check fails until you write down the reason for the rule.
 - `new saga` creates the saga and its state. Add each step with `new step`, and list it in the saga.
 
 Generated commands, queries, pages, and guards have no `access`, generated subscribers and sagas have no `on`, and generated steps have no `undo`. `fuchsia check` fails until you add them, so nothing becomes public by default.
@@ -60,7 +63,7 @@ Runs `src/server.ts` using Node's built-in TypeScript support.
 
 ## `fuchsia check`
 
-1. Runs every [compiler rule](/docs/tools/architecture-rules#rules), including type checking.
+1. Runs every [built-in rule](/docs/tools/architecture-rules#rules), including type checking, and the [rules of your team](/docs/tools/team-rules).
 2. If nothing fails, loads `src/contexts/` and `src/pages/`, and runs the [examples](/docs/testing) of every operation and template page.
 
 ```text
@@ -82,6 +85,8 @@ warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is w
   This will fail from version 2.0.0.
 ```
 
+To turn off a rule for your project, or to let it only warn, name it in [`fuchsia.config.json`](/docs/tools/architecture-rules#configure-rules).
+
 Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing#running-examples).
 
 ### `--json`
@@ -98,7 +103,8 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
       "column": 20,
       "rule": "no-domain-io",
       "message": "Domain modules must not call Date.now(); inject time as an input.",
-      "fix": "Pass the current timestamp as a parameter from the operation or a clock port."
+      "fix": "Pass the current timestamp as a parameter from the operation or a clock port.",
+      "severity": "error"
     }
   ],
   "examples": {
@@ -109,12 +115,15 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
     "failures": [],
     "uncoveredErrors": []
   },
-  "skippedPages": []
+  "skippedPages": [],
+  "disabledRules": []
 }
 ```
 
 - The exit status is the same as without `--json`. Use the outer `ok`: `examples.ok` is also `true` when a failure kept the examples from running.
-- A diagnostic with `failsFrom`, such as `"2.0.0"`, is a warning. `ok` can be `true` when there are only warnings.
+- The `severity` is `"error"` or `"warning"`. `ok` can be `true` when there are only warnings. One with `failsFrom`, such as `"2.0.0"`, is an error from that version.
+- A [rule of your team](/docs/tools/team-rules) adds its reason as `why`.
+- `disabledRules` has the rules that [`fuchsia.config.json`](/docs/tools/architecture-rules#configure-rules) turns off.
 - `line` and `column` are left out if a diagnostic is about a whole file.
 - What your modules print while they are checked goes to standard error.
 - If a module throws while it is loaded, there is no JSON, only the message of the error on standard error.
@@ -188,7 +197,7 @@ The logic behind the commands is exported as classes, which return results inste
 | --- | --- | --- |
 | `Scaffolder(projectRoot)` | `new` | `create(kind, target)` returns `{ createdFiles }` |
 | `DevServer(projectRoot, { port?, onReload? })` | `dev` | `start()`, and `stop()`, which returns a promise |
-| `ProjectChecker(projectRoot)` | `check` | `check()` returns a promise of `{ ok, diagnostics, examples, skippedPages }` |
+| `ProjectChecker(projectRoot)` | `check` | `check()` returns a promise of `{ ok, diagnostics, examples, skippedPages, disabledRules }` |
 | `RpcClientGenerator({ url, headers? })` | `rpc-types` | `generate()` returns a promise of `{ source, operationCount }`, and writes no file |
 
 ```ts

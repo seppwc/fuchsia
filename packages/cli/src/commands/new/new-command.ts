@@ -16,6 +16,7 @@ export class NewCommand implements CliCommand {
     `new <${KINDS_WITH_FOLDERS.join("|")}> <context>/<folder>/<name>`,
     "new page <name>",
     "new step <context>/<saga>/<name>",
+    "new rule <team>/<name>",
     "new agents",
   ];
   readonly options = [];

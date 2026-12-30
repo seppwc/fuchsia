@@ -1,4 +1,4 @@
-import type { CheckProjectOptions, Diagnostic } from "@fuchsiajs/compiler";
+import type { CheckedDiagnostic, CheckProjectOptions } from "@fuchsiajs/compiler";
 import {
   EXIT_FAILURE,
   EXIT_SUCCESS,
@@ -17,14 +17,18 @@ function renderDiagnostic({
   column,
   rule,
   message,
+  why,
   fix,
+  severity,
   failsFrom,
-}: Diagnostic): string {
+}: CheckedDiagnostic): string {
   const location = line ? `:${line}:${column ?? 1}` : "";
-  const problem = `${file}${location} [${rule}] ${message}\n  fix: ${fix}\n`;
-  return failsFrom === undefined
-    ? problem
-    : `warning: ${problem}  This will fail from version ${failsFrom}.\n`;
+  return [
+    `${severity === "warning" ? "warning: " : ""}${file}${location} [${rule}] ${message}\n`,
+    ...(why === undefined ? [] : [`  why: ${why}\n`]),
+    `  fix: ${fix}\n`,
+    ...(failsFrom === undefined ? [] : [`  This will fail from version ${failsFrom}.\n`]),
+  ].join("");
 }
 
 export class CheckCommand implements CliCommand {
@@ -59,6 +63,7 @@ export class CheckCommand implements CliCommand {
     diagnostics,
     examples,
     skippedPages,
+    disabledRules,
   }: ProjectCheckResult): string {
     return [
       ...diagnostics.map(renderDiagnostic),
@@ -74,6 +79,7 @@ export class CheckCommand implements CliCommand {
         (pageName) =>
           `warning: skipped the examples of "${pageName}"; run view pages with runExamples() and your renderer\n`,
       ),
+      ...disabledRules.map((rule) => `note: "${rule}" is off in fuchsia.config.json\n`),
     ].join("");
   }
 }

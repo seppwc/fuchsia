@@ -7,6 +7,13 @@ export {
   type BuildProjectResult,
 } from "./build/build-project";
 export {
+  CONFIGURABLE_RULES,
+  loadProjectConfig,
+  REQUIRED_RULES,
+  type ConfigurableRule,
+  type ProjectConfig,
+} from "./config/project-config";
+export {
   createProjectProgram,
   type CheckRule,
   type Diagnostic,
@@ -37,5 +44,8 @@ export {
   templateAndPublicRule,
   thinRunRule,
   useFactoryRule,
+  type CheckedDiagnostic,
   type CheckProjectOptions,
 } from "./rules/check-project";
+export { loadTeamRules } from "./team-rules/load-team-rules";
+export { testRule } from "./team-rules/test-rule";
