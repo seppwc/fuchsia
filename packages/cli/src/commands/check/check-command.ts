@@ -1,61 +1,85 @@
-import type { CheckedDiagnostic, CheckProjectOptions } from "@fuchsiajs/compiler";
+import type { CheckProjectOptions } from "@fuchsiajs/compiler";
 import {
   EXIT_FAILURE,
   EXIT_SUCCESS,
   type CliCommand,
   type CommandContext,
 } from "../../command-line/cli-command";
+import type { CliProcess } from "../../command-line/cli-process";
 import type { CommandArguments } from "../../command-line/command-arguments";
 import { printJson } from "../../command-line/json-output";
+import { waitForStopSignal } from "../../command-line/stop-signal";
 import { ProjectChecker, type ProjectCheckResult } from "./project-checker";
+import { renderDiagnostic } from "./render-diagnostic";
+import { WatchedCheck } from "./watch/watched-check";
 
 const JSON_SWITCH = "--json";
-
-function renderDiagnostic({
-  file,
-  line,
-  column,
-  rule,
-  message,
-  why,
-  fix,
-  severity,
-  failsFrom,
-}: CheckedDiagnostic): string {
-  const location = line ? `:${line}:${column ?? 1}` : "";
-  return [
-    `${severity === "warning" ? "warning: " : ""}${file}${location} [${rule}] ${message}\n`,
-    ...(why === undefined ? [] : [`  why: ${why}\n`]),
-    `  fix: ${fix}\n`,
-    ...(failsFrom === undefined ? [] : [`  This will fail from version ${failsFrom}.\n`]),
-  ].join("");
-}
+const WATCH_SWITCH = "--watch";
+const NO_EXAMPLES_SWITCH = "--no-examples";
 
 export class CheckCommand implements CliCommand {
   readonly names = ["check"];
-  readonly usage = [`check [${JSON_SWITCH}]`];
+  readonly usage = [`check [${JSON_SWITCH} | ${WATCH_SWITCH}] [${NO_EXAMPLES_SWITCH}]`];
   readonly options = [];
-  readonly switches = [JSON_SWITCH];
+  readonly switches = [JSON_SWITCH, WATCH_SWITCH, NO_EXAMPLES_SWITCH];
 
-  constructor(private readonly checkOptions: CheckProjectOptions = {}) {}
+  constructor(
+    private readonly cliProcess: CliProcess,
+    private readonly checkOptions: CheckProjectOptions = {},
+  ) {}
 
   async run(
     args: CommandArguments,
-    { projectRoot, stdout, stderr }: CommandContext,
+    context: CommandContext,
   ): Promise<number> {
+    const runExamples = !args.hasSwitch(NO_EXAMPLES_SWITCH);
+    if (args.hasSwitch(WATCH_SWITCH)) {
+      if (args.hasSwitch(JSON_SWITCH)) {
+        throw new Error(`"${WATCH_SWITCH}" cannot be combined with "${JSON_SWITCH}".`);
+      }
+      return this.watch(runExamples, context);
+    }
+
+    const { projectRoot, stdout, stderr } = context;
     const checker = new ProjectChecker(projectRoot, this.checkOptions);
     if (args.hasSwitch(JSON_SWITCH)) {
-      const { ok } = await printJson(stdout, () => checker.check());
+      const { ok } = await printJson(stdout, () => checker.check({ runExamples }));
       return ok ? EXIT_SUCCESS : EXIT_FAILURE;
     }
 
-    const result = await checker.check();
+    const result = await checker.check({ runExamples });
     stderr.write(this.renderProblems(result));
     if (!result.ok) {
       return EXIT_FAILURE;
     }
     const { passed, total } = result.examples;
-    stdout.write(`Check passed: ${passed}/${total} examples passed\n`);
+    stdout.write(
+      runExamples
+        ? `Check passed: ${passed}/${total} examples passed\n`
+        : "The rules pass. The examples did not run.\n",
+    );
+    return EXIT_SUCCESS;
+  }
+
+  /** Checks in a new process each time, until this one gets a signal to stop. */
+  private async watch(
+    runExamples: boolean,
+    { projectRoot, stdout, stderr }: CommandContext,
+  ): Promise<number> {
+    const checkArgs = ["check", ...(runExamples ? [] : [NO_EXAMPLES_SWITCH])];
+    const watchedCheck = new WatchedCheck(projectRoot, {
+      runCheck: async (signal) => {
+        await this.cliProcess.runAttached(checkArgs, projectRoot, signal);
+        stdout.write("Watching for changes...\n");
+      },
+      onError: (error) => {
+        stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      },
+    });
+
+    watchedCheck.start();
+    await waitForStopSignal();
+    await watchedCheck.stop();
     return EXIT_SUCCESS;
   }
 

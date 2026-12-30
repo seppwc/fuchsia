@@ -2,6 +2,7 @@ export const CLI_VERSION = "0.1.0";
 
 export {
   ProjectChecker,
+  type ProjectCheckOptions,
   type ProjectCheckResult,
 } from "./commands/check/project-checker";
 export { DevServer, type DevServerOptions } from "./commands/dev/dev-server";

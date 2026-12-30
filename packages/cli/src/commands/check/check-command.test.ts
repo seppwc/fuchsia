@@ -12,11 +12,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { CheckRule } from "@fuchsiajs/compiler";
 import { afterEach, describe, expect, it } from "vitest";
+import { CliProcess } from "../../command-line/cli-process";
 import { runCommand } from "../../testing/run-command";
 import { CheckCommand } from "./check-command";
 
 const CLI_PACKAGE_ROOT = resolve(__dirname, "../../..");
 const BIN_PATH = resolve(CLI_PACKAGE_ROOT, "dist/bin.mjs");
+const CLI_PROCESS = new CliProcess(BIN_PATH);
 const CORE_PACKAGE_ROOT = resolve(CLI_PACKAGE_ROOT, "../core");
 const MINIMAL_APP_FIXTURE = resolve(
   CLI_PACKAGE_ROOT,
@@ -48,7 +50,7 @@ describe("fuchsia check", () => {
     );
 
     const { exitCode, stdout, stderr } = await runCommand(
-      new CheckCommand(),
+      new CheckCommand(CLI_PROCESS),
       [],
       projectDir,
     );
@@ -65,7 +67,7 @@ describe("fuchsia check", () => {
     );
 
     const { exitCode, stdout, stderr } = await runCommand(
-      new CheckCommand(),
+      new CheckCommand(CLI_PROCESS),
       [],
       projectDir,
     );
@@ -84,7 +86,7 @@ describe("fuchsia check", () => {
     );
 
     const { exitCode, stdout, stderr } = await runCommand(
-      new CheckCommand(),
+      new CheckCommand(CLI_PROCESS),
       ["--json"],
       projectDir,
     );
@@ -104,6 +106,37 @@ describe("fuchsia check", () => {
     });
   });
 
+  it("passes with a failing example if it only runs the rules", async () => {
+    const projectDir = createProjectWithPage('template: "./home.html"', "Goodbye");
+
+    const result = await runCommand(new CheckCommand(CLI_PROCESS), ["--no-examples"], projectDir);
+
+    expect(result).toEqual({
+      exitCode: 0,
+      stdout: "The rules pass. The examples did not run.\n",
+      stderr: "",
+    });
+  });
+
+  it("fails if a rule fails without running the examples", async () => {
+    const projectDir = createProjectWithBrokenRule();
+
+    const { exitCode, stderr } = await runCommand(
+      new CheckCommand(CLI_PROCESS),
+      ["--no-examples"],
+      projectDir,
+    );
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("[no-domain-io]");
+  });
+
+  it("does not watch and print JSON at the same time", async () => {
+    const run = runCommand(new CheckCommand(CLI_PROCESS), ["--watch", "--json"], tmpdir());
+
+    await expect(run).rejects.toThrow('"--watch" cannot be combined with "--json".');
+  });
+
   it("prints a diagnostic and its fix as JSON", async () => {
     const projectDir = createProjectWithPage(
       'template: "./home.html"',
@@ -116,7 +149,7 @@ describe("fuchsia check", () => {
     );
 
     const { exitCode, stdout } = await runCommand(
-      new CheckCommand(),
+      new CheckCommand(CLI_PROCESS),
       ["--json"],
       projectDir,
     );
@@ -137,7 +170,7 @@ describe("fuchsia check", () => {
 
   it("passes and runs the examples if rules only warn", async () => {
     const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
-    const command = new CheckCommand({ extraRules: [warnAboutHome] });
+    const command = new CheckCommand(CLI_PROCESS, { extraRules: [warnAboutHome] });
 
     const { exitCode, stdout, stderr } = await runCommand(command, [], projectDir);
 
@@ -152,7 +185,7 @@ describe("fuchsia check", () => {
 
   it("prints warnings as JSON with the version that they fail from", async () => {
     const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
-    const command = new CheckCommand({ extraRules: [warnAboutHome] });
+    const command = new CheckCommand(CLI_PROCESS, { extraRules: [warnAboutHome] });
 
     const { stdout } = await runCommand(command, ["--json"], projectDir);
 
@@ -166,7 +199,7 @@ describe("fuchsia check", () => {
   it("fails if the version of a warning has been reached", async () => {
     const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
     const expired: CheckRule = () => [{ ...HOME_DIAGNOSTIC, failsFrom: "0.0.1" }];
-    const command = new CheckCommand({ extraRules: [expired] });
+    const command = new CheckCommand(CLI_PROCESS, { extraRules: [expired] });
 
     const { exitCode, stderr } = await runCommand(command, [], projectDir);
 
@@ -177,7 +210,7 @@ describe("fuchsia check", () => {
   it("fails if there is an error next to a warning", async () => {
     const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
     const failHome: CheckRule = () => [{ ...HOME_DIAGNOSTIC, rule: "fail-home" }];
-    const command = new CheckCommand({ extraRules: [warnAboutHome, failHome] });
+    const command = new CheckCommand(CLI_PROCESS, { extraRules: [warnAboutHome, failHome] });
 
     const { exitCode, stdout, stderr } = await runCommand(command, [], projectDir);
 
@@ -194,8 +227,8 @@ describe("fuchsia check", () => {
       "utf8",
     );
 
-    const text = await runCommand(new CheckCommand(), [], projectDir);
-    const json = await runCommand(new CheckCommand(), ["--json"], projectDir);
+    const text = await runCommand(new CheckCommand(CLI_PROCESS), [], projectDir);
+    const json = await runCommand(new CheckCommand(CLI_PROCESS), ["--json"], projectDir);
 
     expect(text.exitCode).toBe(0);
     expect(text.stderr).toBe('note: "no-domain-io" is off in fuchsia.config.json\n');
@@ -205,7 +238,7 @@ describe("fuchsia check", () => {
   it("fails on the same project with every rule on", async () => {
     const projectDir = createProjectWithBrokenRule();
 
-    const { exitCode, stderr } = await runCommand(new CheckCommand(), [], projectDir);
+    const { exitCode, stderr } = await runCommand(new CheckCommand(CLI_PROCESS), [], projectDir);
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain("[no-domain-io]");

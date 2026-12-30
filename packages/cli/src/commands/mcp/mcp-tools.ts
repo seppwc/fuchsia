@@ -5,7 +5,7 @@ import {
   KINDS_WITH_FOLDERS,
   SCAFFOLD_KINDS,
 } from "../new/templates/scaffold-templates";
-import type { CliProcess } from "./cli-process";
+import type { CliProcess } from "../../command-line/cli-process";
 import { createCompactSchema } from "./compact-schema";
 import type { McpTool } from "./mcp-server";
 

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { CONTEXT_FOLDERS } from "fuchsiajs";
 import { afterEach, describe, expect, it } from "vitest";
+import { CliProcess } from "./command-line/cli-process";
 import { CheckCommand } from "./commands/check/check-command";
 import { NewCommand } from "./commands/new/new-command";
 import { CLI_VERSION } from "./index";
@@ -20,6 +21,7 @@ import { runCommand, type CommandRun } from "./testing/run-command";
 const CLI_PACKAGE_ROOT = resolve(__dirname, "..");
 const CORE_PACKAGE_ROOT = resolve(CLI_PACKAGE_ROOT, "../core");
 const BIN_PATH = resolve(CLI_PACKAGE_ROOT, "dist/bin.mjs");
+const CLI_PROCESS = new CliProcess(BIN_PATH);
 
 describe("@fuchsiajs/cli", () => {
   const tempDirs: string[] = [];
@@ -107,7 +109,7 @@ describe("@fuchsiajs/cli", () => {
     await runNew(["aggregate", "ordering/pricing/discount"], projectDir);
     await runNew(["factory", "ordering/pricing/discount"], projectDir);
 
-    const { exitCode, stderr } = await runCommand(new CheckCommand(), [], projectDir);
+    const { exitCode, stderr } = await runCommand(new CheckCommand(CLI_PROCESS), [], projectDir);
 
     expect(stderr).toBe("");
     expect(exitCode).toBe(0);
@@ -121,7 +123,7 @@ describe("@fuchsiajs/cli", () => {
       ["step", "ordering/fulfil-order/reserve-stock"],
       projectDir,
     );
-    const { exitCode, stdout } = await runCommand(new CheckCommand(), ["--json"], projectDir);
+    const { exitCode, stdout } = await runCommand(new CheckCommand(CLI_PROCESS), ["--json"], projectDir);
 
     const sagaDir = "src/contexts/ordering/sagas/fulfil-order";
     expect(created).toBe(`created ${join(sagaDir, "steps/reserve-stock.step.ts")}\n`);
@@ -164,7 +166,7 @@ describe("@fuchsiajs/cli", () => {
     const appDir = join(parentDir, "hello-desk");
     linkPackage(appDir, "fuchsiajs", CORE_PACKAGE_ROOT);
     linkPackage(appDir, "@types/node", join(CLI_PACKAGE_ROOT, "../../node_modules/@types/node"));
-    const { exitCode, stdout, stderr } = await runCommand(new CheckCommand(), [], appDir);
+    const { exitCode, stdout, stderr } = await runCommand(new CheckCommand(CLI_PROCESS), [], appDir);
 
     expect(stderr).toBe("");
     expect(exitCode).toBe(0);
@@ -196,7 +198,7 @@ describe("@fuchsiajs/cli", () => {
     await runNew(["aggregate", "ordering/order"], projectDir);
     await runNew(["port", "ordering/order-lookup"], projectDir);
 
-    const undecided = await runCommand(new CheckCommand(), [], projectDir);
+    const undecided = await runCommand(new CheckCommand(CLI_PROCESS), [], projectDir);
     for (const file of [
       "src/contexts/ordering/operations/place-order.op.ts",
       "src/contexts/ordering/pages/order-list.page.ts",
@@ -208,7 +210,7 @@ describe("@fuchsiajs/cli", () => {
         source.replace(/\/\/ Required: add access.*/, 'access: "public",'),
       );
     }
-    const decided = await runCommand(new CheckCommand(), [], projectDir);
+    const decided = await runCommand(new CheckCommand(CLI_PROCESS), [], projectDir);
 
     expect(undecided.exitCode).toBe(1);
     expect(undecided.stderr).toContain("command() is missing the required 'access' property.");
@@ -224,7 +226,7 @@ describe("@fuchsiajs/cli", () => {
     await runNew(["factory", "ordering/order"], projectDir);
     await runNew(["strategy", "ordering/shipping-cost"], projectDir);
 
-    const { exitCode, stderr } = await runCommand(new CheckCommand(), [], projectDir);
+    const { exitCode, stderr } = await runCommand(new CheckCommand(CLI_PROCESS), [], projectDir);
 
     expect(stderr).toBe("");
     expect(exitCode).toBe(0);

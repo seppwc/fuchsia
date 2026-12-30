@@ -14,8 +14,8 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/building-blocks/sagas) |
 | `fuchsia new rule <team>/<name>` | Create a [rule of your team](/docs/tools/team-rules), with a test |
 | `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
-| `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
-| `fuchsia check [--json]` | Run diagnostics and examples |
+| `fuchsia dev [--port <port>] [--no-check]` | Run the app, restart it on changes, and check the rules |
+| `fuchsia check [--json \| --watch] [--no-examples]` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
 | `fuchsia build --context <name> [--out <dir>]` | Build one context as a [package](/docs/building-blocks/context-packages#publish-it) for other apps |
 | `fuchsia openapi` | Print an OpenAPI description of the project |
@@ -60,7 +60,16 @@ Runs `src/server.ts` using Node's built-in TypeScript support.
 - `--port` (or `-p`) sets the `PORT` environment variable. Your entry file has to read it.
 - Changes to `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.html`, and `.css` files under `src/` restart the process, so in-memory state is lost.
 - The [import aliases](/docs/building-blocks/layout#import-paths) `@/` and `~/` work.
-- It does not type-check. Run `fuchsia check` for that.
+- It runs the [rules](/docs/tools/architecture-rules#rules), including type checking, at the start and after each change. `--no-check` turns this off.
+
+The rules run beside the app, so a problem never stops it or delays a restart. Lines about problems start with `[fuchsia check]`:
+
+```text
+[fuchsia check] /app/src/contexts/ordering/domain/order.ts:12:20 [no-domain-io] Domain modules must not call Date.now(); inject time as an input.
+[fuchsia check]   fix: Pass the current timestamp as a parameter from the operation or a clock port.
+```
+
+`fuchsia dev` does not run the examples. Run `fuchsia check` for those.
 
 ## `fuchsia check`
 
@@ -89,6 +98,18 @@ warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is w
 To turn off a rule for your project, or to let it only warn, name it in [`fuchsia.config.json`](/docs/tools/architecture-rules#configure-rules).
 
 Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing#running-examples).
+
+### `--watch`
+
+`fuchsia check --watch` checks the project, and checks it again when a file in `src/` or `rules/`, `fuchsia.config.json`, or `tsconfig.json` changes. It keeps watching after a failure, until you stop it with Ctrl+C. A change during a check starts that check again.
+
+- In `src/` and `rules/`, it watches the same kinds of files as [`fuchsia dev`](#fuchsia-dev).
+- It does not watch `public/` or `node_modules/`. Save a source file to check again after a change there.
+- It cannot be combined with `--json`.
+
+### `--no-examples`
+
+`fuchsia check --no-examples` runs only the rules, as `fuchsia dev` does. It does not load your contexts and pages.
 
 ### `--json`
 
@@ -198,7 +219,7 @@ The logic behind the commands is exported as classes, which return results inste
 | --- | --- | --- |
 | `Scaffolder(projectRoot)` | `new` | `create(kind, target)` returns `{ createdFiles }` |
 | `DevServer(projectRoot, { port?, onReload? })` | `dev` | `start()`, and `stop()`, which returns a promise |
-| `ProjectChecker(projectRoot)` | `check` | `check()` returns a promise of `{ ok, diagnostics, examples, skippedPages, disabledRules }` |
+| `ProjectChecker(projectRoot)` | `check` | `check({ runExamples? })` returns a promise of `{ ok, diagnostics, examples, skippedPages, disabledRules }` |
 | `RpcClientGenerator({ url, headers? })` | `rpc-types` | `generate()` returns a promise of `{ source, operationCount }`, and writes no file |
 
 ```ts

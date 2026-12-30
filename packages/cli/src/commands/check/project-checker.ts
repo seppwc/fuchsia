@@ -27,6 +27,11 @@ export interface ProjectCheckResult {
   readonly disabledRules: readonly string[];
 }
 
+export interface ProjectCheckOptions {
+  /** Set to `false` to only run the rules. */
+  readonly runExamples?: boolean;
+}
+
 const NO_EXAMPLES: RunExamplesResult = {
   ok: true,
   total: 0,
@@ -47,7 +52,7 @@ export class ProjectChecker {
     this.root = resolve(projectRoot);
   }
 
-  async check(): Promise<ProjectCheckResult> {
+  async check({ runExamples = true }: ProjectCheckOptions = {}): Promise<ProjectCheckResult> {
     const { disabledRules } = loadProjectConfig(this.root);
     await enableAliases();
     const teamRules = await loadTeamRules(this.root);
@@ -55,9 +60,10 @@ export class ProjectChecker {
       ...this.options,
       extraRules: [...(this.options.extraRules ?? []), ...teamRules],
     });
-    if (diagnostics.some(({ severity }) => severity === "error")) {
+    const hasErrors = diagnostics.some(({ severity }) => severity === "error");
+    if (hasErrors || !runExamples) {
       return {
-        ok: false,
+        ok: !hasErrors,
         diagnostics,
         examples: NO_EXAMPLES,
         skippedPages: [],
