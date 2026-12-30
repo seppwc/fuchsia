@@ -7,7 +7,7 @@ it("runs the rules and the rule test in the documentation", async () => {
   const appDir = createDocumentedApp("team-rules", ["getting-started", "tools/team-rules"]);
 
   const { diagnostics } = await checkApp(appDir);
-  const ruleTest = spawnSync(process.execPath, ["--test", "rules/no-moment.test.ts"], {
+  const ruleTest = spawnSync(process.execPath, ["--test", "rules/no-moment/no-moment.test.ts"], {
     cwd: appDir,
     encoding: "utf8",
     env: { ...process.env, NODE_TEST_CONTEXT: undefined },

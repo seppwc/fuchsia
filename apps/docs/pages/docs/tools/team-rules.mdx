@@ -6,9 +6,9 @@ Write such an agreement as a rule, and `fuchsia check` keeps it for you. Everyon
 
 ## Write a rule
 
-`fuchsia new rule acme/no-moment` creates a rule and its test in `rules/`, next to `src/`:
+`fuchsia new rule acme/no-moment` creates a rule and its test in `rules/no-moment/`, next to `src/`:
 
-```ts filename="rules/no-moment.rule.ts"
+```ts filename="rules/no-moment/no-moment.rule.ts"
 import { rule } from "fuchsiajs/rules";
 
 export const noMoment = rule("acme/no-moment", {
@@ -54,7 +54,7 @@ Each one returns a list. Every item has the `node` for `report()`, the `path` in
 
 `findDefinitions("command", "query")` finds what is made with these functions of `fuchsiajs`. Without an argument, it finds all that define something, such as `aggregate()`, `event()`, and `adapter()`. Each has its `kind`, the `name` of its constant, and `option()`, which returns the code of one option:
 
-```ts filename="rules/commands-need-a-user.rule.ts"
+```ts filename="rules/commands-need-a-user/commands-need-a-user.rule.ts"
 import { rule } from "fuchsiajs/rules";
 
 export const commandsNeedAUser = rule("acme/commands-need-a-user", {
@@ -77,7 +77,7 @@ export const commandsNeedAUser = rule("acme/commands-need-a-user", {
 
 `findGlobals("console")` finds `console.log()`, and also `globalThis.console`. A variable of your own that is called `console` does not count. `members` has what the code reads from it, such as `["log"]`:
 
-```ts filename="rules/no-console-in-contexts.rule.ts"
+```ts filename="rules/no-console-in-contexts/no-console-in-contexts.rule.ts"
 import { rule } from "fuchsiajs/rules";
 
 export const noConsoleInContexts = rule("acme/no-console-in-contexts", {
@@ -105,7 +105,7 @@ The files in `rules/` are not checked by these rules, because they contain the c
 
 A rule that reports too much makes people turn it off, and one that finds nothing gives false comfort. `testRule()` runs a rule on a few lines of code, and returns what it reports:
 
-```ts filename="rules/no-moment.test.ts"
+```ts filename="rules/no-moment/no-moment.test.ts"
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { testRule } from "fuchsiajs/rules";
@@ -145,8 +145,8 @@ The check prints the places and passes, so nobody has to stop their work. Remove
 Put the rules in a package, and export them from its main file:
 
 ```ts
-export { noMoment } from "./no-moment.rule.js";
-export { commandsNeedAUser } from "./commands-need-a-user.rule.js";
+export { noMoment } from "./no-moment/no-moment.rule.js";
+export { commandsNeedAUser } from "./commands-need-a-user/commands-need-a-user.rule.js";
 ```
 
 Each project installs the package, and names it in `fuchsia.config.json`:

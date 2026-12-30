@@ -76,7 +76,7 @@ function assertKnownNames(configuredRules: readonly string[], teamRules: readonl
 }
 
 /**
- * Imports the rules in `rules/<name>.rule.ts`, and those of the packages in `extends` of
+ * Imports the `.rule.ts` files in `rules/` and its subfolders, and those of the packages in `extends` of
  * `fuchsia.config.json`. Pass them to `checkProject()` as `extraRules`.
  */
 export async function loadTeamRules(projectRoot: string): Promise<TeamRule[]> {

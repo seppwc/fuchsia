@@ -80,12 +80,12 @@ describe("rules of a team", () => {
 
     const created = runCli(projectDir, "new", "rule", "acme/no-some-package");
     const incomplete = runCli(projectDir, "check");
-    completeRule(join(projectDir, "rules/no-some-package.rule.ts"));
+    completeRule(join(projectDir, "rules/no-some-package/no-some-package.rule.ts"));
     const complete = runCli(projectDir, "check");
-    const tests = runNode(projectDir, "--test", "rules/no-some-package.test.ts");
+    const tests = runNode(projectDir, "--test", "rules/no-some-package/no-some-package.test.ts");
 
     expect(created.stdout).toBe(
-      "created rules/no-some-package.rule.ts\ncreated rules/no-some-package.test.ts\n",
+      "created rules/no-some-package/no-some-package.rule.ts\ncreated rules/no-some-package/no-some-package.test.ts\n",
     );
     expect(incomplete.status).toBe(1);
     expect(incomplete.stderr).toBe('Rule "acme/no-some-package" needs a "why".\n');

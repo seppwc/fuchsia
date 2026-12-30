@@ -19,7 +19,7 @@ export function isTeamRule(value: unknown): value is TeamRule {
 }
 
 /**
- * Defines a rule of your team. `fuchsia check` runs those in `rules/<name>.rule.ts`, and those of
+ * Defines a rule of your team. `fuchsia check` runs those in `rules/<name>/<name>.rule.ts`, and those of
  * the packages in `extends` of `fuchsia.config.json`.
  */
 export function rule(name: TeamRuleName, { why, check }: TeamRuleConfig): TeamRule {

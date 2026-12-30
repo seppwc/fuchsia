@@ -5,7 +5,7 @@ export function renderRule(team: string, name: string): readonly ScaffoldFile[] 
   const constantName = toCamelCase(name);
   return [
     {
-      path: `rules/${name}.rule.ts`,
+      path: `rules/${name}/${name}.rule.ts`,
       content: `import { rule } from "fuchsiajs/rules";
 
 export const ${constantName} = rule("${team}/${name}", {
@@ -23,7 +23,7 @@ export const ${constantName} = rule("${team}/${name}", {
 `,
     },
     {
-      path: `rules/${name}.test.ts`,
+      path: `rules/${name}/${name}.test.ts`,
       content: `import assert from "node:assert/strict";
 import { test } from "node:test";
 import { testRule } from "fuchsiajs/rules";

@@ -47,7 +47,7 @@ fuchsia new agents
 - Other kinds write to the matching folder and refuse to overwrite a file. `aggregate` also creates its repository port, and `page` its template.
 - `new page about` creates `src/pages/about.page.ts`, which is served at `/about`. If the app has no site pages yet, add `pages: new URL("./pages", import.meta.url)` to `app()`.
 - `new factory` takes the name of the aggregate, and creates `domain/order-factory.ts` for `domain/order.ts`.
-- `new rule` creates `rules/no-moment.rule.ts` and its test. The check fails until you write down the reason for the rule.
+- `new rule` creates `rules/no-moment/no-moment.rule.ts` and its test. The check fails until you write down the reason for the rule.
 - `new saga` creates the saga and its state. Add each step with `new step`, and list it in the saga.
 
 Generated commands, queries, pages, and guards have no `access`, generated subscribers and sagas have no `on`, and generated steps have no `undo`. `fuchsia check` fails until you add them, so nothing becomes public by default.
