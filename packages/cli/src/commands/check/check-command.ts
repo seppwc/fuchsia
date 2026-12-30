@@ -59,6 +59,7 @@ export class CheckCommand implements CliCommand {
     diagnostics,
     examples,
     skippedPages,
+    disabledRules,
   }: ProjectCheckResult): string {
     return [
       ...diagnostics.map(renderDiagnostic),
@@ -74,6 +75,7 @@ export class CheckCommand implements CliCommand {
         (pageName) =>
           `warning: skipped the examples of "${pageName}"; run view pages with runExamples() and your renderer\n`,
       ),
+      ...disabledRules.map((rule) => `note: "${rule}" is off in fuchsia.config.json\n`),
     ].join("");
   }
 }

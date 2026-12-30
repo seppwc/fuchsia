@@ -186,6 +186,31 @@ describe("fuchsia check", () => {
     expect(stderr).toMatch(/^warning: .*\[no-home\][^]*^home\.ts:3:1 \[fail-home\]/m);
   });
 
+  it("passes with a rule off, and says so", async () => {
+    const projectDir = createProjectWithBrokenRule();
+    writeFileSync(
+      join(projectDir, "fuchsia.config.json"),
+      '{ "rules": { "no-domain-io": "off" } }',
+      "utf8",
+    );
+
+    const text = await runCommand(new CheckCommand(), [], projectDir);
+    const json = await runCommand(new CheckCommand(), ["--json"], projectDir);
+
+    expect(text.exitCode).toBe(0);
+    expect(text.stderr).toBe('note: "no-domain-io" is off in fuchsia.config.json\n');
+    expect(JSON.parse(json.stdout)).toMatchObject({ ok: true, disabledRules: ["no-domain-io"] });
+  });
+
+  it("fails on the same project with every rule on", async () => {
+    const projectDir = createProjectWithBrokenRule();
+
+    const { exitCode, stderr } = await runCommand(new CheckCommand(), [], projectDir);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("[no-domain-io]");
+  });
+
   it("keeps what the project prints out of the JSON", () => {
     const projectDir = createProjectWithPage(
       "view: (values) => values.title",
@@ -210,6 +235,14 @@ describe("fuchsia check", () => {
     });
     expect(stderr).toContain("page loaded");
   });
+
+  function createProjectWithBrokenRule(): string {
+    const projectDir = createProjectWithPage('template: "./home.html"', "Hello");
+    const domainDir = join(projectDir, "src/contexts/greeting/domain");
+    mkdirSync(domainDir, { recursive: true });
+    writeFileSync(join(domainDir, "today.ts"), "export const today = () => Date.now();\n", "utf8");
+    return projectDir;
+  }
 
   function createProjectWithPage(
     renderOption: string,

@@ -357,7 +357,8 @@ export const AGENTS_GUIDE = `# FuchsiaJS project guide
 
 Run \`fuchsia check\` after every change. It type-checks, enforces the rules below, and runs
 all examples. Every diagnostic has a \`fix\`. Do not work around a diagnostic,
-and fix warnings too, because they fail in a later version.
+and fix warnings too, because they fail in a later version. Do not turn off a rule in
+\`fuchsia.config.json\` unless you are asked to.
 
 ## Where code goes
 

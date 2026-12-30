@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { loadProjectConfig } from "../config/project-config";
 import {
   createProjectProgram,
   type CheckRule,
@@ -108,10 +109,12 @@ function collectTypeScriptDiagnostics(ctx: RuleContext): Diagnostic[] {
   return diagnostics;
 }
 
+/** Runs the rules on a project, except those that its `fuchsia.config.json` turns off. */
 export function checkProject(
   projectRoot: string,
   options: CheckProjectOptions = {},
 ): Diagnostic[] {
+  const disabledRules: readonly string[] = loadProjectConfig(projectRoot).disabledRules;
   const ctx = createProjectProgram(projectRoot);
   const rules = [...(options.rules ?? DEFAULT_CHECK_RULES), ...(options.extraRules ?? [])];
   const diagnostics: Diagnostic[] = [];
@@ -124,5 +127,5 @@ export function checkProject(
     diagnostics.push(...rule(ctx).map((found) => expireWarning(found, COMPILER_VERSION)));
   }
 
-  return diagnostics;
+  return diagnostics.filter(({ rule }) => !disabledRules.includes(rule));
 }

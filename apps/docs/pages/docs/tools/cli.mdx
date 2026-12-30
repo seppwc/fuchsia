@@ -82,6 +82,8 @@ warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is w
   This will fail from version 2.0.0.
 ```
 
+To turn off a rule for your project, name it in [`fuchsia.config.json`](/docs/tools/architecture-rules#turn-off-a-rule).
+
 Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing#running-examples).
 
 ### `--json`
@@ -109,12 +111,14 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
     "failures": [],
     "uncoveredErrors": []
   },
-  "skippedPages": []
+  "skippedPages": [],
+  "disabledRules": []
 }
 ```
 
 - The exit status is the same as without `--json`. Use the outer `ok`: `examples.ok` is also `true` when a failure kept the examples from running.
 - A diagnostic with `failsFrom`, such as `"2.0.0"`, is a warning. `ok` can be `true` when there are only warnings.
+- `disabledRules` has the rules that [`fuchsia.config.json`](/docs/tools/architecture-rules#turn-off-a-rule) turns off.
 - `line` and `column` are left out if a diagnostic is about a whole file.
 - What your modules print while they are checked goes to standard error.
 - If a module throws while it is loaded, there is no JSON, only the message of the error on standard error.
@@ -188,7 +192,7 @@ The logic behind the commands is exported as classes, which return results inste
 | --- | --- | --- |
 | `Scaffolder(projectRoot)` | `new` | `create(kind, target)` returns `{ createdFiles }` |
 | `DevServer(projectRoot, { port?, onReload? })` | `dev` | `start()`, and `stop()`, which returns a promise |
-| `ProjectChecker(projectRoot)` | `check` | `check()` returns a promise of `{ ok, diagnostics, examples, skippedPages }` |
+| `ProjectChecker(projectRoot)` | `check` | `check()` returns a promise of `{ ok, diagnostics, examples, skippedPages, disabledRules }` |
 | `RpcClientGenerator({ url, headers? })` | `rpc-types` | `generate()` returns a promise of `{ source, operationCount }`, and writes no file |
 
 ```ts

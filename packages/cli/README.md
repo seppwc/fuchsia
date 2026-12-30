@@ -16,7 +16,7 @@ Command-line interface for FuchsiaJS.
 - `fuchsia new step <context>/<saga>/<name>` — Create a step of a saga. `fuchsia check` fails until you write its `undo` and list it in the saga.
 - `fuchsia new agents` — Create an `AGENTS.md` that teaches the conventions to coding agents.
 - `fuchsia dev [--port <port>]` — Run `src/server.ts` with Node native type-stripping and restart on source changes. `--port` sets the `PORT` environment variable.
-- `fuchsia check [--json]` — Run compiler diagnostics (`@fuchsiajs/compiler`) and the examples of operations and template pages (`fuchsiajs`). Pages with a `view` are skipped with a warning. `--json` prints the result as JSON.
+- `fuchsia check [--json]` — Run compiler diagnostics (`@fuchsiajs/compiler`) and the examples of operations and template pages (`fuchsiajs`). Pages with a `view` are skipped with a warning. `--json` prints the result as JSON. A `fuchsia.config.json` can [turn off rules](../../apps/docs/pages/docs/tools/architecture-rules.mdx#turn-off-a-rule).
 - `fuchsia build [--out <dir>]` — Compile the project to JavaScript in `dist/` or `<dir>`, and copy templates and `public/`. The generated `manifest.js` imports every operation, page, subscriber, saga, contract, and adapter file, so that the app does not search for them when it starts.
 - `fuchsia openapi` — Print an OpenAPI description of the operations of the project.
 - `fuchsia mcp` — Serve the project to a [coding agent](../../apps/docs/pages/docs/tools/coding-agents.mdx) as Model Context Protocol tools, over standard input and output.

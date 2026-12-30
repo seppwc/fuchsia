@@ -6,6 +6,8 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 `checkProject` loads one TypeScript `Program` for `projectRoot`, runs pre-emit type-checking, and executes all `CheckRule` functions. Options: `rules`, `extraRules`, and `typeCheck`. A diagnostic with `failsFrom` is a warning until that version of FuchsiaJS, and fails from then on.
 
+A `fuchsia.config.json` in `projectRoot` can [turn off rules](../../apps/docs/pages/docs/tools/architecture-rules.mdx#turn-off-a-rule). `loadProjectConfig(projectRoot)` reads it, and returns `{ disabledRules }`.
+
 ### Built-in rules (`DEFAULT_CHECK_RULES`)
 
 The rules look at what a name refers to. They find a definition or a global under another name, and ignore your own function that is only named `query()`.

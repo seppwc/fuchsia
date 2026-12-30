@@ -7,6 +7,13 @@ export {
   type BuildProjectResult,
 } from "./build/build-project";
 export {
+  CONFIGURABLE_RULES,
+  loadProjectConfig,
+  REQUIRED_RULES,
+  type ConfigurableRule,
+  type ProjectConfig,
+} from "./config/project-config";
+export {
   createProjectProgram,
   type CheckRule,
   type Diagnostic,

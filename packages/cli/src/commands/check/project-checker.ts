@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { checkProject, type CheckProjectOptions, type Diagnostic } from "@fuchsiajs/compiler";
+import {
+  checkProject,
+  loadProjectConfig,
+  type CheckProjectOptions,
+  type Diagnostic,
+} from "@fuchsiajs/compiler";
 import {
   loadContexts,
   loadPages,
@@ -17,6 +22,8 @@ export interface ProjectCheckResult {
   readonly examples: RunExamplesResult;
   /** View pages. Their renderer is only known to the `app()` call. */
   readonly skippedPages: readonly string[];
+  /** The rules that `fuchsia.config.json` turns off. */
+  readonly disabledRules: readonly string[];
 }
 
 const NO_EXAMPLES: RunExamplesResult = {
@@ -40,6 +47,7 @@ export class ProjectChecker {
   }
 
   async check(): Promise<ProjectCheckResult> {
+    const { disabledRules } = loadProjectConfig(this.root);
     const diagnostics = checkProject(this.root, this.options);
     if (diagnostics.some(({ failsFrom }) => failsFrom === undefined)) {
       return {
@@ -47,6 +55,7 @@ export class ProjectChecker {
         diagnostics,
         examples: NO_EXAMPLES,
         skippedPages: [],
+        disabledRules,
       };
     }
 
@@ -57,6 +66,7 @@ export class ProjectChecker {
       diagnostics,
       examples,
       skippedPages: this.findViewPages(contexts),
+      disabledRules,
     };
   }
 

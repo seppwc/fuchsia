@@ -52,6 +52,27 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `success-example` | Every operation and page has an [example that succeeds](#success-example). Warns until version 1.0.0 | `successExampleRule` |
 | `template-and-public` | Page templates are valid and match their data | `templateAndPublicRule` |
 
+### Turn off a rule
+
+Every rule is on. To turn some off, name them in a `fuchsia.config.json` in the root of the project, next to `package.json`:
+
+```json
+{
+  "rules": {
+    "thin-run": "off",
+    "import-paths": "off"
+  }
+}
+```
+
+- **It applies to the whole project**, and also to warnings. `"on"` is the same as leaving a rule out.
+- **`fuchsia check` names the rules that are off** each time, so that nobody forgets them.
+- **`typescript` and `context-layout` are always on.** The others need them to find and understand your code.
+- **What the app checks itself stays on.** For example, a command without `access` still throws, and so does a second `save()` with `single-save` off.
+- An unknown rule or option is an error, so a typing mistake does not go unnoticed.
+
+Turn off a rule when it does not suit your project, or while you move an existing project to FuchsiaJS one rule at a time. [FuchsiaJS & DDD](/docs/fuchsia-and-ddd) explains what you give up with some of them.
+
 ### `context-layout`
 
 The other rules read definitions from source, so a definition they cannot read is an error:
