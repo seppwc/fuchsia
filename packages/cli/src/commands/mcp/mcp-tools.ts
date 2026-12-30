@@ -2,6 +2,7 @@ import type { OpenApiDocument } from "fuchsiajs";
 import { Scaffolder } from "../new/scaffolder";
 import {
   AGENTS_GUIDE,
+  KINDS_WITH_FOLDERS,
   SCAFFOLD_KINDS,
 } from "../new/templates/scaffold-templates";
 import type { CliProcess } from "./cli-process";
@@ -55,7 +56,7 @@ export function createMcpTools(
           name: {
             type: "string",
             description:
-              "In kebab-case: <name> for a context, such as billing, <context>/<saga>/<name> for a step, <name> for a page that belongs to no context, such as about, and <context>/<name> for anything else, such as billing/issue-invoice.",
+              `In kebab-case: <name> for a context, such as billing, <context>/<saga>/<name> for a step, <name> for a page that belongs to no context, such as about, and <context>/<name> for anything else, such as billing/issue-invoice. In a context whose domain has subfolders, ${KINDS_WITH_FOLDERS.join(", ")} also take <context>/<folder>/<name>, such as ordering/pricing/discount.`,
           },
         },
         required: ["kind", "name"],

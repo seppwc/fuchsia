@@ -5,7 +5,7 @@ import {
 } from "../../command-line/cli-command";
 import type { CommandArguments } from "../../command-line/command-arguments";
 import { Scaffolder } from "./scaffolder";
-import { SCAFFOLD_KINDS } from "./templates/scaffold-templates";
+import { KINDS_WITH_FOLDERS, SCAFFOLD_KINDS } from "./templates/scaffold-templates";
 
 export class NewCommand implements CliCommand {
   readonly names = ["new"];
@@ -13,6 +13,7 @@ export class NewCommand implements CliCommand {
     "new app <name>",
     "new context <name>",
     `new <${SCAFFOLD_KINDS.join("|")}> <context>/<name>`,
+    `new <${KINDS_WITH_FOLDERS.join("|")}> <context>/<folder>/<name>`,
     "new page <name>",
     "new step <context>/<saga>/<name>",
     "new agents",
