@@ -25,8 +25,8 @@ it("passes fuchsia check in the documented context package", async () => {
 });
 
 describe.each([
-  ["from a monorepo", "shop-monorepo", linkPackage],
-  ["from npm", "shop-npm", installPackage],
+  ["from a monorepo", "monorepo-shop", linkPackage],
+  ["from npm", "npm-shop", installPackage],
 ])("the documented app with a context package %s", (_, name, addPackage) => {
   const shopDir = join(rootDir, "apps", name);
   let shop;

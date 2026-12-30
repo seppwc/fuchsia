@@ -140,7 +140,7 @@ describe("rules of a team", () => {
 
   function runNode(cwd: string, ...args: readonly string[]) {
     // pnpm sets NODE_PATH, with which a project finds packages that it does not have.
-    const env = { ...process.env, NODE_OPTIONS: "", NODE_PATH: "", NODE_TEST_CONTEXT: undefined };
+    const env = { ...process.env, NODE_PATH: "", NODE_TEST_CONTEXT: undefined };
     return spawnSync(process.execPath, args, { cwd, encoding: "utf8", env });
   }
 });
