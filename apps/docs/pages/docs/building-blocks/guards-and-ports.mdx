@@ -87,7 +87,7 @@ Each call creates a separate port, even with the same name. Export the port once
 
 `OrderRepository.pick("get")` returns the same port restricted to those methods, in types and at runtime. An adapter for the original port also serves the narrowed one.
 
-That queries, guards, and pages only take read ports is a rule of the types: a cast such as `as any` gets around it, and nothing checks what the methods of a `readPort()` do.
+That queries, guards, and pages only take read ports is a rule of the types, so a cast such as `as any` gets around it.
 
 ## Adapters
 
@@ -105,7 +105,7 @@ export const randomOrderIdGenerator = adapter(OrderIdGenerator, {
 
 ### Choosing an adapter
 
-The app uses the adapters in files named `adapters/<name>.adapter.ts`, so most of them need no wiring. This is not released yet. In 0.1.0, list every adapter in `app()`.
+The app uses the adapters in files named `adapters/<name>.adapter.ts`, so most of them need no wiring.
 
 ```text
 adapters/
@@ -160,7 +160,7 @@ export const httpExchangeRates = adapter(ExchangeRates, ({ requestId, signal }) 
 
 ### Asking another context
 
-An adapter can get its data from another context instead of a database. Name the methods of its [contract](/docs/building-blocks/contracts#ask-another-context) in `uses`. This is not released yet:
+An adapter can get its data from another context instead of a database. Name the methods of its [contract](/docs/building-blocks/contracts#ask-another-context) in `uses`:
 
 ```ts
 adapter(OrderProgress, { uses: { ordering: Ordering.pick("find") } }, ({ uses }) => ({ ... }));

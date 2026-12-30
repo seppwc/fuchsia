@@ -81,7 +81,7 @@ The event is waiting for its next attempt. Now remove the error. The app restart
 
 ## When a subscriber keeps failing
 
-Each subscriber has its own row, so a subscriber that fails does not repeat or hold up the others. The relay waits 1 second before the second attempt, then 2, 4, 8, and so on, up to an hour. After 15 attempts, which take about 3 hours, it gives up: it reports a `DeliveryAbandonedError` to `onError`, and keeps the row with `abandoned_at` set.
+Each subscriber has its own row, so a subscriber that fails does not repeat or hold up the others. The relay waits longer after each failure, and gives up after about 3 hours ([the exact schedule](/docs/building-blocks/subscribers#outbox)). Then it reports a `DeliveryAbandonedError` to `onError`, and keeps the row with `abandoned_at` set.
 
 Set an alarm on that error. Once the cause is fixed, make the relay try again:
 

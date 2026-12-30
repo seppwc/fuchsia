@@ -28,7 +28,7 @@ import { orderDesk } from "../app.ts";
 export const handler = lambda(orderDesk, { contexts: ["ordering"] });
 ```
 
-For a single operation, use `operations: ["ordering.placeOrder"]`. Subscribers of other contexts still run. See [Serve part of an app](/docs/http/server#serve-part-of-an-app).
+You can also name single operations and pages. See [Serve part of an app](/docs/http/server#serve-part-of-an-app).
 
 Send `/rpc/ordering.placeOrder`, and the other URLs of the context, to this function in your API Gateway routes.
 

@@ -58,16 +58,12 @@ The other rules read definitions from source, so a definition they cannot read i
 
 - `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/building-blocks/layout#site-pages), or be in a subfolder.
 - Every module in `src/contexts/`, `src/pages/`, and `src/shared/`, and `src/access/roles.ts`, must be part of the TypeScript project, and must not contain `// @ts-nocheck`. A JavaScript file is part of it with `allowJs`. Tests are not limited. Put generated code in another folder, such as `src/generated/`, and import it from an adapter.
-- Operation, page, subscriber, saga, and step files must export only their definition, named after the file: `place-order.op.ts` has `export const placeOrder = command({ ... })`.
-- An `adapters/<name>.adapter.ts` file must export at least one `adapter()`.
-- `index.ts` must export only the contract of its context: `ordering/index.ts` has `export const Ordering = contract("ordering", { ... })`.
+- Each file must export what its place in the [layout](/docs/building-blocks/layout#discovery-and-naming) asks for: one definition named after the file, at least one `adapter()` in an `.adapter.ts` file, and only the [contract](/docs/building-blocks/contracts#offer-something) in `index.ts`.
 - `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline. Call them as imported from `fuchsiajs`, under any name, and not through a variable or a wrapper.
 
 The rules look at what a name refers to, so your own function named `query()` or `page()` is not a definition.
 
 ### `import-paths`
-
-> Unreleased: this rule is not in a published version yet.
 
 [`@/` is `src/contexts/`, and `~/` is `src/`](/docs/building-blocks/layout#import-paths). In `src/`, except in tests, these are rejected:
 
@@ -119,8 +115,6 @@ Rejected in `domain/` and `src/shared/`:
 - `Date`, `Math`, and `globalThis` as values, such as `const Clock = Date`, because they hide a clock or randomness. `new Date(timestamp)`, `value instanceof Date`, and `const { max } = Math` are allowed.
 
 ### `domain-loops`
-
-> Unreleased: this rule is not in a published version yet.
 
 A [large `domain/`](/docs/building-blocks/layout#splitting-a-large-domain) can have a subfolder for each group of concepts, such as `domain/orders/` and `domain/pricing/`. If `orders` imports `pricing`, then `pricing` must not import `orders`, also not through a third folder:
 

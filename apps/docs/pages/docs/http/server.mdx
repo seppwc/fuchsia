@@ -77,7 +77,7 @@ const handle = await createRequestHandler(orderDesk, {
 | --- | --- | --- |
 | `contexts` | Required | The `file:` URL of a directory, or `{ operations?, pages?, subscribers?, sagas? }` as returned by [`loadContexts()`](#loadcontexts) |
 | `pages` | None | The `file:` URL of the directory with [site pages](/docs/building-blocks/layout#site-pages), or a record of name to page as returned by [`loadPages()`](#loadpages) |
-| `adapters` | `[]` | Adapters for the ports in use, at most one for each. Those in `.adapter.ts` files are [found](/docs/building-blocks/guards-and-ports#choosing-an-adapter), and one in this list replaces the one that was found (not released yet) |
+| `adapters` | `[]` | Adapters for the ports in use, at most one for each. Those in `.adapter.ts` files are [found](/docs/building-blocks/guards-and-ports#choosing-an-adapter), and one in this list replaces the one that was found |
 | `authenticate` | None | Resolves the actor for a request |
 | `session` | None | A cookie session; provides the actor and enables CSRF protection |
 | `sessionCommands` | None | The commands that [start and end the session](/docs/security/sessions#signing-in-and-out) |
@@ -164,13 +164,13 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 | `pages` | Record of page name to page |
 | `subscribers` | Record of subscriber name to subscriber |
 | `sagas` | Record of saga name to [saga](/docs/building-blocks/sagas) |
-| `contracts` | Record of context name to [contract](/docs/building-blocks/contracts) (not released yet) |
+| `contracts` | Record of context name to [contract](/docs/building-blocks/contracts) |
 
 Relative paths resolve from the working directory. It rejects if the directory is missing, a file does not fit the layout, or an entry file does not export its definition under the expected name. Pass the result to `app({ contexts })`, or to [`runExamples()`](/docs/testing).
 
 ## `loadAdapters()`
 
-`loadAdapters(directory, chosen?)` imports the [adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) in `adapters/<name>.adapter.ts` files, and resolves to a list. One in `chosen` replaces the one that was found for its port. `serve()` and `createRequestHandler()` call it for you. Not released yet.
+`loadAdapters(directory, chosen?)` imports the [adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) in `adapters/<name>.adapter.ts` files, and resolves to a list. One in `chosen` replaces the one that was found for its port. `serve()` and `createRequestHandler()` call it for you.
 
 ## `loadPages()`
 

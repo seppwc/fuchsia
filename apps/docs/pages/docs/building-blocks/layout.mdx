@@ -39,7 +39,7 @@ src/
 - Each of these files, and each step of a saga, exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
-- [Adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) are found in `adapters/<name>.adapter.ts`, also in subfolders (not released yet). Such a file may export several, under any name.
+- [Adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) are found in `adapters/<name>.adapter.ts`, also in subfolders. Such a file may export several, under any name.
 - Subfolders of `pages/` may hold components for [`view`](/docs/building-blocks/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
 - The folder of a [saga](/docs/building-blocks/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
 - `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts`. An app in a single file still runs, but cannot pass the check.
@@ -66,7 +66,7 @@ Eric Evans calls such a group a Module in *Domain-Driven Design*. `fuchsia new a
 - **Let the folders depend on each other in one direction.** Here, `orders` may use `pricing`. If `pricing` needs `orders` too, they are one group.
 - **Use the same names** for subfolders of `ports/` and `access/`.
 
-`fuchsia check` warns about folders of `domain/` that import each other [in a loop](/docs/tools/architecture-rules#domain-loops) (not released yet). The rest are conventions, which it does not look at. All folders of a context still share one model. If a word means something else in each group, make them separate contexts, which ask each other through a [contract](/docs/building-blocks/contracts).
+`fuchsia check` warns about folders of `domain/` that import each other [in a loop](/docs/tools/architecture-rules#domain-loops). The rest are conventions, which it does not look at. All folders of a context still share one model. If a word means something else in each group, make them separate contexts, which ask each other through a [contract](/docs/building-blocks/contracts).
 
 ## Site pages
 
@@ -117,7 +117,7 @@ Three layers may import something from another context, and only this:
 
 A detour does not help: an adapter may not import a file outside `src/contexts/`, such as `src/bridge.ts`, that imports something from another context.
 
-`schemas.ts` and `index.ts` are part of what other contexts see, so they have the limits of `domain/`: no I/O and no packages. `schemas.ts` may use only `t` from `fuchsiajs`, and `index.ts` only `contract`. Contracts are not released yet.
+`schemas.ts` and `index.ts` are part of what other contexts see, so they have the limits of `domain/`: no I/O and no packages. `schemas.ts` may use only `t` from `fuchsiajs`, and `index.ts` only `contract`.
 
 Because `domain/` cannot import `events.ts`, define events in `domain/` and re-export the public ones:
 
@@ -127,8 +127,6 @@ export { OrderCancelled, OrderPlaced } from "./domain/order-events.ts";
 
 ## Import paths
 
-> Unreleased: the aliases and the `import-paths` rule are not in a published version yet.
-
 Two aliases name the folders that files import from:
 
 | Alias | Folder | Example |
@@ -136,13 +134,10 @@ Two aliases name the folders that files import from:
 | `@/` | `src/contexts/` | `import { Ordering } from "@/ordering"` |
 | `~/` | `src/` | `import { roles } from "~/access/roles.ts"` |
 
-`fuchsia check` enforces how files in `src/` use them, through the [`import-paths`](/docs/tools/architecture-rules#import-paths) rule:
+Use a relative path for a file nearby, with one `../` at most, and an alias for everything else. [`import-paths`](/docs/tools/architecture-rules#import-paths) checks this, and lists what it rejects.
 
-- A relative import goes up one folder at most: `"../domain/order.ts"` is fine, and `"../../events.ts"` is not.
-- A relative import stays in its context. Use `@/` for another context, and `~/` for a file outside contexts.
-- `"@/ordering"` stands for the `index.ts` of that context, which has its [contract](/docs/building-blocks/contracts). Leave out `/index.ts`. Every other import names a file, with its extension.
+- `"@/ordering"` stands for the `index.ts` of that context, which has its [contract](/docs/building-blocks/contracts). Every other import names a file, with its extension.
 - An alias also works in the same context, which the files of a [saga](/docs/building-blocks/sagas#files) need: `"@/ordering/ports/stock.ts"`.
-- Files in contexts are imported with `@/`, not `~/contexts/`, and an alias is not followed by `../`.
 
 The aliases do not change what a layer may import. They need these `paths` in the `compilerOptions` of `tsconfig.json`, which `fuchsia new app` adds:
 

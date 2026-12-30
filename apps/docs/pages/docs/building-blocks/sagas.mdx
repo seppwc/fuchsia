@@ -170,7 +170,7 @@ export const chargeCard = step("chargeCard", {
 
 In the last two cases nobody knows whether the step had an effect. **`undo` must therefore be safe to call when there is nothing to reverse**, such as a refund for an order that was never charged.
 
-A step or an `undo` that throws is tried again on the schedule of the [outbox](/docs/building-blocks/subscribers#outbox): 15 attempts in about 3 hours. If an `undo` still throws then, the relay reports a `DeliveryAbandonedError` to `onError` and the saga stops there. It never skips an `undo`.
+A step or an `undo` that throws is tried again on the schedule of the [outbox](/docs/building-blocks/subscribers#outbox). If an `undo` still throws at the last attempt, the relay reports a `DeliveryAbandonedError` to `onError` and the saga stops there. It never skips an `undo`.
 
 Steps run at least once, so pass `idempotencyKey` to services outside the database. It stays the same for every attempt of a step.
 

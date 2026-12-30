@@ -34,14 +34,6 @@ Build one small app, then connect it to real infrastructure. Each tutorial expla
 - **Losing an event would matter**, such as an unsent invoice: add the outbox.
 - **Other services need your events:** add SNS and SQS, or Pub/Sub, whichever cloud you are on.
 
-## The idea behind all of them
+## What to look out for
 
-Operations depend on [ports](/docs/building-blocks/guards-and-ports#ports), and only [adapters](/docs/building-blocks/guards-and-ports#adapters) know which technology is on the other side:
-
-```text
-operation  ->  TicketRepository (port)  <-  sqliteTicketRepository    (adapter)
-                                        <-  postgresTicketRepository  (adapter)
-                                        <-  mongoTicketRepository     (adapter)
-```
-
-As you follow the tutorials, notice what stays the same. Moving from SQLite to PostgreSQL adds files and edits `app.ts`, but no file in `domain/`, `access/`, or `operations/` changes, and their examples keep passing.
+As you follow the tutorials, notice what stays the same. Moving from SQLite to PostgreSQL adds files and edits `app.ts`, but no file in `domain/`, `access/`, or `operations/` changes, and their examples keep passing. [How a repository reaches the database](/docs/core-concepts#how-a-repository-reaches-the-database) explains why.

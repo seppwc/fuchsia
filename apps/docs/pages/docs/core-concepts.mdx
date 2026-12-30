@@ -4,8 +4,6 @@ FuchsiaJS borrows its vocabulary from domain-driven design (DDD) and from ports 
 
 The code comes from the [Support Desk tutorial](/docs/tutorials/support-desk), where customers open tickets and support staff close them. It is shortened here, so read it rather than copy it.
 
-> Factories, strategies, entities, and contracts are not released yet. They come with the next version after 0.1.0.
-
 ## The problem it solves
 
 You may have written a route handler like this one:
@@ -88,7 +86,7 @@ See [`factory()`](/docs/building-blocks/domain#factories).
 
 ### Strategy
 
-One decision that can be made in several ways, such as what shipping costs. Each way has a name, takes the same input, and gives the same kind of answer:
+One decision that can be made in several ways, such as what shipping costs for each plan. Each way has a name, takes the same input, and gives the same kind of answer:
 
 ```ts
 ShippingCost.flatRate({ total });
@@ -103,7 +101,7 @@ A record that something happened, named in the past tense, such as `TicketOpened
 
 ### Port and adapter
 
-A **port** says what your app needs from the outside, such as "give me the current time". An **adapter** is the code that provides it. A **repository** is the port that loads and saves one kind of aggregate. [The next section](#how-a-repository-reaches-the-database) shows how they work together.
+A **port** says what your app needs from the outside, such as "give me the current time". An **adapter** is the code that provides it, so SQL, calls to an API, and `randomUUID()` go there. A **repository** is the port that loads and saves one kind of aggregate. [The next section](#how-a-repository-reaches-the-database) shows how they work together.
 
 ### Operation
 
@@ -111,7 +109,7 @@ One thing that a caller can ask for. A [`command()`](/docs/building-blocks/opera
 
 Its `run()` gets validated input and ports, never a request or a response. It only coordinates: it loads, calls the domain, and saves.
 
-An operation cannot call another one. To share a rule, move it into `domain/`. To share a lookup, use the same `readPort()`. To start something else afterwards, emit an event and handle it in a subscriber.
+Checks of the request itself, such as "the subject must be text", go in its `input` schema. An operation [cannot call another one](/docs/fuchsia-and-ddd#operations-cannot-call-each-other).
 
 ### Guard
 
@@ -147,7 +145,7 @@ export const sqliteTicketRepository = adapter(TicketRepository, {
 });
 ```
 
-**3. `app()` connects them.** List the adapter, or name its file `sqlite-tickets.adapter.ts` so that the app [finds it](/docs/building-blocks/guards-and-ports#choosing-an-adapter) (not released yet). If an operation needs a port that has no adapter, the app does not start.
+**3. `app()` connects them.** List the adapter, or name its file `sqlite-tickets.adapter.ts` so that the app [finds it](/docs/building-blocks/guards-and-ports#choosing-an-adapter). If an operation needs a port that has no adapter, the app does not start.
 
 ```ts
 // app.ts
@@ -228,7 +226,7 @@ export const alertStaff = subscriber({
 });
 ```
 
-`Tickets` is the [contract](/docs/building-blocks/contracts) of the other context: the `index.ts` that lists what it offers. It is not released yet; in 0.1.0, import the event from `tickets/events.ts`. Everything that `tickets` does not offer on purpose can change without breaking `notifications`.
+`Tickets` is the [contract](/docs/building-blocks/contracts) of the other context: the `index.ts` that lists what it offers. Everything that `tickets` does not offer on purpose can change without breaking `notifications`.
 
 Sometimes a context needs an answer, not news. Then it asks through a port, like it asks a database. The adapter of that port calls a method of the contract:
 
@@ -253,18 +251,6 @@ POST /rpc/tickets.openTicket
 A failure at steps 1 to 5 ends the request with the status on the right. A failing subscriber does not: the ticket is already saved, so the caller still gets a success, and the error goes to `onError`.
 
 By default, step 6 happens in memory: a subscriber that fails is not tried again, and a crash loses the event. When that matters, add an [outbox](/docs/building-blocks/subscribers#outbox). It stores the event together with the ticket, sends the response without waiting for subscribers, and tries failed ones again.
-
-## Where does my code go?
-
-- **A rule that is true however the app is called:** an action or a value object in `domain/`.
-- **A rule for creating something, or a "created" event:** a factory in `domain/`.
-- **A decision that differs per customer or plan:** a strategy in `domain/`.
-- **"Only staff can do this":** the `access` of the operation.
-- **"Only the owner can see this":** a guard in `access/`.
-- **"The subject must be text":** the `input` schema of the operation.
-- **SQL, an API call, or `randomUUID()`:** an adapter in `adapters/`.
-- **The steps that load, change, and save:** a command in `operations/`.
-- **"When X happens, also do Y":** a subscriber in `subscribers/`.
 
 ## What `fuchsia check` cannot see
 
