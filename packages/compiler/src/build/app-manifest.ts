@@ -135,7 +135,7 @@ export const sitePages = ${renderRecord(siteEntries, "page", "")};
 `;
 }
 
-function isDirUrl(node: ts.Expression, dir: string): boolean {
+function isDirUrl(node: ts.Expression, url: string): boolean {
   if (!ts.isNewExpression(node) || node.expression.getText() !== "URL") {
     return false;
   }
@@ -144,29 +144,29 @@ function isDirUrl(node: ts.Expression, dir: string): boolean {
     rest.length === 0 &&
     path !== undefined &&
     ts.isStringLiteralLike(path) &&
-    path.text === `./${dir}` &&
+    path.text === url &&
     base?.getText() === "import.meta.url"
   );
 }
 
-function findDirUrl(node: ts.Node, loadedDir: LoadedDir): ts.Expression | undefined {
+/** Finds `new URL(url, import.meta.url)` as the value of an option. */
+export function findDirUrl(node: ts.Node, option: string, url: string): ts.Expression | undefined {
   if (
     ts.isPropertyAssignment(node) &&
-    node.name.getText() === loadedDir.option &&
-    isDirUrl(node.initializer, loadedDir.dir)
+    node.name.getText() === option &&
+    isDirUrl(node.initializer, url)
   ) {
     return node.initializer;
   }
-  return ts.forEachChild(node, (child) => findDirUrl(child, loadedDir));
+  return ts.forEachChild(node, (child) => findDirUrl(child, option, url));
 }
 
 /** Makes `app.ts` use the manifest instead of reading the directories in `sourceDir`. */
 export function useManifest(appSource: string, appFile: string, sourceDir: string): string {
   const sourceFile = ts.createSourceFile(appFile, appSource, ts.ScriptTarget.Latest, true);
   const loadedDirs = findLoadedDirs(sourceDir);
-  const replacements = loadedDirs.map((loadedDir) => {
-    const { option, dir, alias } = loadedDir;
-    const url = findDirUrl(sourceFile, loadedDir);
+  const replacements = loadedDirs.map(({ option, dir, alias }) => {
+    const url = findDirUrl(sourceFile, option, `./${dir}`);
     if (!url) {
       throw new Error(
         `"${appFile}" must pass \`${option}: new URL("./${dir}", import.meta.url)\` to app().`,

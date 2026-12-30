@@ -96,6 +96,30 @@ describe("contextPackage", () => {
     expect([response.status, response.body]).toEqual([200, "<p>Billing</p>"]);
   });
 
+  it("gives definitions that are already loaded the name that the app chose", async () => {
+    const definitions = {
+      operations: { "billing.getPrice": getPrice },
+      pages: {},
+      subscribers: {},
+      sagas: {},
+    };
+    const billing = contextPackage(Billing, {
+      context: definitions,
+      requires: { rates: Rates, settings: Settings },
+    });
+    const settings = adapter(Settings, { currency: () => "EUR", path: () => "/" });
+    const handle = await createRequestHandler(
+      app({
+        contexts: {},
+        packages: [billing({ name: "invoices", adapters: { rates, settings } })],
+      }),
+    );
+
+    const response = await handle(get("/rpc/invoices.getPrice?amount=5"));
+
+    expect(response.status).toBe(200);
+  });
+
   it("lets a context of the app call the contract of a package that it renamed", async () => {
     const billing = createBilling();
     const greeterFromBilling = adapter(

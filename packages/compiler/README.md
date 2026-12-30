@@ -23,3 +23,7 @@ The rules look at what a name refers to. They find a definition or a global unde
 ## `buildProject({ projectRoot, outDir? })`
 
 Compiles the source directory to JavaScript in `outDir` (default `dist`), and copies templates and `public/`. Replaces the import aliases `@/` and `~/` with relative paths. Generates `manifest.js`, which imports every operation, page, subscriber, saga, contract, and adapter file. Returns `outDir`, `emittedFiles`, `copiedTemplates`, and `copiedAssets`. Does not check types. Used by `fuchsia build`.
+
+## `buildContextPackage({ projectRoot, context, outDir? })`
+
+Compiles one context with a `package.ts` to JavaScript and type declarations, together with what it imports from the rest of `src/`. Returns `outDir`, `entry`, which belongs in the `exports` of `package.json`, and `emittedFiles`. Throws if the context imports another one, or has type errors. Used by `fuchsia build --context <name>`.

@@ -180,7 +180,45 @@ Point `exports` at `package.ts`, so that nothing else can be imported:
 
 `fuchsiajs` is a peer dependency, so that the package and the app use the same one.
 
-Inside the package, import with relative paths instead of `@/`. An app has its own `@/`, and TypeScript would look for your files there.
+Inside a package that apps use as TypeScript, import with relative paths instead of `@/`. An app has its own `@/`, and TypeScript would look for your files there. A [published](#publish-it) package has no such limit, because the build replaces them.
+
+## Publish it
+
+Node.js does not run TypeScript in `node_modules`, so a package on npm has to be JavaScript. In a monorepo you can skip this, because the files run as they are.
+
+```bash
+fuchsia check
+fuchsia build --context billing
+```
+
+This writes `dist/contexts/billing/package.js`, with type declarations next to it. Point `package.json` there, and publish only `dist/`:
+
+```json
+{
+  "name": "@acme/billing",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": "./dist/contexts/billing/package.js",
+  "files": ["dist"],
+  "peerDependencies": { "fuchsiajs": "^0.1.0" }
+}
+```
+
+A package that your adapters import, such as `pg`, belongs in `dependencies`.
+
+To use the TypeScript files in your monorepo and still publish JavaScript, pnpm can replace `exports` when it publishes: put the second one in [`publishConfig`](https://pnpm.io/package_json#publishconfig).
+
+### What is in it
+
+The build takes the context, and the files that it imports from the rest of `src/`, such as `src/shared/` and `src/access/roles.ts`. Your `app.ts`, tests, and other contexts stay out. So do `.adapter.ts` files, unless `package.ts` imports them.
+
+### Why it can fail
+
+**The context imports another context.** The app that uses the package may not have that context, or may call it something else. Declare a port for what you need and add it to `requires`, so that the app decides who answers.
+
+**There is a type error.** `fuchsia build` does not look for them in an app, where `fuchsia check` does. Here they would end up in the types that other people get.
+
+**`context` is written in another way.** It has to be `context: new URL(".", import.meta.url)`, because the build replaces it with a list of the files. Your users can then [bundle](/docs/production/lambda) their app, which would not work if the package had to look for its files.
 
 ## Use a package
 
@@ -289,7 +327,6 @@ adapters: ({ name }) => [adapter(BillingUrls, { issueInvoice: () => `/rpc/${name
 ## Current limits
 
 - **An app can use a package once.** Two copies would share their ports, and so the same data.
-- **The package has to be JavaScript when it comes from npm**, because Node.js does not run TypeScript in `node_modules`. `fuchsia build` does not make such a package yet. In a monorepo, the TypeScript files run as they are.
 - **`fuchsia check` does not run the examples of a package.** Run it in the package itself.
 - **[`fuchsia openapi`](/docs/tools/cli#fuchsia-openapi) leaves packages out**, because it does not read `app.ts`. The [document that the app serves](/docs/http/openapi) has them.
 - **[`loadContexts()`](/docs/http/server#loadcontexts) leaves packages out** for the same reason. An `OutboxRelay` that you create in a separate process does not run their subscribers and sagas, so let the app run its own relay.

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { loadPackagedContext, type LoadedContexts } from "../../node/context-loader";
-import type { PackagedContext } from "./context-package";
+import type { PackagedContext, PackagedDefinitions } from "./context-package";
 
 function assertDistinct(packages: readonly PackagedContext[]): void {
   packages.forEach(({ name, contract }, index) => {
@@ -23,6 +23,31 @@ function contextNamesOf({ contracts, ...definitions }: LoadedContexts): Readonly
   return new Set([...Object.keys(contracts), ...contextNames]);
 }
 
+/** `billing.payInvoice` becomes `<name>.payInvoice`. */
+function renameContext<T>(
+  definitions: Readonly<Record<string, T>>,
+  name: string,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(definitions).map(([key, definition]) => [
+      `${name}${key.slice(key.indexOf("."))}`,
+      definition,
+    ]),
+  );
+}
+
+async function loadDefinitions({ context, name }: PackagedContext): Promise<PackagedDefinitions> {
+  if (context instanceof URL) {
+    return loadPackagedContext(fileURLToPath(context), name);
+  }
+  return {
+    operations: renameContext(context.operations, name),
+    pages: renameContext(context.pages, name),
+    subscribers: renameContext(context.subscribers, name),
+    sagas: renameContext(context.sagas, name),
+  };
+}
+
 /** Loads the contexts of packages, and adds them to those of the app under their new names. */
 export async function addPackages(
   own: LoadedContexts,
@@ -31,11 +56,12 @@ export async function addPackages(
   assertDistinct(packages);
   const ownNames = contextNamesOf(own);
   let all = own;
-  for (const { name, contract, context } of packages) {
+  for (const packaged of packages) {
+    const { name, contract } = packaged;
     if (ownNames.has(name)) {
       throw new Error(`The app already has a context "${name}". Give the package another name.`);
     }
-    const added = await loadPackagedContext(fileURLToPath(context), name);
+    const added = await loadDefinitions(packaged);
     all = {
       operations: { ...all.operations, ...added.operations },
       pages: { ...all.pages, ...added.pages },

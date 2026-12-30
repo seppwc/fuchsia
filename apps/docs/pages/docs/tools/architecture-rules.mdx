@@ -254,3 +254,7 @@ const diagnostics = checkProject(process.cwd(), { extraRules });
 | `copiedAssets` | Files copied from `public/` |
 
 It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory, or an existing `src/pages/`, as shown in [`fuchsia build`](/docs/tools/cli#fuchsia-build), a file in them does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.
+
+## `buildContextPackage()`
+
+`buildContextPackage({ projectRoot, context, outDir? })` performs the build behind [`fuchsia build --context`](/docs/building-blocks/context-packages#publish-it). It returns `outDir`, `emittedFiles`, and `entry`, the compiled `package.ts`. [Why it can fail](/docs/building-blocks/context-packages#why-it-can-fail) lists what makes it throw.

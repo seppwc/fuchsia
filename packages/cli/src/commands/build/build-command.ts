@@ -1,5 +1,10 @@
-import { relative } from "node:path";
-import { buildProject, type BuildProjectResult } from "@fuchsiajs/compiler";
+import { relative, sep } from "node:path";
+import {
+  buildContextPackage,
+  buildProject,
+  type BuildContextPackageResult,
+  type BuildProjectResult,
+} from "@fuchsiajs/compiler";
 import {
   EXIT_SUCCESS,
   type CliCommand,
@@ -9,20 +14,30 @@ import type { CommandArguments } from "../../command-line/command-arguments";
 
 export class BuildCommand implements CliCommand {
   readonly names = ["build"];
-  readonly usage = ["build [--out <dir>]"];
-  readonly options = ["--out"];
+  readonly usage = ["build [--out <dir>]", "build --context <name> [--out <dir>]"];
+  readonly options = ["--out", "--context"];
 
   async run(
     args: CommandArguments,
     { projectRoot, stdout }: CommandContext,
   ): Promise<number> {
     const outDir = args.path("--out");
-    const result = buildProject({
-      projectRoot,
-      ...(outDir !== undefined ? { outDir } : {}),
-    });
-    stdout.write(this.renderSummary(result, projectRoot));
+    const options = { projectRoot, ...(outDir !== undefined ? { outDir } : {}) };
+    const context = args.name("--context");
+    stdout.write(
+      context === undefined
+        ? this.renderSummary(buildProject(options), projectRoot)
+        : this.renderPackageSummary(buildContextPackage({ ...options, context }), projectRoot),
+    );
     return EXIT_SUCCESS;
+  }
+
+  private renderPackageSummary(
+    { entry, emittedFiles }: BuildContextPackageResult,
+    projectRoot: string,
+  ): string {
+    const entryLabel = relative(projectRoot, entry).split(sep).join("/");
+    return `Built ${emittedFiles.length} file(s). Set "exports" in package.json to "./${entryLabel}".\n`;
   }
 
   private renderSummary(

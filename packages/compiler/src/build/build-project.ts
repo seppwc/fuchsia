@@ -1,26 +1,15 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { findAppEntry } from "./app-entry";
 import { MANIFEST_OUTPUT, needsManifest, renderManifest, useManifest } from "./app-manifest";
+import { assertSafeOutDir, copyTo, DEFAULT_OUT_DIR, writeTo } from "./output-directory";
 import { rewriteAliases } from "./rewrite-aliases";
-import { IGNORED_DIRS, loadCompilerConfig, TEST_FILE } from "../program";
+import { JAVASCRIPT_FILE, listFiles, listSourceFiles, TYPESCRIPT_FILE } from "./source-files";
+import { loadCompilerConfig } from "../program";
 
-const DEFAULT_OUT_DIR = "dist";
 const ENTRY_OUTPUT = "server.js";
 const APP_SOURCE = "app.ts";
-const TYPESCRIPT_FILE = /\.([cm]?)tsx?$/;
-const JAVASCRIPT_FILE = /\.[cm]?js$/;
-const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 
 export interface BuildProjectOptions {
   readonly projectRoot: string;
@@ -36,47 +25,6 @@ export interface BuildProjectResult {
   readonly copiedAssets: readonly string[];
   /** `.html` files copied from the source directory. */
   readonly copiedTemplates: readonly string[];
-}
-
-function isWithin(parentDir: string, candidate: string): boolean {
-  const rel = relative(parentDir, candidate);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
-}
-
-function assertSafeOutDir(
-  outDir: string,
-  sourceDir: string,
-  publicDir: string,
-): void {
-  const overlapsSource = [sourceDir, publicDir].some(
-    (inputDir) => isWithin(outDir, inputDir) || isWithin(inputDir, outDir),
-  );
-  if (overlapsSource) {
-    throw new Error(`Output directory "${outDir}" must not overlap the project's source files.`);
-  }
-  if (!existsSync(outDir)) {
-    return;
-  }
-  if (!statSync(outDir).isDirectory()) {
-    throw new Error(`Output path "${outDir}" is not a directory.`);
-  }
-  if (readdirSync(outDir).length > 0 && !existsSync(join(outDir, ENTRY_OUTPUT))) {
-    throw new Error(
-      `Output directory "${outDir}" is not empty and has no ${ENTRY_OUTPUT} from a previous build. Empty it or choose another directory.`,
-    );
-  }
-}
-
-function listFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const fullPath = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return IGNORED_DIRS.has(entry.name)
-        ? []
-        : listFiles(fullPath);
-    }
-    return entry.isFile() ? [fullPath] : [];
-  });
 }
 
 function transpile(filePath: string, source: string, options: ts.CompilerOptions): string {
@@ -105,12 +53,6 @@ function findAppFile(sourceDir: string, sourceFiles: readonly string[]): string 
   return appFile;
 }
 
-function copyTo(source: string, target: string): string {
-  mkdirSync(dirname(target), { recursive: true });
-  copyFileSync(source, target);
-  return target;
-}
-
 /**
  * Compiles `src/` to JavaScript and copies its other files, such as page templates, to the same
  * relative paths. The aliases `@/` and `~/` become relative paths. `public/` is copied to `<outDir>/public`. The app finds its operations, pages,
@@ -123,7 +65,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
   const outDir = resolve(projectRoot, options.outDir ?? DEFAULT_OUT_DIR);
   const publicDir = join(projectRoot, "public");
   const sourceDir = dirname(findAppEntry(projectRoot));
-  assertSafeOutDir(outDir, sourceDir, publicDir);
+  assertSafeOutDir(outDir, [sourceDir, publicDir], ENTRY_OUTPUT);
 
   const compilerOptions: ts.CompilerOptions = {
     ...loadCompilerConfig(projectRoot).options,
@@ -135,9 +77,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
     inlineSourceMap: false,
   };
 
-  const sourceFiles = listFiles(sourceDir).filter(
-    (file) => !DECLARATION_FILE.test(file) && !TEST_FILE.test(basename(file)),
-  );
+  const sourceFiles = listSourceFiles(sourceDir);
   const appFile = needsManifest(sourceDir) ? findAppFile(sourceDir, sourceFiles) : undefined;
   const compiledModules = sourceFiles
     .filter((file) => TYPESCRIPT_FILE.test(file))
@@ -163,11 +103,7 @@ export function buildProject(options: BuildProjectOptions): BuildProjectResult {
 
   rmSync(outDir, { recursive: true, force: true });
 
-  const emittedFiles = compiledModules.map(({ target, code }) => {
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, code, "utf8");
-    return target;
-  });
+  const emittedFiles = compiledModules.map(({ target, code }) => writeTo(target, code));
   const copiedTemplates: string[] = [];
   for (const file of otherFiles) {
     const target = copyTo(file, join(outDir, relative(sourceDir, file)));

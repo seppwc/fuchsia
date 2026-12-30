@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkApp, CLI } from "./check-app.js";
@@ -13,33 +13,47 @@ const SERVER = `
   console.log(url);
 `;
 
-describe("the context package in the documentation", () => {
-  const rootDir = createDocumentedApp("context-packages", ["building-blocks/context-packages"]);
-  const packageDir = join(rootDir, "packages/billing");
-  const shopDir = join(rootDir, "apps/shop");
+const rootDir = createDocumentedApp("context-packages", ["building-blocks/context-packages"]);
+const packageDir = join(rootDir, "packages/billing");
+cpSync(join(rootDir, "tsconfig.json"), join(packageDir, "tsconfig.json"));
+
+it("passes fuchsia check in the documented context package", async () => {
+  const { diagnostics, examples } = await checkApp(packageDir);
+
+  expect(describeAll(diagnostics)).toEqual([]);
+  expect(examples).toMatchObject({ failures: [], passed: 2 });
+});
+
+describe.each([
+  ["from a monorepo", "shop-monorepo", linkPackage],
+  ["from npm", "shop-npm", installPackage],
+])("the documented app with a context package %s", (_, name, addPackage) => {
+  const shopDir = join(rootDir, "apps", name);
   let shop;
 
   beforeAll(async () => {
-    for (const projectDir of [packageDir, shopDir]) {
-      copyFileSync(join(rootDir, "tsconfig.json"), join(projectDir, "tsconfig.json"));
-    }
-    writeFileSync(join(shopDir, "package.json"), JSON.stringify({ name: "shop", type: "module" }));
+    cpSync(join(rootDir, "apps/shop"), shopDir, { recursive: true });
+    cpSync(join(rootDir, "tsconfig.json"), join(shopDir, "tsconfig.json"));
+    writeFileSync(join(shopDir, "package.json"), JSON.stringify({ name, type: "module" }));
     writeFileSync(join(shopDir, "src/server.ts"), SERVER);
     mkdirSync(join(shopDir, "node_modules/@acme"), { recursive: true });
-    symlinkSync(packageDir, join(shopDir, "node_modules/@acme/billing"), "dir");
+    addPackage(join(shopDir, "node_modules/@acme/billing"));
     shop = await startApp(shopDir, "");
   });
 
   afterAll(() => shop?.stop());
 
-  it.each([
-    ["the package", packageDir],
-    ["the app that uses it", shopDir],
-  ])("passes fuchsia check in %s", async (_, projectDir) => {
-    const { diagnostics, examples } = await checkApp(projectDir);
+  it("passes fuchsia check", async () => {
+    const { diagnostics } = await checkApp(shopDir);
 
-    expect(diagnostics.map(({ file, line, message }) => `${file}:${line} ${message}`)).toEqual([]);
-    expect(examples.failures).toEqual([]);
+    expect(describeAll(diagnostics)).toEqual([]);
+  });
+
+  it("serves the context with the options and adapters of the app, which reacts to its event", async () => {
+    const response = await issueInvoice(shop.url);
+
+    expect(await response.json()).toEqual({ ok: true, data: { dueInDays: 30 } });
+    await expect.poll(shop.output).toContain("Invoice inv_1 is on its way.");
   });
 
   it("still has the context in an app that was built", async () => {
@@ -51,19 +65,32 @@ describe("the context package in the documentation", () => {
 
     expect(await response.json()).toEqual({ ok: true, data: { dueInDays: 30 } });
   });
-
-  it("serves the context with the options and adapters of the app, which reacts to its event", async () => {
-    const response = await issueInvoice(shop.url);
-
-    expect(await response.json()).toEqual({ ok: true, data: { dueInDays: 30 } });
-    expect(shop.output()).toContain("Invoice inv_1 is on its way.");
-  });
-
-  function issueInvoice(url) {
-    return fetch(`${url}/rpc/billing.issueInvoice`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ invoiceId: "inv_1" }),
-    });
-  }
 });
+
+function linkPackage(target) {
+  symlinkSync(packageDir, target, "dir");
+}
+
+/** Only what npm would publish: JavaScript, types, and `package.json`. */
+function installPackage(target) {
+  execFileSync(process.execPath, [CLI, "build", "--context", "billing", "--out", target], {
+    cwd: packageDir,
+  });
+  const exports = "./contexts/billing/package.js";
+  writeFileSync(
+    join(target, "package.json"),
+    JSON.stringify({ name: "@acme/billing", version: "1.0.0", type: "module", exports }),
+  );
+}
+
+function describeAll(diagnostics) {
+  return diagnostics.map(({ file, line, message }) => `${file}:${line} ${message}`);
+}
+
+function issueInvoice(url) {
+  return fetch(`${url}/rpc/billing.issueInvoice`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ invoiceId: "inv_1" }),
+  });
+}

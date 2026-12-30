@@ -1,12 +1,16 @@
 import { isContract, type ContractDefinition } from "../../application/contracts/contract";
 import { isPort, type Port, type PortAdapter, type PortKind } from "../../application/ports/ports";
 import { describeIssues } from "../../domain/results/failures";
+import type { LoadedContexts } from "../../node/context-loader";
 import type { PlainData, Schema } from "../../schema/t";
 
 type AnyAdapter = PortAdapter<unknown, PortKind>;
 
 /** The ports that the app implements, each under a name for the `adapters` of the call. */
 export type RequiredPorts = Readonly<Record<string, Port<unknown, PortKind>>>;
+
+/** Definitions that are already loaded, as in the manifest that `fuchsia build --context` generates. */
+export type PackagedDefinitions = Omit<LoadedContexts, "contracts">;
 
 export interface PackagedAdapterContext<TOptions> {
   /** The name that the app gave to the context, such as for the URL of a command. */
@@ -15,8 +19,8 @@ export interface PackagedAdapterContext<TOptions> {
 }
 
 export interface ContextPackageConfig<TOptions, TRequires> {
-  /** The directory of the context: `new URL(".", import.meta.url)`. */
-  readonly context: URL;
+  /** The directory of the context: `new URL(".", import.meta.url)`, or what is loaded from it. */
+  readonly context: URL | PackagedDefinitions;
   /** What the app can set. It reaches the context through the `adapters` that get it. */
   readonly options?: Schema<TOptions>;
   /** The ports that the app must implement, such as repositories. */
@@ -47,7 +51,7 @@ export interface PackagedContext {
   readonly kind: "packagedContext";
   readonly name: string;
   readonly contract: ContractDefinition;
-  readonly context: URL;
+  readonly context: URL | PackagedDefinitions;
   readonly adapters: readonly AnyAdapter[];
 }
 
@@ -115,7 +119,7 @@ export function contextPackage<
     throw new Error("contextPackage() requires the contract() of the context.");
   }
   const packageLabel = `Context package "${contract.name}"`;
-  if (!(context instanceof URL)) {
+  if (typeof context !== "object" || context === null) {
     throw new Error(`${packageLabel} requires context: new URL(".", import.meta.url).`);
   }
   const requiredPorts = Object.freeze({ ...requires }) as TRequires;

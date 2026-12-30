@@ -6,6 +6,7 @@ import {
   mkdirSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -74,6 +75,33 @@ describe("fuchsia build", () => {
     expect(cliResult.status).toBe(0);
     expect(cliResult.stdout).toContain("custom-out");
     expect(existsSync(join(projectDir, "custom-out/server.js"))).toBe(true);
+  });
+
+  it("builds one context as a package with --context, and names its entry", () => {
+    const projectDir = createTempProject(tempDirs);
+    writeFileSync(
+      join(projectDir, "src/contexts/greeting/package.ts"),
+      'export const greeting = { context: new URL(".", import.meta.url) };\n',
+    );
+
+    const cliResult = spawnSync(
+      process.execPath,
+      [BIN_PATH, "build", "--context", "greeting", "--out", "package"],
+      { cwd: projectDir, encoding: "utf8" },
+    );
+
+    expect(cliResult.stderr).toBe("");
+    expect(cliResult.stdout).toContain('"./package/contexts/greeting/package.js"');
+    expect(existsSync(join(projectDir, "package/contexts/greeting/package.d.ts"))).toBe(true);
+  });
+
+  it("requires a name after --context", () => {
+    const cliResult = spawnSync(process.execPath, [BIN_PATH, "build", "--context"], {
+      cwd: createTempProject(tempDirs),
+      encoding: "utf8",
+    });
+
+    expect(cliResult.stderr).toContain('Missing name after "--context".');
   });
 
   function createTempProject(dirs: string[]): string {

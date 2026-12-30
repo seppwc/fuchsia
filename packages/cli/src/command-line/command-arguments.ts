@@ -71,14 +71,11 @@ export class CommandArguments {
   }
 
   path(flag: string): string | undefined {
-    const option = this.findOption([flag]);
-    if (!option) {
-      return undefined;
-    }
-    if (!option.value || option.value.startsWith("-")) {
-      throw new Error(`Missing path after "${flag}".`);
-    }
-    return option.value;
+    return this.text(flag, "path");
+  }
+
+  name(flag: string): string | undefined {
+    return this.text(flag, "name");
   }
 
   url(flag: string): string | undefined {
@@ -109,6 +106,17 @@ export class CommandArguments {
         return [name, content];
       });
     return Object.fromEntries(headers);
+  }
+
+  private text(flag: string, expected: "path" | "name"): string | undefined {
+    const option = this.findOption([flag]);
+    if (!option) {
+      return undefined;
+    }
+    if (!option.value || option.value.startsWith("-")) {
+      throw new Error(`Missing ${expected} after "${flag}".`);
+    }
+    return option.value;
   }
 
   private findOption(flags: readonly string[]): OptionArgument | undefined {
