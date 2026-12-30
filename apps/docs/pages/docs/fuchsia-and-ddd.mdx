@@ -2,7 +2,7 @@
 
 This page is for readers who know domain-driven design (DDD), or want to read about it. It says which pattern each part of FuchsiaJS comes from, and where FuchsiaJS does something else. You do not need it to build an app: [Core Concepts](/docs/core-concepts) explains the same parts in plain words.
 
-> Factories, strategies, entities, sagas, and modules are not released yet. They come with the next version after 0.1.0.
+> Factories, strategies, entities, sagas, and contracts are not released yet. They come with the next version after 0.1.0.
 
 ## Inside a context
 
@@ -16,6 +16,7 @@ This page is for readers who know domain-driven design (DDD), or want to read ab
 | Policy, also called Strategy | [`strategy()`](/docs/building-blocks/domain#strategies) | Evans, chapter 12 |
 | Domain Event | [`event()`](/docs/building-blocks/domain#events) | Vernon, chapter 8 |
 | Domain Service | A function in `domain/` | Evans, chapter 5 |
+| Module | A subfolder of `domain/` for a group of related concepts, such as `domain/pricing/` | Evans, chapter 5 |
 
 ## Between contexts
 
@@ -23,13 +24,11 @@ A folder in `src/contexts/` is a Bounded Context. Evans describes the ways in wh
 
 | Pattern | What it is | In FuchsiaJS |
 | --- | --- | --- |
-| Open Host Service | One interface that every other context can use | The [`module()`](/docs/building-blocks/modules) of a context |
-| Published Language | The documented format in which contexts exchange data | The schemas in `export.ts`, and the events of the module |
-| Anticorruption Layer | A translation that keeps the model of another context out of yours | A port of your own, with an [adapter that calls the module](/docs/building-blocks/modules#ask-another-context) |
+| Open Host Service | One interface that every other context can use | The [`contract()`](/docs/building-blocks/contracts) of a context |
+| Published Language | The documented format in which contexts exchange data | The schemas in `schemas.ts`, and the events of the contract |
+| Anticorruption Layer | A translation that keeps the model of another context out of yours | A port of your own, with an [adapter that calls the contract](/docs/building-blocks/contracts#ask-another-context) |
 
-A module is for contexts in the same app. For other systems, your public [operations](/docs/building-blocks/operations) do the same job over HTTP, with the [OpenAPI document](/docs/http/openapi) as the Published Language.
-
-**The word "module" has two meanings.** In Evans' book, a Module groups related concepts inside one model, like a package. In FuchsiaJS, it is what a context offers to the others.
+A contract is for contexts in the same app. For other systems, your public [operations](/docs/building-blocks/operations) do the same job over HTTP, with the [OpenAPI document](/docs/http/openapi) as the Published Language.
 
 ## Where FuchsiaJS differs
 
@@ -39,7 +38,7 @@ FuchsiaJS is stricter than the books in some places. These are choices of the fr
 | --- | --- | --- |
 | A repository can also have methods that search | A repository has only `get` and `save`. Every other lookup is a [`readPort()`](/docs/building-blocks/guards-and-ports#other-lookups) | Reading to show something does not need an aggregate, and queries, guards, and pages cannot get hold of anything that saves |
 | A factory can choose the type of object for you | Each method of a factory creates one kind of aggregate, such as `byCard()` and `byBank()` | A repository saves one kind, so the caller has to know which one it got |
-| An Open Host Service can offer anything | A module offers only queries and events. To cause a change in another context, let it react to an event | Each context changes its own data, in its own transaction |
+| An Open Host Service can offer anything | A contract offers only queries and events. To cause a change in another context, let it react to an event | Each context changes its own data, in its own transaction |
 | Application services call the domain | A `command()` or `query()` is the application service, and cannot call another one | Each command has one transaction, and each operation has one access check |
 
 Some parts do not come from Evans' book: ports and adapters (Cockburn), the separation of commands and queries (CQRS, which Fowler credits to Greg Young), and [sagas](/docs/building-blocks/sagas) (Garcia-Molina and Salem).
