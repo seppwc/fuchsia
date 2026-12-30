@@ -19,6 +19,7 @@ The rules look at what a name refers to. They find a definition or a global unde
 - `adapter-io` (`adapterIoRule`): Allows only `adapters/` to use `fetch`, `WebSocket`, `XMLHttpRequest`, `EventSource`, and `process` in a context.
 - `global-roles` (`globalRolesRule`): Requires `defineRoles()` to be in `src/access/roles.ts`, which contexts share, and keeps functions, classes, I/O, and settings out of that file.
 - `no-domain-io` (`domainPurityRule`): Allows `domain/` to import only its own domain, `src/shared/`, and the domain primitives of `fuchsiajs`, and rejects I/O, clocks, randomness, timers, and `process`. The same goes for `src/shared/`, which may use only `t` and types.
+- `domain-loops` (`domainLoopsRule`, unreleased): Keeps the subfolders of a `domain/` from importing each other in a loop. Warns until version 1.0.0.
 - `port-declaration` (`portDeclarationRule`): Allows only `readPort()`, `writePort()`, and `repository()` declarations and types in `ports/`, and imports only from `fuchsiajs`, the same context, and `src/shared/`.
 - `read-port-only` (`portUsageRule`): Requires `query()`, `guard()`, and `page()` `uses` entries to be `readPort()` instances (rejects `repository()` and `writePort()`).
 - `single-save` (`portUsageRule`): Limits the `run()` of a `command()` or `subscriber()`, and each `run()`, `undo()`, and `onFailed()` of a `saga()`, to one repository `.save()` call.
