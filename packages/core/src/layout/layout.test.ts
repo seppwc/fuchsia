@@ -237,7 +237,7 @@ describe("ContextLayout", () => {
     ["roles.ts", "Files must be inside a context"],
     ["Ordering/domain/order.ts", "must be kebab-case"],
     ["ordering/adapters/SqlOrders.adapter.ts", "adapters/<name>.adapter.ts"],
-    ["ordering/helpers.ts", "Only index.ts, schemas.ts, and events.ts"],
+    ["ordering/helpers.ts", "Only index.ts, schemas.ts, events.ts, and package.ts"],
     ["ordering/services/pricing.ts", 'Unknown folder "services"'],
     ["ordering/operations/placeOrder.op.ts", "operations/<name>.op.ts"],
     ["ordering/operations/nested/place-order.op.ts", "operations/<name>.op.ts"],

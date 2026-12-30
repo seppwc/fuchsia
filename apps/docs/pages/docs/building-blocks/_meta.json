@@ -6,6 +6,7 @@
   "guards-and-ports": "Guards & Ports",
   "operations": "Operations",
   "contracts": "Contracts",
+  "context-packages": "Context Packages",
   "subscribers": "Subscribers",
   "sagas": "Sagas",
   "pages": "Pages"

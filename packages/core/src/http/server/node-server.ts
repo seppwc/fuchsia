@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
 import type { App } from "../../composition/app";
 import { connectApp } from "../../composition/connect-app";
+import { addPackages } from "../../composition/context-packages/add-packages";
 import { createEventDelivery } from "../../composition/event-delivery";
 import { resolveDefinitions } from "../../node/context-loader";
 import { HealthChecks } from "../health/health-checks";
@@ -32,7 +33,7 @@ export async function serve<TView = unknown>(
   definedApp: App<TView>,
   { port: requestedPort = DEFAULT_PORT, hostname = DEFAULT_HOSTNAME }: ListenOptions = {},
 ): Promise<FuchsiaServer> {
-  const contexts = await resolveDefinitions(definedApp);
+  const contexts = await addPackages(await resolveDefinitions(definedApp), definedApp.packages);
   const app = await connectApp(definedApp, contexts);
   const eventDelivery = createEventDelivery(contexts, app);
   const { health: healthOptions, onError } = app;

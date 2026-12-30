@@ -236,6 +236,15 @@ export type {
 } from "./http/rate-limit/rate-limit";
 export type { SecurityHeaders } from "./http/security-headers/security-headers";
 export { app, type App, type AppContexts, type AppOptions, type OutboxOptions } from "./composition/app";
+export {
+  contextPackage,
+  type ContextPackage,
+  type ContextPackageConfig,
+  type ContextPackageSettings,
+  type PackagedAdapterContext,
+  type PackagedContext,
+  type RequiredPorts,
+} from "./composition/context-packages/context-package";
 export type { AppParts } from "./composition/app-parts";
 export {
   serve,

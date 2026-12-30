@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ContextLayout } from "../layout/layout";
+import { camelToKebab, ContextLayout } from "../layout/layout";
 import { isContract, type ContractDefinition } from "../application/contracts/contract";
 import { isOperation, type OperationDefinition } from "../application/operations/operation";
 import type { PageDefinition } from "../application/pages/page";
@@ -32,25 +32,28 @@ async function importContract(
   return definition;
 }
 
-/**
- * Imports every operation, page, subscriber, saga, and contract under `contextsDir`. Rejects if a
- * file is not where the context layout expects it, rather than skipping it.
- */
-export async function loadContexts(contextsDir: string): Promise<LoadedContexts> {
-  const rootDir = resolve(contextsDir);
-  if (!(await isExisting(rootDir, "directory"))) {
-    throw new Error(`Contexts directory "${rootDir}" does not exist.`);
-  }
+interface FoundFile {
+  readonly filePath: string;
+  /** The path from the contexts directory, such as `ordering/index.ts`. It decides the name. */
+  readonly layoutPath: string;
+}
 
+async function findFiles(dir: string): Promise<string[]> {
+  if (!(await isExisting(dir, "directory"))) {
+    throw new Error(`Contexts directory "${dir}" does not exist.`);
+  }
+  return (await readdir(dir, { recursive: true })).sort();
+}
+
+async function importDefinitions(files: readonly FoundFile[]): Promise<LoadedContexts> {
   const operations: Record<string, OperationDefinition> = {};
   const pages: Record<string, PageDefinition> = {};
   const subscribers: Record<string, SubscriberDefinition> = {};
   const sagas: Record<string, SagaDefinition> = {};
   const contracts: Record<string, ContractDefinition> = {};
 
-  for (const path of (await readdir(rootDir, { recursive: true })).sort()) {
-    const filePath = join(rootDir, path);
-    const file = ContextLayout.classify(path);
+  for (const { filePath, layoutPath } of files) {
+    const file = ContextLayout.classify(layoutPath);
     if (file.kind === "misplaced") {
       throw new Error(`Unexpected file "${filePath}". ${file.reason}`);
     }
@@ -88,6 +91,40 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
   }
 
   return { operations, pages, subscribers, sagas, contracts };
+}
+
+/**
+ * Imports every operation, page, subscriber, saga, and contract under `contextsDir`. Rejects if a
+ * file is not where the context layout expects it, rather than skipping it.
+ */
+export async function loadContexts(contextsDir: string): Promise<LoadedContexts> {
+  const rootDir = resolve(contextsDir);
+  const paths = await findFiles(rootDir);
+  return importDefinitions(
+    paths.map((path) => ({ filePath: join(rootDir, path), layoutPath: path })),
+  );
+}
+
+/**
+ * Imports one context from its own directory, as if its folder were named after `name`. The
+ * contract stays out, because the package already has it, under the name of its author.
+ */
+export async function loadPackagedContext(
+  contextDir: string,
+  name: string,
+): Promise<LoadedContexts> {
+  const rootDir = resolve(contextDir);
+  const folder = camelToKebab(name);
+  const files = (await findFiles(rootDir)).map((path) => ({
+    filePath: join(rootDir, path),
+    layoutPath: `${folder}/${path}`,
+  }));
+  return importDefinitions(files.filter(({ layoutPath }) => !isContractFile(layoutPath)));
+}
+
+function isContractFile(layoutPath: string): boolean {
+  const file = ContextLayout.classify(layoutPath);
+  return file.kind === "entry" && file.entry === "contract";
 }
 
 /** Loads what an app consists of, unless it is already loaded. */

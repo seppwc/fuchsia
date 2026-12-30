@@ -76,6 +76,7 @@ const handle = await createRequestHandler(orderDesk, {
 | Option | Default | Description |
 | --- | --- | --- |
 | `contexts` | Required | The `file:` URL of a directory, or `{ operations?, pages?, subscribers?, sagas? }` as returned by [`loadContexts()`](#loadcontexts) |
+| `packages` | `[]` | Contexts from [packages](/docs/building-blocks/context-packages#use-a-package) |
 | `pages` | None | The `file:` URL of the directory with [site pages](/docs/building-blocks/layout#site-pages), or a record of name to page as returned by [`loadPages()`](#loadpages) |
 | `adapters` | `[]` | Adapters for the ports in use, at most one for each. Those in `.adapter.ts` files are [found](/docs/building-blocks/guards-and-ports#choosing-an-adapter), and one in this list replaces the one that was found |
 | `authenticate` | None | Resolves the actor for a request |

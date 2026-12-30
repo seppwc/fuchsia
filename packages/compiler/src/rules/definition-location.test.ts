@@ -29,6 +29,7 @@ describe("definition location", () => {
     ["saga", "sagas/"],
     ["step", "sagas/"],
     ["adapter", "adapters/"],
+    ["contextPackage", "package.ts"],
   ])("rejects %s() outside contexts, and names %s", (definition, folder) => {
     const messages = check("src/app.ts", `import { app, ${definition} } from "fuchsiajs";\n`);
 

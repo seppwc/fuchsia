@@ -6,6 +6,7 @@ import {
   isOwnProjectReference,
 } from "../ast-helpers";
 import { findLimitedPlace } from "./limited-place";
+import { importsOnlyContracts } from "./packaged-contracts";
 import { findViewLibrary } from "./view-library";
 
 const RULE_NAME = "package-imports";
@@ -39,7 +40,8 @@ export const packageImportsRule: CheckRule = (ctx) => {
         specifier === null ||
         specifier === FRAMEWORK_MODULE ||
         isOwnProjectReference(specifier, sourceFile, ctx) ||
-        (place.hasPages && isViewLibrary(specifier));
+        (place.hasPages && isViewLibrary(specifier)) ||
+        importsOnlyContracts(node, sourceFile, ctx);
       return isAllowed
         ? []
         : [
