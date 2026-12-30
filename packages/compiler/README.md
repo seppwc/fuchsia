@@ -8,6 +8,8 @@ Ahead-of-time compiler and build transforms for FuchsiaJS.
 
 A `fuchsia.config.json` in `projectRoot` can [turn rules off, or let them warn](../../apps/docs/pages/docs/tools/architecture-rules.mdx#configure-rules). `loadProjectConfig(projectRoot)` reads it.
 
+`checkProgram(program, projectRoot)` runs only the built-in rules, on a `ts.Program` that exists already. [`@fuchsiajs/typescript-plugin`](../typescript-plugin/README.md) uses it.
+
 ### Built-in rules (`DEFAULT_CHECK_RULES`)
 
 The rules look at what a name refers to. They find a definition or a global under another name, and ignore your own function that is only named `query()`.

@@ -7,12 +7,22 @@ export const FRAMEWORK_MODULE = "fuchsiajs";
 
 export type HandlerNode = ts.MethodDeclaration | ts.FunctionExpression | ts.ArrowFunction;
 
-function positionOf(
+type DiagnosticRange = Required<Pick<Diagnostic, "line" | "column" | "endLine" | "endColumn">>;
+
+/** Converts positions in the text to lines and columns, which start at 1. */
+export function toDiagnosticRange(
   sourceFile: ts.SourceFile,
-  node: ts.Node,
-): { line: number; column: number } {
-  const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-  return { line: line + 1, column: character + 1 };
+  start: number,
+  end: number,
+): DiagnosticRange {
+  const first = sourceFile.getLineAndCharacterOfPosition(start);
+  const last = sourceFile.getLineAndCharacterOfPosition(end);
+  return {
+    line: first.line + 1,
+    column: first.character + 1,
+    endLine: last.line + 1,
+    endColumn: last.character + 1,
+  };
 }
 
 export function createDiagnostic(
@@ -22,11 +32,12 @@ export function createDiagnostic(
   message: string,
   fix: string,
 ): Diagnostic {
-  const { line, column } = positionOf(sourceFile, node);
+  const range = toDiagnosticRange(sourceFile, node.getStart(sourceFile), node.getEnd());
+  // A problem with a whole file is reported at its start.
+  const { line, column } = range;
   return {
     file: sourceFile.fileName,
-    line,
-    column,
+    ...(ts.isSourceFile(node) ? { line, column } : range),
     rule,
     message,
     fix,

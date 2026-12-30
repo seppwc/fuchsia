@@ -37,8 +37,15 @@ export const testRule: RuleTester = (rule, files) => {
   const options = createDefaultOptions(projectRoot);
   const program = ts.createProgram([...contents.keys()], options, createHost(contents, options));
 
-  return runTeamRule(rule, toRuleContext(program, projectRoot, options)).map((diagnostic) => ({
-    ...diagnostic,
-    file: relative(projectRoot, diagnostic.file).split(sep).join("/"),
-  }));
+  return runTeamRule(rule, toRuleContext(program, projectRoot, options)).map(
+    ({ file, line, column, rule: ruleName, message, fix, why }) => ({
+      file: relative(projectRoot, file).split(sep).join("/"),
+      line,
+      column,
+      rule: ruleName,
+      message,
+      fix,
+      why,
+    }),
+  );
 };

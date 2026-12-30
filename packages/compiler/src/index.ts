@@ -1,4 +1,4 @@
-export { COMPILER_VERSION } from "./version";
+export { COMPILER_VERSION, TYPESCRIPT_VERSION } from "./version";
 
 export { findAppEntry } from "./build/app-entry";
 export {
@@ -12,6 +12,7 @@ export {
   type BuildContextPackageResult,
 } from "./build/context-package/build-context-package";
 export {
+  CONFIG_FILE,
   CONFIGURABLE_RULES,
   loadProjectConfig,
   REQUIRED_RULES,
@@ -28,6 +29,7 @@ export {
 export {
   actionResultRule,
   adapterIoRule,
+  checkProgram,
   checkProject,
   contextBoundaryRule,
   contextLayoutRule,

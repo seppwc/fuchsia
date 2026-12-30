@@ -1,14 +1,17 @@
+import { resolve } from "node:path";
 import { isTeamRule, type TeamRule } from "fuchsiajs/rules";
 import ts from "typescript";
 import { loadProjectConfig } from "../config/project-config";
 import {
   createProjectProgram,
+  toRuleContext,
   type CheckRule,
   type Diagnostic,
   type RuleContext,
 } from "../program";
 import { COMPILER_VERSION } from "../version";
 import { actionResultRule } from "./action-result";
+import { toDiagnosticRange } from "./ast-helpers";
 import { contextBoundaryRule } from "./context-boundary";
 import { contextLayoutRule } from "./context-layout";
 import { definitionLocationRule } from "./definition-location";
@@ -100,14 +103,11 @@ function collectTypeScriptDiagnostics(ctx: RuleContext): Diagnostic[] {
       continue;
     }
     const message = ts.flattenDiagnosticMessageText(diag.messageText, "\n");
-    const pos =
-      diag.start !== undefined
-        ? diag.file.getLineAndCharacterOfPosition(diag.start)
-        : undefined;
     diagnostics.push({
       file: diag.file.fileName,
-      line: pos ? pos.line + 1 : undefined,
-      column: pos ? pos.character + 1 : undefined,
+      ...(diag.start === undefined
+        ? {}
+        : toDiagnosticRange(diag.file, diag.start, diag.start + (diag.length ?? 0))),
       rule: "typescript",
       message,
       fix: "Fix the TypeScript type or syntax error reported by the compiler.",
@@ -151,5 +151,18 @@ export function checkProject(
 
   return diagnostics
     .filter(({ rule }) => !isOff(rule))
+    .map((diagnostic) => withSeverity(diagnostic, warningRules));
+}
+
+/**
+ * Runs the built-in rules on a program that exists already, such as that of an editor, as the
+ * `fuchsia.config.json` of the project configures them. Leaves out TypeScript errors and the rules
+ * of a team. The program must come from the minor version of TypeScript in `TYPESCRIPT_VERSION`.
+ */
+export function checkProgram(program: ts.Program, projectRoot: string): CheckedDiagnostic[] {
+  const { disabledRules, warningRules } = loadProjectConfig(projectRoot);
+  const ctx = toRuleContext(program, resolve(projectRoot), program.getCompilerOptions());
+  return DEFAULT_CHECK_RULES.flatMap((rule) => rule(ctx))
+    .filter(({ rule }) => !disabledRules.includes(rule))
     .map((diagnostic) => withSeverity(diagnostic, warningRules));
 }

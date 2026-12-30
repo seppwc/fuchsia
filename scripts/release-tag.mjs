@@ -16,6 +16,7 @@ const PACKAGE_JSON_PATHS = [
   "packages/opentelemetry/package.json",
   "packages/swagger/package.json",
   "packages/explorer/package.json",
+  "packages/typescript-plugin/package.json",
 ];
 
 const VERSION_SOURCE_PATHS = [
