@@ -339,8 +339,8 @@ describe("domain-purity and port-usage rules", () => {
     const readPortDiagnostics = diagnostics.filter((d) => d.rule === "read-port-only");
     expect(readPortDiagnostics).toHaveLength(2);
     expect(readPortDiagnostics.map((d) => d.message)).toEqual([
-      expect.stringContaining("guard() uses.orders"),
-      expect.stringContaining("guard() uses.email"),
+      "guard() uses.orders must be a readPort; repositories are forbidden in guard().",
+      "guard() uses.email must be a readPort; write ports are forbidden in guard().",
     ]);
   });
 
