@@ -1,7 +1,8 @@
 import { join, relative, resolve, sep } from "node:path";
+import type { RuleTester } from "fuchsiajs/rules";
 import ts from "typescript";
-import { createDefaultOptions, toRuleContext, type Diagnostic } from "../program";
-import type { TeamRule } from "./rule";
+import { createDefaultOptions, toRuleContext } from "../program";
+import { runTeamRule } from "./run-team-rule";
 
 /** Never created. In the current directory, so that the code can import installed packages. */
 const TEST_PROJECT = ".fuchsia-rule-test";
@@ -27,15 +28,8 @@ function createHost(
   };
 }
 
-/**
- * Runs a rule on a few files, given by their path in a project, such as
- * `src/contexts/ordering/events.ts`. Returns what it reports, with the same paths. Nothing is
- * written, and the files are not type-checked.
- */
-export function testRule(
-  rule: TeamRule,
-  files: Readonly<Record<string, string>>,
-): readonly Diagnostic[] {
+/** Does the work of `testRule()` in `fuchsiajs/rules`, which describes it. */
+export const testRule: RuleTester = (rule, files) => {
   const projectRoot = resolve(TEST_PROJECT);
   const contents = new Map(
     Object.entries(files).map(([path, content]) => [join(projectRoot, path), content]),
@@ -43,8 +37,8 @@ export function testRule(
   const options = createDefaultOptions(projectRoot);
   const program = ts.createProgram([...contents.keys()], options, createHost(contents, options));
 
-  return rule(toRuleContext(program, projectRoot, options)).map((diagnostic) => ({
+  return runTeamRule(rule, toRuleContext(program, projectRoot, options)).map((diagnostic) => ({
     ...diagnostic,
     file: relative(projectRoot, diagnostic.file).split(sep).join("/"),
   }));
-}
+};

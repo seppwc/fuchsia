@@ -33,6 +33,18 @@
       },
       "types": "./dist/index.d.ts",
       "default": "./dist/index.mjs"
+    },
+    "./rules": {
+      "require": {
+        "types": "./dist/rules.d.cts",
+        "default": "./dist/rules.cjs"
+      },
+      "import": {
+        "types": "./dist/rules.d.mts",
+        "default": "./dist/rules.mjs"
+      },
+      "types": "./dist/rules.d.ts",
+      "default": "./dist/rules.mjs"
     }
   },
   "main": "./dist/index.cjs",
@@ -44,6 +56,14 @@
     "lint": "eslint --max-warnings 0 \"src/**/*.ts*\"",
     "build": "unbuild",
     "dev": "unbuild --stub"
+  },
+  "peerDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@fuchsiajs/eslint-config": "workspace:*",

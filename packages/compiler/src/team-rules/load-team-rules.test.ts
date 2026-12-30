@@ -1,12 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { rule } from "fuchsiajs/rules";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkProject, loadTeamRules, rule } from "../index";
+import { checkProject, loadTeamRules } from "../index";
 
 /** Written out, because the files of these projects cannot import the source of this package. */
 function renderRule(name: string): string {
-  return `export const found = Object.assign(() => [], { kind: "rule", ruleName: "${name}", why: "Because." });`;
+  return `export const found = { kind: "rule", name: "${name}", why: "Because.", check() {} };`;
 }
 
 describe("loadTeamRules", () => {
@@ -34,7 +35,7 @@ describe("loadTeamRules", () => {
 
     const rules = await loadTeamRules(projectDir);
 
-    expect(rules.map(({ ruleName }) => ruleName)).toEqual(["acme/shared", "acme/ports", "acme/names"]);
+    expect(rules.map(({ name }) => name)).toEqual(["acme/shared", "acme/ports", "acme/names"]);
   });
 
   it.each<[string, Readonly<Record<string, string>>]>([

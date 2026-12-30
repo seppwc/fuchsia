@@ -1,10 +1,11 @@
+import { rule, type TeamRuleConfig, type TeamRuleContext } from "fuchsiajs/rules";
 import { describe, expect, it } from "vitest";
-import { rule, testRule, type TeamRuleConfig, type TeamRuleContext } from "../index";
+import { testRule } from "./test-rule";
 
 const ORDER_FILE = "src/contexts/ordering/operations/place-order.op.ts";
 const PROBLEM = { message: "Wrong.", fix: "Fix it." };
 
-describe("rule", () => {
+describe("testRule", () => {
   it("reports where the problem is, how to solve it, and why it matters", () => {
     const noMoment = createRule(({ findImports, report }) => {
       for (const { node } of findImports("moment")) {
@@ -35,14 +36,6 @@ describe("rule", () => {
     const problems = testRule(noMoment, { "rules/no-moment.test.ts": 'import "moment";' });
 
     expect(problems).toEqual([]);
-  });
-
-  it.each([
-    ["no-team", { why: "Because." }, 'Invalid rule name "no-team"'],
-    ["Acme/rule", { why: "Because." }, 'Invalid rule name "Acme/rule"'],
-    ["acme/rule", { why: " " }, 'Rule "acme/rule" needs a "why".'],
-  ])("rejects %s with %o", (name, { why }, message) => {
-    expect(() => rule(name as "acme/rule", { why, check: () => {} })).toThrow(message);
   });
 
   it.each<[string, TeamRuleConfig["check"]]>([

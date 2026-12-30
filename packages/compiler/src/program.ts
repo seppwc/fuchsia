@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join, normalize, relative, resolve, sep } from "node:path";
 import { ImportAliases } from "fuchsiajs";
+import type { RuleContext } from "fuchsiajs/rules";
 import ts from "typescript";
 
 export type Version = `${number}.${number}.${number}`;
@@ -21,13 +22,7 @@ export interface Diagnostic {
   readonly failsFrom?: Version;
 }
 
-export interface RuleContext {
-  readonly program: ts.Program;
-  readonly checker: ts.TypeChecker;
-  readonly projectRoot: string;
-  readonly compilerOptions: ts.CompilerOptions;
-  readonly sourceFiles: readonly ts.SourceFile[];
-}
+export type { RuleContext };
 
 export type CheckRule = (ctx: RuleContext) => readonly Diagnostic[];
 

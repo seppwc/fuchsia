@@ -1,3 +1,4 @@
+import { isTeamRule, type TeamRule } from "fuchsiajs/rules";
 import ts from "typescript";
 import { loadProjectConfig } from "../config/project-config";
 import {
@@ -28,7 +29,7 @@ import { sagaStepsRule } from "./saga-steps";
 import { successExampleRule } from "./success-example";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
-import { isTeamRule } from "../team-rules/rule";
+import { runTeamRule } from "../team-rules/run-team-rule";
 import { expireWarning } from "./warnings";
 
 export { actionResultRule } from "./action-result";
@@ -55,7 +56,7 @@ export { thinRunRule } from "./thin-run";
 
 export interface CheckProjectOptions {
   readonly rules?: readonly CheckRule[];
-  readonly extraRules?: readonly CheckRule[];
+  readonly extraRules?: readonly (CheckRule | TeamRule)[];
   readonly typeCheck?: boolean;
 }
 
@@ -136,7 +137,7 @@ export function checkProject(
   const isOff = (ruleName: string) => disabledRules.includes(ruleName);
   const ctx = createProjectProgram(projectRoot);
   const rules = [...(options.rules ?? DEFAULT_CHECK_RULES), ...(options.extraRules ?? [])].filter(
-    (rule) => !isTeamRule(rule) || !isOff(rule.ruleName),
+    (rule) => !isTeamRule(rule) || !isOff(rule.name),
   );
   const diagnostics: Diagnostic[] = [];
 
@@ -145,7 +146,7 @@ export function checkProject(
   }
 
   for (const rule of rules) {
-    diagnostics.push(...rule(ctx));
+    diagnostics.push(...(isTeamRule(rule) ? runTeamRule(rule, ctx) : rule(ctx)));
   }
 
   return diagnostics

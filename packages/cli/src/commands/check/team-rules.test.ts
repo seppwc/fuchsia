@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 const PACKAGES = resolve(__dirname, "../../../..");
 const BIN_PATH = join(PACKAGES, "cli/dist/bin.mjs");
 const MINIMAL_APP = join(PACKAGES, "cli/test/fixtures/minimal-app");
-const NO_CLOCK_RULE = `import { rule } from "@fuchsiajs/compiler";
+const NO_CLOCK_RULE = `import { rule } from "fuchsiajs/rules";
 export const noClock = rule("acme/no-clock", {
   why: "Tests cannot control the clock.",
   check: ({ findGlobals, report }) =>
@@ -93,6 +93,20 @@ describe("rules of a team", () => {
     expect(tests).toMatchObject({ status: 0, stdout: expect.stringMatching(/pass 2\b/) });
   });
 
+  it("says what to install if a rule test cannot find the compiler", () => {
+    const projectDir = createProject({
+      "rules/no-clock.rule.ts": NO_CLOCK_RULE,
+      "rules/no-clock.test.ts":
+        'import { testRule } from "fuchsiajs/rules"; import { noClock } from "./no-clock.rule.ts"; testRule(noClock, {});',
+    });
+    rmSync(join(projectDir, "node_modules/@fuchsiajs"), { recursive: true });
+
+    const { status, stderr } = runNode(projectDir, "rules/no-clock.test.ts");
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('testRule() could not load "@fuchsiajs/compiler". Add it to the devDependencies');
+  });
+
   it.each([["no-team"], ["acme/a/b"], ["Acme/rule"]])("does not create a rule %s", (name) => {
     const { status, stderr } = runCli(createProject({}), "new", "rule", name);
 
@@ -125,7 +139,8 @@ describe("rules of a team", () => {
   }
 
   function runNode(cwd: string, ...args: readonly string[]) {
-    const env = { ...process.env, NODE_OPTIONS: "", NODE_TEST_CONTEXT: undefined };
+    // pnpm sets NODE_PATH, with which a project finds packages that it does not have.
+    const env = { ...process.env, NODE_OPTIONS: "", NODE_PATH: "", NODE_TEST_CONTEXT: undefined };
     return spawnSync(process.execPath, args, { cwd, encoding: "utf8", env });
   }
 });

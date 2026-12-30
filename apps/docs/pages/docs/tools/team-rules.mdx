@@ -9,7 +9,7 @@ Write such an agreement as a rule, and `fuchsia check` keeps it for you. Everyon
 `fuchsia new rule acme/no-moment` creates a rule and its test in `rules/`, next to `src/`:
 
 ```ts filename="rules/no-moment.rule.ts"
-import { rule } from "@fuchsiajs/compiler";
+import { rule } from "fuchsiajs/rules";
 
 export const noMoment = rule("acme/no-moment", {
   why: "We use Temporal, so that all dates have a time zone.",
@@ -55,7 +55,7 @@ Each one returns a list. Every item has the `node` for `report()`, the `path` in
 `findDefinitions("command", "query")` finds what is made with these functions of `fuchsiajs`. Without an argument, it finds all that define something, such as `aggregate()`, `event()`, and `adapter()`. Each has its `kind`, the `name` of its constant, and `option()`, which returns the code of one option:
 
 ```ts filename="rules/commands-need-a-user.rule.ts"
-import { rule } from "@fuchsiajs/compiler";
+import { rule } from "fuchsiajs/rules";
 
 export const commandsNeedAUser = rule("acme/commands-need-a-user", {
   why: "The audit log names a person for every change.",
@@ -78,7 +78,7 @@ export const commandsNeedAUser = rule("acme/commands-need-a-user", {
 `findGlobals("console")` finds `console.log()`, and also `globalThis.console`. A variable of your own that is called `console` does not count. `members` has what the code reads from it, such as `["log"]`:
 
 ```ts filename="rules/no-console-in-contexts.rule.ts"
-import { rule } from "@fuchsiajs/compiler";
+import { rule } from "fuchsiajs/rules";
 
 export const noConsoleInContexts = rule("acme/no-console-in-contexts", {
   why: "Only the logger removes personal data.",
@@ -108,7 +108,7 @@ A rule that reports too much makes people turn it off, and one that finds nothin
 ```ts filename="rules/no-moment.test.ts"
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { testRule } from "@fuchsiajs/compiler";
+import { testRule } from "fuchsiajs/rules";
 import { noMoment } from "./no-moment.rule.ts";
 
 const FILE = "src/contexts/billing/adapters/invoices.adapter.ts";
@@ -126,7 +126,7 @@ test("accepts another package", () => {
 });
 ```
 
-Run it with `node --test "rules/**/*.test.ts"`. If your project uses Vitest, import `test` from `vitest` instead of `node:test`, because Vitest also finds this file. Give the code a real path, because `context` depends on it. Nothing is written to disk, and the code may import packages that you have not installed.
+Run it with `node --test "rules/**/*.test.ts"`. If your project uses Vitest, import `test` from `vitest` instead of `node:test`, because Vitest also finds this file. Give the code a real path, because `context` depends on it. Nothing is written to disk, and the code may import packages that you have not installed. `testRule()` uses the `@fuchsiajs/compiler` of your project, which `fuchsia new app` adds.
 
 ## Introduce a rule
 
@@ -161,7 +161,7 @@ Each project installs the package, and names it in `fuchsia.config.json`:
 - **A project gets every rule of the package**, and can turn one off or let it warn. A new version can add a rule that fails, so mention it in your changelog.
 - **Publish JavaScript.** Node.js does not run TypeScript in `node_modules/`. In a monorepo, a workspace package can stay TypeScript.
 - **Give the package a plain `"exports": "./index.js"`**, or one with `"default"`. With only `"import"`, it is not found.
-- Add `@fuchsiajs/compiler` to its `peerDependencies`.
+- Add `fuchsiajs` to its `peerDependencies`. To test the rules in the package, also add `@fuchsiajs/compiler` to its `devDependencies`.
 
 ## Coding agents
 

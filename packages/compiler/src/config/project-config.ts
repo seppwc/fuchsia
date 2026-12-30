@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isTeamRuleName } from "fuchsiajs/rules";
 import ts from "typescript";
-import { isTeamRuleName } from "../team-rules/rule-name";
 
 export const CONFIG_FILE = "fuchsia.config.json";
 

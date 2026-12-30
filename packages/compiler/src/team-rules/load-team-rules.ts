@@ -2,9 +2,9 @@ import { existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isTeamRule, isTeamRuleName, type TeamRule } from "fuchsiajs/rules";
 import { CONFIG_FILE, loadProjectConfig } from "../config/project-config";
-import { isTeamRule, RULES_FOLDER, type TeamRule } from "./rule";
-import { isTeamRuleName } from "./rule-name";
+import { RULES_FOLDER } from "./run-team-rule";
 
 const RULE_FILE = /\.rule\.ts$/;
 
@@ -54,16 +54,16 @@ async function importRules({ name, filePath }: RuleSource): Promise<LoadedRule[]
 function assertUniqueNames(loadedRules: readonly LoadedRule[]): void {
   const sources = new Map<string, string>();
   for (const { rule, source } of loadedRules) {
-    const otherSource = sources.get(rule.ruleName);
+    const otherSource = sources.get(rule.name);
     if (otherSource !== undefined) {
-      throw new Error(`Both "${otherSource}" and "${source}" have a rule "${rule.ruleName}".`);
+      throw new Error(`Both "${otherSource}" and "${source}" have a rule "${rule.name}".`);
     }
-    sources.set(rule.ruleName, source);
+    sources.set(rule.name, source);
   }
 }
 
 function assertKnownNames(configuredRules: readonly string[], teamRules: readonly TeamRule[]): void {
-  const knownNames = teamRules.map(({ ruleName }) => ruleName);
+  const knownNames = teamRules.map(({ name }) => name);
   const unknownName = configuredRules
     .filter(isTeamRuleName)
     .find((name) => !knownNames.includes(name));
