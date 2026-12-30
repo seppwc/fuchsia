@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "private": false,
   "engines": {
-    "node": ">=22.6"
+    "node": ">=22.18"
   },
   "license": "MIT",
   "homepage": "https://github.com/seppwc/fuchsia#readme",

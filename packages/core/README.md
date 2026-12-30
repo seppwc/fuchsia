@@ -65,5 +65,6 @@ A separate entry point, so that an app does not load it:
 
 - `rule("<team>/<name>", { why, check })` defines a rule of your team for `fuchsia check`.
 - `testRule(rule, files)` runs it on a few files, given as `{ path: code }`. It needs `@fuchsiajs/compiler` in the project.
+- `check()` also gets the `program` and `checker` of TypeScript. They can change in any release, because they come from the TypeScript version in `@fuchsiajs/compiler`.
 
 [Rules of Your Team](../../apps/docs/pages/docs/tools/team-rules.mdx) describes them.

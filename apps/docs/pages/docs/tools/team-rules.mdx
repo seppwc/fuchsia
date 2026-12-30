@@ -99,6 +99,8 @@ export const noConsoleInContexts = rule("acme/no-console-in-contexts", {
 
 `check()` also gets the `sourceFiles`, `program`, and `checker` of [TypeScript](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API), with which you can find anything. Their API is large, so try the functions above first. `report(sourceFile, ...)` reports a problem of a whole file.
 
+**They can change in any release of FuchsiaJS.** They come from the TypeScript version in `@fuchsiajs/compiler`, and so does the `node` that the functions above return. A move to TypeScript 7 will change how you use them. A rule that only passes `node` to `report()` keeps working.
+
 The files in `rules/` are not checked by these rules, because they contain the code that they look for.
 
 ## Test a rule

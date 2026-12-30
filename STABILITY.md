@@ -20,13 +20,13 @@ All packages are released together and have the same version. Upgrade them toget
 | [`fuchsia check`](#fuchsia-check) | New rules that warn | New rules that fail the check, and renaming a rule |
 | [RPC and OpenAPI](#rpc-and-openapi) | New fields | Removing a field, or changing what it means |
 | [Database tables](#database-tables) | Additions, with the SQL for them | Anything that the previous version cannot work with |
-| Node.js | Support for new versions | Dropping a version |
+| Node.js and TypeScript | Support for new versions | Dropping a version |
 
 ### Exports
 
 This covers everything that the documentation or the README of a package describes, including types and command-line options. Something that is exported but not described may change at any time.
 
-Some of them pass on a part of another package, such as the `checker` of TypeScript in a [rule of your team](./apps/docs/pages/docs/tools/team-rules.mdx). That part changes with the other package.
+Some of them pass on a part of another package. That part changes with the other package, also in a minor or patch version. In a [rule of your team](./apps/docs/pages/docs/tools/team-rules.mdx), these are the `program`, `checker`, `compilerOptions`, `sourceFiles`, and every `node`, which come from TypeScript. Functions such as `findImports()`, and passing a `node` to `report()`, are covered.
 
 Some interfaces are for you to implement, such as `OutboxStore` or `IdempotencyStore`. They get new methods only as optional ones.
 

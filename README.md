@@ -154,7 +154,7 @@ To read the documentation as a site, run `pnpm --filter docs dev` in a local che
 
 ## Development
 
-Requires Node.js `>=22.6` and pnpm.
+Requires Node.js `>=22.18` and pnpm.
 
 ```bash
 git clone https://github.com/seppwc/fuchsia.git

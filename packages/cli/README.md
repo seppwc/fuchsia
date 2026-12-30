@@ -4,7 +4,7 @@ Command-line interface for FuchsiaJS.
 
 ## Requirements
 
-- Node.js `>=22.6` (`22.6`–`22.17` need `NODE_OPTIONS=--experimental-strip-types`)
+- Node.js `>=22.18`
 
 ## Commands
 
