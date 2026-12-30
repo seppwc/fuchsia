@@ -98,7 +98,7 @@ export const TicketFactory = factory("TicketFactory", {
 export { TicketClosed, TicketOpened } from "./domain/ticket-events.ts";
 ```
 
-Other contexts may import only `index.ts`, which offers those events in a [contract](/docs/building-blocks/contracts). Contracts are not released yet. With version 0.1.0, leave this file out, and import the event from `events.ts` in step 6.
+Other contexts may import only `index.ts`, which offers those events in a [contract](/docs/building-blocks/contracts).
 
 ```ts filename="src/contexts/tickets/index.ts"
 import { contract } from "fuchsiajs";

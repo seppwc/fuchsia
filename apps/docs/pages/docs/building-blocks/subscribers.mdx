@@ -38,7 +38,7 @@ export const consoleMailer = adapter(Mailer, {
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `on` | Yes | The `event()` definition to subscribe to. For one of another context, use the [contract](/docs/building-blocks/contracts) of that context (not released yet; in 0.1.0, import its `events.ts`) |
+| `on` | Yes | The `event()` definition to subscribe to. For one of another context, use the [contract](/docs/building-blocks/contracts) of that context |
 | `uses` | Yes | Any kind of port; use `{}` for none |
 | `run({ event, uses, idempotencyKey })` | Yes | The handler; `event` is `{ type, payload }` |
 
@@ -95,7 +95,7 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 | `store` | Required | The `OutboxStore` |
 | `sagaStore` | Required with `sagas` | The `SagaStore` |
 | `transaction` | Required | The `TransactionPort` for subscribers and saga steps |
-| `adapters` | `[]` | Exactly one adapter for each of their ports. If one asks another context, pass them through [`connectContracts()`](/docs/building-blocks/contracts#connectcontracts). `await loadAdapters("./src/contexts")` returns those in `.adapter.ts` files (not released yet) |
+| `adapters` | `[]` | Exactly one adapter for each of their ports. If one asks another context, pass them through [`connectContracts()`](/docs/building-blocks/contracts#connectcontracts). `await loadAdapters("./src/contexts")` returns those in `.adapter.ts` files |
 | `pollIntervalMs` | `1000` | How often to look for deliveries from other processes |
 | `leaseMs` | `60000` | How long a subscriber may take before another relay may run it too |
 | `maxAttempts` | `15` | When to give up |

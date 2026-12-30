@@ -11,7 +11,7 @@ Command-line interface for FuchsiaJS.
 - `fuchsia new app <name>` — Create a runnable app in a new directory.
 - `fuchsia new context <name>` — Create a bounded context directory with standard subfolders and `events.ts`. Names must be kebab-case.
 - `fuchsia new <kind> <context>/<name>` — Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, `subscriber`, or `saga` in its folder. `fuchsia check` fails until you choose its `access` (or, for a subscriber or saga, its event).
-- `fuchsia new <kind> <context>/<folder>/<name>` — The same in a subfolder, such as `domain/pricing/`, for an `aggregate`, `entity`, `factory`, `strategy`, `port`, or `guard` (unreleased).
+- `fuchsia new <kind> <context>/<folder>/<name>` — The same in a subfolder, such as `domain/pricing/`, for an `aggregate`, `entity`, `factory`, `strategy`, `port`, or `guard`.
 - `fuchsia new page <name>` — Create a page that belongs to no context in `src/pages/`, served at `/<name>`, or at `/` for `index`.
 - `fuchsia new step <context>/<saga>/<name>` — Create a step of a saga. `fuchsia check` fails until you write its `undo` and list it in the saga.
 - `fuchsia new agents` — Create an `AGENTS.md` that teaches the conventions to coding agents.
@@ -23,7 +23,5 @@ Command-line interface for FuchsiaJS.
 - `fuchsia rpc-types --url <openapi-url> --out <file> [--header "<name>: <value>"]` — Request the [OpenAPI document](../../apps/docs/pages/docs/http/openapi.mdx) of a running app, and write a typed `createClient()` for its operations. The file uses [`@fuchsiajs/rpc-client`](../rpc-client/README.md).
 
 ## Import aliases
-
-> Unreleased: not in a published version yet.
 
 In a project, `@/` is `src/contexts/`, and `~/` is `src/`. `@/ordering` is the `index.ts` of that context. The commands resolve them. To run a file yourself, use `node --import @fuchsiajs/cli/aliases src/worker.ts`. The [layout](../../apps/docs/pages/docs/building-blocks/layout.mdx#import-paths) describes when to use them.

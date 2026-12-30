@@ -115,7 +115,7 @@ Every field except `method` and `sunset` is required. Use `{}` when there are no
 
 | Field | Description |
 | --- | --- |
-| `access` | `"public"`, `roles.any(...)`, or a [`guard()`](/docs/building-blocks/guards-and-ports#guards). A query can also have `"internal"`, so that only [other contexts](/docs/building-blocks/contracts) may call it (not released yet) |
+| `access` | `"public"`, `roles.any(...)`, or a [`guard()`](/docs/building-blocks/guards-and-ports#guards). A query can also have `"internal"`, so that only [other contexts](/docs/building-blocks/contracts) may call it |
 | `schema` | What callers see: the `input`, `output`, and `errors` below |
 | `schema.input` | Schema for the request |
 | `schema.output` | Schema for the success value; keys it does not list are removed from the response |

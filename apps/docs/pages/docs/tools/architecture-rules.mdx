@@ -65,8 +65,6 @@ The rules look at what a name refers to, so your own function named `query()` or
 
 ### `import-paths`
 
-> Unreleased: this rule is not in a published version yet.
-
 [`@/` is `src/contexts/`, and `~/` is `src/`](/docs/building-blocks/layout#import-paths). In `src/`, except in tests, these are rejected:
 
 | Rejected | Instead |
@@ -117,8 +115,6 @@ Rejected in `domain/` and `src/shared/`:
 - `Date`, `Math`, and `globalThis` as values, such as `const Clock = Date`, because they hide a clock or randomness. `new Date(timestamp)`, `value instanceof Date`, and `const { max } = Math` are allowed.
 
 ### `domain-loops`
-
-> Unreleased: this rule is not in a published version yet.
 
 A [large `domain/`](/docs/building-blocks/layout#splitting-a-large-domain) can have a subfolder for each group of concepts, such as `domain/orders/` and `domain/pricing/`. If `orders` imports `pricing`, then `pricing` must not import `orders`, also not through a third folder:
 
