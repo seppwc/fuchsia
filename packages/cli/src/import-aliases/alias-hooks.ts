@@ -29,7 +29,7 @@ function resolveAlias(specifier: string, parentUrl: string | undefined): string 
   return sourceFile && pathToFileURL(join(sourceDir, sourceFile)).href;
 }
 
-/** A `resolve` hook of Node.js. It returns what `nextResolve` does, which can be a promise. */
+/** A `resolve` hook of Node.js. It returns what `nextResolve` does. */
 export function resolve<Context extends ResolveContext, Result>(
   specifier: string,
   context: Context,

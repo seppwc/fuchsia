@@ -21,18 +21,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest supported version of Node.js, which needs a flag to run TypeScript, and the current
-        # one with each supported version of TypeScript. The lockfile has TypeScript 5.9.
+        # The oldest supported version of Node.js, and the current one with each supported version of
+        # TypeScript. The lockfile has TypeScript 5.9.
         include:
-          - node: "22.6"
+          - node: "22.18"
             typescript: "5.9"
-            node-options: --experimental-strip-types --disable-warning=ExperimentalWarning
           - node: "24"
             typescript: "5.9"
           - node: "24"
             typescript: "6"
-    env:
-      NODE_OPTIONS: ${{ matrix.node-options }}
     permissions:
       contents: read
     steps:

@@ -1,6 +1,9 @@
 import type ts from "typescript";
 
-/** The parsed project, as TypeScript describes it. */
+/**
+ * The parsed project, as TypeScript describes it. Everything except `projectRoot` comes from the
+ * TypeScript version in `@fuchsiajs/compiler`, and can change in any release.
+ */
 export interface RuleContext {
   readonly program: ts.Program;
   readonly checker: ts.TypeChecker;
