@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { checkApp, CLI } from "./check-app.js";
 import { createDocumentedApp } from "./documented-app.js";
 import { startApp } from "./running-app.js";
@@ -53,7 +53,7 @@ describe.each([
     const response = await issueInvoice(shop.url);
 
     expect(await response.json()).toEqual({ ok: true, data: { dueInDays: 30 } });
-    await expect.poll(shop.output).toContain("Invoice inv_1 is on its way.");
+    await vi.waitFor(() => expect(shop.output()).toContain("Invoice inv_1 is on its way."));
   });
 
   it("still has the context in an app that was built", async () => {
