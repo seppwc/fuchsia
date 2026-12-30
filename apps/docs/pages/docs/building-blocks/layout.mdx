@@ -66,7 +66,7 @@ Eric Evans calls such a group a Module in *Domain-Driven Design*. `fuchsia new a
 - **Let the folders depend on each other in one direction.** Here, `orders` may use `pricing`. If `pricing` needs `orders` too, they are one group.
 - **Use the same names** for subfolders of `ports/` and `access/`.
 
-These are conventions: `fuchsia check` does not look at them. All folders of a context still share one model, and can import each other. If a word means something else in each group, make them separate contexts, which ask each other through a [contract](/docs/building-blocks/contracts).
+`fuchsia check` warns about folders of `domain/` that import each other [in a loop](/docs/tools/architecture-rules#domain-loops) (not released yet). The rest are conventions, which it does not look at. All folders of a context still share one model. If a word means something else in each group, make them separate contexts, which ask each other through a [contract](/docs/building-blocks/contracts).
 
 ## Site pages
 

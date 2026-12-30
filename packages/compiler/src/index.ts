@@ -21,6 +21,7 @@ export {
   contextLayoutRule,
   DEFAULT_CHECK_RULES,
   definitionLocationRule,
+  domainLoopsRule,
   domainPurityRule,
   globalRolesRule,
   importPathsRule,

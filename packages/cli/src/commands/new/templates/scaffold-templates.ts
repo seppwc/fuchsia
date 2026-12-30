@@ -422,7 +422,8 @@ Keep \`domain/\` flat until it clearly has several groups of concepts. Then give
 - Name a folder after a concept that the business knows, never after a type of code, such as \`entities/\`
   or \`helpers/\`.
 - Keep an aggregate together with its entities, factory, and events.
-- Let the folders depend on each other in one direction. If two need each other, merge them.
+- Let the folders depend on each other in one direction. If two need each other, merge them. \`fuchsia check\`
+  warns about loops.
 - Use the same names for subfolders of \`ports/\` and \`access/\`. \`operations/\` and \`subscribers/\` cannot have any.
 - If a word means something else in each group, they may be separate contexts. Suggest that, and ask before you
   create one.

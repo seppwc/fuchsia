@@ -38,6 +38,7 @@ Each `Diagnostic` has `file`, `rule`, `message`, and `fix`, plus an optional 1-b
 | `adapter-io` | In a context, only `adapters/` make [network requests or use `process`](#adapter-io) | `adapterIoRule` |
 | `global-roles` | [Roles](/docs/building-blocks/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts. That file has no functions, classes, I/O, or settings | `globalRolesRule` |
 | `no-domain-io` | No I/O, clocks, timers, randomness, or packages in `domain/` and [`src/shared/`](/docs/building-blocks/layout#shared-code) | `domainPurityRule` |
+| `domain-loops` | The subfolders of a `domain/` do not import each other [in a loop](#domain-loops). Warns until version 1.0.0 | `domainLoopsRule` |
 | `port-declaration` | `ports/` contains only [port declarations](#port-declaration) and types | `portDeclarationRule` |
 | `read-port-only` | Queries, guards, and pages use only `readPort()`s | `portUsageRule` |
 | `single-save` | At most one repository `.save()` call in the `run()` of a command or subscriber, and in each `run()`, `undo()`, and `onFailed()` of a [saga](/docs/building-blocks/sagas) | `portUsageRule` |
@@ -116,6 +117,18 @@ Rejected in `domain/` and `src/shared/`:
 - `Date.now`, `new Date()` without arguments, and `performance`.
 - `Math.random`, `crypto`, and `process`.
 - `Date`, `Math`, and `globalThis` as values, such as `const Clock = Date`, because they hide a clock or randomness. `new Date(timestamp)`, `value instanceof Date`, and `const { max } = Math` are allowed.
+
+### `domain-loops`
+
+> Unreleased: this rule is not in a published version yet.
+
+A [large `domain/`](/docs/building-blocks/layout#splitting-a-large-domain) can have a subfolder for each group of concepts, such as `domain/orders/` and `domain/pricing/`. If `orders` imports `pricing`, then `pricing` must not import `orders`, also not through a third folder:
+
+```text
+warning: src/contexts/ordering/domain/pricing/discount.ts:1:1 [domain-loops] Folders in domain/ of "ordering" import each other in a loop: pricing → orders → pricing.
+```
+
+Folders that need each other are one group, so merge them, or move what both need to one of them or to another folder. Imports of types count too. Files directly in `domain/` and tests do not.
 
 ### `port-declaration`
 
