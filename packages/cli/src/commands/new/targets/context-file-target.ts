@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { ContextLayout } from "fuchsiajs";
 import {
+  KINDS_WITH_FOLDERS,
   renderScaffold,
   type ScaffoldKind,
 } from "../templates/scaffold-templates";
@@ -11,20 +12,24 @@ import {
   type NewTarget,
 } from "./new-target";
 
+interface ContextFileName {
+  readonly contextName: string;
+  readonly folderName: string | undefined;
+  readonly name: string;
+}
+
 /** A definition inside a context, such as a command or a port. */
 export class ContextFileTarget implements NewTarget {
   constructor(readonly kind: ScaffoldKind) {}
 
   create(projectRoot: string, args: readonly string[]): ScaffoldResult {
-    const target = requireSingleArgument(args, `${this.kind} <context>/<name>`);
-    const [rawContextName = "", rawName = "", ...rest] = target.split("/");
-    if (rest.length > 0) {
-      throw new Error(`Invalid target "${target}". Expected <context>/<name>.`);
-    }
-    const contextName = assertKebabCase(rawContextName, "context name");
-    const name = assertKebabCase(rawName, `${this.kind} name`);
+    const { contextName, folderName, name } = this.parseTarget(args);
     const contextDir = join(projectRoot, "src/contexts", contextName);
-    const files = renderScaffold(this.kind, name);
+    const files = renderScaffold(
+      this.kind,
+      name,
+      folderName === undefined ? undefined : { context: contextName, name: folderName },
+    );
     for (const { path } of files) {
       const file = ContextLayout.classify(`${contextName}/${path}`);
       if (file.kind === "misplaced") {
@@ -38,5 +43,22 @@ export class ContextFileTarget implements NewTarget {
         content,
       })),
     );
+  }
+
+  private parseTarget(args: readonly string[]): ContextFileName {
+    const canHaveFolder = KINDS_WITH_FOLDERS.includes(this.kind);
+    const format = canHaveFolder ? "<context>/[<folder>/]<name>" : "<context>/<name>";
+    const target = requireSingleArgument(args, `${this.kind} ${format}`);
+    const [rawContextName = "", ...segments] = target.split("/");
+    const rawName = segments.pop() ?? "";
+    const [rawFolder, ...rest] = segments;
+    if (rest.length > 0 || (rawFolder !== undefined && !canHaveFolder)) {
+      throw new Error(`Invalid target "${target}". Expected ${format}.`);
+    }
+    return {
+      contextName: assertKebabCase(rawContextName, "context name"),
+      folderName: rawFolder === undefined ? undefined : assertKebabCase(rawFolder, "folder name"),
+      name: assertKebabCase(rawName, `${this.kind} name`),
+    };
   }
 }

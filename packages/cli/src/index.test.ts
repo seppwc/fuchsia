@@ -85,6 +85,34 @@ describe("@fuchsiajs/cli", () => {
     );
   });
 
+  it.each([
+    ["aggregate", ["domain/pricing/discount.ts", "ports/pricing/discount-repository.ts"]],
+    ["entity", ["domain/pricing/discount.ts"]],
+    ["factory", ["domain/pricing/discount-factory.ts"]],
+    ["strategy", ["domain/pricing/discount.ts"]],
+    ["port", ["ports/pricing/discount.ts"]],
+    ["guard", ["access/pricing/discount.ts"]],
+  ])("scaffolds a %s in a subfolder of its layer", async (kind, paths) => {
+    const projectDir = createTempDir(tempDirs);
+
+    const { stdout } = await runNew([kind, "ordering/pricing/discount"], projectDir);
+
+    expect(stdout).toBe(
+      paths.map((path) => `created ${join("src/contexts/ordering", path)}\n`).join(""),
+    );
+  });
+
+  it("scaffolds an aggregate and its factory in a subfolder that pass check", async () => {
+    const projectDir = createProjectWithCoreLink(tempDirs);
+    await runNew(["aggregate", "ordering/pricing/discount"], projectDir);
+    await runNew(["factory", "ordering/pricing/discount"], projectDir);
+
+    const { exitCode, stderr } = await runCommand(new CheckCommand(), [], projectDir);
+
+    expect(stderr).toBe("");
+    expect(exitCode).toBe(0);
+  });
+
   it("scaffolds a saga and a step that fail check until they are completed", async () => {
     const projectDir = createProjectWithCoreLink(tempDirs);
     await runNew(["saga", "ordering/fulfil-order"], projectDir);
@@ -118,6 +146,9 @@ describe("@fuchsiajs/cli", () => {
     [["command", "ordering"], /Invalid command name/],
     [["command", "ordering/PlaceOrder"], /Invalid command name/],
     [["command", "ordering/delete"], /"delete" cannot be an export name/],
+    [["command", "ordering/orders/place-order"], /Expected <context>\/<name>/],
+    [["entity", "ordering/pricing/discounts/discount"], /Expected <context>\/\[<folder>\/\]<name>/],
+    [["entity", "ordering/Pricing/discount"], /Invalid folder name/],
     [["page", "rpc"], /"\/rpc" belongs to the framework/],
     [["page", "AboutUs"], /Invalid page name/],
     [["step", "ordering/reserve-stock"], /Invalid step name/],
@@ -287,6 +318,7 @@ describe("@fuchsiajs/cli", () => {
           noEmit: true,
           skipLibCheck: true,
           allowImportingTsExtensions: true,
+          paths: { "@/*": ["./src/contexts/*"], "~/*": ["./src/*"] },
         },
         include: ["src"],
       }),
