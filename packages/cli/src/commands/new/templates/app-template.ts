@@ -27,7 +27,7 @@ function renderManifest(appName: string): string {
       "@fuchsiajs/cli": `^${VERSION}`,
       "@fuchsiajs/compiler": `^${VERSION}`,
       "@types/node": "^22.0.0",
-      typescript: "^5.9.3",
+      typescript: "^5.9.3 || ^6.0.0",
     },
   });
 }

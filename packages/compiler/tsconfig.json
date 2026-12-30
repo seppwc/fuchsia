@@ -1,8 +1,5 @@
 {
   "extends": "@fuchsiajs/typescript-config/library.json",
-  "compilerOptions": {
-    "moduleResolution": "Bundler"
-  },
   "include": [
     "src"
   ],

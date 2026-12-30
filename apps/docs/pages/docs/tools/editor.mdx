@@ -22,7 +22,9 @@ Shows the problems that [`fuchsia check`](/docs/tools/cli#fuchsia-check) finds w
 
 3. Let the editor use the TypeScript version of your project. In VS Code, open a TypeScript file, run **TypeScript: Select TypeScript Version**, and choose **Use Workspace Version**.
 
-The plugin needs an editor that uses the language server of TypeScript 5.9, `tsserver`. It does not work with the native TypeScript 7.
+The plugin needs an editor that uses `tsserver`, the language server of TypeScript 5.9 and 6. It does not work with the native TypeScript 7.
+
+Your project and `@fuchsiajs/compiler` must use the same minor version of TypeScript. Otherwise a warning at the start of each open file names both. `npm ls typescript` shows which ones are installed.
 
 ## What it shows
 

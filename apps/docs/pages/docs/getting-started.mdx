@@ -8,6 +8,7 @@ New to terms such as aggregate, port, and adapter? Read [Core Concepts](/docs/co
 
 - **Node.js `>=22.18`** runs TypeScript files directly. On `22.6`–`22.17`, set `NODE_OPTIONS=--experimental-strip-types`.
 - **ES modules**: `"type": "module"` in `package.json`.
+- **TypeScript `5.9` or `6`**. FuchsiaJS does not support TypeScript 7 yet.
 
 To start from a working app instead of an empty folder, run `npx @fuchsiajs/cli new app billing-service`, then `npm install` in it, and continue at [step 3](#3-scaffold-a-context-and-a-command).
 
@@ -15,7 +16,7 @@ To start from a working app instead of an empty folder, run `npx @fuchsiajs/cli 
 
 ```bash
 npm install fuchsiajs
-npm install -D @fuchsiajs/cli @fuchsiajs/compiler typescript @types/node
+npm install -D @fuchsiajs/cli @fuchsiajs/compiler typescript@6 @types/node
 ```
 
 ## 2. Configure TypeScript
@@ -42,6 +43,8 @@ Node strips types but does not rewrite import paths, so relative imports need th
   "include": ["src", "rules"]
 }
 ```
+
+`types` includes the types of Node.js. TypeScript 6 does not do that by itself, and then reports that it cannot find `process`.
 
 `verbatimModuleSyntax` makes TypeScript flag type imports that are missing the `type` keyword. Without it, they fail when Node runs the file.
 

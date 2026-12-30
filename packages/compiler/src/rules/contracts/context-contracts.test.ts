@@ -300,6 +300,7 @@ describe("contracts", () => {
       module: "ESNext",
       moduleResolution: "Bundler",
       strict: true,
+      noUncheckedSideEffectImports: false,
       skipLibCheck: true,
       types: [],
       lib: ["ES2023", "DOM"],
