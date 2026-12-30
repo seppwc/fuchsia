@@ -213,7 +213,7 @@ importers:
         specifier: workspace:*
         version: link:../core
       typescript:
-        specifier: ^5.9.3
+        specifier: ^5.9.3 || ^6.0.0
         version: 5.9.3
     devDependencies:
       '@fuchsiajs/eslint-config':

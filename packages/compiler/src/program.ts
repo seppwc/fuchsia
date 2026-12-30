@@ -52,6 +52,9 @@ function collectTypeScriptFiles(dir: string, acc: string[]): void {
   }
 }
 
+/** TypeScript 5 includes all installed `@types` itself, and does not know the wildcard. */
+const ALL_INSTALLED_TYPES = Number.parseInt(ts.version, 10) >= 6 ? { types: ["*"] } : {};
+
 /** For a project without a `tsconfig.json`. */
 export function createDefaultOptions(projectRoot: string): ts.CompilerOptions {
   return {
@@ -61,6 +64,7 @@ export function createDefaultOptions(projectRoot: string): ts.CompilerOptions {
     strict: true,
     noEmit: true,
     skipLibCheck: true,
+    ...ALL_INSTALLED_TYPES,
     paths: Object.fromEntries(
       Object.entries(ImportAliases.tsconfigPaths).map(([pattern, targets]) => [
         pattern,

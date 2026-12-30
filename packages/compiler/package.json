@@ -47,7 +47,7 @@
   },
   "dependencies": {
     "fuchsiajs": "workspace:*",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3 || ^6.0.0"
   },
   "devDependencies": {
     "@fuchsiajs/eslint-config": "workspace:*",
