@@ -1,86 +1,125 @@
 # Core Concepts
 
-FuchsiaJS borrows its vocabulary from domain-driven design (DDD) and from ports and adapters. You do not need to know either. This page explains each idea in plain words, then shows how the pieces connect.
+FuchsiaJS borrows its vocabulary from domain-driven design (DDD) and from ports and adapters. You do not need to know either. This page explains each idea in plain words, then shows how the pieces connect. For why they work the way they do, read [FuchsiaJS & DDD](/docs/fuchsia-and-ddd).
 
 The code comes from the [Support Desk tutorial](/docs/tutorials/support-desk), where customers open tickets and support staff close them. It is shortened here, so read it rather than copy it.
 
+> Factories, strategies, entities, and contracts are not released yet. They come with the next version after 0.1.0.
+
 ## The problem it solves
 
-You may have written a route handler that checks a token, validates the body, runs some SQL, applies a business rule, and sends an email. It works, but you cannot test the rule without a database, or change the email without risking the rule.
+You may have written a route handler like this one:
 
-FuchsiaJS splits that handler into parts with one job each. **Domain** just means the subject your app is about: tickets, invoices, bookings. The rules of that subject go in one place, away from databases and HTTP.
+```ts
+app.post("/tickets/:id/close", async (req, res) => {
+  const user = await readToken(req);
+  if (user?.role !== "staff") return res.status(403).end();
 
-## The vocabulary
+  const ticket = await db.query("SELECT * FROM tickets WHERE id = ?", [req.params.id]);
+  if (ticket.status === "closed") return res.status(422).json({ error: "ticketClosed" });
 
-| Term | In plain words | Written with |
-| --- | --- | --- |
-| Bounded context | One area of the business, with its own folder and its own meaning for words | A folder in `src/contexts/` |
-| Aggregate | One thing the business cares about, and the only actions that may change it | `aggregate()` |
-| Entity | Something with its own identity inside an aggregate, such as a line of an order | `entity()` |
-| Factory | The ways to create an aggregate, with the rules that apply only then | `factory()` |
-| Strategy | One decision that can be made in several ways, such as what shipping costs | `strategy()` |
-| Value object | A small piece of data that checks itself, such as money or a date range | `value()` |
-| Domain event | A record that something happened, named in the past tense | `event()` |
-| Port | An interface to something outside your app | `repository()`, `readPort()`, `writePort()` |
-| Adapter | The code that implements a port | `adapter()` |
-| Repository | The port that loads and saves one kind of aggregate | `repository()` |
-| Operation | One thing a caller can ask for, also called a use case | `command()`, `query()` |
-| Guard | An access check that has to look at data, such as ownership | `guard()` |
-| Subscriber | "Whenever this event happens, do that" | `subscriber()` |
+  await db.query("UPDATE tickets SET status = 'closed' WHERE id = ?", [ticket.id]);
+  await mailer.send(ticket.email, "Your ticket is closed");
+  res.json({ status: "closed" });
+});
+```
 
-### If you know Express
+It works, but you cannot test the rule without a database, or change the email without risking the rule.
 
-| In Express | In FuchsiaJS |
-| --- | --- |
-| `app.post("/tickets", handler)` | An operation file. Its name becomes the URL |
-| Authentication middleware | `authenticate`, then the required `access` of each operation |
-| An ownership check in the handler | A guard |
-| Validating `req.body` | The `input` schema, checked before your code runs |
-| Importing `db` in the handler | A port in `uses`, and an adapter passed to `app()` |
-| `res.status(422).json(...)` | `return fail.notOpen(...)`; the framework picks the status |
-| Tests with mocked modules | `examples`, with the stubs written as data |
+FuchsiaJS splits that handler into parts with one job each:
 
-### If you know DDD or clean architecture
+- The check of the role becomes the `access` of an operation.
+- The rule about closed tickets goes in `domain/`.
+- The SQL and the email go in adapters.
+- The URL and the status codes are left to the framework.
 
-**An operation is a use case**, so there is no separate layer for them.
+**Domain** just means the subject your app is about: tickets, invoices, bookings.
 
-| In DDD or clean architecture | In FuchsiaJS |
-| --- | --- |
-| Domain model | The definitions in `domain/` |
-| Use case, or application service, that changes something | `command()` |
-| Use case that reads something | `query()`, or the `load()` of a page |
-| Use case that an event starts | `subscriber()` |
-| Controller | The framework, which turns HTTP requests into calls |
+## The parts
 
-[FuchsiaJS & DDD](/docs/fuchsia-and-ddd) compares more patterns, and lists books and articles.
+### Bounded context
 
-`run()` gets validated input and ports, never a request or a response. It coordinates: it loads, calls the domain, and saves. The business rules stay in `domain/`.
+One area of the business, with its own folder in `src/contexts/`, and its own meaning for words. In `tickets`, a customer is someone who asks a question. In `billing`, a customer is someone who pays.
 
-An operation cannot call another one. To share a rule, move it into `domain/`. To share a lookup, use the same `readPort()`. To start something else afterwards, emit an event and handle it in a subscriber.
+### Aggregate
 
-## Aggregate or value object?
-
-Ask whether you care **which one** it is.
-
-- Two tickets with the same subject are still different tickets. A ticket has an identity, so it is an **aggregate**, and its state needs an `id`.
-- Any 5 dollars is as good as any other 5 dollars. Money has no identity, so it is a **value object**.
-
-Something with an identity that only exists as part of an aggregate, such as a line of an order, is an [**entity**](/docs/building-blocks/domain#entities).
-
-Aggregates can contain value objects. A value definition is also a schema, so you use it as a field, such as `total: Money`. Its rules are checked again whenever the aggregate is created, loaded, or changed.
-
-An aggregate changes only through its actions. An action receives the current state and returns the next one, or a failure:
+One thing that the business cares about, and the only actions that may change it. An action receives the current state and returns the next one, or a failure:
 
 ```ts
 // tickets/domain/ticket.ts
-close({ state, fail, emit }) {
-  if (state.status !== "open") return fail.notOpen({ ticketId: state.id });
-  emit(TicketClosed.create({ ticketId: state.id }));
+close({ state, fail }) {
+  if (state.status === "closed") return fail.ticketClosed();
   return { ...state, status: "closed" };
 }
 ```
 
-Nothing here mentions a database, so you can test the rule on its own.
+Nothing here mentions a database, so you can test the rule on its own. See [`aggregate()`](/docs/building-blocks/domain#aggregates).
+
+### Value object
+
+A small piece of data that checks itself, such as money or a date range. See [`value()`](/docs/building-blocks/domain#value-objects).
+
+```ts
+const Money = value("Money", t.object({ amountCents: t.int().min(0), currency: t.string() }));
+```
+
+If you are not sure whether you need an aggregate or a value object, ask whether you care **which one** it is. Two tickets with the same subject are still different tickets, so a ticket is an aggregate, and has an `id`. Any 5 dollars is as good as any other 5 dollars, so money is a value object.
+
+An aggregate can use a value object as a field, such as `total: Money`. Its rules are checked again whenever the aggregate is created, loaded, or changed.
+
+### Entity
+
+Something with its own identity that exists only inside an aggregate, such as a line of an order. You change it through the order, and it is saved with the order. See [`entity()`](/docs/building-blocks/domain#entities).
+
+### Factory
+
+The ways to create an aggregate, with the rules that apply only then. A new ticket needs a subject, and staff want to hear about it:
+
+```ts
+// tickets/domain/ticket-factory.ts, with fewer fields
+open({ create, fail, emit }, id: Id<"ticket">, subject: string) {
+  if (subject.trim() === "") return fail.emptySubject();
+  emit(TicketOpened.create({ ticketId: id, subject }));
+  return create.Ticket({ id, subject, status: "open" });
+}
+```
+
+See [`factory()`](/docs/building-blocks/domain#factories).
+
+### Strategy
+
+One decision that can be made in several ways, such as what shipping costs. Each way has a name, takes the same input, and gives the same kind of answer:
+
+```ts
+ShippingCost.flatRate({ total });
+ShippingCost.freeAboveFifty({ total });
+```
+
+See [`strategy()`](/docs/building-blocks/domain#strategies).
+
+### Domain event
+
+A record that something happened, named in the past tense, such as `TicketOpened`. See [`event()`](/docs/building-blocks/domain#events).
+
+### Port and adapter
+
+A **port** says what your app needs from the outside, such as "give me the current time". An **adapter** is the code that provides it. A **repository** is the port that loads and saves one kind of aggregate. [The next section](#how-a-repository-reaches-the-database) shows how they work together.
+
+### Operation
+
+One thing that a caller can ask for. A [`command()`](/docs/building-blocks/operations) changes something, and a `query()` only reads. The file name becomes the URL, so `tickets/operations/close-ticket.op.ts` is `POST /rpc/tickets.closeTicket`.
+
+Its `run()` gets validated input and ports, never a request or a response. It only coordinates: it loads, calls the domain, and saves.
+
+An operation cannot call another one. To share a rule, move it into `domain/`. To share a lookup, use the same `readPort()`. To start something else afterwards, emit an event and handle it in a subscriber.
+
+### Guard
+
+An access check that has to look at data, such as "customers see only their own tickets". If the role is enough, you do not need one: write `access: roles.any("staff")`. See [`guard()`](/docs/building-blocks/guards-and-ports#guards).
+
+### Subscriber
+
+"Whenever this event happens, do that", such as telling staff about a new ticket. See [Subscribers](/docs/building-blocks/subscribers).
 
 ## How a repository reaches the database
 
@@ -146,19 +185,33 @@ given: { ticketRepository: { get: openTicket } },
 
 ## Which port do I need?
 
-A repository is a port too. It is the specialized one for aggregates.
+### To change an aggregate: `repository()`
 
-| I want to | Use | Example |
-| --- | --- | --- |
-| Load an aggregate to change it, or save one | `repository()` | `TicketRepository` |
-| Get something without changing anything | `readPort()` | A search, a clock, an ID generator |
-| Cause an effect outside the app | `writePort()` | Sending an email, charging a card |
+It loads an aggregate with its actions, and saves it. Only commands, subscribers, and sagas can use it.
 
-Queries, guards, and pages only look at things, so they may use only `readPort()`. Commands and subscribers may use all three.
+```ts
+const ticket = await uses.ticketRepository.get(ticketId);
+```
 
-You will often have a repository and a read port for the same table. `TicketRepository.get()` returns a `Ticket` that you can close and save. `TicketLookup.listOpen()` returns plain data to show.
+### To get something: `readPort()`
 
-An effect through a `writePort()` cannot be rolled back. If a command sends an email and then fails, the email is still sent. Send it from a subscriber instead, which runs only after the command has committed.
+Use it for anything that changes nothing: a list, a search, a clock, or an ID generator. Everything can use it, and it is the only kind of port that queries, guards, and pages can use.
+
+```ts
+const openTickets = await uses.ticketLookup.listByStatus("open");
+```
+
+You will often have a repository and a read port for the same table. The repository returns a `Ticket` that you can close and save, and the read port returns plain data to show.
+
+### To cause an effect outside the app: `writePort()`
+
+Use it to send an email or charge a card. Only commands, subscribers, and sagas can use it.
+
+```ts
+await uses.notifier.tellStaff(`New ticket: ${subject}`);
+```
+
+An effect like this cannot be rolled back. If a command sends an email and then fails, the email is still sent. Send it from a subscriber instead, which runs only after the command has committed.
 
 ## How contexts talk to each other
 
@@ -168,10 +221,9 @@ The `tickets` context does not know that `notifications` exists. It announces wh
 // notifications/subscribers/alert-staff.subscriber.ts
 export const alertStaff = subscriber({
   on: Tickets.events.TicketOpened,
-  uses: { staffNotifier: StaffNotifier },
+  uses: { notifier: Notifier },
   async run({ event, uses }) {
-    const { ticketId, subject } = event.payload;
-    await uses.staffNotifier.ticketOpened(ticketId, subject);
+    await uses.notifier.tellStaff(`New ticket: ${event.payload.subject}`);
   },
 });
 ```
@@ -204,17 +256,15 @@ By default, step 6 happens in memory: a subscriber that fails is not tried again
 
 ## Where does my code go?
 
-| You are writing | Put it in |
-| --- | --- |
-| A rule that is true however the app is called | An aggregate action or value object in `domain/` |
-| A rule for creating something, or a "created" event | A factory in `domain/` |
-| A decision that differs per customer or plan | A strategy in `domain/` |
-| "Only staff can do this" | `access: roles.any("staff")` |
-| "Only the owner can see this" | A guard in `access/` |
-| "The subject must be text" | The `input` schema of the operation |
-| SQL, an API call, or `randomUUID()` | An adapter in `adapters/` |
-| The steps that load, change, and save | A command in `operations/` |
-| "When X happens, also do Y" | A subscriber in `subscribers/` |
+- **A rule that is true however the app is called:** an action or a value object in `domain/`.
+- **A rule for creating something, or a "created" event:** a factory in `domain/`.
+- **A decision that differs per customer or plan:** a strategy in `domain/`.
+- **"Only staff can do this":** the `access` of the operation.
+- **"Only the owner can see this":** a guard in `access/`.
+- **"The subject must be text":** the `input` schema of the operation.
+- **SQL, an API call, or `randomUUID()`:** an adapter in `adapters/`.
+- **The steps that load, change, and save:** a command in `operations/`.
+- **"When X happens, also do Y":** a subscriber in `subscribers/`.
 
 ## What `fuchsia check` cannot see
 
@@ -231,4 +281,5 @@ By default, step 6 happens in memory: a subscriber that fails is not tried again
 - [Getting Started](/docs/getting-started): build one context with one command.
 - [Build a Support Desk](/docs/tutorials/support-desk): write the app that this page describes.
 - [Context Layout](/docs/building-blocks/layout): every folder, and what it may import.
+- [FuchsiaJS & DDD](/docs/fuchsia-and-ddd): what we decided against, and why.
 - [Guards & Ports](/docs/building-blocks/guards-and-ports): the full reference for ports, adapters, and repositories.
