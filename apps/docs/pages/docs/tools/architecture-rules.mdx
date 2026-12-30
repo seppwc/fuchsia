@@ -122,7 +122,7 @@ Rejected in `domain/` and `src/shared/`:
 
 > Unreleased: this rule is not in a published version yet.
 
-A large `domain/` can have a subfolder for each group of concepts, such as `domain/orders/` and `domain/pricing/`. If `orders` imports `pricing`, then `pricing` must not import `orders`, also not through a third folder:
+A [large `domain/`](/docs/building-blocks/layout#splitting-a-large-domain) can have a subfolder for each group of concepts, such as `domain/orders/` and `domain/pricing/`. If `orders` imports `pricing`, then `pricing` must not import `orders`, also not through a third folder:
 
 ```text
 warning: src/contexts/ordering/domain/pricing/discount.ts:1:1 [domain-loops] Folders in domain/ of "ordering" import each other in a loop: pricing → orders → pricing.
