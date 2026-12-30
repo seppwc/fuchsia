@@ -52,6 +52,8 @@ FuchsiaJS splits that handler into parts with one job each. **Domain** just mean
 | Use case that an event starts | `subscriber()` |
 | Controller | The framework, which turns HTTP requests into calls |
 
+[FuchsiaJS & DDD](/docs/fuchsia-and-ddd) compares more patterns, and lists books and articles.
+
 `run()` gets validated input and ports, never a request or a response. It coordinates: it loads, calls the domain, and saves. The business rules stay in `domain/`.
 
 An operation cannot call another one. To share a rule, move it into `domain/`. To share a lookup, use the same `readPort()`. To start something else afterwards, emit an event and handle it in a subscriber.

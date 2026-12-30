@@ -136,6 +136,7 @@ export const issueInvoice = command({
 
 - [Why FuchsiaJS](./apps/docs/pages/docs/why-fuchsia.mdx)
 - [Core Concepts](./apps/docs/pages/docs/core-concepts.mdx)
+- [FuchsiaJS & DDD](./apps/docs/pages/docs/fuchsia-and-ddd.mdx)
 - [Getting Started](./apps/docs/pages/docs/getting-started.mdx)
 - [Tutorials](./apps/docs/pages/docs/tutorials/index.mdx)
 - [Building Blocks](./apps/docs/pages/docs/building-blocks/index.mdx)
