@@ -1,47 +1,209 @@
 # FuchsiaJS & DDD
 
-This page is for readers who know domain-driven design (DDD), or want to read about it. It says which pattern each part of FuchsiaJS comes from, and where FuchsiaJS does something else. You do not need it to build an app: [Core Concepts](/docs/core-concepts) explains the same parts in plain words.
+FuchsiaJS takes most of its ideas from domain-driven design (DDD), but it is stricter than the books in some places, and leaves things out in others. This page explains those choices: what we decided against, what you gain, and what it costs you.
+
+These are choices of the framework, not rules of DDD. If a term is new to you, [Core Concepts](/docs/core-concepts) explains it first.
 
 > Factories, strategies, entities, sagas, and contracts are not released yet. They come with the next version after 0.1.0.
 
-## Inside a context
+## Repositories do not search
 
-| Pattern | In FuchsiaJS | Read more in |
-| --- | --- | --- |
-| Entity | [`entity()`](/docs/building-blocks/domain#entities), or the root of an `aggregate()` | Evans, chapter 5 |
-| Value Object | [`value()`](/docs/building-blocks/domain#value-objects) | Evans, chapter 5 |
-| Aggregate | [`aggregate()`](/docs/building-blocks/domain#aggregates) | Evans, chapter 6; Vernon, chapter 10 |
-| Factory | [`factory()`](/docs/building-blocks/domain#factories) | Evans, chapter 6; Vernon, chapter 11 |
-| Repository | [`repository()`](/docs/building-blocks/guards-and-ports#repositories) | Evans, chapter 6; Vernon, chapter 12 |
-| Policy, also called Strategy | [`strategy()`](/docs/building-blocks/domain#strategies) | Evans, chapter 12 |
-| Domain Event | [`event()`](/docs/building-blocks/domain#events) | Vernon, chapter 8 |
-| Domain Service | A function in `domain/` | Evans, chapter 5 |
-| Module | A subfolder of `domain/` for a group of related concepts, such as `domain/pricing/` | Evans, chapter 5 |
+In the books, a repository can have any method that finds aggregates. We decided against this:
 
-## Between contexts
+```ts
+// Not possible in FuchsiaJS
+const tickets = await uses.ticketRepository.findOpenByCustomer(customerId);
+```
 
-A folder in `src/contexts/` is a Bounded Context. Evans describes the ways in which contexts can work together in chapter 14. Three of them have a place in FuchsiaJS:
+Such a repository grows with every screen. Each list loads whole aggregates, with all their data and actions, only to show a few fields. And code that only wanted to look at tickets can now save them too.
 
-| Pattern | What it is | In FuchsiaJS |
-| --- | --- | --- |
-| Open Host Service | One interface that every other context can use | The [`contract()`](/docs/building-blocks/contracts) of a context |
-| Published Language | The documented format in which contexts exchange data | The schemas in `schemas.ts`, and the events of the contract |
-| Anticorruption Layer | A translation that keeps the model of another context out of yours | A port of your own, with an [adapter that calls the contract](/docs/building-blocks/contracts#ask-another-context) |
+So a repository has only `get` and `save`. Everything else that you want to look up goes in a [`readPort()`](/docs/building-blocks/guards-and-ports#other-lookups), which returns plain data:
 
-A contract is for contexts in the same app. For other systems, your public [operations](/docs/building-blocks/operations) do the same job over HTTP, with the [OpenAPI document](/docs/http/openapi) as the Published Language.
+```ts
+export const TicketLookup = readPort<{
+  listOpen(customerId: string): Promise<readonly { id: string; subject: string }[]>;
+}>("TicketLookup");
+```
 
-## Where FuchsiaJS differs
+**What you gain:** a new list never touches the code that saves tickets, and its SQL can select only what the list shows. Queries, guards, and pages accept only read ports, so they never get hold of a `save()`.
 
-FuchsiaJS is stricter than the books in some places. These are choices of the framework, not rules of DDD.
+**What it costs:** you often have two ports for one table.
 
-| In the books | In FuchsiaJS | Why |
-| --- | --- | --- |
-| A repository can also have methods that search | A repository has only `get` and `save`. Every other lookup is a [`readPort()`](/docs/building-blocks/guards-and-ports#other-lookups) | Reading to show something does not need an aggregate, and queries, guards, and pages cannot get hold of anything that saves |
-| A factory can choose the type of object for you | Each method of a factory creates one kind of aggregate, such as `byCard()` and `byBank()` | A repository saves one kind, so the caller has to know which one it got |
-| An Open Host Service can offer anything | A contract offers only queries and events. To cause a change in another context, let it react to an event | Each context changes its own data, in its own transaction |
-| Application services call the domain | A `command()` or `query()` is the application service, and cannot call another one | Each command has one transaction, and each operation has one access check |
+## A factory method creates one kind of thing
 
-Some parts do not come from Evans' book: ports and adapters (Cockburn), the separation of commands and queries (CQRS, which Fowler credits to Greg Young), and [sagas](/docs/building-blocks/sagas) (Garcia-Molina and Salem).
+A classic factory hides which type you get. You pass it a type, and it chooses:
+
+```ts
+// Not how a FuchsiaJS factory works
+const payment = PaymentFactory.create("bank", id, iban);
+```
+
+This helps when the caller does not care about the type. Here it does: a repository saves one kind of aggregate, so the caller must know which one it got. The arguments are a problem too. A card needs its last four digits and a bank transfer needs an IBAN, so one `create()` has to describe both, and gets harder to read with every type you add.
+
+In FuchsiaJS, each way to create something has [its own method](/docs/building-blocks/domain#factories):
+
+```ts
+const byCard = PaymentFactory.byCard(id, "4242");
+const byBank = PaymentFactory.byBank(id, "NL91ABNA0417164300");
+```
+
+**What you gain:** the names say how a payment can start, and TypeScript checks the arguments of each one. You also know which repository saves the result.
+
+**What it costs:** if the type comes from user input, your command has to choose the method.
+
+If the type of object is the same and only a calculation differs, you do not need a factory. That is a [strategy](/docs/building-blocks/domain#strategies), where every variant does take the same input.
+
+## Rules return failures instead of throwing
+
+In many DDD examples, an aggregate throws when a rule is broken:
+
+```ts
+// Not how an action fails in FuchsiaJS
+if (state.status === "closed") throw new TicketClosedError(state.id);
+```
+
+Nothing in the type of that method says that it can throw. You find out by reading its code, or in production. It also makes "this ticket is already closed", which happens every day, look the same as a bug.
+
+An [action](/docs/building-blocks/domain#aggregates) returns its failure:
+
+```ts
+if (state.status === "closed") return fail.ticketClosed();
+```
+
+**What you gain:** the caller sees every failure in the types, and `fuchsia check` reports a result that you ignore. A failed action leaves the aggregate as it was, so nothing is half changed. Exceptions are left for real mistakes, such as a broken invariant.
+
+**What it costs:** you write `if (!result.ok) return result;` after an action.
+
+## The domain cannot look at the clock
+
+Many teams allow a harmless `new Date()` in an aggregate. We decided against that, and against random values, network calls, and packages in `domain/`:
+
+```ts
+// fuchsia check rejects this in domain/
+const message = { body, sentAt: new Date() };
+```
+
+A rule that reads the clock gives another answer tomorrow. To test that a ticket closes after 30 days, you would have to fake the clock of the whole process.
+
+The operation gets the time from a port, and passes it in:
+
+```ts
+const result = ticket.reply({ authorId, authorName, body, sentAt: uses.clock.now() });
+```
+
+**What you gain:** the same input always gives the same result, so a test needs only plain values. The people who read a rule see everything that it depends on.
+
+**What it costs:** a port for the clock and one for new IDs, and an extra argument.
+
+## One command saves one aggregate
+
+Vaughn Vernon advises changing one aggregate in each transaction, and describes when to break that rule. We do not let you break it. This fails `fuchsia check`, and at run time:
+
+```ts
+// The second save is rejected
+await uses.orderRepository.save(order);
+await uses.stockRepository.save(stock);
+```
+
+It looks safe, but it ties the two together. Two customers who order the same product now change the same stock at the same time, and one of their orders fails because of it.
+
+Save the order, and let a [subscriber](/docs/building-blocks/subscribers) handle the rest:
+
+```ts
+export const reserveStock = subscriber({
+  on: OrderPlaced,
+  uses: { stockRepository: StockRepository },
+  async run({ event, uses }) {
+    // Load the stock, reserve it, and save it
+  },
+});
+```
+
+**What you gain:** short transactions, and fewer conflicts. The order does not fail because something after it did.
+
+**What it costs:** for a moment, the order is placed and the stock is not reserved yet. If you need to undo the order when there is no stock, use a [saga](/docs/building-blocks/sagas). If the event must survive a crash, add an [outbox](/docs/building-blocks/subscribers#outbox). If two things must never disagree, not even for a moment, they belong in one aggregate.
+
+## Operations cannot call each other
+
+In the books, application services sit between the outside world and the domain. In FuchsiaJS, a command or a query is that service, so there is no extra layer to write. But one cannot use another:
+
+```ts
+// Not possible in FuchsiaJS
+async run({ input }) {
+  await closeTicket({ ticketId: input.ticketId });
+  await sendSurvey({ ticketId: input.ticketId });
+}
+```
+
+This raises questions that the code does not answer. Is the access check of `closeTicket` done again, and for whom? If `sendSurvey` fails, is the ticket still closed?
+
+To share a rule, move it into `domain/`. To share a lookup, use the same read port. To do something afterwards, react to an event.
+
+**What you gain:** you can read one operation from top to bottom, and know who may call it, what it changes, and what happens if it fails.
+
+**What it costs:** two operations with the same steps repeat a few lines, such as loading and saving.
+
+## Contexts ask questions, but do not give orders
+
+A context can offer something to the others through its [`contract()`](/docs/building-blocks/contracts). Evans calls this an Open Host Service, and in his book it can offer anything. Ours offers only queries and events. We decided against this:
+
+```ts
+// Not possible: a contract has no commands
+await uses.notifications.sendReceipt({ orderId });
+```
+
+With a call like this, `ordering` has to know that receipts exist, and who sends them. If `notifications` is broken, you cannot place an order. The next team that wants to react to an order has to change `ordering` too.
+
+Instead, `ordering` says what happened, and `notifications` decides what to do:
+
+```ts
+export const sendReceipt = subscriber({
+  on: Ordering.events.OrderPlaced,
+  // ...
+});
+```
+
+**What you gain:** you can add, change, or remove a reaction without touching `ordering`. Each context changes only its own data.
+
+**What it costs:** you cannot see everything that follows from an order in one file. To find it, search for `OrderPlaced`.
+
+## You translate what another context tells you
+
+When one context asks another, it would be easy to use the answer directly. We decided against that too. In an operation, this import is rejected:
+
+```ts
+// Only an adapter may import this to ask a question
+import { Accounts } from "@/accounts";
+```
+
+If it were allowed, the words of `accounts` would spread through `tickets`. Rename one field there, and you change operations, pages, and tests here.
+
+So `tickets` declares a port in its own words, and one [adapter](/docs/building-blocks/contracts#ask-another-context) translates. Evans calls this an Anticorruption Layer:
+
+```ts
+// tickets/ports/name-lookup.ts: all that tickets wants to know
+export const NameLookup = readPort<{
+  nameOf(personId: string): Promise<string>;
+}>("NameLookup");
+```
+
+**What you gain:** if `accounts` changes, or moves to its own service, you change one file. Your examples replace the port with `{ nameOf: "Ada" }`, and need no accounts.
+
+**What it costs:** a port and an adapter, even for a single field.
+
+## Parts we left out
+
+### Domain services
+
+Evans uses a Domain Service for a rule that belongs to no single object. In FuchsiaJS, write a function in `domain/`. A service needs no state and no setup, so there is nothing that a framework could do for it.
+
+### Mappers
+
+Some frameworks have a separate mapper between the database and the domain. Here, the [adapter](/docs/building-blocks/guards-and-ports#mapping-stored-data) translates, with two plain functions if you need them. Only the adapter knows how the data is stored, so the mapping has no other place where it is useful.
+
+### Something called a module
+
+In Evans' book, a Module is a group of related concepts inside one model. In FuchsiaJS, that is just a [subfolder of `domain/`](/docs/building-blocks/layout#splitting-a-large-domain), such as `domain/pricing/`. In Node.js, every file is already a module, so we do not use the word for anything else.
 
 ## What is still up to you
 
@@ -50,17 +212,20 @@ Some parts do not come from Evans' book: ports and adapters (Cockburn), the sepa
 - **Ubiquitous Language:** use the words of the people who know the business in the names of your contexts, aggregates, actions, and events.
 - **The boundaries of your contexts:** if a word means two things, such as "customer" in sales and in support, you probably have two contexts.
 - **The size of your aggregates:** put together only what must be correct in the same transaction.
-- **Core Domain:** decide which part makes your business different, and give that part the most attention. Evans covers this in chapter 15.
+- **Core Domain:** decide which part makes your business different, and give that part the most attention.
 
-## References
+## Read more
 
-| Source | Read it for |
-| --- | --- |
-| Eric Evans, *Domain-Driven Design: Tackling Complexity in the Heart of Software*, 2003 | Where the vocabulary comes from |
-| Eric Evans, [*Domain-Driven Design Reference*](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf), 2015 | A free, short summary of every pattern. Start here |
-| Vaughn Vernon, *Implementing Domain-Driven Design*, 2013 | The same patterns with more code, and domain events |
-| Martin Fowler and others, *Patterns of Enterprise Application Architecture*, 2002 | [Repository](https://www.martinfowler.com/eaaCatalog/repository.html), by Edward Hieatt and Rob Mee |
-| Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, *Design Patterns*, 1994 | Strategy, and the factory patterns of object-oriented programming |
-| Alistair Cockburn, [*Hexagonal Architecture*](https://alistair.cockburn.us/hexagonal-architecture/), 2005 | Ports and adapters |
-| Martin Fowler, [*CQRS*](https://www.martinfowler.com/bliki/CQRS.html), 2011 | Separate models for reading and changing data, and when not to use them |
-| Hector Garcia-Molina and Kenneth Salem, [*Sagas*](https://dl.acm.org/doi/10.1145/38713.38742), 1987 | Long processes that can be undone step by step |
+**Start with the free summary.** Eric Evans' [*Domain-Driven Design Reference*](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) (2015) describes every pattern in a few lines.
+
+**For where the ideas come from**, read Eric Evans, *Domain-Driven Design: Tackling Complexity in the Heart of Software* (2003). Entities, value objects, domain services, and modules are in chapter 5, and aggregates, factories, and repositories in chapter 6. Strategies, which Evans also calls policies, are in chapter 12. Chapter 14 is about how contexts work together, and chapter 15 about the Core Domain.
+
+**For more code**, read Vaughn Vernon, *Implementing Domain-Driven Design* (2013). Domain events are in chapter 8, aggregates in chapter 10, factories in chapter 11, and repositories in chapter 12.
+
+Some parts of FuchsiaJS do not come from Evans' book:
+
+- **Ports and adapters:** Alistair Cockburn, [*Hexagonal Architecture*](https://alistair.cockburn.us/hexagonal-architecture/) (2005).
+- **Separate commands and queries:** Martin Fowler, [*CQRS*](https://www.martinfowler.com/bliki/CQRS.html) (2011), who credits the idea to Greg Young and also explains when not to use it.
+- **Sagas:** Hector Garcia-Molina and Kenneth Salem, [*Sagas*](https://dl.acm.org/doi/10.1145/38713.38742) (1987).
+- **Strategies, and the classic factories:** Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, *Design Patterns* (1994).
+- **Repositories, outside DDD:** Edward Hieatt and Rob Mee, [*Repository*](https://www.martinfowler.com/eaaCatalog/repository.html), in *Patterns of Enterprise Application Architecture* (2002).
