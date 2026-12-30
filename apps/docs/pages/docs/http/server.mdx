@@ -164,7 +164,7 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 | `pages` | Record of page name to page |
 | `subscribers` | Record of subscriber name to subscriber |
 | `sagas` | Record of saga name to [saga](/docs/building-blocks/sagas) |
-| `modules` | Record of context name to [module](/docs/building-blocks/modules) (not released yet) |
+| `contracts` | Record of context name to [contract](/docs/building-blocks/contracts) (not released yet) |
 
 Relative paths resolve from the working directory. It rejects if the directory is missing, a file does not fit the layout, or an entry file does not export its definition under the expected name. Pass the result to `app({ contexts })`, or to [`runExamples()`](/docs/testing).
 

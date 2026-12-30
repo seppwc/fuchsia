@@ -1,6 +1,6 @@
-import { module } from "fuchsiajs";
+import { contract } from "fuchsiajs";
 import { TicketAnswered, TicketOpened } from "./events.ts";
 
-export const Tickets = module("tickets", {
+export const Tickets = contract("tickets", {
   events: { TicketAnswered, TicketOpened },
 });

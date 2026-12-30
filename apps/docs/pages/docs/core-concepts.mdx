@@ -174,13 +174,13 @@ export const alertStaff = subscriber({
 });
 ```
 
-`Tickets` is the [module](/docs/building-blocks/modules) of the other context: the `index.ts` that lists what it offers. It is not released yet; in 0.1.0, import the event from `tickets/events.ts`. Everything that `tickets` does not offer on purpose can change without breaking `notifications`.
+`Tickets` is the [contract](/docs/building-blocks/contracts) of the other context: the `index.ts` that lists what it offers. It is not released yet; in 0.1.0, import the event from `tickets/events.ts`. Everything that `tickets` does not offer on purpose can change without breaking `notifications`.
 
-Sometimes a context needs an answer, not news. Then it asks through a port, like it asks a database. The adapter of that port calls a method of the module:
+Sometimes a context needs an answer, not news. Then it asks through a port, like it asks a database. The adapter of that port calls a method of the contract:
 
 ```text
 tickets                                     accounts
-operation  ->  port  <-  adapter  ->  module  <-  query
+operation  ->  port  <-  adapter  ->  contract  <-  query
 ```
 
 ## One request from start to finish

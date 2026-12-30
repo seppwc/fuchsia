@@ -46,8 +46,8 @@ export {
   type PortKind,
   type AdapterContext,
   type AdapterImplementation,
-  type ModuleAdapter,
-  type ModuleAdapterContext,
+  type ContractAdapter,
+  type ContractAdapterContext,
   type PortMethod,
   type PortMethodsConstraint,
   type ReadPort,
@@ -96,20 +96,20 @@ export {
 } from "./application/operations/operation";
 export type { OperationSchema } from "./application/operations/operation-schema";
 export {
-  isModule,
-  module,
-  type ModuleConfig,
-  type ModuleDefinition,
-  type ModuleEvents,
-} from "./application/modules/module";
+  contract,
+  isContract,
+  type ContractConfig,
+  type ContractDefinition,
+  type ContractEvents,
+} from "./application/contracts/contract";
 export type {
-  BoundModules,
-  ModuleClient,
-  ModuleMethods,
-  ModuleSchemas,
-  ModuleUses,
-} from "./application/modules/module-methods";
-export { connectModules, type ModuleContexts } from "./application/modules/connect-modules";
+  BoundContracts,
+  ContractClient,
+  ContractMethods,
+  ContractSchemas,
+  ContractUses,
+} from "./application/contracts/contract-methods";
+export { connectContracts, type ContractContexts } from "./application/contracts/connect-contracts";
 export type { Actor } from "./application/access/roles";
 export type { BuiltinExampleError, ExampleGiven, PortStub } from "./application/examples";
 export type {

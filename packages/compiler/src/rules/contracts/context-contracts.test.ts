@@ -7,7 +7,7 @@ import { checkProject } from "../../index";
 
 const CORE_ENTRY = resolve(__dirname, "../../../../core/src/index.ts");
 
-const EXPORT = `
+const SCHEMAS = `
   import { t } from "fuchsiajs";
   export const findSchema = {
     input: t.object({ id: t.string() }),
@@ -16,13 +16,13 @@ const EXPORT = `
   };
 `;
 const INDEX = `
-  import { module } from "fuchsiajs";
-  import { findSchema } from "./export";
-  export const Accounts = module("accounts", { methods: { find: findSchema } });
+  import { contract } from "fuchsiajs";
+  import { findSchema } from "./schemas";
+  export const Accounts = contract("accounts", { methods: { find: findSchema } });
 `;
 const QUERY = `
   import { query } from "fuchsiajs";
-  import { findSchema } from "../export";
+  import { findSchema } from "../schemas";
   export const findAccount = query({
     schema: findSchema,
     access: "internal",
@@ -37,7 +37,7 @@ const PORT = `
 `;
 const ADAPTER = `
   import { adapter } from "fuchsiajs";
-  import { Accounts } from "@/accounts/index";
+  import { Accounts } from "@/accounts";
   import { NameLookup } from "../ports/name-lookup";
   export const names = adapter(
     NameLookup,
@@ -46,14 +46,14 @@ const ADAPTER = `
   );
 `;
 const PROJECT = {
-  "accounts/export.ts": EXPORT,
+  "accounts/schemas.ts": SCHEMAS,
   "accounts/index.ts": INDEX,
   "accounts/operations/find-account.op.ts": QUERY,
   "tickets/ports/name-lookup.ts": PORT,
   "tickets/adapters/names.ts": ADAPTER,
 };
 
-describe("modules", () => {
+describe("contracts", () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -62,22 +62,22 @@ describe("modules", () => {
     }
   });
 
-  it("allows an adapter to call the module of another context", () => {
+  it("allows an adapter to call the contract of another context", () => {
     expect(check(PROJECT)).toEqual([]);
   });
 
-  it("allows a subscriber to react to an event of a module", () => {
+  it("allows a subscriber to react to an event of a contract", () => {
     const diagnostics = check({
       ...PROJECT,
       "accounts/events.ts":
         'import { event, t } from "fuchsiajs";\nexport const AccountClosed = event("AccountClosed", t.object({ id: t.string() }));\n',
       "accounts/index.ts": INDEX.replace("{ methods", "{ events: { AccountClosed }, methods").replace(
-        'from "./export";',
-        'from "./export";\nimport { AccountClosed } from "./events";',
+        'from "./schemas";',
+        'from "./schemas";\nimport { AccountClosed } from "./events";',
       ),
       "tickets/subscribers/close-tickets.subscriber.ts": `
         import { subscriber } from "fuchsiajs";
-        import { Accounts } from "@/accounts/index";
+        import { Accounts } from "@/accounts";
         export const closeTickets = subscriber({
           on: Accounts.events.AccountClosed,
           uses: {},
@@ -90,16 +90,16 @@ describe("modules", () => {
   });
 
   it.each([
-    ["an operation", "tickets/operations/open.op.ts", "@/accounts/index"],
-    ["the domain", "tickets/domain/ticket.ts", "@/accounts/index"],
-    ["a port", "tickets/ports/accounts.ts", "@/accounts/index"],
-  ])("rejects the module of another context in %s", (_name, path, specifier) => {
+    ["an operation", "tickets/operations/open.op.ts", "@/accounts"],
+    ["the domain", "tickets/domain/ticket.ts", "@/accounts"],
+    ["a port", "tickets/ports/accounts.ts", "@/accounts"],
+  ])("rejects the contract of another context in %s", (_name, path, specifier) => {
     const diagnostics = check({ ...PROJECT, [path]: `import type { Accounts } from "${specifier}";` });
 
     expect(diagnostics).toContainEqual(expect.stringContaining("context-boundary: Cross-context import"));
   });
 
-  it.each(["export", "operations/find-account.op"])(
+  it.each(["schemas", "operations/find-account.op"])(
     "rejects %s of another context in an adapter",
     (target) => {
       const diagnostics = check({
@@ -129,7 +129,7 @@ describe("modules", () => {
     expect(diagnostics).toEqual([
       expect.objectContaining({
         rule: "context-boundary",
-        message: 'Import events of "accounts" from its index.ts, not from its events.ts.',
+        message: 'Import events of "accounts" from "@/accounts", not from its events.ts.',
         failsFrom: "1.0.0",
       }),
     ]);
@@ -186,39 +186,39 @@ describe("modules", () => {
     const diagnostics = check({
       ...PROJECT,
       "accounts/domain/account.ts": "export {};",
-      "accounts/export.ts": `${EXPORT}\nimport "./domain/account";`,
+      "accounts/schemas.ts": `${SCHEMAS}\nimport "./domain/account";`,
     });
 
     expect(diagnostics).toEqual([
-      expect.stringContaining('Layer "export" in context "accounts" cannot import from "domain"'),
+      expect.stringContaining('Layer "schemas" in context "accounts" cannot import from "domain"'),
     ]);
   });
 
-  it("rejects I/O and packages in index.ts and export.ts", () => {
+  it("rejects I/O and packages in index.ts and schemas.ts", () => {
     const diagnostics = check({
       ...PROJECT,
-      "accounts/export.ts": `${EXPORT}\nvoid fetch("https://example.com");`,
+      "accounts/schemas.ts": `${SCHEMAS}\nvoid fetch("https://example.com");`,
       "accounts/index.ts": `${INDEX}\nimport "node:fs";`,
     });
 
     expect(diagnostics.sort()).toEqual([
-      "no-domain-io: export.ts must not use fetch.",
       'no-domain-io: index.ts must not import "node:fs".',
+      "no-domain-io: schemas.ts must not use fetch.",
     ]);
   });
 
   it.each([
     ["another export", `${INDEX}\nexport const other = 1;`],
-    ["another name", INDEX.replace('module("accounts"', 'module("people"')],
+    ["another name", INDEX.replace('contract("accounts"', 'contract("people"')],
     ["another variable", INDEX.replace("const Accounts", "const People")],
     ["methods from a variable", INDEX.replace("{ find: findSchema }", "methods").replace("export", "const methods = { find: findSchema };\nexport")],
     ["a spread", INDEX.replace("{ find: findSchema }", "{ ...{ find: findSchema } }")],
     ["something else", "export const Accounts = {};"],
   ])("rejects an index.ts with %s", (_name, index) => {
-    const diagnostics = check({ "accounts/index.ts": index, "accounts/export.ts": EXPORT });
+    const diagnostics = check({ "accounts/index.ts": index, "accounts/schemas.ts": SCHEMAS });
 
     expect(diagnostics).toContain(
-      'context-layout: This file must export only "Accounts", defined with module("accounts", { ... }).',
+      'context-layout: This file must export only "Accounts", defined with contract("accounts", { ... }).',
     );
   });
 
@@ -231,7 +231,7 @@ describe("modules", () => {
     [
       "a command",
       QUERY.replaceAll("query", "command").replace('"internal"', '"public"'),
-      '"find" is a command, and a module offers only queries.',
+      '"find" is a command, and a contract offers only queries.',
     ],
     [
       "a query that needs an actor",
@@ -244,7 +244,7 @@ describe("modules", () => {
   ])("rejects a method for %s", (_name, query, message) => {
     const diagnostics = check({ ...PROJECT, "accounts/operations/find-account.op.ts": query });
 
-    expect(diagnostics).toEqual([`module-contract: ${message}`]);
+    expect(diagnostics).toEqual([`context-contract: ${message}`]);
   });
 
   it("rejects two queries for one method", () => {
@@ -254,18 +254,18 @@ describe("modules", () => {
     });
 
     expect(diagnostics).toEqual([
-      'module-contract: 2 operations have the schema of "find", so it is not clear which one answers.',
+      'context-contract: 2 operations have the schema of "find", so it is not clear which one answers.',
     ]);
   });
 
-  it("rejects an internal query that no module offers", () => {
+  it("rejects an internal query that no contract offers", () => {
     const diagnostics = check({
-      "accounts/export.ts": EXPORT,
+      "accounts/schemas.ts": SCHEMAS,
       "accounts/operations/find-account.op.ts": QUERY,
     });
 
     expect(diagnostics).toEqual([
-      'module-contract: Only other contexts can call a query with access: "internal", but no module() offers its schema.',
+      'context-contract: Only other contexts can call a query with access: "internal", but no contract() offers its schema.',
     ]);
   });
 
@@ -274,7 +274,7 @@ describe("modules", () => {
       source.replaceAll("Accounts", "Tickets").replaceAll("accounts", "tickets");
     const diagnostics = check({
       ...PROJECT,
-      "tickets/export.ts": EXPORT,
+      "tickets/schemas.ts": SCHEMAS,
       "tickets/index.ts": swap(INDEX),
       "tickets/operations/find-account.op.ts": QUERY,
       "accounts/ports/name-lookup.ts": PORT,
@@ -282,8 +282,8 @@ describe("modules", () => {
     });
 
     expect(diagnostics.sort()).toEqual([
-      "module-contract: Contexts call each other in a loop: accounts → tickets → accounts.",
-      "module-contract: Contexts call each other in a loop: tickets → accounts → tickets.",
+      "context-contract: Contexts call each other in a loop: accounts → tickets → accounts.",
+      "context-contract: Contexts call each other in a loop: tickets → accounts → tickets.",
     ]);
   });
 
@@ -293,7 +293,7 @@ describe("modules", () => {
   }
 
   function createProject(files: Readonly<Record<string, string>>): string {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-module-contracts-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-context-contracts-"));
     tempDirs.push(projectDir);
     const compilerOptions = {
       target: "ES2022",

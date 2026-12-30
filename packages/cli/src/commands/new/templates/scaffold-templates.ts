@@ -241,7 +241,7 @@ function renderSubscriber(name: string): ScaffoldFile[] {
       content: `import { subscriber } from "fuchsiajs";
 
 export const ${toCamelCase(name)} = subscriber({
-  // Required: add on: <Event>, from the events.ts of this context or the module() of another one.
+  // Required: add on: <Event>, from the events.ts of this context or the contract() of another one.
   uses: {},
   async run() {},
 });
@@ -259,7 +259,7 @@ function renderSaga(name: string): ScaffoldFile[] {
 import { ${stateName} } from "./${name}.state.ts";
 
 export const ${toCamelCase(name)} = saga({
-  // Required: add on: <Event>, from the events.ts of this context or the module() of another one, and map its payload to the first state.
+  // Required: add on: <Event>, from the events.ts of this context or the contract() of another one, and map its payload to the first state.
   state: ${stateName},
   initialState: () => ({ id: "" }),
   // Required: add steps from steps/, in the order in which they run.
@@ -345,14 +345,14 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 | \`domain/\` | \`aggregate()\`, \`entity()\`, \`factory()\`, \`strategy()\`, \`value()\`, \`event()\` | \`domain\` |
 | \`ports/\` | \`readPort()\`, \`writePort()\`, \`repository()\` | \`domain\`, \`ports\` |
 | \`access/\` | \`guard()\` | \`domain\`, \`ports\`, \`access\` |
-| \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\`, \`export\` |
+| \`operations/<name>.op.ts\` | \`command()\` or \`query()\` | \`domain\`, \`ports\`, \`access\`, \`events\`, \`schemas\` |
 | \`pages/<name>.page.ts\` | \`page()\` | \`domain\`, \`ports\`, \`access\`, \`pages\` |
-| \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`index.ts\` of other contexts, for \`<Module>.events\` |
-| \`sagas/<name>/<name>.saga.ts\` | \`saga()\`, with its state in \`<name>.state.ts\` and each \`step()\` in \`steps/<step>.step.ts\` | \`domain\`, \`ports\`, \`events\`, \`sagas\`, and \`index.ts\` of other contexts, for \`<Module>.events\` |
+| \`subscribers/<name>.subscriber.ts\` | \`subscriber()\` | \`domain\`, \`ports\`, \`events\`, and \`index.ts\` of other contexts, for \`<Contract>.events\` |
+| \`sagas/<name>/<name>.saga.ts\` | \`saga()\`, with its state in \`<name>.state.ts\` and each \`step()\` in \`steps/<step>.step.ts\` | \`domain\`, \`ports\`, \`events\`, \`sagas\`, and \`index.ts\` of other contexts, for \`<Contract>.events\` |
 | \`adapters/\` | \`adapter()\` | \`domain\`, \`ports\`, \`adapters\`, \`index.ts\` of other contexts, and files outside contexts |
 | \`events.ts\` | The events that \`index.ts\` may offer to other contexts | \`domain\` |
-| \`export.ts\` | Schemas of the queries that other contexts may call | Nothing |
-| \`index.ts\` | One \`module()\` that offers both to other contexts | \`export\`, \`events\` |
+| \`schemas.ts\` | Schemas of the queries that other contexts may call | Nothing |
+| \`index.ts\` | One \`contract()\` that offers both to other contexts | \`schemas\`, \`events\` |
 
 Roles are shared by all contexts. Define them in \`src/access/roles.ts\` with \`defineRoles()\`, and
 nowhere else. \`access/\`, \`operations/\`, \`pages/\`, and \`adapters/\` may import that file.
@@ -367,11 +367,12 @@ may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows d
 
 ## Import paths
 
-\`@/\` is \`src/contexts/\`, and \`~/\` is \`src/\`. Always write the extension, such as \`.ts\`.
+\`@/\` is \`src/contexts/\`, and \`~/\` is \`src/\`. Always write the extension, such as \`.ts\`,
+except for the name of a context.
 
 - In the same context, use \`./\` or one \`../\`, such as \`"../domain/order.ts"\`. For a file further
   away, use \`"@/<context>/domain/order.ts"\`. Never write \`../../\`.
-- For another context, use \`"@/<context>/index.ts"\`.
+- For another context, use \`"@/<context>"\`, which is its \`index.ts\`.
 - For a file outside contexts, use \`~/\`, such as \`"~/access/roles.ts"\` or \`"~/shared/slugify.ts"\`.
 
 ## Adding a feature
@@ -391,12 +392,12 @@ may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows d
 
 ## Asking another context for data
 
-1. In the context that answers, define \`{ input, output, errors }\` in \`export.ts\`. Use it as the \`schema\` of a
+1. In the context that answers, define \`{ input, output, errors }\` in \`schemas.ts\`. Use it as the \`schema\` of a
    query with \`access: "internal"\`, and as a method in \`index.ts\`:
-   \`export const Accounts = module("accounts", { methods: { find: findAccountSchema } })\`.
+   \`export const Accounts = contract("accounts", { methods: { find: findAccountSchema } })\`.
 2. In the context that asks, declare a \`readPort()\` in its own words.
 3. Connect them in an adapter: \`adapter(NameLookup, { uses: { accounts: Accounts.pick("find") } },
-   ({ uses }) => ({ ... }))\`, which calls \`uses.accounts.find({ ... })\`. Never import a module in an operation.
+   ({ uses }) => ({ ... }))\`, which calls \`uses.accounts.find({ ... })\`. Never import a contract in an operation.
 4. Two contexts must not ask each other. To react to something or to cause a change, use an event.
 
 ## Rules

@@ -21,8 +21,8 @@ src/
       subscribers/   <name>.subscriber.ts
       sagas/         <name>/<name>.saga.ts, with its state and steps
       events.ts      the events of the context that others may know
-      export.ts      schemas of the queries other contexts may call
-      index.ts       module(), which offers both to other contexts
+      schemas.ts     schemas of the queries other contexts may call
+      index.ts       contract(), which offers both to other contexts
 ```
 
 ## Discovery and naming
@@ -68,12 +68,12 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 | From | May import from the same context |
 | --- | --- |
 | `domain/` | `domain` |
-| `export.ts` | Nothing |
-| `index.ts` | `export`, `events` |
+| `schemas.ts` | Nothing |
+| `index.ts` | `schemas`, `events` |
 | `events.ts` | `domain` |
 | `ports/` | `domain`, `ports` |
 | `access/` | `domain`, `ports`, `access` |
-| `operations/` | `domain`, `ports`, `access`, `events`, `export` |
+| `operations/` | `domain`, `ports`, `access`, `events`, `schemas` |
 | `pages/` | `domain`, `ports`, `access`, `pages` |
 | `subscribers/` | `domain`, `ports`, `events` |
 | `sagas/` | `domain`, `ports`, `events`, `sagas` |
@@ -89,12 +89,12 @@ Three layers may import something from another context, and only this:
 
 | From | May import from another context |
 | --- | --- |
-| `adapters/` | `index.ts`, to call its [module](/docs/building-blocks/modules) |
-| `subscribers/`, `sagas/` | `index.ts`, for the events of its module. Importing `events.ts` works until version 1.0.0, with a warning |
+| `adapters/` | `index.ts`, to call its [contract](/docs/building-blocks/contracts) |
+| `subscribers/`, `sagas/` | `index.ts`, for the events of its contract. Importing `events.ts` works until version 1.0.0, with a warning |
 
 A detour does not help: an adapter may not import a file outside `src/contexts/`, such as `src/bridge.ts`, that imports something from another context.
 
-`export.ts` and `index.ts` are part of what other contexts see, so they have the limits of `domain/`: no I/O and no packages. `export.ts` may use only `t` from `fuchsiajs`, and `index.ts` only `module`. Modules are not released yet.
+`schemas.ts` and `index.ts` are part of what other contexts see, so they have the limits of `domain/`: no I/O and no packages. `schemas.ts` may use only `t` from `fuchsiajs`, and `index.ts` only `contract`. Contracts are not released yet.
 
 Because `domain/` cannot import `events.ts`, define events in `domain/` and re-export the public ones:
 
@@ -110,13 +110,14 @@ Two aliases name the folders that files import from:
 
 | Alias | Folder | Example |
 | --- | --- | --- |
-| `@/` | `src/contexts/` | `import { Ordering } from "@/ordering/index.ts"` |
+| `@/` | `src/contexts/` | `import { Ordering } from "@/ordering"` |
 | `~/` | `src/` | `import { roles } from "~/access/roles.ts"` |
 
 `fuchsia check` enforces how files in `src/` use them, through the [`import-paths`](/docs/tools/architecture-rules#import-paths) rule:
 
 - A relative import goes up one folder at most: `"../domain/order.ts"` is fine, and `"../../events.ts"` is not.
 - A relative import stays in its context. Use `@/` for another context, and `~/` for a file outside contexts.
+- `"@/ordering"` stands for the `index.ts` of that context, which has its [contract](/docs/building-blocks/contracts). Leave out `/index.ts`. Every other import names a file, with its extension.
 - An alias also works in the same context, which the files of a [saga](/docs/building-blocks/sagas#files) need: `"@/ordering/ports/stock.ts"`.
 - Files in contexts are imported with `@/`, not `~/contexts/`, and an alias is not followed by `../`.
 

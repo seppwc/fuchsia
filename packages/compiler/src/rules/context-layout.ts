@@ -22,7 +22,7 @@ import { findUncheckedFiles } from "./unchecked-files";
 const RULE_NAME = "context-layout";
 
 type EntryFile = Extract<ContextFile, { kind: "entry" }>;
-type DefinitionEntry = Exclude<EntryFile["entry"], "module">;
+type DefinitionEntry = Exclude<EntryFile["entry"], "contract">;
 
 const KINDS_BY_ENTRY: Readonly<
   Record<DefinitionEntry, readonly DefinitionKind[]>
@@ -102,17 +102,17 @@ function checkOnlyExport(
   ];
 }
 
-/** Whether an expression is `module("<name>", { ... })`, with everything written inline. */
-function isInlineModule(value: ts.Expression | null, name: string, ctx: RuleContext): boolean {
+/** Whether an expression is `contract("<name>", { ... })`, with everything written inline. */
+function isInlineContract(value: ts.Expression | null, name: string, ctx: RuleContext): boolean {
   if (
     !value ||
     !ts.isCallExpression(value) ||
-    getFrameworkFunctionName(value.expression, ctx) !== "module" ||
+    getFrameworkFunctionName(value.expression, ctx) !== "contract" ||
     !isFrameworkImport(value.expression, ctx)
   ) {
     return false;
   }
-  const [moduleName, config] = value.arguments;
+  const [contractName, config] = value.arguments;
   const objects = [
     config,
     ...(config && ts.isObjectLiteralExpression(config)
@@ -122,9 +122,9 @@ function isInlineModule(value: ts.Expression | null, name: string, ctx: RuleCont
       : []),
   ];
   return (
-    moduleName !== undefined &&
-    ts.isStringLiteralLike(moduleName) &&
-    moduleName.text === name &&
+    contractName !== undefined &&
+    ts.isStringLiteralLike(contractName) &&
+    contractName.text === name &&
     objects.every(
       (object) =>
         object !== undefined &&
@@ -134,7 +134,7 @@ function isInlineModule(value: ts.Expression | null, name: string, ctx: RuleCont
   );
 }
 
-function checkModuleFile(
+function checkContractFile(
   filePath: string,
   { name, exportName }: EntryFile,
   ctx: RuleContext,
@@ -144,7 +144,7 @@ function checkModuleFile(
     return [];
   }
   const isOnlyExport = listValueExports(sourceFile, ctx.checker).length === 1;
-  if (isOnlyExport && isInlineModule(findExportedValue(sourceFile, exportName), name, ctx)) {
+  if (isOnlyExport && isInlineContract(findExportedValue(sourceFile, exportName), name, ctx)) {
     return [];
   }
   return [
@@ -152,8 +152,8 @@ function checkModuleFile(
       sourceFile,
       sourceFile,
       RULE_NAME,
-      `This file must export only "${exportName}", defined with module("${name}", { ... }).`,
-      `Write "export const ${exportName} = module("${name}", { methods: { ... }, events: { ... } })", with every method and event inline, and export nothing else but types.`,
+      `This file must export only "${exportName}", defined with contract("${name}", { ... }).`,
+      `Write "export const ${exportName} = contract("${name}", { methods: { ... }, events: { ... } })", with every method and event inline, and export nothing else but types.`,
     ),
   ];
 }
@@ -252,8 +252,8 @@ function checkContextFile(
         ),
       ];
     case "entry":
-      return file.entry === "module"
-        ? checkModuleFile(filePath, file, ctx)
+      return file.entry === "contract"
+        ? checkContractFile(filePath, file, ctx)
         : checkOnlyExport(filePath, file.exportName, KINDS_BY_ENTRY[file.entry], ctx);
     case "support": {
       const step = ContextLayout.parseStepPath(path);

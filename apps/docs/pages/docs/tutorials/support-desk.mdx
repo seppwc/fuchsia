@@ -98,13 +98,13 @@ export const TicketFactory = factory("TicketFactory", {
 export { TicketClosed, TicketOpened } from "./domain/ticket-events.ts";
 ```
 
-Other contexts may import only `index.ts`, which offers those events in a [module](/docs/building-blocks/modules). Modules are not released yet. With version 0.1.0, leave this file out, and import the event from `events.ts` in step 6.
+Other contexts may import only `index.ts`, which offers those events in a [contract](/docs/building-blocks/contracts). Contracts are not released yet. With version 0.1.0, leave this file out, and import the event from `events.ts` in step 6.
 
 ```ts filename="src/contexts/tickets/index.ts"
-import { module } from "fuchsiajs";
+import { contract } from "fuchsiajs";
 import { TicketClosed, TicketOpened } from "./events.ts";
 
-export const Tickets = module("tickets", { events: { TicketClosed, TicketOpened } });
+export const Tickets = contract("tickets", { events: { TicketClosed, TicketOpened } });
 ```
 
 ## 3. Say what you need from outside
@@ -413,7 +413,7 @@ export const StaffNotifier = writePort<{
 
 ```ts filename="src/contexts/notifications/subscribers/alert-staff.subscriber.ts"
 import { subscriber } from "fuchsiajs";
-import { Tickets } from "@/tickets/index.ts";
+import { Tickets } from "@/tickets";
 import { StaffNotifier } from "../ports/staff-notifier.ts";
 
 export const alertStaff = subscriber({

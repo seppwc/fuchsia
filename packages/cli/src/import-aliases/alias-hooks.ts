@@ -17,12 +17,16 @@ function findProjectRoot(filePath: string): string | null {
 }
 
 function resolveAlias(specifier: string, parentUrl: string | undefined): string | null {
-  const sourcePath = ImportAliases.toSourcePath(specifier);
-  if (sourcePath === null || !parentUrl?.startsWith("file:")) {
+  if (ImportAliases.toSourcePath(specifier) === null || !parentUrl?.startsWith("file:")) {
     return null;
   }
   const projectRoot = findProjectRoot(fileURLToPath(parentUrl));
-  return projectRoot && pathToFileURL(join(projectRoot, "src", sourcePath)).href;
+  if (projectRoot === null) {
+    return null;
+  }
+  const sourceDir = join(projectRoot, "src");
+  const sourceFile = ImportAliases.toSourceFile(specifier, (path) => existsSync(join(sourceDir, path)));
+  return sourceFile && pathToFileURL(join(sourceDir, sourceFile)).href;
 }
 
 /** A `resolve` hook of Node.js. It returns what `nextResolve` does, which can be a promise. */

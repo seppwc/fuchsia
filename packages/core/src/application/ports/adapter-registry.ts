@@ -88,7 +88,7 @@ export class AdapterRegistry {
     const unconnected = adapters.find(({ uses }) => uses !== undefined);
     if (unconnected) {
       throw new Error(
-        `The adapter for port "${unconnected.port.name}" calls another context. Pass the adapters through connectModules() first.`,
+        `The adapter for port "${unconnected.port.name}" calls another context. Pass the adapters through connectContracts() first.`,
       );
     }
     this.adaptersByToken = new Map(adapters.map((entry) => [entry.port.token, entry]));

@@ -218,16 +218,16 @@ describe("ContextLayout", () => {
     "ordering/pages/components/order-row.tsx",
     "ordering/sagas/fulfil-order/fulfil-order.state.ts",
     "ordering/sagas/fulfil-order/steps/reserve-stock.step.ts",
-    "ordering/export.ts",
+    "ordering/schemas.ts",
     "ordering/adapters/sql-orders.adapter.ts",
   ])("classifies %s as a support file", (path) => {
     expect(ContextLayout.classify(path)).toEqual({ kind: "support" });
   });
 
-  it("classifies the index.ts of a context as its module", () => {
+  it("classifies the index.ts of a context as its contract", () => {
     expect(ContextLayout.classify("order-history/index.ts")).toEqual({
       kind: "entry",
-      entry: "module",
+      entry: "contract",
       name: "orderHistory",
       exportName: "OrderHistory",
     });
@@ -237,7 +237,7 @@ describe("ContextLayout", () => {
     ["roles.ts", "Files must be inside a context"],
     ["Ordering/domain/order.ts", "must be kebab-case"],
     ["ordering/adapters/SqlOrders.adapter.ts", "adapters/<name>.adapter.ts"],
-    ["ordering/helpers.ts", "Only index.ts, export.ts, and events.ts"],
+    ["ordering/helpers.ts", "Only index.ts, schemas.ts, and events.ts"],
     ["ordering/services/pricing.ts", 'Unknown folder "services"'],
     ["ordering/operations/placeOrder.op.ts", "operations/<name>.op.ts"],
     ["ordering/operations/nested/place-order.op.ts", "operations/<name>.op.ts"],

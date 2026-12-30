@@ -49,7 +49,7 @@ describe("checkProject", () => {
       "src/contexts/ordering/domain/order.ts": `export interface Order { id: string }\n`,
       "src/contexts/ordering/index.ts": `export const orderPlaced = { name: "OrderPlaced" };\n`,
       "src/contexts/ordering/ports/order-repo.ts": `import type { Order } from "../domain/order";\nexport type OrderRepo = { find(id: string): Promise<Order | null> };\n`,
-      "src/contexts/inventory/subscribers/on-order-placed.subscriber.ts": `import { orderPlaced } from "@/ordering/index";\nexport const subscriber = orderPlaced;\n`,
+      "src/contexts/inventory/subscribers/on-order-placed.subscriber.ts": `import { orderPlaced } from "@/ordering";\nexport const subscriber = orderPlaced;\n`,
     });
 
     const diagnostics = checkProject(projectDir);
@@ -768,7 +768,7 @@ describe("checkProject", () => {
   it.each([
     ["src/contexts/ordering/operations/placeOrder.op.ts", "operations/<name>.op.ts"],
     ["src/contexts/ordering/services/pricing.ts", 'Unknown folder "services"'],
-    ["src/contexts/ordering/helpers.ts", "Only index.ts, export.ts, and events.ts"],
+    ["src/contexts/ordering/helpers.ts", "Only index.ts, schemas.ts, and events.ts"],
   ])("rejects the misplaced file %s", (path, reason) => {
     const projectDir = createTempProject(tempDirs, { [path]: "export {};\n" });
 

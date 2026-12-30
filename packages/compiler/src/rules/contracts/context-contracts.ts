@@ -13,13 +13,13 @@ import {
 } from "../ast-helpers";
 import { findContextLoops } from "./context-loops";
 
-const RULE_NAME = "module-contract";
+const RULE_NAME = "context-contract";
 const INTERNAL = "internal";
 const ACCESS_WITHOUT_ACTOR: ReadonlySet<string> = new Set([INTERNAL, "public"]);
 const SCHEMA_FIX =
-  "Define the schema in export.ts, and pass the same variable to the module() and to one query() of this context.";
+  "Define the schema in schemas.ts, and pass the same variable to the contract() and to one query() of this context.";
 
-interface ModuleMethod {
+interface ContractMethod {
   readonly name: string;
   readonly node: ts.Node;
   /** `undefined` for a schema that is not a variable. */
@@ -48,10 +48,10 @@ function findValueSymbol(
     : undefined;
 }
 
-function findMethods(sourceFile: ts.SourceFile, ctx: RuleContext): ModuleMethod[] {
-  const methods: ModuleMethod[] = [];
+function findMethods(sourceFile: ts.SourceFile, ctx: RuleContext): ContractMethod[] {
+  const methods: ContractMethod[] = [];
   forEachDescendant(sourceFile, (node) => {
-    if (!ts.isCallExpression(node) || getFrameworkFunctionName(node.expression, ctx) !== "module") {
+    if (!ts.isCallExpression(node) || getFrameworkFunctionName(node.expression, ctx) !== "contract") {
       return;
     }
     const config = node.arguments[1] && unwrapExpression(node.arguments[1]);
@@ -98,7 +98,7 @@ function readAccess({ config }: Definition, { checker }: RuleContext): string | 
 }
 
 function describeMethodProblem(
-  { name, schema }: ModuleMethod,
+  { name, schema }: ContractMethod,
   operations: readonly Operation[],
   ctx: RuleContext,
 ): { readonly message: string; readonly fix: string } | null {
@@ -115,7 +115,7 @@ function describeMethodProblem(
   }
   if (answer.kind !== "query") {
     return {
-      message: `"${name}" is a command, and a module offers only queries.`,
+      message: `"${name}" is a command, and a contract offers only queries.`,
       fix: "To let another context cause a change, publish an event, and react to it in a subscriber or a saga.",
     };
   }
@@ -127,7 +127,7 @@ function describeMethodProblem(
       };
 }
 
-function checkModule(
+function checkContract(
   sourceFile: ts.SourceFile,
   context: string,
   operations: readonly Operation[],
@@ -142,15 +142,15 @@ function checkModule(
   });
 }
 
-/** Keeps each `module()` in line with the queries that answer, as the app does at startup. */
-export const moduleContractRule: CheckRule = (ctx) => {
+/** Keeps each `contract()` in line with the queries that answer, as the app does at startup. */
+export const contextContractRule: CheckRule = (ctx) => {
   const operations = findOperations(ctx);
-  const modules = ctx.sourceFiles.flatMap((sourceFile) => {
+  const contracts = ctx.sourceFiles.flatMap((sourceFile) => {
     const location = ContextLayout.parseLocation(sourceFile.fileName, ctx.projectRoot);
     return location?.layer === "index" ? [{ sourceFile, context: location.context }] : [];
   });
   const offered = new Set(
-    modules.flatMap(({ sourceFile }) => findMethods(sourceFile, ctx).map(({ schema }) => schema)),
+    contracts.flatMap(({ sourceFile }) => findMethods(sourceFile, ctx).map(({ schema }) => schema)),
   );
   const unused = operations.filter(
     (operation) =>
@@ -158,16 +158,16 @@ export const moduleContractRule: CheckRule = (ctx) => {
       (operation.schema === undefined || !offered.has(operation.schema)),
   );
   return [
-    ...modules.flatMap(({ sourceFile, context }) =>
-      checkModule(sourceFile, context, operations, ctx),
+    ...contracts.flatMap(({ sourceFile, context }) =>
+      checkContract(sourceFile, context, operations, ctx),
     ),
     ...unused.map(({ sourceFile, config }) =>
       createDiagnostic(
         sourceFile,
         getPropertyByName(config, "access") ?? config,
         RULE_NAME,
-        'Only other contexts can call a query with access: "internal", but no module() offers its schema.',
-        "Add the schema to the methods of module() in index.ts, or choose who may call the query.",
+        'Only other contexts can call a query with access: "internal", but no contract() offers its schema.',
+        "Add the schema to the methods of contract() in index.ts, or choose who may call the query.",
       ),
     ),
     ...findContextLoops(ctx).map(({ sourceFile, node, path }) =>

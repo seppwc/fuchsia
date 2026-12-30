@@ -20,6 +20,7 @@ describe("import paths", () => {
     ["src/contexts/ordering/operations/place-order.op.ts", "../domain/line.ts"],
     ["src/contexts/ordering/operations/place-order.op.ts", "@/ordering/domain/line.ts"],
     ["src/contexts/billing/subscribers/bill.subscriber.ts", "@/ordering/events.ts"],
+    ["src/contexts/billing/subscribers/bill.subscriber.ts", "@/ordering"],
     ["src/contexts/ordering/adapters/orders.ts", "~/database.ts"],
     ["src/contexts/ordering/domain/order.test.ts", "../../../database.ts"],
     ["src/pages/index.page.ts", "../database.ts"],
@@ -53,6 +54,10 @@ describe("import paths", () => {
 
   it.each([
     ["~/contexts/ordering/events.ts", "@/ordering/events.ts", "must use the alias"],
+    ["@/ordering/index.ts", "@/ordering", "must name only the context"],
+    ["@/ordering/index", "@/ordering", "must name only the context"],
+    ["@/ordering/", "@/ordering", "must name only the context"],
+    ["~/contexts/ordering/index.ts", "@/ordering", "must use the alias"],
     ["@/ordering/../../database.ts", "~/database.ts", 'must not contain "." or ".."'],
     ["src/database.ts", "~/database.ts", "uses neither a relative path nor"],
   ])("rejects %s, and suggests %s", (specifier, alias, reason) => {
@@ -103,6 +108,7 @@ describe("import paths", () => {
     const projectFiles = {
       "src/database.ts": "export interface Database {}\nexport const database = {};",
       "src/contexts/ordering/events.ts": "export {};",
+      "src/contexts/ordering/index.ts": "export {};",
       "src/contexts/ordering/domain/line.ts": "export {};",
       ...(paths && { "tsconfig.json": JSON.stringify({ compilerOptions, include: ["src"] }) }),
       ...files,

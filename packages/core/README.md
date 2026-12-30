@@ -27,7 +27,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `writePort<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — interfaces to things outside the application, and their implementations
 - `adapter(port, ({ tx, requestId, signal, deadline }) => methods)` — an implementation that uses the transaction, or knows which request it works for
 - `command(config)` / `query(config)` — typed operations with `access`, `schema` (`input`, `output`, and `errors`), `uses`, `run`, and `examples`
-- `module(name, { methods, events })` — what a context offers to the others, in its `index.ts`. `adapter(port, { uses: { accounts: Accounts.pick("find") } }, ({ uses }) => methods)` calls it, and `connectModules()` connects the two outside `serve()`
+- `contract(name, { methods, events })` — what a context offers to the others, in its `index.ts`. `adapter(port, { uses: { accounts: Accounts.pick("find") } }, ({ uses }) => methods)` calls it, and `connectContracts()` connects the two outside `serve()`
 - `subscriber({ on, uses, run })` — reactions to domain events after a command commits
 - `saga(config)` / `step(name, config)` / `SagaStore` — processes of several steps, which are undone if a later one fails, and can wait for events
 - `page(config)` — server-rendered pages using a `template` file path or a `view`
@@ -48,7 +48,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `app({ requestTimeoutMs })` — a time limit for adapters. Every request has an ID, from `X-Request-Id` or new, which `onError` and adapters receive
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes
 - `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts, `GET /public/*`, and, if turned on with `openapi: { access }`, `GET /openapi.json`
-- `loadContexts(directory)` — discovers operations, pages, subscribers, sagas, and modules
+- `loadContexts(directory)` — discovers operations, pages, subscribers, sagas, and contracts
 - `loadAdapters(directory, chosen?)` — imports the adapters in `adapters/<name>.adapter.ts` files, which `serve()` finds itself
 - `loadPages(directory)` — discovers the pages in `src/pages/`
 - `createCookieSession(options)` — signed cookie sessions and CSRF tokens. Sessions last a day, and need HTTPS outside `localhost`, by default; `secret` can be a list, to change it without signing everyone out; `sessionCommands` names the commands that sign in and out
