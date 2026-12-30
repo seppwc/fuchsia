@@ -24,7 +24,7 @@ export {
   domainPurityRule,
   globalRolesRule,
   importPathsRule,
-  moduleContractRule,
+  contextContractRule,
   noRehydrateRule,
   operationRulesRule,
   packageImportsRule,

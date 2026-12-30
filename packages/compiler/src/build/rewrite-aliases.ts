@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { ImportAliases } from "fuchsiajs";
 import ts from "typescript";
@@ -13,7 +14,9 @@ export function rewriteAliases(source: string, filePath: string, sourceDir: stri
   const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
   return findModuleReferences(sourceFile)
     .flatMap(({ specifierNode }) => {
-      const sourcePath = specifierNode && ImportAliases.toSourcePath(specifierNode.text);
+      const sourcePath =
+        specifierNode &&
+        ImportAliases.toSourceFile(specifierNode.text, (path) => existsSync(join(sourceDir, path)));
       return specifierNode && sourcePath
         ? [{ specifierNode, target: join(sourceDir, sourcePath) }]
         : [];

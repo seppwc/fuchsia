@@ -3,7 +3,7 @@ import type ts from "typescript";
 import type { RuleContext } from "../../program";
 import { findModuleReferences, resolveImportTarget } from "../ast-helpers";
 
-/** An adapter of one context that imports the module of another. */
+/** An adapter of one context that imports the contract of another. */
 interface ContextCall {
   readonly sourceFile: ts.SourceFile;
   readonly node: ts.Node;

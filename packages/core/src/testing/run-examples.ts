@@ -150,7 +150,7 @@ async function runExample<TView>(
     const expected = example.expect as PageExampleExpect<unknown, AnyErrors>;
     mismatch = checkPageOutcome(expected, await executor.execute(call));
   } else {
-    // An internal query has no other caller than a module, so the executor would not run it.
+    // An internal query has no other caller than a contract, so the executor would not run it.
     const executable =
       entry.access === "internal" ? { ...entry, access: "public" as const } : entry;
     const executor = new OperationExecutor({ ...executorOptions, operations: { [name]: executable } });

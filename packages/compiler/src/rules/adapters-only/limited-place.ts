@@ -7,7 +7,7 @@ const LAYERS_WITH_OTHER_LIMITS: ReadonlySet<ContextLayer> = new Set([
   "adapters",
   "domain",
   "ports",
-  "export",
+  "schemas",
   "index",
 ]);
 

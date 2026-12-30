@@ -19,7 +19,7 @@ type EntryKind = Extract<ContextFile, { kind: "entry" }>["entry"];
 
 interface ManifestEntry {
   readonly kind: EntryKind;
-  /** `<context>.<exportName>`, `<exportName>` for a page of the site, or `<context>` for a module. */
+  /** `<context>.<exportName>`, `<exportName>` for a page of the site, or `<context>` for a contract. */
   readonly name: string;
   readonly exportName: string;
   /** Unique in the manifest, because names in camelCase have no underscore. */
@@ -105,7 +105,7 @@ function findAdapterModules(sourceDir: string, sourceFiles: readonly string[]): 
     .map((file) => toModulePath("contexts", relative(contextsDir, file)));
 }
 
-/** Renders a module that imports every operation, page, subscriber, saga, module, and adapter file. */
+/** Renders a module that imports every operation, page, subscriber, saga, contract, and adapter file. */
 export function renderManifest(sourceDir: string, sourceFiles: readonly string[]): string {
   const entries = findEntries(sourceDir, "contexts", sourceFiles);
   const siteEntries = findEntries(sourceDir, "pages", sourceFiles);
@@ -127,7 +127,7 @@ export const manifest = {
   pages: ${renderRecord(entries, "page")},
   subscribers: ${renderRecord(entries, "subscriber")},
   sagas: ${renderRecord(entries, "saga")},
-  modules: ${renderRecord(entries, "module")},
+  contracts: ${renderRecord(entries, "contract")},
   adapterFiles: [${adapterNames}],
 };
 

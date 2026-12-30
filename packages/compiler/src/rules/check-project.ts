@@ -15,7 +15,7 @@ import { singleCreateRule } from "./factories/single-create";
 import { useFactoryRule } from "./factories/use-factory";
 import { globalRolesRule } from "./global-roles";
 import { importPathsRule } from "./import-paths";
-import { moduleContractRule } from "./modules/module-contracts";
+import { contextContractRule } from "./contracts/context-contracts";
 import { noRehydrateRule } from "./no-rehydrate";
 import { operationRulesRule } from "./operation-rules";
 import { adapterIoRule } from "./adapters-only/adapter-io";
@@ -37,7 +37,7 @@ export { singleCreateRule } from "./factories/single-create";
 export { useFactoryRule } from "./factories/use-factory";
 export { globalRolesRule } from "./global-roles";
 export { importPathsRule } from "./import-paths";
-export { moduleContractRule } from "./modules/module-contracts";
+export { contextContractRule } from "./contracts/context-contracts";
 export { noRehydrateRule } from "./no-rehydrate";
 export { operationRulesRule } from "./operation-rules";
 export { adapterIoRule } from "./adapters-only/adapter-io";
@@ -60,7 +60,7 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   definitionLocationRule,
   contextBoundaryRule,
   importPathsRule,
-  moduleContractRule,
+  contextContractRule,
   packageImportsRule,
   adapterIoRule,
   globalRolesRule,

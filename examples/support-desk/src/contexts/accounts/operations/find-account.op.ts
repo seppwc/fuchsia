@@ -1,5 +1,5 @@
 import { query } from "fuchsiajs";
-import { findAccountSchema } from "../export.ts";
+import { findAccountSchema } from "../schemas.ts";
 import { AccountLookup } from "../ports/account-lookup.ts";
 
 export const findAccount = query({

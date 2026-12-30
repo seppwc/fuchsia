@@ -1,10 +1,10 @@
 import { fileURLToPath } from "node:url";
-import { connectModules } from "../application/modules/connect-modules";
+import { connectContracts } from "../application/contracts/connect-contracts";
 import { addFoundAdapters, loadAdapters } from "../node/adapter-loader";
 import type { LoadedContexts } from "../node/context-loader";
 import type { App } from "./app";
 
-/** Finds the adapters of an app, and lets them call the modules of its contexts. */
+/** Finds the adapters of an app, and lets them call the contracts of its contexts. */
 export async function connectApp<TView>(
   app: App<TView>,
   contexts: LoadedContexts,
@@ -16,10 +16,10 @@ export async function connectApp<TView>(
       : addFoundAdapters(adapters, app.contexts.adapterFiles ?? []);
   return {
     ...app,
-    adapters: connectModules(allAdapters, contexts, {
+    adapters: connectContracts(allAdapters, contexts, {
       onActivity,
       tracing,
-      reportError: (error) => onError?.(error, { name: "modules", input: undefined }),
+      reportError: (error) => onError?.(error, { name: "contracts", input: undefined }),
     }),
   };
 }

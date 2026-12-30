@@ -2,7 +2,7 @@ import type { Port, PortKind } from "../ports/ports";
 import { isGuard, type GuardAccess, type GuardDefinition } from "./guard";
 import { isRoleSet, matchesAccess, type Actor, type PublicAccess, type RoleSet } from "./roles";
 
-/** For queries that only other contexts call, through a `module()`. They have no URL. */
+/** For queries that only other contexts call, through a `contract()`. They have no URL. */
 export type InternalAccess = "internal";
 
 /** Who may call something over HTTP. */

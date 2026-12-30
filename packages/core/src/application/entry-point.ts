@@ -98,7 +98,7 @@ export class EntryPointGate<TDefinition extends EntryPointDefinition> {
 
   async admit(call: IdentifiedCall): Promise<Admission<TDefinition>> {
     const definition = this.definitions.get(call.name);
-    // Only connectModules() calls internal queries, without this gate.
+    // Only connectContracts() calls internal queries, without this gate.
     if (!definition || definition.access === "internal") {
       return reject(builtinFailure("notFound"));
     }

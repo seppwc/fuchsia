@@ -7,7 +7,7 @@ import {
   isProjectFile,
   resolveImportTarget,
 } from "./ast-helpers";
-import { findIndirectContextImport } from "./modules/indirect-imports";
+import { findIndirectContextImport } from "./contracts/indirect-imports";
 
 const RULE_NAME = "context-boundary";
 const EVENTS_FILE_FAILS_FROM: Version = "1.0.0";
@@ -18,11 +18,11 @@ interface Violation {
   readonly failsFrom?: Version;
 }
 
-/** Until the events of a context are only in its module, subscribers may import both files. */
+/** Until the events of a context are only in its contract, subscribers may import both files. */
 function describeEventsFileViolation(context: string): Violation {
   return {
-    message: `Import events of "${context}" from its index.ts, not from its events.ts.`,
-    fix: `Add the event to the events of the module() in src/contexts/${context}/index.ts, and use it as "<Module>.events.<Event>".`,
+    message: `Import events of "${context}" from "@/${context}", not from its events.ts.`,
+    fix: `Add the event to the events of the contract() in src/contexts/${context}/index.ts, and use it as "<Contract>.events.<Event>".`,
     failsFrom: EVENTS_FILE_FAILS_FROM,
   };
 }
@@ -37,7 +37,7 @@ function describeIndirectViolation(
   return (
     found && {
       message: `Context "${context}" reaches context "${found.context}" through ${found.path.join(" → ")}.`,
-      fix: `Call the module() of "${found.context}" in the adapter, imported from its index.ts, and keep files of a context out of what adapters share.`,
+      fix: `Call the contract() of "${found.context}" in the adapter, imported from "@/${found.context}", and keep files of a context out of what adapters share.`,
     }
   );
 }
@@ -88,7 +88,7 @@ function describeContextViolation(
       }
     : {
         message: `Cross-context import from "${from.context}/${from.layer}" to "${to.context}/${to.layer}" is forbidden; only adapters, subscribers, and sagas may import another context, and only its index.ts.`,
-        fix: `To get data, declare a port in "${from.context}", and call the module() of "${to.context}", in "@/${to.context}/index.ts", from its adapter. To react to something, subscribe to an event of that module().`,
+        fix: `To get data, declare a port in "${from.context}", and call the contract() of "${to.context}", imported from "@/${to.context}", in its adapter. To react to something, subscribe to an event of that contract().`,
       };
 }
 

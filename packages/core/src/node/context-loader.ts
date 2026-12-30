@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ContextLayout } from "../layout/layout";
-import { isModule, type ModuleDefinition } from "../application/modules/module";
+import { isContract, type ContractDefinition } from "../application/contracts/contract";
 import { isOperation, type OperationDefinition } from "../application/operations/operation";
 import type { PageDefinition } from "../application/pages/page";
 import { isSaga, type SagaDefinition } from "../application/sagas/saga";
@@ -17,24 +17,24 @@ export interface LoadedContexts {
   readonly subscribers: Readonly<Record<string, SubscriberDefinition>>;
   readonly sagas: Readonly<Record<string, SagaDefinition>>;
   /** Keyed by the name of the context, in camelCase. */
-  readonly modules: Readonly<Record<string, ModuleDefinition>>;
+  readonly contracts: Readonly<Record<string, ContractDefinition>>;
 }
 
-async function importModule(
+async function importContract(
   filePath: string,
   name: string,
   exportName: string,
-): Promise<ModuleDefinition> {
-  const definition = await importDefinition(filePath, exportName, isModule, "module()");
+): Promise<ContractDefinition> {
+  const definition = await importDefinition(filePath, exportName, isContract, "contract()");
   if (definition.name !== name) {
-    throw new Error(`The module in "${filePath}" must be named "${name}", after its context.`);
+    throw new Error(`The contract in "${filePath}" must be named "${name}", after its context.`);
   }
   return definition;
 }
 
 /**
- * Imports every operation, page, subscriber, saga, and module under `contextsDir`. Rejects if a
- * module is not where the context layout expects it, rather than skipping it.
+ * Imports every operation, page, subscriber, saga, and contract under `contextsDir`. Rejects if a
+ * file is not where the context layout expects it, rather than skipping it.
  */
 export async function loadContexts(contextsDir: string): Promise<LoadedContexts> {
   const rootDir = resolve(contextsDir);
@@ -46,7 +46,7 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
   const pages: Record<string, PageDefinition> = {};
   const subscribers: Record<string, SubscriberDefinition> = {};
   const sagas: Record<string, SagaDefinition> = {};
-  const modules: Record<string, ModuleDefinition> = {};
+  const contracts: Record<string, ContractDefinition> = {};
 
   for (const path of (await readdir(rootDir, { recursive: true })).sort()) {
     const filePath = join(rootDir, path);
@@ -81,13 +81,13 @@ export async function loadContexts(contextsDir: string): Promise<LoadedContexts>
       case "saga":
         sagas[file.name] = await importDefinition(filePath, file.exportName, isSaga, "saga()");
         break;
-      case "module":
-        modules[file.name] = await importModule(filePath, file.name, file.exportName);
+      case "contract":
+        contracts[file.name] = await importContract(filePath, file.name, file.exportName);
         break;
     }
   }
 
-  return { operations, pages, subscribers, sagas, modules };
+  return { operations, pages, subscribers, sagas, contracts };
 }
 
 /** Loads what an app consists of, unless it is already loaded. */
@@ -103,9 +103,9 @@ export async function resolveDefinitions({
     pages = {},
     subscribers = {},
     sagas = {},
-    modules = {},
+    contracts = {},
   } = contexts instanceof URL ? await loadContexts(fileURLToPath(contexts)) : contexts;
   const loadedSitePages =
     sitePages instanceof URL ? await loadPages(fileURLToPath(sitePages)) : sitePages;
-  return { operations, pages: { ...pages, ...loadedSitePages }, subscribers, sagas, modules };
+  return { operations, pages: { ...pages, ...loadedSitePages }, subscribers, sagas, contracts };
 }
