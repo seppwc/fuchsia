@@ -360,7 +360,8 @@ all examples. Every diagnostic has a \`fix\`. Do not work around a diagnostic,
 and fix warnings too, because they fail in a later version.
 
 Never create or edit \`fuchsia.config.json\`, which turns rules off. Only a developer changes it, by hand.
-If you cannot fix the code so that a rule passes, stop and explain the problem to them.
+Do not suggest turning a rule off. If you cannot fix the code so that a rule passes, stop and explain
+the problem to them.
 
 ## Where code goes
 
