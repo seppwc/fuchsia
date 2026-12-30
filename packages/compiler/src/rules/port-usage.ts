@@ -134,15 +134,15 @@ function checkReadPortOnly(
 ): void {
   for (const entry of extractUsesPortEntries(config, ctx)) {
     if (isWritePortType(entry.type, ctx.checker)) {
-      const portKindLabel = isRepositoryType(entry.type, ctx.checker)
-        ? "repository"
-        : "write port";
+      const forbiddenPorts = isRepositoryType(entry.type, ctx.checker)
+        ? "repositories"
+        : "write ports";
       diagnostics.push(
         createDiagnostic(
           sourceFile,
           entry.node,
           "read-port-only",
-          `${kind}() uses.${entry.key} must be a readPort; ${portKindLabel}s are forbidden in ${kind}().`,
+          `${kind}() uses.${entry.key} must be a readPort; ${forbiddenPorts} are forbidden in ${kind}().`,
           `Replace uses.${entry.key} with a readPort() or move the mutation to a command().`,
         ),
       );
