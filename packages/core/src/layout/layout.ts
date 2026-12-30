@@ -10,8 +10,8 @@ export const CONTEXT_FOLDERS = Object.freeze([
 ] as const);
 
 export type ContextFolder = (typeof CONTEXT_FOLDERS)[number];
-/** `index` is the `module()` of a context, and `export` the schemas that it offers. */
-export type ContextLayer = ContextFolder | "events" | "export" | "index";
+/** `index` is the `contract()` of a context, and `schemas` the schemas that it offers. */
+export type ContextLayer = ContextFolder | "events" | "schemas" | "index";
 
 export interface ParsedOperationPath {
   readonly context: string;
@@ -59,8 +59,8 @@ export interface ParsedContextLocation {
 export type ContextFile =
   | {
       readonly kind: "entry";
-      readonly entry: "operation" | "page" | "subscriber" | "saga" | "module";
-      /** `<context>.<exportName>`, only `<exportName>` under `src/pages/`, or `<context>` for a module. */
+      readonly entry: "operation" | "page" | "subscriber" | "saga" | "contract";
+      /** `<context>.<exportName>`, only `<exportName>` under `src/pages/`, or `<context>` for a contract. */
       readonly name: string;
       /** The one value the file must export: its file name in camelCase, or its context in PascalCase. */
       readonly exportName: string;
@@ -84,7 +84,7 @@ const LAYERS_WITH_ROLES: ReadonlySet<ContextLayer> = new Set([
 
 const CONTEXT_FOLDER_SET = new Set<string>(CONTEXT_FOLDERS);
 /** The files that belong directly inside a context. */
-const ROOT_FILE_PATTERN = /^(events|export|index)\.(?:ts|mts|js|mjs)$/;
+const ROOT_FILE_PATTERN = /^(events|schemas|index)\.(?:ts|mts|js|mjs)$/;
 const OPERATION_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/operations\/([a-z][a-z0-9-]*)\.op\.(?:ts|mts|js|mjs)$/;
 const PAGE_PATH_PATTERN =
@@ -115,11 +115,11 @@ export const SUPPORT_FILE: ContextFile = Object.freeze({ kind: "support" });
 const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[]>> = Object.freeze({
   domain: Object.freeze(["domain"] as const),
   events: Object.freeze(["domain", "events"] as const),
-  export: Object.freeze([] as const),
-  index: Object.freeze(["events", "export"] as const),
+  schemas: Object.freeze([] as const),
+  index: Object.freeze(["events", "schemas"] as const),
   ports: Object.freeze(["domain", "ports"] as const),
   access: Object.freeze(["domain", "ports", "access"] as const),
-  operations: Object.freeze(["domain", "ports", "access", "events", "export"] as const),
+  operations: Object.freeze(["domain", "ports", "access", "events", "schemas"] as const),
   pages: Object.freeze(["domain", "ports", "access", "pages"] as const),
   subscribers: Object.freeze(["domain", "ports", "events"] as const),
   sagas: Object.freeze(["domain", "ports", "events", "sagas"] as const),
@@ -130,7 +130,7 @@ const CROSS_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer
   Object.freeze({
     domain: Object.freeze([] as const),
     events: Object.freeze([] as const),
-    export: Object.freeze([] as const),
+    schemas: Object.freeze([] as const),
     index: Object.freeze([] as const),
     ports: Object.freeze([] as const),
     access: Object.freeze([] as const),
@@ -190,7 +190,7 @@ export function classifyEntry(
   return { kind: "entry", entry, name, exportName };
 }
 
-type RootLayer = Extract<ContextLayer, "events" | "export" | "index">;
+type RootLayer = Extract<ContextLayer, "events" | "schemas" | "index">;
 
 function parseRootLayer(fileName: string): RootLayer | null {
   return (ROOT_FILE_PATTERN.exec(fileName)?.[1] as RootLayer | undefined) ?? null;
@@ -198,14 +198,14 @@ function parseRootLayer(fileName: string): RootLayer | null {
 
 function classifyRootFile(contextName: string, layer: RootLayer | null): ContextFile {
   if (layer === null) {
-    return misplaced("Only index.ts, export.ts, and events.ts may be directly inside a context.");
+    return misplaced("Only index.ts, schemas.ts, and events.ts may be directly inside a context.");
   }
   if (layer !== "index") {
     return SUPPORT_FILE;
   }
   const name = kebabToCamel(contextName);
   const exportName = name.charAt(0).toUpperCase() + name.slice(1);
-  return { kind: "entry", entry: "module", name, exportName };
+  return { kind: "entry", entry: "contract", name, exportName };
 }
 
 export const ContextLayout = Object.freeze({

@@ -7,17 +7,17 @@ import type { OperationSchema } from "../operations/operation-schema";
 import { toOutcome, type OperationOutcome } from "../outcome";
 import { AdapterRegistry } from "../ports/adapter-registry";
 import type { AdapterContext, PortAdapter, PortKind } from "../ports/ports";
-import type { ModuleDefinition } from "./module";
+import type { ContractDefinition } from "./contract";
 
 type AnyAdapter = PortAdapter<unknown, PortKind>;
 
 /** What `loadContexts()` returns. Both records have keys in camelCase. */
-export interface ModuleContexts {
+export interface ContractContexts {
   readonly operations: Readonly<Record<string, OperationDefinition>>;
-  readonly modules: Readonly<Record<string, ModuleDefinition>>;
+  readonly contracts: Readonly<Record<string, ContractDefinition>>;
 }
 
-/** A query of a module, under the name that other contexts know. */
+/** A query of a contract, under the name that other contexts know. */
 interface PublishedQuery {
   /** `<context>.<method>` */
   readonly method: string;
@@ -32,7 +32,7 @@ function findPublishedQuery(
   method: string,
   context: string,
   schema: OperationSchema,
-  operations: ModuleContexts["operations"],
+  operations: ContractContexts["operations"],
 ): PublishedQuery {
   const answers = Object.entries(operations).filter(
     ([name, operation]) => operation.schema === schema && name.startsWith(`${context}.`),
@@ -40,61 +40,61 @@ function findPublishedQuery(
   const [answer] = answers;
   if (!answer) {
     throw new Error(
-      `Module method "${method}" has no query in its context with that schema. Pass the same object to both, not a copy.`,
+      `Contract method "${method}" has no query in its context with that schema. Pass the same object to both, not a copy.`,
     );
   }
   if (answers.length > 1) {
     const names = answers.map(([name]) => `"${name}"`).join(" and ");
-    throw new Error(`Module method "${method}" needs one query with its schema, but found ${names}.`);
+    throw new Error(`Contract method "${method}" needs one query with its schema, but found ${names}.`);
   }
   const [name, query] = answer;
   if (query.kind !== "query") {
     throw new Error(
-      `Module method "${method}" cannot be the command "${name}". Publish an event, and react to it in a subscriber or saga.`,
+      `Contract method "${method}" cannot be the command "${name}". Publish an event, and react to it in a subscriber or saga.`,
     );
   }
   if (query.access !== "internal" && query.access !== "public") {
     throw new Error(
-      `Query "${name}" answers module method "${method}", so its access must be "internal" or "public". Calls between contexts have no actor.`,
+      `Query "${name}" answers contract method "${method}", so its access must be "internal" or "public". Calls between contexts have no actor.`,
     );
   }
   return { method, name, query };
 }
 
-function assertHasModule(
+function assertHasContract(
   { name, access, schema }: OperationDefinition & { readonly name: string },
   published: PublishedQueries,
 ): void {
   if (access === "internal" && !published.has(schema)) {
-    throw new Error(`Query "${name}" has access: "internal", but no module offers its schema.`);
+    throw new Error(`Query "${name}" has access: "internal", but no contract offers its schema.`);
   }
 }
 
-function publishQueries({ operations, modules }: ModuleContexts): PublishedQueries {
+function publishQueries({ operations, contracts }: ContractContexts): PublishedQueries {
   const published = new Map<OperationSchema, PublishedQuery>();
-  for (const [context, { methods }] of Object.entries(modules)) {
+  for (const [context, { methods }] of Object.entries(contracts)) {
     for (const [methodName, schema] of Object.entries(methods)) {
       const method = `${context}.${methodName}`;
       const other = published.get(schema);
       if (other) {
-        throw new Error(`Module methods "${other.method}" and "${method}" have the same schema.`);
+        throw new Error(`Contract methods "${other.method}" and "${method}" have the same schema.`);
       }
       published.set(schema, findPublishedQuery(method, context, schema, operations));
     }
   }
   for (const [name, operation] of Object.entries(operations)) {
-    assertHasModule({ ...operation, name }, published);
+    assertHasContract({ ...operation, name }, published);
   }
   return published;
 }
 
 function findUsedQueries({ port, uses = {} }: AnyAdapter, published: PublishedQueries): PublishedQuery[] {
-  return Object.values(uses).flatMap(({ module: moduleName, methods }) =>
+  return Object.values(uses).flatMap(({ contract: contractName, methods }) =>
     Object.entries(methods).map(([methodName, schema]) => {
       const query = published.get(schema);
       if (!query) {
         throw new Error(
-          `The adapter for port "${port.name}" calls "${moduleName}.${methodName}", but the app has no such module method.`,
+          `The adapter for port "${port.name}" calls "${contractName}.${methodName}", but the app has no such contract method.`,
         );
       }
       return query;
@@ -128,8 +128,8 @@ function assertNoLoops(adapters: readonly AnyAdapter[], published: PublishedQuer
   }
 }
 
-/** Runs the queries that modules offer, outside the transaction of the caller. */
-class ModuleCaller {
+/** Runs the queries that contracts offer, outside the transaction of the caller. */
+class ContractCaller {
   constructor(
     private readonly adapters: AdapterRegistry,
     private readonly activityHooks: ActivityHooks,
@@ -178,13 +178,13 @@ class ModuleCaller {
 }
 
 /**
- * Connects adapters that call the modules of other contexts to the queries that answer.
+ * Connects adapters that call the contracts of other contexts to the queries that answer.
  * `serve()` and `createRequestHandler()` do this. Call it for an `OperationExecutor` or an
  * `OutboxRelay` that you create, with what `loadContexts()` returned.
  */
-export function connectModules(
+export function connectContracts(
   adapters: readonly AnyAdapter[],
-  contexts: ModuleContexts,
+  contexts: ContractContexts,
   {
     reportError = () => undefined,
     ...activityHooks
@@ -199,16 +199,16 @@ export function connectModules(
     }
     findUsedQueries(source, published);
     const implement = (context: AdapterContext): unknown =>
-      source.implement({ ...context, uses: bindModules(source.uses!, context) } as AdapterContext);
+      source.implement({ ...context, uses: bindContracts(source.uses!, context) } as AdapterContext);
     return Object.freeze({ kind: "adapter", port: source.port, implementation: implement, implement });
   });
 
-  const caller = new ModuleCaller(
+  const caller = new ContractCaller(
     new AdapterRegistry(connectedAdapters),
     activityHooks,
     reportError,
   );
-  function bindModules(uses: NonNullable<AnyAdapter["uses"]>, context: CallContext) {
+  function bindContracts(uses: NonNullable<AnyAdapter["uses"]>, context: CallContext) {
     return Object.fromEntries(
       Object.entries(uses).map(([key, { methods }]) => [
         key,

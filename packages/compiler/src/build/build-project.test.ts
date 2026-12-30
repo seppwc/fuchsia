@@ -80,7 +80,7 @@ export const greet = async () => {
     expect(readFileSync(copiedTemplates[0]!, "utf8")).toBe("<h1>Home</h1>");
   });
 
-  it("gives the app a manifest of its operations, pages, subscribers, sagas, modules, and adapters", () => {
+  it("gives the app a manifest of its operations, pages, subscribers, sagas, contracts, and adapters", () => {
     const projectRoot = createProject({
       "src/app.ts": APP,
       "src/server.ts": `import { site } from "./app.ts";
@@ -89,7 +89,7 @@ console.log(JSON.stringify(site.contexts));`,
       "src/contexts/order-desk/operations/place-order.op.test.ts": "export {};",
       "src/contexts/order-desk/subscribers/place-order.subscriber.ts": "export const placeOrder = 'subscriber';",
       "src/contexts/order-desk/sagas/fulfil-order/fulfil-order.saga.ts": "export const fulfilOrder = 'saga';",
-      "src/contexts/order-desk/index.ts": "export const OrderDesk = 'module';",
+      "src/contexts/order-desk/index.ts": "export const OrderDesk = 'contract';",
       "src/contexts/order-desk/adapters/sql/orders.adapter.ts": "export const sqlOrders = 'adapter';",
       "src/contexts/order-desk/adapters/rows.ts": "export const toRow = 'helper';",
       "src/contexts/order-desk/ports/clock.ts": "export {};",
@@ -103,7 +103,7 @@ console.log(JSON.stringify(site.contexts));`,
       pages: {},
       subscribers: { "orderDesk.placeOrder": "subscriber" },
       sagas: { "orderDesk.fulfilOrder": "saga" },
-      modules: { orderDesk: "module" },
+      contracts: { orderDesk: "contract" },
       adapterFiles: [{ sqlOrders: "adapter" }],
     });
   });

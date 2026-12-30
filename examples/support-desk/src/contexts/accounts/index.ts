@@ -1,6 +1,6 @@
-import { module } from "fuchsiajs";
-import { findAccountSchema } from "./export.ts";
+import { contract } from "fuchsiajs";
+import { findAccountSchema } from "./schemas.ts";
 
-export const Accounts = module("accounts", {
+export const Accounts = contract("accounts", {
   methods: { find: findAccountSchema },
 });

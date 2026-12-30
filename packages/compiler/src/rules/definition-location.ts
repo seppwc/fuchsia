@@ -26,17 +26,17 @@ const LAYERS_BY_DEFINITION: ReadonlyMap<string, readonly ContextLayer[]> = new M
   ["saga", ["sagas"]],
   ["step", ["sagas"]],
   ["adapter", ["adapters"]],
-  ["module", ["index"]],
+  ["contract", ["index"]],
 ]);
 
 /** The rules no-domain-io and port-declaration already limit what these contain, and src/shared/. */
 const LAYERS_WITH_OWN_RULE: ReadonlySet<ContextLayer> = new Set([
   "domain",
   "ports",
-  "export",
+  "schemas",
   "index",
 ]);
-const FILE_LAYERS: ReadonlySet<ContextLayer> = new Set(["events", "export", "index"]);
+const FILE_LAYERS: ReadonlySet<ContextLayer> = new Set(["events", "schemas", "index"]);
 
 function describePlaces(definition: string, layers: readonly ContextLayer[]): string {
   const places = layers.map(

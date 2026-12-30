@@ -160,7 +160,7 @@ export const httpExchangeRates = adapter(ExchangeRates, ({ requestId, signal }) 
 
 ### Asking another context
 
-An adapter can get its data from another context instead of a database. Name the methods of its [module](/docs/building-blocks/modules#ask-another-context) in `uses`. This is not released yet:
+An adapter can get its data from another context instead of a database. Name the methods of its [contract](/docs/building-blocks/contracts#ask-another-context) in `uses`. This is not released yet:
 
 ```ts
 adapter(OrderProgress, { uses: { ordering: Ordering.pick("find") } }, ({ uses }) => ({ ... }));

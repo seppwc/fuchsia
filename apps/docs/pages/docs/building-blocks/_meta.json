@@ -5,7 +5,7 @@
   "domain": "Domain",
   "guards-and-ports": "Guards & Ports",
   "operations": "Operations",
-  "modules": "Modules",
+  "contracts": "Contracts",
   "subscribers": "Subscribers",
   "sagas": "Sagas",
   "pages": "Pages"

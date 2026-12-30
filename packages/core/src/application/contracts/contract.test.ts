@@ -3,11 +3,11 @@ import {
   adapter,
   app,
   command,
-  connectModules,
+  connectContracts,
   createRequestHandler,
   event,
   loadContexts,
-  module,
+  contract,
   OperationExecutor,
   query,
   readPort,
@@ -31,7 +31,7 @@ const findSchema = {
   output: t.nullable(t.object({ id: t.string(), displayName: t.string() })),
   errors: {},
 };
-const Accounts = module("accounts", { methods: { find: findSchema } });
+const Accounts = contract("accounts", { methods: { find: findSchema } });
 
 const AccountLookup = readPort<{ nameOf(id: string): Promise<string | null> }>("AccountLookup");
 const NameLookup = readPort<{ nameOf(id: string): Promise<string> }>("NameLookup");
@@ -84,7 +84,7 @@ const greet = query({
   ],
 });
 
-describe("module", () => {
+describe("contract", () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -140,7 +140,7 @@ describe("module", () => {
       output: t.string(),
       errors: { closed: t.object({ since: t.int() }) },
     };
-    const Closable = module("accounts", { methods: { find: closedSchema } });
+    const Closable = contract("accounts", { methods: { find: closedSchema } });
     const find = query({
       schema: closedSchema,
       access: "internal",
@@ -161,9 +161,9 @@ describe("module", () => {
     );
     const contexts = {
       operations: { "accounts.find": find },
-      modules: { accounts: Closable },
+      contracts: { accounts: Closable },
     };
-    const [connected] = connectModules([names], contexts);
+    const [connected] = connectContracts([names], contexts);
     const bound = connected!.implement(CONTEXT) as { nameOf(id: string): Promise<string> };
 
     expect(await bound.nameOf("ada")).toBe("Ada");
@@ -197,7 +197,7 @@ describe("module", () => {
   it("tells the activity hooks about the query", async () => {
     const accounts = adapter(AccountLookup, { nameOf: async () => "Ada" });
     const activities: string[] = [];
-    const [names] = connectModules([accountNames, accounts], CONTEXTS, {
+    const [names] = connectContracts([accountNames, accounts], CONTEXTS, {
       onActivity: ({ name, requestId, outcome }) => {
         activities.push(`${name} ${requestId} ${outcome}`);
       },
@@ -211,7 +211,7 @@ describe("module", () => {
   it("does not serve an internal query, and leaves it out of the OpenAPI document", async () => {
     const handle = await createRequestHandler(
       app({
-        contexts: { operations: { ...CONTEXTS.operations, "tickets.greet": greet }, modules: CONTEXTS.modules },
+        contexts: { operations: { ...CONTEXTS.operations, "tickets.greet": greet }, contracts: CONTEXTS.contracts },
         adapters: [accountNames, adapter(AccountLookup, { nameOf: async () => "Ada" })],
         openapi: { access: "public", name: "shop", version: "1" },
       }),
@@ -251,9 +251,9 @@ describe("module", () => {
     expect({ passed, failures }).toEqual({ passed: 1, failures: [] });
   });
 
-  it("asks for connectModules() where adapters were not connected", () => {
+  it("asks for connectContracts() where adapters were not connected", () => {
     expect(() => new OperationExecutor({ operations: {}, adapters: [accountNames] })).toThrow(
-      'The adapter for port "NameLookup" calls another context. Pass the adapters through connectModules() first.',
+      'The adapter for port "NameLookup" calls another context. Pass the adapters through connectContracts() first.',
     );
   });
 
@@ -293,20 +293,20 @@ describe("module", () => {
       'cannot be the command "accounts.find"',
     ],
   ])("refuses a method that has %s", (_name, operations, message) => {
-    expect(() => connectModules([], { operations, modules: { accounts: Accounts } })).toThrow(
+    expect(() => connectContracts([], { operations, contracts: { accounts: Accounts } })).toThrow(
       message,
     );
   });
 
-  it("refuses an internal query that no module offers", () => {
-    expect(() => connectModules([], { operations: CONTEXTS.operations, modules: {} })).toThrow(
-      'Query "accounts.findAccount" has access: "internal", but no module offers its schema.',
+  it("refuses an internal query that no contract offers", () => {
+    expect(() => connectContracts([], { operations: CONTEXTS.operations, contracts: {} })).toThrow(
+      'Query "accounts.findAccount" has access: "internal", but no contract offers its schema.',
     );
   });
 
-  it("refuses an adapter that calls a module the app does not have", () => {
-    expect(() => connectModules([accountNames], { operations: {}, modules: {} })).toThrow(
-      'The adapter for port "NameLookup" calls "accounts.find", but the app has no such module method.',
+  it("refuses an adapter that calls a contract the app does not have", () => {
+    expect(() => connectContracts([accountNames], { operations: {}, contracts: {} })).toThrow(
+      'The adapter for port "NameLookup" calls "accounts.find", but the app has no such contract method.',
     );
   });
 
@@ -329,30 +329,30 @@ describe("module", () => {
   it("offers events, and refuses anything else as one", () => {
     const AccountClosed = event("AccountClosed", t.object({ id: t.string() }));
 
-    expect(module("accounts", { events: { AccountClosed } }).events.AccountClosed).toBe(
+    expect(contract("accounts", { events: { AccountClosed } }).events.AccountClosed).toBe(
       AccountClosed,
     );
-    expect(() => module("accounts", { events: { AccountClosed: {} as never } })).toThrow(
+    expect(() => contract("accounts", { events: { AccountClosed: {} as never } })).toThrow(
       "events.AccountClosed must be defined with event()",
     );
   });
 
   it("refuses to pick nothing, or a method that does not exist", () => {
     expect(() => Accounts.pick()).toThrow("requires at least one method name");
-    expect(() => Accounts.pick("close" as never)).toThrow('Module "accounts" has no method "close"');
+    expect(() => Accounts.pick("close" as never)).toThrow('Contract "accounts" has no method "close"');
   });
 
-  it("loads the module of each context from its index.ts", async () => {
+  it("loads the contract of each context from its index.ts", async () => {
     const contextsDir = createContext("order-history", "orderHistory");
 
-    const { modules } = await loadContexts(contextsDir);
+    const { contracts } = await loadContexts(contextsDir);
 
-    expect(Object.entries(modules).map(([name, { methods }]) => [name, Object.keys(methods)])).toEqual(
+    expect(Object.entries(contracts).map(([name, { methods }]) => [name, Object.keys(methods)])).toEqual(
       [["orderHistory", ["find"]]],
     );
   });
 
-  it("refuses a module that is not named after its context", async () => {
+  it("refuses a contract that is not named after its context", async () => {
     const contextsDir = createContext("order-history", "orders");
 
     await expect(loadContexts(contextsDir)).rejects.toThrow('must be named "orderHistory"');
@@ -360,15 +360,15 @@ describe("module", () => {
 
   const CONTEXTS = {
     operations: { "accounts.findAccount": findAccount as OperationDefinition },
-    modules: { accounts: Accounts },
+    contracts: { accounts: Accounts },
   };
 
-  function connect(adapters: Parameters<typeof connectModules>[0]) {
-    return connectModules(adapters, CONTEXTS);
+  function connect(adapters: Parameters<typeof connectContracts>[0]) {
+    return connectContracts(adapters, CONTEXTS);
   }
 
   function callGreet(
-    adapters: Parameters<typeof connectModules>[0],
+    adapters: Parameters<typeof connectContracts>[0],
     onError?: (error: unknown) => void,
   ) {
     const executor = new OperationExecutor({
@@ -379,16 +379,16 @@ describe("module", () => {
     return executor.execute({ name: "tickets.greet", input: { id: "ada" } });
   }
 
-  function createContext(folder: string, moduleName: string): string {
-    const contextsDir = mkdtempSync(join(tmpdir(), "fuchsia-modules-"));
+  function createContext(folder: string, contractName: string): string {
+    const contextsDir = mkdtempSync(join(tmpdir(), "fuchsia-contracts-"));
     tempDirs.push(contextsDir);
     const core = resolve(__dirname, "../../index.ts");
     const files = {
-      "export.ts": `import { t } from ${JSON.stringify(core)};
+      "schemas.ts": `import { t } from ${JSON.stringify(core)};
         export const findSchema = { input: t.object({}), output: t.string(), errors: {} };`,
-      "index.ts": `import { module } from ${JSON.stringify(core)};
-        import { findSchema } from "./export.ts";
-        export const OrderHistory = module("${moduleName}", { methods: { find: findSchema } });`,
+      "index.ts": `import { contract } from ${JSON.stringify(core)};
+        import { findSchema } from "./schemas.ts";
+        export const OrderHistory = contract("${contractName}", { methods: { find: findSchema } });`,
     };
     for (const [path, content] of Object.entries(files)) {
       const target = join(contextsDir, folder, path);

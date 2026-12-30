@@ -70,11 +70,11 @@ const SHARED: PureCode = {
 const PURE_LAYERS: Readonly<Partial<Record<ContextLayer, PureCode>>> = {
   domain: DOMAIN,
   // Other contexts import both, so they must not lead to anything else in the context.
-  export: { name: "export.ts", primitives: new Set(["t"]), ownFiles: "files in src/shared/" },
+  schemas: { name: "schemas.ts", primitives: new Set(["t"]), ownFiles: "files in src/shared/" },
   index: {
     name: "index.ts",
-    primitives: new Set(["module"]),
-    ownFiles: "export.ts and events.ts of its context",
+    primitives: new Set(["contract"]),
+    ownFiles: "schemas.ts and events.ts of its context",
   },
 };
 

@@ -1,10 +1,10 @@
 import type { CallContext } from "../call-context";
 import {
-  isModuleMethods,
-  type BoundModules,
-  type ModuleMethods,
-  type ModuleUses,
-} from "../modules/module-methods";
+  isContractMethods,
+  type BoundContracts,
+  type ContractMethods,
+  type ContractUses,
+} from "../contracts/contract-methods";
 
 declare const PORT_KIND: unique symbol;
 declare const PORT_METHODS: unique symbol;
@@ -37,17 +37,17 @@ export interface PortAdapter<TMethods = unknown, TKind extends PortKind = PortKi
   readonly kind: "adapter";
   readonly port: Port<TMethods, TKind>;
   readonly implementation: AdapterImplementation<TMethods>;
-  /** The modules of other contexts that it calls. `connectModules()` provides them. */
-  readonly uses?: ModuleUses;
+  /** The contracts of other contexts that it calls. `connectContracts()` provides them. */
+  readonly uses?: ContractUses;
   /** Returns the methods for one call, such as for an adapter that wraps this one. */
   implement(context: AdapterContext): TMethods;
 }
 
-/** An adapter that calls other contexts, through their modules. */
-export interface ModuleAdapter<TMethods, TKind extends PortKind, TUses>
+/** An adapter that calls other contexts, through their contracts. */
+export interface ContractAdapter<TMethods, TKind extends PortKind, TUses>
   extends PortAdapter<TMethods, TKind> {
-  readonly uses: TUses & ModuleUses;
-  implement(context: ModuleAdapterContext<TUses>): TMethods;
+  readonly uses: TUses & ContractUses;
+  implement(context: ContractAdapterContext<TUses>): TMethods;
 }
 
 /** What an adapter knows about the call that it works for. */
@@ -59,9 +59,9 @@ export interface AdapterContext extends CallContext {
   readonly tx: unknown;
 }
 
-export interface ModuleAdapterContext<TUses> extends AdapterContext {
+export interface ContractAdapterContext<TUses> extends AdapterContext {
   /** The methods that the adapter picked. They run outside the transaction. */
-  readonly uses: BoundModules<TUses>;
+  readonly uses: BoundContracts<TUses>;
 }
 
 /** The methods of a port, or a function that creates them for each call. */
@@ -138,9 +138,9 @@ export function readPort<TMethods extends PortMethodsConstraint<TMethods>>(
   return createPortInstance<TMethods, "read">(validName, "read", Symbol(`readPort:${validName}`));
 }
 
-function createModuleAdapter<TMethods, TKind extends PortKind>(
+function createContractAdapter<TMethods, TKind extends PortKind>(
   targetPort: Port<TMethods, TKind>,
-  uses: ModuleUses,
+  uses: ContractUses,
   implementation: (context: never) => TMethods,
 ): PortAdapter<TMethods, TKind> {
   if (typeof implementation !== "function") {
@@ -149,9 +149,9 @@ function createModuleAdapter<TMethods, TKind extends PortKind>(
     );
   }
   for (const [useName, candidate] of Object.entries(uses ?? {})) {
-    if (!isModuleMethods(candidate)) {
+    if (!isContractMethods(candidate)) {
       throw new Error(
-        `Adapter for port "${targetPort.name}" uses.${useName} must be from a module: Accounts.pick("find").`,
+        `Adapter for port "${targetPort.name}" uses.${useName} must be from a contract: Accounts.pick("find").`,
       );
     }
   }
@@ -180,20 +180,20 @@ export function adapter<TMethods, TKind extends PortKind>(
 export function adapter<
   TMethods,
   TKind extends PortKind,
-  TUses extends { readonly [K in keyof TUses]: ModuleMethods<unknown> },
+  TUses extends { readonly [K in keyof TUses]: ContractMethods<unknown> },
 >(
   targetPort: Port<TMethods, TKind>,
   config: { readonly uses: TUses },
-  implementation: (context: ModuleAdapterContext<TUses>) => TMethods,
-): ModuleAdapter<TMethods, TKind, TUses>;
+  implementation: (context: ContractAdapterContext<TUses>) => TMethods,
+): ContractAdapter<TMethods, TKind, TUses>;
 export function adapter<TMethods, TKind extends PortKind>(
   targetPort: Port<TMethods, TKind>,
-  implementationOrConfig: AdapterImplementation<TMethods> | { readonly uses: ModuleUses },
-  moduleImplementation?: (context: never) => TMethods,
+  implementationOrConfig: AdapterImplementation<TMethods> | { readonly uses: ContractUses },
+  contractImplementation?: (context: never) => TMethods,
 ): PortAdapter<TMethods, TKind> {
-  if (moduleImplementation !== undefined) {
-    const { uses } = implementationOrConfig as { readonly uses: ModuleUses };
-    return createModuleAdapter(targetPort, uses, moduleImplementation);
+  if (contractImplementation !== undefined) {
+    const { uses } = implementationOrConfig as { readonly uses: ContractUses };
+    return createContractAdapter(targetPort, uses, contractImplementation);
   }
   const implementation = implementationOrConfig as AdapterImplementation<TMethods>;
   const isObject = typeof implementation === "object" && implementation !== null;

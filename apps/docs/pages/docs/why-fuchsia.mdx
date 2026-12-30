@@ -20,7 +20,7 @@ FuchsiaJS enforces clean boundaries in the TypeScript compiler and runtime so bo
 
 ### 1. Fixed Context Layout
 
-Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `access/`, `operations/`, `pages/`, `subscribers/`, and `adapters/`. Contexts react to each other's events in subscribers that run after a commit, and ask each other for data through a port and a [module](/docs/building-blocks/modules) (not released yet).
+Each bounded context lives in `src/contexts/<name>/` with dedicated folders for `domain/`, `ports/`, `access/`, `operations/`, `pages/`, `subscribers/`, and `adapters/`. Contexts react to each other's events in subscribers that run after a commit, and ask each other for data through a port and a [contract](/docs/building-blocks/contracts) (not released yet).
 
 ### 2. Least-Privilege Ports
 
