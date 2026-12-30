@@ -212,7 +212,18 @@ It can fail the check of a project that passed before. Release it as a new major
 
 ### Offer a part of the rules
 
-A project may want only some of them. Give a group its own entry in `exports`, such as `"./dates": "./dist/dates.js"`. The project then extends `@acme/fuchsia-rules/dates`.
+A project may want only some of them. For a group of rules about dates, export them from a `dates.ts`, add that file to `files` in `tsconfig.json`, and give it an entry in `package.json`:
+
+```json
+{
+  "exports": {
+    ".": "./dist/index.js",
+    "./dates": "./dist/dates.js"
+  }
+}
+```
+
+The project then extends `@acme/fuchsia-rules/dates`.
 
 ## Coding agents
 
