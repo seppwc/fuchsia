@@ -142,14 +142,7 @@ The check prints the places and passes, so nobody has to stop their work. Remove
 
 ## Share rules between projects
 
-Put the rules in a package, and export them from its main file:
-
-```ts
-export { noMoment } from "./no-moment/no-moment.rule.js";
-export { commandsNeedAUser } from "./commands-need-a-user/commands-need-a-user.rule.js";
-```
-
-Each project installs the package, and names it in `fuchsia.config.json`:
+Rules that several projects need go in a package. Each project installs it, and names it in `fuchsia.config.json`:
 
 ```json
 {
@@ -158,10 +151,68 @@ Each project installs the package, and names it in `fuchsia.config.json`:
 }
 ```
 
-- **A project gets every rule of the package**, and can turn one off or let it warn. A new version can add a rule that fails, so mention it in your changelog.
-- **Publish JavaScript.** Node.js does not run TypeScript in `node_modules/`. In a monorepo, a workspace package can stay TypeScript.
-- **Give the package a plain `"exports": "./index.js"`**, or one with `"default"`. With only `"import"`, it is not found.
-- Add `fuchsiajs` to its `peerDependencies`. To test the rules in the package, also add `@fuchsiajs/compiler` to its `devDependencies`.
+The project gets every rule of the package, and can turn one off or let it warn.
+
+Rules are code, which runs on your computer and in CI. Only extend a package that you trust.
+
+## Publish a package of rules
+
+Write and test the rules as in a project, in `rules/`. Then export them from an `index.ts`:
+
+```ts
+export { noMoment } from "./rules/no-moment/no-moment.rule.ts";
+export { commandsNeedAUser } from "./rules/commands-need-a-user/commands-need-a-user.rule.ts";
+```
+
+Node.js does not run TypeScript in `node_modules/`, so publish JavaScript. This `tsconfig.json` compiles the index and its rules to `dist/`, without the tests:
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "files": ["index.ts"]
+}
+```
+
+In `package.json`, `prepack` runs it before each `npm publish`:
+
+```json
+{
+  "name": "@acme/fuchsia-rules",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": "./dist/index.js",
+  "files": ["dist"],
+  "scripts": { "prepack": "tsc" },
+  "peerDependencies": { "fuchsiajs": "^0.1.0" },
+  "devDependencies": {
+    "@fuchsiajs/compiler": "^0.1.0",
+    "fuchsiajs": "^0.1.0",
+    "typescript": "^5.9.3"
+  }
+}
+```
+
+In a monorepo, a workspace package can stay TypeScript, with `"exports": "./index.ts"`.
+
+### Choose a prefix that is yours
+
+Two packages cannot have a rule with the same name: the check stops, and names both. Use the name of your team or company, and not a general word such as `style/`.
+
+### A new rule is a breaking change
+
+It can fail the check of a project that passed before. Release it as a new major version, and mention it in the changelog, so that each project can choose when to take it.
+
+### Offer a part of the rules
+
+A project may want only some of them. Give a group its own entry in `exports`, such as `"./dates": "./dist/dates.js"`. The project then extends `@acme/fuchsia-rules/dates`.
 
 ## Coding agents
 
