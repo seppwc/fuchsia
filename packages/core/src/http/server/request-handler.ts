@@ -1,6 +1,7 @@
 import { app as defineApp, type App, type AppOptions } from "../../composition/app";
 import { selectParts, type AppParts, type ServedDefinitions } from "../../composition/app-parts";
 import { connectApp } from "../../composition/connect-app";
+import { addPackages } from "../../composition/context-packages/add-packages";
 import { createEventDelivery, type EventDelivery } from "../../composition/event-delivery";
 import { OperationExecutor } from "../../application/operations/operation-executor";
 import { builtinFailure } from "../../application/outcome";
@@ -198,7 +199,7 @@ export async function createRequestHandler<TView = unknown>(
   definedApp: App<TView>,
   parts?: AppParts,
 ): Promise<RequestHandler> {
-  const contexts = await resolveDefinitions(definedApp);
+  const contexts = await addPackages(await resolveDefinitions(definedApp), definedApp.packages);
   const app = await connectApp(definedApp, contexts);
   const handledApp = app.outbox
     ? defineApp({ ...app, outbox: { ...app.outbox, relay: false } })

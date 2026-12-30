@@ -17,6 +17,7 @@ See [Getting Started](/docs/getting-started#requirements) for the Node.js requir
 | `fuchsia dev [--port <port>]` | Run the app and restart it on changes |
 | `fuchsia check [--json]` | Run diagnostics and examples |
 | `fuchsia build [--out <dir>]` | Build for production |
+| `fuchsia build --context <name> [--out <dir>]` | Build one context as a [package](/docs/building-blocks/context-packages#publish-it) for other apps |
 | `fuchsia openapi` | Print an OpenAPI description of the project |
 | `fuchsia rpc-types --url <openapi-url> --out <file>` | Generate a [typed client](/docs/http/typed-client) for a running app |
 | `fuchsia mcp` | Serve the project to a [coding agent](/docs/tools/coding-agents) |
@@ -168,7 +169,7 @@ fuchsia openapi > openapi.json
 
 Loads `src/contexts/` and prints the [OpenAPI document](/docs/http/openapi) of its operations: their URL, HTTP method, input, output, and errors. The app does not have to run.
 
-The title and version are the `name` and `version` in `package.json`. The command does not read `src/app.ts`, so it ignores a `name` or `version` in `app({ openapi })`.
+The title and version are the `name` and `version` in `package.json`. The command does not read `src/app.ts`, so it ignores a `name` or `version` in `app({ openapi })`, and leaves out [context packages](/docs/building-blocks/context-packages).
 
 What your modules print while they are loaded goes to standard error.
 

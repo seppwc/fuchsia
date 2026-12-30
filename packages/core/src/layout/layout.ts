@@ -10,8 +10,11 @@ export const CONTEXT_FOLDERS = Object.freeze([
 ] as const);
 
 export type ContextFolder = (typeof CONTEXT_FOLDERS)[number];
-/** `index` is the `contract()` of a context, and `schemas` the schemas that it offers. */
-export type ContextLayer = ContextFolder | "events" | "schemas" | "index";
+/**
+ * `index` is the `contract()` of a context, `schemas` the schemas that it offers, and `package`
+ * the `contextPackage()` that shares the context with other apps.
+ */
+export type ContextLayer = ContextFolder | "events" | "schemas" | "index" | "package";
 
 export interface ParsedOperationPath {
   readonly context: string;
@@ -84,7 +87,7 @@ const LAYERS_WITH_ROLES: ReadonlySet<ContextLayer> = new Set([
 
 const CONTEXT_FOLDER_SET = new Set<string>(CONTEXT_FOLDERS);
 /** The files that belong directly inside a context. */
-const ROOT_FILE_PATTERN = /^(events|schemas|index)\.(?:ts|mts|js|mjs)$/;
+const ROOT_FILE_PATTERN = /^(events|schemas|index|package)\.(?:ts|mts|js|mjs)$/;
 const OPERATION_PATH_PATTERN =
   /(?:^|\/)([a-z][a-z0-9-]*)\/operations\/([a-z][a-z0-9-]*)\.op\.(?:ts|mts|js|mjs)$/;
 const PAGE_PATH_PATTERN =
@@ -117,6 +120,7 @@ const SAME_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer[
   events: Object.freeze(["domain", "events"] as const),
   schemas: Object.freeze([] as const),
   index: Object.freeze(["events", "schemas"] as const),
+  package: Object.freeze(["domain", "ports", "adapters", "index"] as const),
   ports: Object.freeze(["domain", "ports"] as const),
   access: Object.freeze(["domain", "ports", "access"] as const),
   operations: Object.freeze(["domain", "ports", "access", "events", "schemas"] as const),
@@ -132,6 +136,7 @@ const CROSS_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer
     events: Object.freeze([] as const),
     schemas: Object.freeze([] as const),
     index: Object.freeze([] as const),
+    package: Object.freeze([] as const),
     ports: Object.freeze([] as const),
     access: Object.freeze([] as const),
     operations: Object.freeze([] as const),
@@ -143,6 +148,11 @@ const CROSS_CONTEXT_IMPORTS: Readonly<Record<ContextLayer, readonly ContextLayer
 
 export function kebabToCamel(segment: string): string {
   return segment.replace(/-([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+}
+
+/** The reverse of `kebabToCamel()`. */
+export function camelToKebab(name: string): string {
+  return name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
 }
 
 export function normalizePath(filePath: string): string {
@@ -190,7 +200,7 @@ export function classifyEntry(
   return { kind: "entry", entry, name, exportName };
 }
 
-type RootLayer = Extract<ContextLayer, "events" | "schemas" | "index">;
+type RootLayer = Extract<ContextLayer, "events" | "schemas" | "index" | "package">;
 
 function parseRootLayer(fileName: string): RootLayer | null {
   return (ROOT_FILE_PATTERN.exec(fileName)?.[1] as RootLayer | undefined) ?? null;
@@ -198,7 +208,9 @@ function parseRootLayer(fileName: string): RootLayer | null {
 
 function classifyRootFile(contextName: string, layer: RootLayer | null): ContextFile {
   if (layer === null) {
-    return misplaced("Only index.ts, schemas.ts, and events.ts may be directly inside a context.");
+    return misplaced(
+      "Only index.ts, schemas.ts, events.ts, and package.ts may be directly inside a context.",
+    );
   }
   if (layer !== "index") {
     return SUPPORT_FILE;

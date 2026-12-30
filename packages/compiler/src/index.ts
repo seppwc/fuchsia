@@ -7,6 +7,11 @@ export {
   type BuildProjectResult,
 } from "./build/build-project";
 export {
+  buildContextPackage,
+  type BuildContextPackageOptions,
+  type BuildContextPackageResult,
+} from "./build/context-package/build-context-package";
+export {
   CONFIGURABLE_RULES,
   loadProjectConfig,
   REQUIRED_RULES,

@@ -116,13 +116,15 @@ An `index.ts` that is not one `contract()` with everything written inline is rep
 
 ### `package-imports`
 
-A [package](/docs/building-blocks/layout#packages) here is anything from npm except `fuchsiajs`, or a module of Node.js, such as `node:fs`. Importing one is rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, and `src/pages/`, even for only its types. `domain/`, `src/shared/`, and `ports/` have the same limit through `no-domain-io` and `port-declaration`.
+A [package](/docs/building-blocks/layout#packages) here is anything from npm except `fuchsiajs`, or a module of Node.js, such as `node:fs`. Importing one is rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, `package.ts`, and `src/pages/`, even for only its types. `domain/`, `src/shared/`, and `ports/` have the same limit through `no-domain-io` and `port-declaration`.
 
 Pages may import one package: the [view library](/docs/building-blocks/pages#view-libraries) that the `renderer` of `app()` names. There is no setting to allow others: use them in an adapter.
 
+`subscribers/` and `sagas/` may import the contract of a [context package](/docs/building-blocks/context-packages#react-to-its-events), by its name: `import { Billing } from "@acme/billing"`.
+
 ### `adapter-io`
 
-Rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, and `src/pages/`:
+Rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, `package.ts`, and `src/pages/`:
 
 - `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`. Declare a [port](/docs/building-blocks/guards-and-ports#ports), and make the request in its adapter.
 - `process`, such as `process.env`. Read settings in `src/app.ts` or in an adapter.
@@ -252,3 +254,7 @@ const diagnostics = checkProject(process.cwd(), { extraRules });
 | `copiedAssets` | Files copied from `public/` |
 
 It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory, or an existing `src/pages/`, as shown in [`fuchsia build`](/docs/tools/cli#fuchsia-build), a file in them does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.
+
+## `buildContextPackage()`
+
+`buildContextPackage({ projectRoot, context, outDir? })` performs the build behind [`fuchsia build --context`](/docs/building-blocks/context-packages#publish-it). It returns `outDir`, `emittedFiles`, and `entry`, the compiled `package.ts`. [Why it can fail](/docs/building-blocks/context-packages#why-it-can-fail) lists what makes it throw.

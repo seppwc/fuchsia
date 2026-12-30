@@ -4,6 +4,16 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject, packageImportsRule } from "../../index";
 
+const BILLING_PACKAGE = {
+  "node_modules/fuchsiajs/index.d.ts":
+    'export interface ContractDefinition { readonly kind: "contract" }\n',
+  "node_modules/@acme/billing/index.d.ts": `
+    import type { ContractDefinition } from "fuchsiajs";
+    export declare const Billing: ContractDefinition;
+    export declare const billing: () => unknown;
+  `,
+};
+
 describe("package imports", () => {
   const tempDirs: string[] = [];
 
@@ -92,6 +102,25 @@ describe("package imports", () => {
     const messages = check(path, source);
 
     expect(messages).toEqual([]);
+  });
+
+  it.each([
+    "src/contexts/ordering/subscribers/send-receipt.subscriber.ts",
+    "src/contexts/ordering/sagas/fulfil/fulfil.saga.ts",
+  ])("are allowed in %s for the contract of a context package", (path) => {
+    const messages = check(path, 'import { Billing } from "@acme/billing";\n', BILLING_PACKAGE);
+
+    expect(messages).toEqual([]);
+  });
+
+  it.each([
+    ["src/contexts/ordering/subscribers/send-receipt.subscriber.ts", "{ Billing, billing }"],
+    ["src/contexts/ordering/subscribers/send-receipt.subscriber.ts", "* as acme"],
+    ["src/contexts/ordering/operations/list-orders.op.ts", "{ Billing }"],
+  ])("are rejected in %s for %s of a context package", (path, imported) => {
+    const messages = check(path, `import ${imported} from "@acme/billing";\n`, BILLING_PACKAGE);
+
+    expect(messages).toEqual([expect.stringContaining('cannot import the package "@acme/billing"')]);
   });
 
   function check(

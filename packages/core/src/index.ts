@@ -4,8 +4,12 @@ export {
   t,
   type Id,
   type Infer,
+  type IntSchema,
+  type NumberSchema,
+  type OptionalSchema,
   type PlainData,
   type Schema,
+  type StringSchema,
   type ValidationIssue,
   type ValidationResult,
 } from "./schema/t";
@@ -18,15 +22,37 @@ export {
 export type { OpenApiPage, OpenApiUi } from "./http/openapi/openapi-ui";
 export { readAppInfo, type AppInfo } from "./node/app-info";
 export type { JsonSchema } from "./http/openapi/json-schema";
-export { value, ValueValidationError } from "./domain/values/value";
-export { entity, EntityValidationError } from "./domain/entities/entity";
-export { event, EventValidationError, type DomainEvent } from "./domain/events/event";
+export {
+  value,
+  ValueValidationError,
+  type CreatedValue,
+  type ValueDefinition,
+  type ValueMethodContext,
+} from "./domain/values/value";
+export {
+  entity,
+  EntityValidationError,
+  type EntityDefinition,
+  type EntityMethodContext,
+  type UpdatedEntity,
+} from "./domain/entities/entity";
+export {
+  event,
+  EventValidationError,
+  type DomainEvent,
+  type EventDefinition,
+} from "./domain/events/event";
 export { aggregate } from "./domain/aggregates/aggregate";
-export { factory } from "./domain/factories/factory";
+export type {
+  ActionContext,
+  AggregateDefinition,
+  AggregateInstance,
+} from "./domain/aggregates/aggregate-types";
+export { factory, type FactoryMethodContext } from "./domain/factories/factory";
 export { strategy, StrategyValidationError } from "./domain/strategies/strategy";
 export { AggregateValidationError } from "./domain/aggregates/invariants";
 export type { Fail } from "./domain/results/failures";
-export type { Result } from "./domain/results/result";
+export type { Err, Ok, Result } from "./domain/results/result";
 
 export {
   defineRoles,
@@ -236,6 +262,16 @@ export type {
 } from "./http/rate-limit/rate-limit";
 export type { SecurityHeaders } from "./http/security-headers/security-headers";
 export { app, type App, type AppContexts, type AppOptions, type OutboxOptions } from "./composition/app";
+export {
+  contextPackage,
+  type ContextPackage,
+  type ContextPackageConfig,
+  type ContextPackageSettings,
+  type PackagedAdapterContext,
+  type PackagedContext,
+  type PackagedDefinitions,
+  type RequiredPorts,
+} from "./composition/context-packages/context-package";
 export type { AppParts } from "./composition/app-parts";
 export {
   serve,

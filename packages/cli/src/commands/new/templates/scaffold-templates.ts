@@ -382,6 +382,7 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 | \`events.ts\` | The events that \`index.ts\` may offer to other contexts | \`domain\` |
 | \`schemas.ts\` | Schemas of the queries that other contexts may call | Nothing |
 | \`index.ts\` | One \`contract()\` that offers both to other contexts | \`schemas\`, \`events\` |
+| \`package.ts\` | \`contextPackage()\`, only if other apps use the context. \`fuchsia build --context <context>\` builds it | \`domain\`, \`ports\`, \`adapters\`, \`index.ts\` |
 
 Roles are shared by all contexts. Define them in \`src/access/roles.ts\` with \`defineRoles()\`, and
 nowhere else. \`access/\`, \`operations/\`, \`pages/\`, and \`adapters/\` may import that file.

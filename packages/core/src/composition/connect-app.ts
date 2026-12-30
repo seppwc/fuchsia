@@ -9,7 +9,8 @@ export async function connectApp<TView>(
   app: App<TView>,
   contexts: LoadedContexts,
 ): Promise<App<TView>> {
-  const { adapters = [], onActivity, tracing, onError } = app;
+  const { packages = [], onActivity, tracing, onError } = app;
+  const adapters = [...(app.adapters ?? []), ...packages.flatMap((added) => added.adapters)];
   const allAdapters =
     app.contexts instanceof URL
       ? await loadAdapters(fileURLToPath(app.contexts), adapters)

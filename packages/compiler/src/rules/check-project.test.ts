@@ -768,7 +768,7 @@ describe("checkProject", () => {
   it.each([
     ["src/contexts/ordering/operations/placeOrder.op.ts", "operations/<name>.op.ts"],
     ["src/contexts/ordering/services/pricing.ts", 'Unknown folder "services"'],
-    ["src/contexts/ordering/helpers.ts", "Only index.ts, schemas.ts, and events.ts"],
+    ["src/contexts/ordering/helpers.ts", "Only index.ts, schemas.ts, events.ts, and package.ts"],
   ])("rejects the misplaced file %s", (path, reason) => {
     const projectDir = createTempProject(tempDirs, { [path]: "export {};\n" });
 

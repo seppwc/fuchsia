@@ -1,0 +1,332 @@
+# Context Packages
+
+Some contexts are not special to one app. Two shops of the same company both send invoices, and both do it by the same rules. A context package lets them share that context: its domain, commands, pages, and events, with one place to fix a bug.
+
+An app gives the context a name, sets its options, and connects it to its own database. The rest stays private, as in any other context.
+
+## Is it worth it?
+
+Copying a context is quick, and each copy can then go its own way. A package is the opposite: everyone gets the same model, and a change for one app reaches all of them.
+
+So share a context when the apps must agree, such as on how an invoice is numbered or when it is overdue. If two apps only use the same word, keep two contexts. "Customer" in a shop and "customer" at a help desk look alike, and drift apart soon.
+
+To share only the connection to a service, such as an email provider, you do not need any of this. Publish a function that takes a port and returns an [`adapter()`](/docs/building-blocks/guards-and-ports#adapters).
+
+## Make a package
+
+A package is an ordinary project with one more file in the context, `package.ts`. This example is a monorepo with the package in `packages/billing` and an app in `apps/shop`.
+
+The context has an aggregate, and a repository for it:
+
+```ts filename="packages/billing/src/contexts/billing/domain/invoice.ts"
+import { aggregate, event, factory, t } from "fuchsiajs";
+
+export const InvoiceIssued = event(
+  "InvoiceIssued",
+  t.object({ invoiceId: t.string(), dueInDays: t.int() }),
+);
+
+export const Invoice = aggregate("Invoice", {
+  state: t.object({ id: t.string(), dueInDays: t.int().min(0), issued: t.boolean() }),
+  errors: {},
+  actions: {
+    issue({ state, emit }) {
+      emit(InvoiceIssued.create({ invoiceId: state.id, dueInDays: state.dueInDays }));
+      return { ...state, issued: true };
+    },
+  },
+});
+
+export const InvoiceFactory = factory("InvoiceFactory", {
+  creates: { Invoice },
+  errors: {},
+  methods: {
+    draft({ create }, id: string, dueInDays: number) {
+      return create.Invoice({ id, dueInDays, issued: false });
+    },
+  },
+});
+```
+
+```ts filename="packages/billing/src/contexts/billing/ports/invoice-repository.ts"
+import { repository } from "fuchsiajs";
+import { Invoice } from "../domain/invoice.ts";
+
+export const InvoiceRepository = repository(Invoice);
+```
+
+How long a customer has to pay differs for each app. The context asks for it through a port, like for anything else that comes from outside:
+
+```ts filename="packages/billing/src/contexts/billing/ports/payment-terms.ts"
+import { readPort } from "fuchsiajs";
+
+export const PaymentTerms = readPort<{ days(): number }>("PaymentTerms");
+```
+
+```ts filename="packages/billing/src/contexts/billing/operations/issue-invoice.op.ts"
+import { command, t } from "fuchsiajs";
+import { Invoice, InvoiceFactory, InvoiceIssued } from "../domain/invoice.ts";
+import { InvoiceRepository } from "../ports/invoice-repository.ts";
+import { PaymentTerms } from "../ports/payment-terms.ts";
+
+export const issueInvoice = command({
+  access: "public",
+  schema: {
+    input: t.object({ invoiceId: t.string() }),
+    output: t.object({ dueInDays: t.int() }),
+    errors: { alreadyIssued: t.void() },
+  },
+  uses: { invoices: InvoiceRepository, terms: PaymentTerms },
+  async run({ input, uses, ok, fail }) {
+    const existing = await uses.invoices.get(input.invoiceId);
+    if (existing) return fail.alreadyIssued();
+    const { value: invoice } = InvoiceFactory.draft(input.invoiceId, await uses.terms.days());
+    invoice.issue();
+    await uses.invoices.save(invoice);
+    return ok({ dueInDays: invoice.state.dueInDays });
+  },
+  examples: [
+    {
+      name: "issues an invoice with the terms of the app",
+      input: { invoiceId: "inv_1" },
+      given: { invoices: { get: null }, terms: { days: 14 } },
+      expect: {
+        output: { dueInDays: 14 },
+        saved: { id: "inv_1", dueInDays: 14, issued: true },
+        events: [InvoiceIssued.create({ invoiceId: "inv_1", dueInDays: 14 })],
+      },
+    },
+    {
+      name: "refuses to issue an invoice twice",
+      input: { invoiceId: "inv_1" },
+      given: { invoices: { get: Invoice.create({ id: "inv_1", dueInDays: 14, issued: true }) } },
+      expect: { error: "alreadyIssued" },
+    },
+  ],
+});
+```
+
+Its [contract](/docs/building-blocks/contracts) offers the event to other contexts, as usual:
+
+```ts filename="packages/billing/src/contexts/billing/events.ts"
+export { InvoiceIssued } from "./domain/invoice.ts";
+```
+
+```ts filename="packages/billing/src/contexts/billing/index.ts"
+import { contract } from "fuchsiajs";
+import { InvoiceIssued } from "./events.ts";
+
+export const Billing = contract("billing", { events: { InvoiceIssued } });
+```
+
+### `package.ts`
+
+`contextPackage()` says what an app has to provide, and what it can set:
+
+```ts filename="packages/billing/src/contexts/billing/package.ts"
+import { contextPackage, t } from "fuchsiajs";
+import { fixedPaymentTerms } from "./adapters/fixed-payment-terms.ts";
+import { Billing } from "./index.ts";
+import { InvoiceRepository } from "./ports/invoice-repository.ts";
+
+export { Billing } from "./index.ts";
+export { Invoice } from "./domain/invoice.ts";
+
+export const billing = contextPackage(Billing, {
+  context: new URL(".", import.meta.url),
+  options: t.object({ paymentDays: t.int().min(0) }),
+  requires: { invoices: InvoiceRepository },
+  adapters: ({ options }) => [fixedPaymentTerms(options.paymentDays)],
+});
+```
+
+```ts filename="packages/billing/src/contexts/billing/adapters/fixed-payment-terms.ts"
+import { adapter } from "fuchsiajs";
+import { PaymentTerms } from "../ports/payment-terms.ts";
+
+export const fixedPaymentTerms = (days: number) => adapter(PaymentTerms, { days: () => days });
+```
+
+- **`context`** is the directory of the context, which is where `package.ts` is.
+- **`options`** is a [schema](/docs/building-blocks/schema) for what an app can set. Leave it out if there is nothing to set.
+- **`requires`** names the ports that the app implements.
+- **`adapters`** returns the adapters that the package brings itself. Every port in use needs an adapter from one of the two.
+
+Export the contract too, so that the app can use it. `Invoice` is exported because an adapter for the repository creates invoices.
+
+### Options go through adapters
+
+A command cannot read an option directly. It asks a port, and an adapter knows the option. This keeps the command the same in every app, and its examples can try any value without setting up a package.
+
+### The app owns its data
+
+Put your repositories in `requires`. A package that brought its own database adapter would decide for every app which database it uses, create tables in it, and stay outside the app's transactions.
+
+This is also why `.adapter.ts` files of a package are not [found](/docs/building-blocks/guards-and-ports#choosing-an-adapter), as they are in an app. You can keep one to run the context on its own, and no app gets it by accident.
+
+### `package.json`
+
+Point `exports` at `package.ts`, so that nothing else can be imported:
+
+```json filename="packages/billing/package.json"
+{
+  "name": "@acme/billing",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": "./src/contexts/billing/package.ts",
+  "peerDependencies": { "fuchsiajs": "^0.1.0" }
+}
+```
+
+`fuchsiajs` is a peer dependency, so that the package and the app use the same one.
+
+Inside a package that apps use as TypeScript, import with relative paths instead of `@/`. An app has its own `@/`, and TypeScript would look for your files there. A [published](#publish-it) package has no such limit, because the build replaces them.
+
+## Publish it
+
+Node.js does not run TypeScript in `node_modules`, so a package on npm has to be JavaScript. In a monorepo you can skip this, because the files run as they are.
+
+```bash
+fuchsia check
+fuchsia build --context billing
+```
+
+This writes `dist/contexts/billing/package.js`, with type declarations next to it. Point `package.json` there, and publish only `dist/`:
+
+```json
+{
+  "name": "@acme/billing",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": "./dist/contexts/billing/package.js",
+  "files": ["dist"],
+  "peerDependencies": { "fuchsiajs": "^0.1.0" }
+}
+```
+
+A package that your adapters import, such as `pg`, belongs in `dependencies`.
+
+To use the TypeScript files in your monorepo and still publish JavaScript, pnpm can replace `exports` when it publishes: put the second one in [`publishConfig`](https://pnpm.io/package_json#publishconfig).
+
+### What is in it
+
+The build takes the context, and the files that it imports from the rest of `src/`, such as `src/shared/` and `src/access/roles.ts`. Your `app.ts`, tests, and other contexts stay out. So do `.adapter.ts` files, unless `package.ts` imports them.
+
+### Why it can fail
+
+**The context imports another context.** The app that uses the package may not have that context, or may call it something else. Declare a port for what you need and add it to `requires`, so that the app decides who answers.
+
+**There is a type error.** `fuchsia build` does not look for them in an app, where `fuchsia check` does. Here they would end up in the types that other people get.
+
+**`context` is written in another way.** It has to be `context: new URL(".", import.meta.url)`, because the build replaces it with a list of the files. Your users can then [bundle](/docs/production/lambda) their app, which would not work if the package had to look for its files.
+
+## Use a package
+
+Call the package in `app()`:
+
+```ts filename="apps/shop/src/app.ts"
+import { app } from "fuchsiajs";
+import { billing } from "@acme/billing";
+import { memoryInvoices } from "./contexts/billing/adapters/memory-invoices.adapter.ts";
+
+export const shop = app({
+  contexts: new URL("./contexts", import.meta.url),
+  packages: [
+    billing({
+      name: "billing",
+      options: { paymentDays: 30 },
+      adapters: { invoices: memoryInvoices },
+    }),
+  ],
+});
+```
+
+A missing or wrong adapter is a type error, and stops the app when it starts. So do options that do not match the schema.
+
+### Write its adapters
+
+`billing.requires` has the ports, so you write an adapter for one like for a port of your own:
+
+```ts filename="apps/shop/src/contexts/billing/adapters/memory-invoices.adapter.ts"
+import { adapter } from "fuchsiajs";
+import { billing, type Invoice } from "@acme/billing";
+
+const invoices = new Map<string, ReturnType<typeof Invoice.create>>();
+
+export const memoryInvoices = adapter(billing.requires.invoices, {
+  get: async (id) => invoices.get(id) ?? null,
+  save: async (invoice) => void invoices.set(invoice.state.id, invoice),
+});
+```
+
+A real one uses the [transaction](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call) of the app, or asks another context through its [contract](/docs/building-blocks/contracts#ask-another-context).
+
+Keep these adapters in a folder with the name of the context, such as `src/contexts/billing/adapters/`. The folder holds the app's side of the package, and nothing else.
+
+### Choose its name
+
+`name` is always required, even if you keep the name of the author. It becomes part of your app: of URLs, such as `/rpc/billing.issueInvoice`, and of what the outbox and sagas store. Seeing it in `app.ts` also tells you where those URLs come from.
+
+Write it in camelCase, like the name of a contract. With `name: "customerBilling"`, a command is at `/rpc/customerBilling.issueInvoice`, and a page at `/customer-billing/<page>`.
+
+Two contexts cannot have the same name, so choose another one if you already have a `billing`. Contracts and events keep working, because they do not depend on the name.
+
+Choose it before you go live. After that, a new name breaks links and clients, and events and sagas that are stored under the old name are not continued.
+
+### React to its events
+
+A subscriber imports the contract from the package:
+
+```ts filename="apps/shop/src/contexts/notifications/subscribers/announce-invoice.subscriber.ts"
+import { subscriber } from "fuchsiajs";
+import { Billing } from "@acme/billing";
+import { Announcer } from "../ports/announcer.ts";
+
+export const announceInvoice = subscriber({
+  on: Billing.events.InvoiceIssued,
+  uses: { announcer: Announcer },
+  async run({ event, uses }) {
+    await uses.announcer.announce(`Invoice ${event.payload.invoiceId} is on its way.`);
+  },
+});
+```
+
+```ts filename="apps/shop/src/contexts/notifications/ports/announcer.ts"
+import { writePort } from "fuchsiajs";
+
+export const Announcer = writePort<{ announce(text: string): Promise<void> }>("Announcer");
+```
+
+```ts filename="apps/shop/src/contexts/notifications/adapters/console-announcer.adapter.ts"
+import { adapter } from "fuchsiajs";
+import { Announcer } from "../ports/announcer.ts";
+
+export const consoleAnnouncer = adapter(Announcer, {
+  announce: async (text) => console.log(text),
+});
+```
+
+[`fuchsia check`](/docs/tools/architecture-rules#package-imports) lets subscribers and sagas import the contract, but nothing else from the package.
+
+## What to tell your users
+
+**Which roles you expect.** Roles are compared by name, so `roles.any("accountant")` in a package needs an app that calls someone an accountant.
+
+**Which renderer your pages need.** Pages with a `template` work everywhere. Pages with a `view` need an app with the same `renderer`.
+
+**What a new version changes.** The contract, the options, and `requires` are your public API. So is the state of an aggregate, because every app has it in its database.
+
+### Links in pages
+
+The author of a page does not know its URL. For a link to another page of the package, write a relative one, such as `href="invoice-detail"`. The address of a command has the name in it, so get it from a port. `adapters` receives the `name`, next to the `options`:
+
+```ts
+adapters: ({ name }) => [adapter(BillingUrls, { issueInvoice: () => `/rpc/${name}.issueInvoice` })],
+```
+
+## Current limits
+
+- **An app can use a package once.** Two copies would share their ports, and so the same data.
+- **`fuchsia check` does not run the examples of a package.** Run it in the package itself.
+- **[`fuchsia openapi`](/docs/tools/cli#fuchsia-openapi) leaves packages out**, because it does not read `app.ts`. The [document that the app serves](/docs/http/openapi) has them.
+- **[`loadContexts()`](/docs/http/server#loadcontexts) leaves packages out** for the same reason. An `OutboxRelay` that you create in a separate process does not run their subscribers and sagas, so let the app run its own relay.

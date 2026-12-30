@@ -48,6 +48,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `app({ requestTimeoutMs })` — a time limit for adapters. Every request has an ID, from `X-Request-Id` or new, which `onError` and adapters receive
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes
 - `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts, `GET /public/*`, and, if turned on with `openapi: { access }`, `GET /openapi.json`
+- `contextPackage(contract, { context, options, requires, adapters })` — shares a context with other apps, in its `package.ts`. An app calls it with a `name`, for `app({ packages })`
 - `loadContexts(directory)` — discovers operations, pages, subscribers, sagas, and contracts
 - `loadAdapters(directory, chosen?)` — imports the adapters in `adapters/<name>.adapter.ts` files, which `serve()` finds itself
 - `loadPages(directory)` — discovers the pages in `src/pages/`

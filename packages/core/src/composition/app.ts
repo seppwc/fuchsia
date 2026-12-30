@@ -24,6 +24,7 @@ import type { SessionStore } from "../http/session/session-store";
 import type { AppInfo } from "../node/app-info";
 import type { AdapterFile } from "../node/adapter-loader";
 import type { LoadedContexts } from "../node/context-loader";
+import type { PackagedContext } from "./context-packages/context-package";
 
 export interface OutboxOptions {
   readonly store: OutboxStore;
@@ -46,6 +47,8 @@ export interface AppContexts extends Partial<LoadedContexts> {
 export interface AppOptions<TView = unknown> extends ActivityHooks {
   /** The `file:` URL of the contexts directory, or contexts that are already loaded. */
   readonly contexts: URL | AppContexts;
+  /** Contexts from packages: `billing({ name: "billing", options, adapters })`. */
+  readonly packages?: readonly PackagedContext[];
   /**
    * The `file:` URL of the directory with the pages that belong to no context, or pages
    * that are already loaded. `index` is served at `/`, and `about` at `/about`.

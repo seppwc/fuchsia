@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
 const CLI_DIST = dirname(createRequire(import.meta.url).resolve("@fuchsiajs/cli"));
-const CLI = join(CLI_DIST, "../bin/fuchsia.mjs");
+export const CLI = join(CLI_DIST, "../bin/fuchsia.mjs");
 
 /** Runs `fuchsia check --json` in its own process, because Vitest cannot resolve import aliases. */
 export function checkApp(appDir) {

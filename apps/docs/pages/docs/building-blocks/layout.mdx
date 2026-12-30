@@ -23,6 +23,7 @@ src/
       events.ts      the events of the context that others may know
       schemas.ts     schemas of the queries other contexts may call
       index.ts       contract(), which offers both to other contexts
+      package.ts     contextPackage(), if other apps use the context
 ```
 
 ## Discovery and naming
@@ -93,6 +94,7 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 | `domain/` | `domain` |
 | `schemas.ts` | Nothing |
 | `index.ts` | `schemas`, `events` |
+| `package.ts` | `domain`, `ports`, `adapters`, `index` |
 | `events.ts` | `domain` |
 | `ports/` | `domain`, `ports` |
 | `access/` | `domain`, `ports`, `access` |
@@ -114,6 +116,8 @@ Three layers may import something from another context, and only this:
 | --- | --- |
 | `adapters/` | `index.ts`, to call its [contract](/docs/building-blocks/contracts) |
 | `subscribers/`, `sagas/` | `index.ts`, for the events of its contract. Importing `events.ts` works until version 1.0.0, with a warning |
+
+Subscribers and sagas may import the contract of a [context package](/docs/building-blocks/context-packages) in the same way.
 
 A detour does not help: an adapter may not import a file outside `src/contexts/`, such as `src/bridge.ts`, that imports something from another context.
 
