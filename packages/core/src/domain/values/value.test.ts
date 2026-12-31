@@ -235,8 +235,8 @@ describe("value()", () => {
     const Money = createMoney();
     const price = Money.create({ amount: 500, currency: "USD" });
 
-    expect(Money.equals(price, Money.create(other))).toBe(isEqual);
-    expect(Money.equals(price, other)).toBe(isEqual);
+    expect(price.equals(Money.create(other))).toBe(isEqual);
+    expect(price.equals(other)).toBe(isEqual);
   });
 
   it("compares nested values and dates", () => {
@@ -246,8 +246,42 @@ describe("value()", () => {
       at: new Date("2026-01-01"),
     });
 
-    expect(Booking.equals(booking, { ...booking, at: new Date("2026-01-01") })).toBe(true);
-    expect(Booking.equals(booking, { ...booking, at: new Date("2026-01-02") })).toBe(false);
+    expect(booking.equals({ ...booking, at: new Date("2026-01-01") })).toBe(true);
+    expect(booking.equals({ ...booking, at: new Date("2026-01-02") })).toBe(false);
+  });
+
+  it("compares a value that has no methods of its own, and one with a rule", () => {
+    const Point = value("Point", t.object({ x: t.int() })).refine(({ x }) => x >= 0, "too low");
+    const point = Point.create({ x: 1 });
+
+    expect(point.equals(Point.create({ x: 1 }))).toBe(true);
+    expect(point.equals({ x: -1 })).toBe(false);
+    expect(Object.keys(point)).toEqual(["x"]);
+  });
+
+  it("keeps an equals() of its own, and a field with that name", () => {
+    const Name = value("Name", t.object({ text: t.string() }), {
+      equals: ({ value: name }, other: string) => name.text.toLowerCase() === other,
+    });
+    const Rule = value("Rule", t.object({ equals: t.string() }));
+
+    expect(Name.create({ text: "Ada" }).equals("ada")).toBe(true);
+    expect(Rule.create({ equals: "x" }).equals).toBe("x");
+  });
+
+  it("prefers its own methods to those of the value that it wraps", () => {
+    const Price = value("Price", createMoney(), { isFree: () => "never" });
+
+    const price = Price.create({ amount: 0, currency: "USD" });
+
+    expect(price.isFree()).toBe("never");
+  });
+
+  it("leaves a value that is not an object as it is", () => {
+    const Tags = value("Tags", t.array(t.string()));
+
+    expect(createSubject().create("Help")).toBe("Help");
+    expect(Tags.create(["a"])).toEqual(["a"]);
   });
 
   function createSubject() {

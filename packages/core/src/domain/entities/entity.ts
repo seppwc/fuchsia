@@ -7,7 +7,12 @@ import {
   type ValidationResult,
 } from "../../schema/t";
 import type { TypeIr } from "../../schema/type-ir";
-import { assertMethods, value, type ValueDefinition, type ValueMethodFn } from "../values/value";
+import {
+  assertMethods,
+  buildValueDefinition,
+  type ValueDefinition,
+  type ValueMethodFn,
+} from "../values/value";
 
 export class EntityValidationError extends Error {
   readonly entityName: string;
@@ -120,7 +125,10 @@ interface EntityRefinement<T> {
   readonly path?: readonly (string | number)[];
 }
 
-/** An entity is a value that keeps its `id`, so `value()` does the validation and binds the methods. */
+/**
+ * An entity is a value that keeps its `id`, so this validates it and binds its methods like one.
+ * It has no `equals()`, because entities are the same when their `id` is.
+ */
 function buildEntityDefinition<
   Name extends string,
   T extends EntityState,
@@ -157,7 +165,7 @@ function buildEntityDefinition<
   );
   const data = refinements.reduce(
     (definition, { predicate, message, path }) => definition.refine(predicate, message, path),
-    value(name, schema, valueMethods) as ValueDefinition<Name, T, typeof valueMethods>,
+    buildValueDefinition(name, schema, valueMethods) as ValueDefinition<Name, T, typeof valueMethods>,
   );
 
   function parse(input: unknown): ValidationResult<Instance> {

@@ -67,10 +67,22 @@ type BoundValueMethod<T, Methods, Fn> = Fn extends (
   ? (...args: Args) => R extends CreatedValue ? ValueInstance<T, Methods> : R
   : never;
 
-/** Immutable data, with the methods of its definition. */
+type NotAnObject = string | number | boolean | null | undefined | Date | readonly unknown[];
+
+/** Only objects have methods. A field or a method of the definition named `equals` comes first. */
+type EqualsMethod<T, Methods> = T extends NotAnObject
+  ? unknown
+  : "equals" extends keyof T | keyof Methods
+    ? unknown
+    : {
+        /** Whether `other` has the same data. */
+        equals(other: PlainData<T>): boolean;
+      };
+
+/** Immutable data, with `equals()` and the methods of its definition. */
 export type ValueInstance<T, Methods = NoMethods> = Readonly<T> & {
   readonly [K in keyof Methods]: BoundValueMethod<T, Methods, Methods[K]>;
-};
+} & EqualsMethod<T, Methods>;
 
 type ErrorsNamed<ErrorName extends string> = Readonly<Record<ErrorName, Schema<void>>>;
 type FailureNamed<ErrorName extends string> = ErrorName extends string
@@ -93,8 +105,6 @@ export interface ValueDefinition<
    * that rule has no error, or if the input does not match the schema.
    */
   tryCreate(input: PlainData<T>): Ok<ValueInstance<T, Methods>> | FailureNamed<ErrorName>;
-  /** Whether both have the same data. Accepts values and plain data. */
-  equals(left: PlainData<T>, right: PlainData<T>): boolean;
   refine(
     predicate: (value: Readonly<T>) => boolean,
     message: string,
@@ -144,7 +154,14 @@ function collectErrors<T>(refinements: readonly ValueRefinement<T>[]): Record<st
   );
 }
 
-function buildValueDefinition<
+function isPlainObject(data: unknown): data is object {
+  return (
+    typeof data === "object" && data !== null && Object.getPrototypeOf(data) === Object.prototype
+  );
+}
+
+/** `builtInMethods` give way to a field or a method of the definition with the same name. */
+export function buildValueDefinition<
   Name extends string,
   T,
   Methods extends ValueMethods<T>,
@@ -153,27 +170,33 @@ function buildValueDefinition<
   name: Name,
   schema: Schema<T>,
   methods: Methods,
-  refinements: readonly ValueRefinement<T>[],
+  refinements: readonly ValueRefinement<T>[] = [],
+  builtInMethods: ValueMethods<T> = {},
 ): ValueDefinition<Name, T, Methods, ErrorName> {
   type Instance = ValueInstance<T, Methods>;
-  const methodEntries = Object.entries(methods) as [string, ValueMethodFn<T>][];
-
-  function attachMethods(data: Readonly<T>): Instance {
-    if (methodEntries.length === 0) {
-      return data as Instance;
-    }
+  function bindMethods(unbound: ValueMethods<T>, data: Readonly<T>): PropertyDescriptorMap {
     const context: ValueMethodContext<T> = {
       value: data,
       create: (input) => create(input) as unknown as CreatedValue,
     };
     // Not enumerable, so that storing or comparing a value uses only its data.
-    const methodProperties = Object.fromEntries(
-      methodEntries.map(([methodName, method]) => [
+    return Object.fromEntries(
+      (Object.entries(unbound) as [string, ValueMethodFn<T>][]).map(([methodName, method]) => [
         methodName,
         { value: (...args: unknown[]) => method(context, ...args) },
       ]),
     );
-    const properties = { ...Object.getOwnPropertyDescriptors(data), ...methodProperties };
+  }
+
+  function attachMethods(data: Readonly<T>): Instance {
+    if (!isPlainObject(data)) {
+      return data as Instance;
+    }
+    const properties = {
+      ...bindMethods(builtInMethods, data),
+      ...Object.getOwnPropertyDescriptors(data),
+      ...bindMethods(methods, data),
+    };
     return Object.freeze(Object.create(Object.prototype, properties)) as Instance;
   }
 
@@ -222,7 +245,13 @@ function buildValueDefinition<
       typeof messageOrRule === "string"
         ? { message: messageOrRule, path }
         : { message: messageOrRule.error, error: messageOrRule.error };
-    return buildValueDefinition(name, schema, methods, [...refinements, { predicate, ...rule }]);
+    return buildValueDefinition(
+      name,
+      schema,
+      methods,
+      [...refinements, { predicate, ...rule }],
+      builtInMethods,
+    );
   }
 
   return {
@@ -235,7 +264,6 @@ function buildValueDefinition<
     parse,
     create,
     tryCreate,
-    equals: (left, right) => isDeepEqual(create(left), create(right)),
     refine: refine as ValueDefinition<Name, T, Methods, ErrorName>["refine"],
     toIr(): TypeIr {
       return schema.toIr();
@@ -245,7 +273,7 @@ function buildValueDefinition<
 
 /**
  * Defines an immutable value object. Call its methods on a value, as
- * `price.add(tax)`. A method never changes the value; to return another one, it
+ * `price.add(tax)`. An object also has `price.equals(other)`. A method never changes the value; to return another one, it
  * uses `create`. Use `.refine()` for every rule that the schema builders cannot
  * express. Give a rule that a caller can break an error, and create the value
  * with `tryCreate()`.
@@ -266,5 +294,10 @@ export function value<
 >(name: Name, schema: S, methods?: Methods): ValueDefinition<Name, Infer<S>, Methods> {
   const resolvedMethods = (methods ?? {}) as Methods;
   assertMethods(`Value "${name}"`, schema, Object.keys(resolvedMethods));
-  return buildValueDefinition(name, schema as Schema<Infer<S>>, resolvedMethods, []);
+  return buildValueDefinition(name, schema as Schema<Infer<S>>, resolvedMethods, [], {
+    equals({ value: data }, other: unknown) {
+      const parsed = schema.parse(other);
+      return parsed.ok && isDeepEqual(data, parsed.value);
+    },
+  });
 }

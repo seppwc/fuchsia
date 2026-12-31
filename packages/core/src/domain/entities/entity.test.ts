@@ -121,4 +121,10 @@ describe("entity()", () => {
     // @ts-expect-error `update` cannot change the `id`.
     entity("Tag", TagSchema, { move: ({ update }) => update({ id: "tag_2" }) });
   });
+  it("has no equals(), because an entity is the same when its id is", () => {
+    const Line = entity("Line", t.object({ id: t.string(), quantity: t.int() }));
+
+    expect(Line.create({ id: "l1", quantity: 1 })).not.toHaveProperty("equals");
+  });
+
 });

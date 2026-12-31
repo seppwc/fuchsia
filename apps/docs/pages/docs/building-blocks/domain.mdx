@@ -39,6 +39,7 @@ const total = price.add(price);
 
 total.amountCents; // 1000
 total.isFree(); // false
+total.equals(price); // false
 price.amountCents; // 500
 
 Money.parse({ amountCents: -1, currency: "USD" }); // { ok: false, issues: [...] }
@@ -51,7 +52,6 @@ Money.parse({ amountCents: -1, currency: "USD" }); // { ok: false, issues: [...]
 | `refine(predicate, message, path?)` | Returns a **new** definition with an extra rule; the original is unchanged |
 | `refine(predicate, { error })` | The same, for a rule that a [caller can break](#rules-that-a-caller-can-break) |
 | `tryCreate(input)` | Returns `{ ok: true, value }`, or the failure of the first broken rule |
-| `equals(left, right)` | Whether both have the same data, as in `Money.equals(price, total)`. Two values with the same data are not `===` |
 | `errors` | The errors of the rules, plus `errors.pick(...names)` |
 | `toIr()` | Returns the `TypeIr` of the underlying schema |
 | `name`, `schema` | The arguments you passed |
@@ -63,6 +63,7 @@ Methods are called on the value, as `price.add(price)`. The first parameter of a
 
 Keep in mind:
 
+- Compare two values with `price.equals(total)`, not `===`. Every value that is an object has it, and it is `true` if the data is the same. Write a method named `equals` to compare in another way. Values that are only a string or a number are compared with `===`.
 - A value never changes. A method that needs a different one returns `create({ ...value, ... })`.
 - Methods may return anything else too, such as a boolean.
 - A method cannot call another one of the same value. Move what both need to a function in the same file.
