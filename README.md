@@ -2,8 +2,6 @@
   <img src="./assets/fuchsia-logo.svg" alt="FuchsiaJS" width="360" />
 </p>
 
-> **FuchsiaJS is currently unreleased.** Its packages are not on npm yet.
-
 A Node.js backend framework with strict boundaries, explicit capabilities, and compile-time checks.
 
 ## Why FuchsiaJS

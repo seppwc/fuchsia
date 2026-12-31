@@ -81,13 +81,3 @@ Run these commands in Bash, from the root of the repository, after `npm login`. 
    ```
 
 **Release within 2 days of the last step.** npm removes a trusted publisher that has not published anything by then.
-
-### After the first release
-
-Once `0.1.0` is on npm, open a pull request that removes the notices that FuchsiaJS is unreleased:
-
-- The line at the top of `README.md`.
-- `banner` in `apps/docs/theme.config.tsx`.
-- The styles for `.nextra-banner-container` and `--nextra-banner-height` in `apps/docs/styles.css` and `apps/docs/components/landing.module.css`.
-- The sentence about npm under "Try a finished app" in `apps/docs/components/landing.tsx`.
-- The part about the time until the first release under "Documentation Upkeep" in `AGENTS.md`.

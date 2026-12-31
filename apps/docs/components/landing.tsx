@@ -175,9 +175,8 @@ export function Landing() {
         <div className={styles.exampleText}>
           <h2>Try a finished app</h2>
           <p>
-            The support desk has sign-in, two roles, pages, and a SQLite database. FuchsiaJS is not
-            on npm yet, so run it from a copy of the repository. You need Node.js 22.18 or later,
-            and pnpm.
+            The support desk has sign-in, two roles, pages, and a SQLite database. Run
+            it from a copy of the repository. You need Node.js 22.18 or later, and pnpm.
           </p>
           <pre className={styles.commands} tabIndex={0}>
             <code>{RUN_EXAMPLE}</code>

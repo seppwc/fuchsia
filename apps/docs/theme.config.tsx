@@ -11,8 +11,8 @@ const config: DocsThemeConfig = {
   logoLink: "/",
   banner: {
     // The browser remembers under this key that a reader dismissed the notice.
-    key: "unreleased-notice",
-    text: "FuchsiaJS is currently unreleased.",
+    key: "0.1.0-released",
+    text: "Version 0.1.0 released!",
   },
   project: {
     link: "https://github.com/seppwc/fuchsia",
