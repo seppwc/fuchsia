@@ -520,6 +520,41 @@ export function canRefund(order: OrderState, placedAt: Date, now: Date): boolean
 }
 ```
 
+The operation then chooses the failure, as in `if (!canRefund(order.state, placedAt, now)) return fail.tooLate();`.
+
+A decision that can fail in several ways names its own errors. Export them next to the function, and let it take the `fail` of the operation:
+
+```ts filename="src/contexts/ordering/domain/check-refund.ts"
+import { t, type Fail } from "fuchsiajs";
+import type { OrderState } from "./order.ts";
+
+const REFUND_DAYS = 30;
+
+export const refundErrors = {
+  notPlaced: t.void(),
+  tooLate: t.object({ days: t.int() }),
+};
+
+export function checkRefund(
+  order: OrderState,
+  daysSincePlaced: number,
+  fail: Fail<typeof refundErrors>,
+) {
+  if (order.status !== "placed") return fail.notPlaced();
+  if (daysSincePlaced > REFUND_DAYS) return fail.tooLate({ days: daysSincePlaced });
+  return { ok: true as const };
+}
+```
+
+Add `...refundErrors` to the `errors` of the operation, and return the failure like that of an action:
+
+```ts
+const refund = checkRefund(order.state, input.daysSincePlaced, fail);
+if (!refund.ok) return refund;
+```
+
+Do not throw for a decision that a caller has to handle, because an operation that throws responds with a `500`.
+
 ## `Result`
 
 `Result<T, E, Data>` is the exported type behind actions, factories, and operations:
