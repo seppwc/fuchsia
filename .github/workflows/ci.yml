@@ -52,6 +52,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Check the types, including those in tests
+        run: pnpm typecheck
+
       - name: Test
         run: pnpm test
 

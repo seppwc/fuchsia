@@ -34,6 +34,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint --max-warnings 0 \"src/**/*.ts*\"",
+    "typecheck": "tsc --noEmit",
     "build": "unbuild",
     "dev": "unbuild --stub"
   },

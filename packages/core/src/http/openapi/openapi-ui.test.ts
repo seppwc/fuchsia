@@ -2,13 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { OpenApiOptions } from "../../composition/app";
 import {
   app,
   createCookieSession,
   createRequestHandler,
   defineRoles,
   type HttpResponse,
-  type OpenApiOptions,
   type OpenApiUi,
 } from "../../index";
 
@@ -47,7 +47,9 @@ describe("app({ openapi: { ui } })", () => {
     );
     const csrfToken = String(response.body).replace("Billing ", "");
 
-    expect(session.verifyCsrfToken(csrfToken, session.readRawSessionToken({ cookie }))).toBe(true);
+    const sessionToken = session.readRawSessionToken({ cookie }) ?? undefined;
+
+    expect(session.verifyCsrfToken(csrfToken, sessionToken)).toBe(true);
   });
 
   it("serves the files of the UI", async () => {

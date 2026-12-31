@@ -35,6 +35,7 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 | `pnpm build`             | Build all packages and apps via Turborepo  |
 | `pnpm test`              | Run all Vitest test suites                 |
 | `pnpm lint`              | Run ESLint across all packages             |
+| `pnpm typecheck`         | Check the types, including those in tests  |
 | `pnpm format`            | Format files with Prettier                 |
 | `pnpm --filter docs dev` | Start the Nextra documentation site locally |
 
@@ -63,7 +64,7 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 2. Follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g., `feat:`, `fix:`, `docs:`, `refactor:`, `test:`).
 3. Add or update unit tests for any behavior changes.
 4. Update documentation in `README.md`, `packages/*/README.md`, and `apps/docs/pages/**` when public APIs or options change.
-5. Ensure `pnpm build`, `pnpm test`, and `pnpm lint` pass before submitting.
+5. Ensure `pnpm build`, `pnpm typecheck`, `pnpm test`, and `pnpm lint` pass before submitting.
 6. If your change affects a published package, add a changeset with `pnpm changeset` if appropriate. [Stability](./STABILITY.md) says which changes need a major version.
 7. You may use AI tools to help generate code, but you remain responsible for understanding, testing, and verifying every submitted change. Do not submit unreviewed, low-quality, or irrelevant generated code.
 8. Do not mass-submit unrelated or low-quality AI-generated pull requests. We treat that behavior as spam and may close the pull requests, block the contributor, and report the GitHub account.

@@ -16,6 +16,7 @@
 ## Checklist
 
 - [ ] `pnpm build` passes
+- [ ] `pnpm typecheck` passes
 - [ ] `pnpm test` passes
 - [ ] `pnpm lint` passes
 - [ ] Added or updated tests for behavioral changes
