@@ -127,11 +127,11 @@ Besides the declared errors, `error` can be `"unauthenticated"`, `"forbidden"`, 
 
 ## What examples cover
 
-Examples run the full pipeline: roles, input parsing, the guard, `run()` or `load()`, and output validation. They do not run HTTP, CSRF checks, your `transaction`, or subscribers.
+Examples run the full pipeline: roles, input parsing, the guard, `run()` or `load()`, and output validation. They do not run HTTP, CSRF checks, your `transaction`, or the subscribers of an event. Subscribers have [examples of their own](/docs/building-blocks/subscribers#examples).
 
 ## Running examples
 
-`fuchsia check` runs the examples of every discovered operation and [saga](/docs/building-blocks/sagas#examples), and of every page with a `template`. It prints a warning for each declared error that no example expects. That is not a failure, because an error borrowed from an aggregate may be unreachable. It also warns about pages with a `view`, which it skips because the `renderer` they need is only known to your `app()` call.
+`fuchsia check` runs the examples of every discovered operation, [saga](/docs/building-blocks/sagas#examples), and [subscriber](/docs/building-blocks/subscribers#examples), and of every page with a `template`. It prints a warning for each declared error that no example expects. That is not a failure, because an error borrowed from an aggregate may be unreachable. It also warns about pages with a `view`, which it skips because the `renderer` they need is only known to your `app()` call.
 
 To include those, or to run examples elsewhere, call `runExamples()` from a script or a test. It takes a record of names to definitions:
 
@@ -139,13 +139,14 @@ To include those, or to run examples elsewhere, call `runExamples()` from a scri
 import { fileURLToPath } from "node:url";
 import { loadContexts, runExamples } from "fuchsiajs";
 
-const { operations, pages, sagas } = await loadContexts(
+const { operations, pages, sagas, subscribers } = await loadContexts(
   fileURLToPath(new URL("../contexts", import.meta.url)),
 );
 const results = [
   await runExamples(operations),
   await runExamples(pages),
   await runExamples(sagas),
+  await runExamples(subscribers),
 ];
 
 for (const failure of results.flatMap((result) => result.failures)) {

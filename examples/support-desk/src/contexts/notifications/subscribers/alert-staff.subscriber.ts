@@ -8,4 +8,11 @@ export const alertStaff = subscriber({
   async run({ event, uses }) {
     await uses.notifier.tellStaff(`New ticket: ${event.payload.subject}`);
   },
+  examples: [
+    {
+      name: "names the subject",
+      event: { ticketId: "tkt_1", subject: "Cannot log in" },
+      expect: { calls: { notifier: { tellStaff: [["New ticket: Cannot log in"]] } } },
+    },
+  ],
 });

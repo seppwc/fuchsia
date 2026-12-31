@@ -28,7 +28,7 @@ Core runtime and framework primitives for FuchsiaJS.
 - `adapter(port, ({ tx, requestId, signal, deadline }) => methods)` — an implementation that uses the transaction, or knows which request it works for
 - `command(config)` / `query(config)` — typed operations with `access`, `schema` (`input`, `output`, and `errors`), `uses`, `run`, and `examples`
 - `contract(name, { methods, events })` — what a context offers to the others, in its `index.ts`. `adapter(port, { uses: { accounts: Accounts.pick("find") } }, ({ uses }) => methods)` calls it, and `connectContracts()` connects the two outside `serve()`
-- `subscriber({ on, uses, run })` — reactions to domain events after a command commits
+- `subscriber({ on, uses, run, examples? })` — reactions to domain events after a command commits
 - `saga(config)` / `step(name, config)` / `SagaStore` — processes of several steps, which are undone if a later one fails, and can wait for events
 - `page(config)` — server-rendered pages using a `template` file path or a `view`
 - `OutboxRelay`, `OutboxRecorder`, `OutboxStore` — events that survive a crash, and subscribers that are retried

@@ -8,6 +8,7 @@ import {
   getPropertyType,
   HANDLER_BY_KIND,
   unwrapExpression,
+  type DefinitionKind,
   type HandlerNode,
 } from "./ast-helpers";
 import { isContextMember, type HandlerScope } from "./handler-context";
@@ -19,6 +20,17 @@ const HELPER_FIX = "Move helper logic into a domain value object or aggregate.";
 const BRANCHING_FIX =
   "Move the decision into the domain, or use a failure guard: if (...) return fail.<error>(...).";
 const CALCULATION_FIX = "Move calculations into a domain value object or aggregate method.";
+/** Until then, what the rule finds in a subscriber is a warning. */
+const SUBSCRIBERS_FAIL_FROM: Version = "1.0.0";
+
+const COORDINATORS: readonly DefinitionKind[] = [
+  "command",
+  "query",
+  "page",
+  "saga",
+  "step",
+  "subscriber",
+];
 
 const COLLECTION_METHODS = new Set([
   "every",
@@ -45,6 +57,10 @@ const ARITHMETIC_OPERATORS = new Set<ts.SyntaxKind>([
   ts.SyntaxKind.PercentEqualsToken,
   ts.SyntaxKind.AsteriskAsteriskEqualsToken,
 ]);
+
+interface CoordinatorScope extends HandlerScope {
+  readonly kind: DefinitionKind;
+}
 
 interface Violation {
   readonly message: string;
@@ -166,10 +182,27 @@ function isConditionalStatement(node: ts.Node): boolean {
   );
 }
 
+/** A subscriber has no caller that needs a failure, so it may just stop, or throw to be tried again. */
+function isStopGuard(node: ts.IfStatement): boolean {
+  const [stop, ...others] = ts.isBlock(node.thenStatement)
+    ? node.thenStatement.statements
+    : [node.thenStatement];
+  return (
+    node.elseStatement === undefined &&
+    stop !== undefined &&
+    others.length === 0 &&
+    (ts.isThrowStatement(stop) || (ts.isReturnStatement(stop) && stop.expression === undefined))
+  );
+}
+
+function isAllowedGuard(node: ts.IfStatement, scope: CoordinatorScope): boolean {
+  return scope.kind === "subscriber" ? isStopGuard(node) : isFailureGuard(node, scope);
+}
+
 function findViolation(
   node: ts.Node,
   handlerName: string,
-  scope: HandlerScope,
+  scope: CoordinatorScope,
 ): Violation | null {
   const where = `inside ${handlerName}()`;
 
@@ -182,11 +215,16 @@ function findViolation(
   if (ts.isSwitchStatement(node)) {
     return { message: `switch statements are not allowed ${where}.`, fix: BRANCHING_FIX };
   }
-  if (ts.isIfStatement(node) && !isFailureGuard(node, scope)) {
-    return {
-      message: `Only single-return failure guard if statements are allowed ${where}.`,
-      fix: BRANCHING_FIX,
-    };
+  if (ts.isIfStatement(node) && !isAllowedGuard(node, scope)) {
+    return scope.kind === "subscriber"
+      ? {
+          message: `An if statement may only return or throw ${where} of a subscriber.`,
+          fix: "Move the decision into the domain, or stop early: if (...) return.",
+        }
+      : {
+          message: `Only single-return failure guard if statements are allowed ${where}.`,
+          fix: BRANCHING_FIX,
+        };
   }
   if (ts.isIfStatement(node)) {
     return findAggregateDecision(node, where, scope.checker);
@@ -235,6 +273,7 @@ function checkHandlerBody(
   sourceFile: ts.SourceFile,
   handler: HandlerNode,
   handlerName: string,
+  kind: DefinitionKind,
   { checker }: RuleContext,
 ): Diagnostic[] {
   if (!handler.body) {
@@ -256,7 +295,7 @@ function checkHandlerBody(
   }
 
   function visit(node: ts.Node): void {
-    const violation = findViolation(node, handlerName, { handler, checker });
+    const violation = findViolation(node, handlerName, { handler, checker, kind });
     if (violation) {
       const { message, fix, failsFrom } = violation;
       diagnostics.push({
@@ -301,12 +340,17 @@ export const thinRunRule: CheckRule = (ctx) =>
     const isOperationFile = ContextLayout.parseOperationPath(sourceFile.fileName) !== null;
     return [
       ...(isOperationFile ? checkTopLevelHelpers(sourceFile) : []),
-      ...findDefinitions(sourceFile, ["command", "query", "page", "saga", "step"], ctx).flatMap(
-        ({ kind, config }) =>
-          [HANDLER_BY_KIND[kind], ...(kind === "step" ? ["waitFor"] : [])].flatMap((handlerName) => {
+      ...findDefinitions(sourceFile, COORDINATORS, ctx).flatMap(({ kind, config }) =>
+        [HANDLER_BY_KIND[kind], ...(kind === "step" ? ["waitFor"] : [])]
+          .flatMap((handlerName) => {
             const handler = getFunctionProperty(config, handlerName);
-            return handler ? checkHandlerBody(sourceFile, handler, handlerName, ctx) : [];
-          }),
+            return handler ? checkHandlerBody(sourceFile, handler, handlerName, kind, ctx) : [];
+          })
+          .map((diagnostic) =>
+            kind === "subscriber"
+              ? { ...diagnostic, failsFrom: SUBSCRIBERS_FAIL_FROM }
+              : diagnostic,
+          ),
       ),
     ];
   });

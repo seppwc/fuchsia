@@ -505,11 +505,11 @@ describe("checkProject", () => {
       `,
       "src/contexts/ordering/subscribers/ignore-failure.subscriber.ts": placeOnPaidSource(
         "ignoreFailure",
-        "order?.place();",
+        "order.place();",
       ),
       "src/contexts/ordering/subscribers/handle-failure.subscriber.ts": placeOnPaidSource(
         "handleFailure",
-        "if (!order?.place().ok) return;",
+        "if (!order.place().ok) return;",
       ),
     });
 
@@ -886,8 +886,9 @@ function placeOnPaidSource(subscriberName: string, body: string): string {
       uses: { orders: OrderRepository },
       async run({ event, uses }) {
         const order = await uses.orders.get(event.payload.orderId);
+        if (!order) return;
         ${body}
-        if (order) await uses.orders.save(order);
+        await uses.orders.save(order);
       },
     });
   `;

@@ -93,15 +93,17 @@ export class ProjectChecker {
     operations,
     pages,
     sagas,
+    subscribers,
   }: LoadedContexts): Promise<RunExamplesResult> {
     const templatePages = Object.entries(pages).filter(
       ([, page]) => page.template !== undefined,
     );
-    // Run separately, because an operation, a page, and a saga can have the same name.
+    // Run separately, because an operation, a page, a saga, and a subscriber can have the same name.
     return this.combineResults(
       await runExamples(operations),
       await runExamples(Object.fromEntries(templatePages)),
       await runExamples(sagas),
+      await runExamples(subscribers),
     );
   }
 

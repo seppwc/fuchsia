@@ -26,6 +26,15 @@ function stubMethods(stubs: Readonly<Record<string, unknown>> = {}): FakePort {
   );
 }
 
+/** Whether a run can save an aggregate, so that an example has to tell what is saved. */
+export function canSave(uses: PortUses): boolean {
+  return Object.values(uses).some(
+    (candidate) =>
+      isRepository(candidate) &&
+      (candidate.allowedMethods === undefined || candidate.allowedMethods.includes("save")),
+  );
+}
+
 /** Calls a method that has no stub: throws an error that names it. */
 function failOnUnstubbedCalls(fake: FakePort, useName: string): FakePort {
   return new Proxy(fake, {

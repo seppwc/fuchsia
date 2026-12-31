@@ -264,6 +264,7 @@ export const ${toCamelCase(name)} = subscriber({
   // Required: add on: <Event>, from the events.ts of this context or the contract() of another one.
   uses: {},
   async run() {},
+  // To prove what it does, add examples: [{ name, event: <payload>, expect: { calls, saved, events } }].
 });
 `,
     },
@@ -447,6 +448,8 @@ Keep \`domain/\` flat until it clearly has several groups of concepts. Then give
 
 ## Rules
 
+- Give a subscriber \`examples\`. \`expect.calls\` lists the arguments of each call of its write ports, as in
+  \`{ mailer: { send: [["cus_1", "ord_1"]] } }\`. An \`if\` in its \`run()\` may only \`return\` or \`throw\`.
 - \`domain/\` has no I/O, clock, randomness, or packages. Pass times and IDs in as arguments.
 - Only \`adapters/\` may import packages, such as \`pg\`, \`lodash\`, or \`node:crypto\`. Elsewhere, use plain
   JavaScript for a small helper, and a port for the rest. Pages may import only the view library

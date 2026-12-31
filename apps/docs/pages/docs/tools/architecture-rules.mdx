@@ -191,6 +191,8 @@ The `steps` of a saga must be an array of names, each imported from the `steps/`
 
 ### `thin-run`
 
+The `run()` of a [subscriber](/docs/building-blocks/subscribers) is checked too, but only warns until version 1.0.0. It has nobody to return a failure to, so an `if` there may only `return;`, or `throw` to be tried again.
+
 Inside the `run()` of an operation or a saga step, a page's `load()`, and the `initialState()` and `waitFor()` of [sagas](/docs/building-blocks/sagas):
 
 - At most 15 statements, counting nested ones.

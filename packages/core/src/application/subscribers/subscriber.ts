@@ -1,7 +1,11 @@
 import type { DomainEvent, EventDefinition } from "../../domain/events/event";
+import type { PlainData } from "../../schema/t";
+import type { SavedState } from "../operations/operation";
 import type { BoundUses, CommandUsesConstraint } from "../ports/uses";
-import { assertHandler, assertUses } from "../definition-checks";
-import type { Port, PortKind } from "../ports/ports";
+import { assertExamples, assertHandler, assertUses } from "../definition-checks";
+import type { ExampleGiven } from "../examples";
+import type { InferPortMethods, Port, PortKind } from "../ports/ports";
+import type { RepositoryPort } from "../ports/repository";
 
 export interface SubscriberRunContext<
   TEventName extends string = string,
@@ -17,6 +21,51 @@ export interface SubscriberRunContext<
   readonly uses: BoundUses<TUses>;
 }
 
+type RecordableCalls<TUse> = TUse extends { readonly kind: "read" } | Pick<RepositoryPort<unknown>, "aggregate">
+  ? never
+  : {
+      readonly [Method in keyof InferPortMethods<TUse>]?: InferPortMethods<TUse>[Method] extends (
+        ...args: infer Args
+      ) => unknown
+        ? readonly Readonly<Args>[]
+        : never;
+    };
+
+export interface SubscriberExampleExpect<TUses> {
+  /**
+   * The aggregate state the subscriber saved, or `null` if it saved nothing.
+   * Required when `uses` has a repository that can save.
+   */
+  readonly saved?: SavedState<TUses> | null;
+  /** Every event of the saved aggregate, in order. Defaults to none. */
+  readonly events?: readonly DomainEvent[];
+  /** The arguments of each call of a write port, in order. Defaults to none. */
+  readonly calls?: { readonly [K in keyof TUses]?: RecordableCalls<TUses[K]> };
+}
+
+export interface SubscriberExample<TPayload, TUses> {
+  readonly name: string;
+  /** The payload of the event. */
+  readonly event: PlainData<TPayload>;
+  /** Port stubs. A method of a write port that is in `expect.calls` needs none. */
+  readonly given?: ExampleGiven<TUses, "public">;
+  readonly expect: SubscriberExampleExpect<TUses>;
+}
+
+/** An example whose types were already checked by `subscriber()`. */
+export interface RunnableSubscriberExample {
+  readonly name: string;
+  readonly event: unknown;
+  readonly given?: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>;
+  readonly expect: {
+    readonly saved?: unknown;
+    readonly events?: readonly DomainEvent[];
+    readonly calls?: Readonly<
+      Record<string, Readonly<Record<string, readonly unknown[] | undefined>> | undefined>
+    >;
+  };
+}
+
 export interface SubscriberConfig<
   TEventName extends string,
   TPayload,
@@ -25,6 +74,7 @@ export interface SubscriberConfig<
   readonly on: EventDefinition<TEventName, TPayload>;
   readonly uses: TUses & CommandUsesConstraint<TUses>;
   readonly run: (ctx: SubscriberRunContext<TEventName, TPayload, TUses>) => Promise<void> | void;
+  readonly examples?: readonly SubscriberExample<TPayload, TUses>[];
 }
 
 export interface SubscriberDefinition<
@@ -36,6 +86,7 @@ export interface SubscriberDefinition<
   readonly on: EventDefinition<TEventName, TPayload>;
   readonly uses: Readonly<TUses>;
   run(ctx: SubscriberRunContext<TEventName, TPayload, TUses>): Promise<void> | void;
+  readonly examples: readonly RunnableSubscriberExample[];
 }
 
 function isEventDefinition(value: unknown): value is EventDefinition<string, unknown> {
@@ -79,11 +130,15 @@ export function subscriber<
   }
   assertHandler("subscriber", "run", config.run);
   assertUses("subscriber", config.uses, "write");
+  if (config.examples !== undefined) {
+    assertExamples("subscriber", config.examples);
+  }
 
   return Object.freeze({
     kind: "subscriber" as const,
     on: config.on,
     uses: Object.freeze({ ...(config.uses as TUses) }),
     run: config.run,
+    examples: Object.freeze([...((config.examples ?? []) as readonly RunnableSubscriberExample[])]),
   });
 }

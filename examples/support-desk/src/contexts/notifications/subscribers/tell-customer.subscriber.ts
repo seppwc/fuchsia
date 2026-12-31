@@ -9,4 +9,11 @@ export const tellCustomer = subscriber({
     const { requesterId, subject } = event.payload;
     await uses.notifier.tellCustomer(requesterId, `New answer: ${subject}`);
   },
+  examples: [
+    {
+      name: "tells the customer who asked",
+      event: { ticketId: "tkt_1", requesterId: "ada", subject: "Cannot log in" },
+      expect: { calls: { notifier: { tellCustomer: [["ada", "New answer: Cannot log in"]] } } },
+    },
+  ],
 });
