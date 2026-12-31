@@ -3,7 +3,6 @@ import type { DomainEvent } from "../../domain/events/event";
 import type { Fail } from "../../domain/results/failures";
 import type { Ok } from "../../domain/results/result";
 import type { Infer, PlainData, Schema } from "../../schema/t";
-import type { OperationMethod } from "../../schema/type-ir";
 import { findFieldsUnfitForUrl } from "../../schema/url-input";
 import {
   assertExamples,
@@ -27,6 +26,7 @@ import type { OperationSchema } from "./operation-schema";
 import type { Port, PortKind, ReadPort } from "../ports/ports";
 import type { InferBoundPortMethods } from "../ports/repository";
 import type { BoundUses, CommandUsesConstraint, QueryUsesConstraint } from "../ports/uses";
+import type { OperationMethod } from "./operation-method";
 
 type SavedStateOf<TMethods> = unknown extends TMethods
   ? unknown

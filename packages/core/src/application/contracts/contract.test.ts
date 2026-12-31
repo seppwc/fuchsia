@@ -3,12 +3,9 @@ import {
   adapter,
   app,
   command,
-  connectContracts,
   createRequestHandler,
   event,
-  loadContexts,
   contract,
-  OperationExecutor,
   query,
   readPort,
   runExamples,
@@ -16,6 +13,7 @@ import {
   type AdapterContext,
   type OperationDefinition,
 } from "../../index";
+import { connectContracts, loadContexts, OperationExecutor } from "../../runtime/index";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";

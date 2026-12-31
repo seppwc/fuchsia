@@ -1,4 +1,5 @@
-import type { OperationMethod, TypeIr } from "fuchsiajs";
+import type { TypeIr } from "fuchsiajs";
+import type { OperationMethod } from "fuchsiajs/internal";
 
 /** What a client has to know to call an operation. */
 export interface RpcOperation {

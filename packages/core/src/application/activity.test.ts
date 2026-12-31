@@ -12,11 +12,9 @@ import {
   repository,
   subscriber,
   t,
-  type Activity,
-  type ActivityResult,
   type AppOptions,
-  type Tracing,
 } from "../index";
+import type { Activity, ActivityResult, Tracing } from "../runtime/index";
 
 const OrderPlaced = event("OrderPlaced", t.object({ id: t.string() }));
 const Order = aggregate("Order", {

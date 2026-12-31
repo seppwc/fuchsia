@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ImportAliases } from "fuchsiajs";
+import { ImportAliases } from "fuchsiajs/internal";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../../index";
 

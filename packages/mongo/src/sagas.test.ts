@@ -1,14 +1,6 @@
 import { setTimeout as wait } from "node:timers/promises";
-import {
-  event,
-  OutboxRecorder,
-  OutboxRelay,
-  saga,
-  step,
-  t,
-  type DomainEvent,
-  type SagaRecord,
-} from "fuchsiajs";
+import { event, saga, step, t, type DomainEvent } from "fuchsiajs";
+import { OutboxRecorder, OutboxRelay, type SagaRecord } from "fuchsiajs/runtime";
 import { MongoClient } from "mongodb";
 import { afterAll, afterEach, describe, expect, inject, it, vi } from "vitest";
 import { mongoOutbox, mongoSagas, mongoTransaction } from "./index";

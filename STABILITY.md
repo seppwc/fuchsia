@@ -24,7 +24,7 @@ All packages are released together and have the same version. Upgrade them toget
 
 ### Exports
 
-This covers everything that the documentation or the README of a package describes, including types and command-line options. Something that is exported but not described may change at any time.
+This covers everything that the documentation or the README of a package describes, including types and command-line options. Something that is exported but not described may change at any time. So may everything in `fuchsiajs/internal`, which is only for `@fuchsiajs/compiler` and `@fuchsiajs/cli`.
 
 Some of them pass on a part of another package. That part changes with the other package, also in a minor or patch version. In a [rule of your team](./apps/docs/pages/docs/tools/team-rules.mdx), these are the `program`, `checker`, `compilerOptions`, `sourceFiles`, and every `node`, which come from TypeScript. Functions such as `findImports()`, and passing a `node` to `report()`, are covered.
 

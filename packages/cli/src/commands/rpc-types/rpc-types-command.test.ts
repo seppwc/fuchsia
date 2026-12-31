@@ -10,7 +10,6 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   app,
-  buildOpenApiDocument,
   defineRoles,
   query,
   serve,
@@ -19,6 +18,7 @@ import {
   type GuardAccess,
   type OperationDefinition,
 } from "fuchsiajs";
+import { buildOpenApiDocument } from "fuchsiajs/runtime";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCommand, type CommandRun } from "../../testing/run-command";
 import { RpcTypesCommand } from "./rpc-types-command";

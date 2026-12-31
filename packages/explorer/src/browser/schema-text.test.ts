@@ -1,4 +1,4 @@
-import type { JsonSchema } from "fuchsiajs";
+import type { JsonSchema } from "fuchsiajs/runtime";
 import { describe, expect, it } from "vitest";
 import { describeSchema } from "./schema-text";
 

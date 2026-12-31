@@ -10,7 +10,7 @@ import {
   type Histogram,
   type Span,
 } from "@opentelemetry/api";
-import type { Activity, ActivityResult, Tracing } from "fuchsiajs";
+import type { Activity, ActivityResult, Tracing } from "fuchsiajs/runtime";
 
 const INSTRUMENTATION_NAME = "@fuchsiajs/opentelemetry";
 const MILLISECONDS_PER_SECOND = 1_000;
