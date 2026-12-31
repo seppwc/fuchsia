@@ -198,6 +198,25 @@ Inside the `run()` of an operation or a saga step, a page's `load()`, and the `i
 - No `.filter()`, `.find()`, `.some()`, `.every()`, `.sort()`, `.forEach()`, `.flatMap()`, or `.reduce()` on arrays. `.map()` is allowed for shaping output.
 - No local helper functions. Operation files cannot declare top-level ones either.
 - An `if` may only return a failure: `return fail.<name>(...)`, or `return result` where `result` is known to have failed, with no `else`.
+- An `if` may not look at the fields of an aggregate, as in `if (order.state.status === "placed")`. Warns until version 1.0.0.
+
+The last one keeps a rule where nobody can forget it. If `cancel()` leaves the check to its callers, the next operation that cancels an order may not do it:
+
+```ts
+if (order.state.status === "shipped") return fail.alreadyShipped(); // rejected
+order.cancel();
+```
+
+Let the action check it, and return its failure:
+
+```ts
+const result = order.cancel();
+if (!result.ok) return result;
+```
+
+For a rule about more than one aggregate, call a [function in `domain/`](/docs/building-blocks/domain#which-one-do-i-need), as in `if (!canRefund(order.state, now)) return fail.tooLate();`.
+
+An operation that passes:
 
 ```ts
 import { command, t } from "fuchsiajs";
