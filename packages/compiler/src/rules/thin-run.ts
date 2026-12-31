@@ -1,6 +1,6 @@
 import { ContextLayout } from "fuchsiajs";
 import ts from "typescript";
-import type { CheckRule, Diagnostic, RuleContext } from "../program";
+import type { CheckRule, Diagnostic, RuleContext, Version } from "../program";
 import {
   createDiagnostic,
   findDefinitions,
@@ -14,6 +14,7 @@ import { isContextMember, type HandlerScope } from "./handler-context";
 
 const RULE_NAME = "thin-run";
 const MAX_STATEMENTS = 15;
+const AGGREGATE_STATE_FAILS_FROM: Version = "1.0.0";
 const HELPER_FIX = "Move helper logic into a domain value object or aggregate.";
 const BRANCHING_FIX =
   "Move the decision into the domain, or use a failure guard: if (...) return fail.<error>(...).";
@@ -48,6 +49,7 @@ const ARITHMETIC_OPERATORS = new Set<ts.SyntaxKind>([
 interface Violation {
   readonly message: string;
   readonly fix: string;
+  readonly failsFrom?: Version;
 }
 
 function isFunctionInitializer(declaration: ts.VariableDeclaration): boolean {
@@ -84,6 +86,50 @@ function isFailureGuard(node: ts.IfStatement, scope: HandlerScope): boolean {
     returned !== undefined &&
     (isFailCall(returned, scope) || isFailedResult(returned, scope.checker))
   );
+}
+
+function isAggregateState(expression: ts.Expression, checker: ts.TypeChecker): boolean {
+  const target = unwrapExpression(expression);
+  return (
+    ts.isPropertyAccessExpression(target) &&
+    target.name.text === "state" &&
+    checker.getPropertyOfType(
+      checker.getNonNullableType(checker.getTypeAtLocation(target.expression)),
+      "__aggregate",
+    ) !== undefined
+  );
+}
+
+/**
+ * Finds a field of an aggregate that a condition looks at itself, such as `order.state.status`.
+ * A call decides elsewhere, so `canRefund(order.state)` is fine.
+ */
+function findAggregateField(
+  condition: ts.Node,
+  checker: ts.TypeChecker,
+): ts.PropertyAccessExpression | undefined {
+  if (ts.isCallExpression(condition)) {
+    return undefined;
+  }
+  if (ts.isPropertyAccessExpression(condition) && isAggregateState(condition.expression, checker)) {
+    return condition;
+  }
+  return ts.forEachChild(condition, (child) => findAggregateField(child, checker));
+}
+
+function findAggregateDecision(
+  { expression }: ts.IfStatement,
+  where: string,
+  checker: ts.TypeChecker,
+): Violation | null {
+  const field = findAggregateField(expression, checker);
+  return field
+    ? {
+        message: `Deciding on "${field.getText()}" is not allowed ${where}, because the rule belongs to the aggregate.`,
+        fix: "Check it in the action, and return fail.<error>(...) there. For a rule about more than one aggregate, call a function in domain/.",
+        failsFrom: AGGREGATE_STATE_FAILS_FROM,
+      }
+    : null;
 }
 
 function getArrayMethod(node: ts.Node, checker: ts.TypeChecker): string | null {
@@ -141,6 +187,9 @@ function findViolation(
       message: `Only single-return failure guard if statements are allowed ${where}.`,
       fix: BRANCHING_FIX,
     };
+  }
+  if (ts.isIfStatement(node)) {
+    return findAggregateDecision(node, where, scope.checker);
   }
   if (ts.isConditionalExpression(node) || isConditionalStatement(node)) {
     return { message: `Conditional expressions are not allowed ${where}.`, fix: BRANCHING_FIX };
@@ -209,10 +258,15 @@ function checkHandlerBody(
   function visit(node: ts.Node): void {
     const violation = findViolation(node, handlerName, { handler, checker });
     if (violation) {
-      diagnostics.push(
-        createDiagnostic(sourceFile, node, RULE_NAME, violation.message, violation.fix),
-      );
-      return;
+      const { message, fix, failsFrom } = violation;
+      diagnostics.push({
+        ...createDiagnostic(sourceFile, node, RULE_NAME, message, fix),
+        ...(failsFrom === undefined ? {} : { failsFrom }),
+      });
+      // A warning must not hide an error in the same statement.
+      if (failsFrom === undefined) {
+        return;
+      }
     }
     ts.forEachChild(node, visit);
   }
