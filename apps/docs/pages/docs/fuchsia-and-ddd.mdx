@@ -95,7 +95,7 @@ const result = ticket.reply({ authorId, authorName, body, sentAt: uses.clock.now
 
 ## One command saves one aggregate
 
-Vaughn Vernon advises changing one aggregate in each transaction, and describes when to break that rule. We do not let you break it. This fails `fuchsia check`, and at run time:
+Vaughn Vernon advises changing one aggregate in each transaction, and describes when to break that rule. FuchsiaJS does not let a command save a second one. This fails `fuchsia check`, and at run time:
 
 ```ts
 // The second save is rejected
@@ -120,6 +120,16 @@ export const reserveStock = subscriber({
 **What you gain:** short transactions, and fewer conflicts. The order does not fail because something after it did.
 
 **What it costs:** for a moment, the order is placed and the stock is not reserved yet. If you need to undo the order when there is no stock, use a [saga](/docs/building-blocks/sagas). If the event must survive a crash, add an [outbox](/docs/building-blocks/subscribers#outbox). If two things must never disagree, not even for a moment, they belong in one aggregate.
+
+**The way around it** is a [`writePort()`](/docs/building-blocks/guards-and-ports#ports). Its adapter gets the same `tx`, so it can change any number of rows together with the command:
+
+```ts
+export const Ledger = writePort<{
+  transfer(from: string, to: string, cents: number): Promise<{ ok: boolean }>;
+}>("Ledger");
+```
+
+FuchsiaJS cannot see what the adapter changes. The rules, events, and versions of the aggregates in those rows do not apply, so the SQL has to check everything, such as whether there is enough money. Try [one aggregate for what changes together](/docs/tutorials/bulk-changes) first, because that keeps the rules in `domain/`.
 
 ## Operations cannot call each other
 

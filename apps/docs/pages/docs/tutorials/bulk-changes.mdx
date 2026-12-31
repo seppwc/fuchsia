@@ -49,6 +49,12 @@ export const CustomerTickets = aggregate("CustomerTickets", {
 });
 ```
 
+**Do not write a rule twice.** Here, `Ticket` and `ListedTicket` both check only whether the ticket is open, so there is little to share. If closing gets a real rule, such as "not while a payment is open", put it in a function in `domain/` and call it from both:
+
+```ts
+export const canClose = (ticket: { readonly paymentOpen: boolean }) => !ticket.paymentOpen;
+```
+
 Each ticket has its own `TicketClosed`, so subscribers cannot tell whether it was closed alone or with others.
 
 ```ts filename="src/contexts/tickets/ports/customer-tickets-repository.ts"
