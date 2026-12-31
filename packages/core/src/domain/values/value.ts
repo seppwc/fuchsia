@@ -60,6 +60,11 @@ export type ValueMethodFn<T, Args extends unknown[] = unknown[]> = (
 type ValueMethods<T> = Record<string, ValueMethodFn<T, never[]>>;
 type NoMethods = Record<never, never>;
 
+/** A value that contains this one calls its `equals()` too, so it must accept the same data. */
+interface CustomEquals<T> {
+  readonly equals?: (ctx: ValueMethodContext<T>, other: T) => boolean;
+}
+
 type BoundValueMethod<T, Methods, Fn> = Fn extends (
   ctx: ValueMethodContext<T>,
   ...args: infer Args
@@ -154,6 +159,18 @@ function collectErrors<T>(refinements: readonly ValueRefinement<T>[]): Record<st
   );
 }
 
+/** The schema that each value was created with, which tells whether two are of the same kind. */
+const schemaByValue = new WeakMap<object, Schema<unknown>>();
+
+/** Uses the `equals()` of a value, which its definition may have replaced. */
+function compareValues(left: object, right: object): boolean | undefined {
+  const schema = schemaByValue.get(left);
+  const isSameKind = schema !== undefined && schema === schemaByValue.get(right);
+  return isSameKind && "equals" in left && typeof left.equals === "function"
+    ? Boolean(left.equals(right))
+    : undefined;
+}
+
 function isPlainObject(data: unknown): data is object {
   return (
     typeof data === "object" && data !== null && Object.getPrototypeOf(data) === Object.prototype
@@ -197,7 +214,9 @@ export function buildValueDefinition<
       ...Object.getOwnPropertyDescriptors(data),
       ...bindMethods(methods, data),
     };
-    return Object.freeze(Object.create(Object.prototype, properties)) as Instance;
+    const instance = Object.freeze(Object.create(Object.prototype, properties)) as Instance & object;
+    schemaByValue.set(instance, schema);
+    return instance;
   }
 
   function check(input: unknown): Checked<T> {
@@ -286,7 +305,11 @@ export function value<
   const Name extends string,
   S extends Schema<object>,
   Methods extends ValueMethods<Infer<S>>,
->(name: Name, schema: S, methods: Methods): ValueDefinition<Name, Infer<S>, Methods>;
+>(
+  name: Name,
+  schema: S,
+  methods: Methods & CustomEquals<Infer<S>>,
+): ValueDefinition<Name, Infer<S>, Methods>;
 export function value<
   const Name extends string,
   S extends Schema<unknown>,
@@ -297,7 +320,7 @@ export function value<
   return buildValueDefinition(name, schema as Schema<Infer<S>>, resolvedMethods, [], {
     equals({ value: data }, other: unknown) {
       const parsed = schema.parse(other);
-      return parsed.ok && isDeepEqual(data, parsed.value);
+      return parsed.ok && isDeepEqual(data, parsed.value, compareValues);
     },
   });
 }

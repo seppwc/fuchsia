@@ -261,11 +261,12 @@ describe("value()", () => {
 
   it("keeps an equals() of its own, and a field with that name", () => {
     const Name = value("Name", t.object({ text: t.string() }), {
-      equals: ({ value: name }, other: string) => name.text.toLowerCase() === other,
+      equals: ({ value: name }, other: { text: string }) =>
+        name.text.toLowerCase() === other.text.toLowerCase(),
     });
     const Rule = value("Rule", t.object({ equals: t.string() }));
 
-    expect(Name.create({ text: "Ada" }).equals("ada")).toBe(true);
+    expect(Name.create({ text: "Ada" }).equals({ text: "ada" })).toBe(true);
     expect(Rule.create({ equals: "x" }).equals).toBe("x");
   });
 
@@ -277,12 +278,46 @@ describe("value()", () => {
     expect(price.isFree()).toBe("never");
   });
 
+  it.each([
+    ["a field", (address: string) => ({ main: { address }, others: [] })],
+    ["a list", (address: string) => ({ main: { address: "x" }, others: [{ address }] })],
+  ])("uses the equals() of a value in %s", (_name, contactsOf) => {
+    const Email = createEmail();
+    const Contacts = value("Contacts", t.object({ main: Email, others: t.array(Email) }));
+    const contacts = Contacts.create(contactsOf("Ada@x.com"));
+
+    expect(contacts.equals(contactsOf("ada@x.com"))).toBe(true);
+    expect(contacts.equals(contactsOf("bob@x.com"))).toBe(false);
+  });
+
+  it("does not use equals() for a value of another kind", () => {
+    const Phone = value("Phone", t.object({ number: t.string() }));
+    const Contact = value("Contact", t.object({ via: t.union([createEmail(), Phone]) }));
+    const contact = Contact.create({ via: { address: "ada@x.com" } });
+
+    expect(contact.equals({ via: { number: "1" } })).toBe(false);
+  });
+
+  it("only accepts an equals() that takes the data of the value", () => {
+    const TextSchema = t.object({ text: t.string() });
+
+    // @ts-expect-error a value that contains this one would pass it an object
+    value("Name", TextSchema, { equals: ({ value: name }, other: string) => name.text === other });
+  });
+
   it("leaves a value that is not an object as it is", () => {
     const Tags = value("Tags", t.array(t.string()));
 
     expect(createSubject().create("Help")).toBe("Help");
     expect(Tags.create(["a"])).toEqual(["a"]);
   });
+
+  function createEmail() {
+    return value("Email", t.object({ address: t.string() }), {
+      equals: ({ value: email }, other: { address: string }) =>
+        email.address.toLowerCase() === other.address.toLowerCase(),
+    });
+  }
 
   function createSubject() {
     return value("Subject", t.string())

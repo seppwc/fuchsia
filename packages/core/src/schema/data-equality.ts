@@ -1,5 +1,12 @@
+/** Compares two objects in its own way, or returns `undefined` to compare their fields. */
+export type ObjectComparison = (left: object, right: object) => boolean | undefined;
+
 /** Whether two pieces of data have the same content, also in nested objects, arrays, and dates. */
-export function isDeepEqual(left: unknown, right: unknown): boolean {
+export function isDeepEqual(
+  left: unknown,
+  right: unknown,
+  compareObjects?: ObjectComparison,
+): boolean {
   if (Object.is(left, right)) {
     return true;
   }
@@ -20,10 +27,15 @@ export function isDeepEqual(left: unknown, right: unknown): boolean {
     if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
       return false;
     }
-    return left.every((item, index) => isDeepEqual(item, right[index]));
+    return left.every((item, index) => isDeepEqual(item, right[index], compareObjects));
   }
 
   if (typeof left === "object" && typeof right === "object") {
+    const compared = compareObjects?.(left, right);
+    if (compared !== undefined) {
+      return compared;
+    }
+
     const leftRecord = left as Record<string, unknown>;
     const rightRecord = right as Record<string, unknown>;
     const leftKeys = Object.keys(leftRecord);
@@ -37,7 +49,7 @@ export function isDeepEqual(left: unknown, right: unknown): boolean {
       if (!Object.prototype.hasOwnProperty.call(rightRecord, key)) {
         return false;
       }
-      if (!isDeepEqual(leftRecord[key], rightRecord[key])) {
+      if (!isDeepEqual(leftRecord[key], rightRecord[key], compareObjects)) {
         return false;
       }
     }

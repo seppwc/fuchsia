@@ -63,7 +63,7 @@ Methods are called on the value, as `price.add(price)`. The first parameter of a
 
 Keep in mind:
 
-- Compare two values with `price.equals(total)`, not `===`. Every value that is an object has it, and it is `true` if the data is the same. Write a method named `equals` to compare in another way. Values that are only a string or a number are compared with `===`.
+- Compare two values with `price.equals(total)`, not `===`. Every value that is an object has it, and it is `true` if the data is the same. To compare in another way, write a method named `equals` that takes the same data and returns a boolean. A value that contains this one then uses it too. Values that are only a string or a number are compared with `===`.
 - A value never changes. A method that needs a different one returns `create({ ...value, ... })`.
 - Methods may return anything else too, such as a boolean.
 - A method cannot call another one of the same value. Move what both need to a function in the same file.
