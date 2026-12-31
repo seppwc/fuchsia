@@ -20,7 +20,7 @@ Before analyzing or changing this repository, read and follow [`CONTRIBUTING.md`
 
 - Include a regression test for each claimed fix that fails without the fix and passes with it.
 - Test observable behavior and confirm that the selected tests actually execute (a setup failure or unrelated error is not regression evidence).
-- Run the verification commands in `CONTRIBUTING.md` (`pnpm build`, `pnpm test`, `pnpm lint`) and record any missing or unrun checks instead of claiming verification.
+- Run the verification commands in `CONTRIBUTING.md` (`pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint`) and record any missing or unrun checks instead of claiming verification.
 
 ## Check Related Packages
 
