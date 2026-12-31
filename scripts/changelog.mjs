@@ -1,46 +1,49 @@
-const BREAKING = "breaking";
-const OTHER = "chore";
-
-const GROUP_TITLES = new Map([
-  [BREAKING, "Breaking Changes"],
-  ["feat", "Features"],
-  ["fix", "Bug Fixes"],
-  ["refactor", "Refactors"],
-  ["docs", "Documentation"],
-  ["perf", "Performance"],
-  ["test", "Tests"],
-  [OTHER, "Maintenance"],
+const FEATURES = "Features";
+const FIXES = "Fixes";
+const BREAKING_CHANGES = "Breaking Changes";
+const GROUP_TITLES = [BREAKING_CHANGES, FEATURES, FIXES];
+const TITLE_BY_BUMP = new Map([
+  ["major", BREAKING_CHANGES],
+  ["minor", FEATURES],
+  ["patch", FIXES],
 ]);
 
-/** `type(scope)!: description`, where the scope and the `!` are optional. */
-const CONVENTIONAL_SUBJECT = /^(?<type>[a-z]+)(?:\([^)]+\))?(?<breaking>!)?:\s*.+$/;
+const BREAKING_MARK = "**Breaking:**";
+/** The packages with their bumps between two `---`, and then the text for users. */
+const CHANGESET = /^---\n(?<packages>[\s\S]*?)\n---\n(?<text>[\s\S]*)$/;
+const PACKAGE_BUMP = /^["']?[^"']+["']?:\s*(?<bump>major|minor|patch)$/;
 
-function groupOf(subject) {
-  const { type, breaking } = CONVENTIONAL_SUBJECT.exec(subject)?.groups ?? {};
-  if (breaking) return BREAKING;
-  return GROUP_TITLES.has(type) ? type : OTHER;
+function titleOf(bumps, text) {
+  if (text.includes(BREAKING_MARK)) return BREAKING_CHANGES;
+  const biggest = [...TITLE_BY_BUMP.keys()].find((bump) => bumps.includes(bump));
+  return TITLE_BY_BUMP.get(biggest);
 }
 
-function isListed({ subject }) {
-  return !subject.startsWith("chore(release):") && !subject.startsWith("Merge pull request ");
+/** Reads the content of a `.changeset/<name>.md` file. */
+export function parseChangeset(name, content) {
+  const { packages, text } = CHANGESET.exec(content.replaceAll("\r\n", "\n"))?.groups ?? {};
+  const bumps = packages?.split("\n").map((line) => PACKAGE_BUMP.exec(line.trim())?.groups.bump);
+  if (!bumps || bumps.includes(undefined) || !text.trim()) {
+    throw new Error(`Changeset "${name}" needs a bump for each package, and a text.`);
+  }
+  return { title: titleOf(bumps, text), text: text.trim() };
 }
 
-/** Renders the Markdown section of a release from its commits' `{ hash, subject }`. */
-export function renderChangelogSection(version, date, commits) {
-  const listed = commits.filter(isListed);
-  const lines = [`## v${version} (${date})`, ""];
+/** Indents the lines after the first one, so that lists and code stay part of the item. */
+function renderItem({ text }) {
+  return `- ${text.replace(/\n(?=[^\n])/g, "\n  ")}`;
+}
 
-  for (const [group, title] of GROUP_TITLES) {
-    const entries = listed
-      .filter(({ subject }) => groupOf(subject) === group)
-      .map(({ hash, subject }) => `- ${subject} (\`${hash}\`)`);
-    if (entries.length > 0) {
-      lines.push(`### ${title}`, "", ...entries, "");
-    }
-  }
+/** Renders the Markdown section of a release from its parsed changesets. */
+export function renderChangelogSection(version, date, changesets) {
+  const groups = GROUP_TITLES.map((title) => ({
+    title,
+    items: changesets.filter((changeset) => changeset.title === title).map(renderItem),
+  })).filter(({ items }) => items.length > 0);
 
-  if (listed.length === 0) {
-    lines.push("- Maintenance release.", "");
-  }
-  return lines.join("\n");
+  const body =
+    groups.length === 0
+      ? ["- Maintenance release."]
+      : groups.map(({ title, items }) => `### ${title}\n\n${items.join("\n\n")}`);
+  return `${[`## v${version} (${date})`, ...body].join("\n\n")}\n`;
 }
