@@ -11,6 +11,7 @@ export const CONFIGURABLE_RULES = Object.freeze([
   "context-boundary",
   "import-paths",
   "context-contract",
+  "unique-events",
   "package-imports",
   "adapter-io",
   "global-roles",

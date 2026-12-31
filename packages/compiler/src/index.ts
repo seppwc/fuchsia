@@ -50,6 +50,7 @@ export {
   successExampleRule,
   templateAndPublicRule,
   thinRunRule,
+  uniqueEventsRule,
   useFactoryRule,
   type CheckedDiagnostic,
   type CheckProjectOptions,
