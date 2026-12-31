@@ -423,6 +423,13 @@ export const alertStaff = subscriber({
     const { ticketId, subject } = event.payload;
     await uses.staffNotifier.ticketOpened(ticketId, subject);
   },
+  examples: [
+    {
+      name: "tells the staff which ticket it is",
+      event: { ticketId: "tkt_1", subject: "Cannot log in" },
+      expect: { calls: { staffNotifier: { ticketOpened: [["tkt_1", "Cannot log in"]] } } },
+    },
+  ],
 });
 ```
 

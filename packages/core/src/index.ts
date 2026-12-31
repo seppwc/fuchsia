@@ -175,6 +175,8 @@ export {
   subscriber,
   type SubscriberConfig,
   type SubscriberDefinition,
+  type SubscriberExample,
+  type SubscriberExampleExpect,
   type SubscriberRunContext,
 } from "./application/subscribers/subscriber";
 export {

@@ -14,17 +14,22 @@ import {
   type TemplateRenderer,
 } from "../application/pages/page";
 import { PageExecutor, type PageOutcome } from "../application/pages/page-executor";
-import { isRepository } from "../application/ports/repository";
 import { isSaga, type SagaDefinition } from "../application/sagas/saga";
+import { isSubscriber, type SubscriberDefinition } from "../application/subscribers/subscriber";
 import type { Schema } from "../schema/t";
 import { fileTemplateLoader } from "../node/template-file";
 import { HtmlTemplateRenderer } from "../template/html-renderer";
-import { ExampleAdapters, type PortStubs, type RecordedSave } from "./example-adapters";
+import { canSave, ExampleAdapters, type PortStubs, type RecordedSave } from "./example-adapters";
 import { describeMismatch, formatValue } from "./mismatch";
 import { runSagaExample } from "./run-saga-example";
+import { runSubscriberExample } from "./run-subscriber-example";
 
 type AnyErrors = Record<string, Schema<unknown>>;
-export type ExampleRunnable = OperationDefinition | PageDefinition | SagaDefinition;
+export type ExampleRunnable =
+  | OperationDefinition
+  | PageDefinition
+  | SagaDefinition
+  | SubscriberDefinition;
 
 export interface RunExamplesOptions<TView = unknown> {
   readonly templateRenderer?: TemplateRenderer;
@@ -50,14 +55,6 @@ export interface RunExamplesResult {
   readonly failures: readonly ExampleFailure[];
   /** Declared errors that no example expects. They do not affect `ok`. */
   readonly uncoveredErrors: readonly UncoveredError[];
-}
-
-function canSave(entry: OperationDefinition): boolean {
-  return Object.values(entry.uses).some(
-    (candidate) =>
-      isRepository(candidate) &&
-      (candidate.allowedMethods === undefined || candidate.allowedMethods.includes("save")),
-  );
 }
 
 function checkExpectedError(
@@ -92,7 +89,7 @@ function checkOperationOutcome(
   if (!outcome.ok) {
     return `expected output ${formatValue(expected.output)}, but got ${formatValue(outcome)}`;
   }
-  if (canSave(operation) && expected.saved === undefined) {
+  if (canSave(operation.uses) && expected.saved === undefined) {
     return `must declare expect.saved: the saved state, or null; it saved ${formatValue(recordedSave?.state ?? null)}`;
   }
   return (
@@ -166,6 +163,9 @@ async function runExample<TView>(
 }
 
 function findUncoveredErrors(operationName: string, entry: ExampleRunnable): UncoveredError[] {
+  if (isSubscriber(entry)) {
+    return [];
+  }
   const covered = new Set(
     entry.examples.map(({ expect }) => ("error" in expect ? expect.error : undefined)),
   );
@@ -174,8 +174,36 @@ function findUncoveredErrors(operationName: string, entry: ExampleRunnable): Unc
     .map((error) => ({ operationName, error }));
 }
 
+interface ExampleRun {
+  readonly exampleName: string;
+  readonly run: () => Promise<string | null>;
+}
+
+function planRuns<TView>(
+  name: string,
+  entry: ExampleRunnable,
+  options: RunExamplesOptions<TView>,
+): ExampleRun[] {
+  if (isSaga(entry)) {
+    return entry.examples.map((example) => ({
+      exampleName: example.name,
+      run: () => runSagaExample(name, entry, example),
+    }));
+  }
+  if (isSubscriber(entry)) {
+    return entry.examples.map((example) => ({
+      exampleName: example.name,
+      run: () => runSubscriberExample(name, entry, example),
+    }));
+  }
+  return entry.examples.map((example) => ({
+    exampleName: example.name,
+    run: () => runExample(name, entry, example, options),
+  }));
+}
+
 /**
- * Runs the `examples` of operations, pages, and sagas in memory, against the port
+ * Runs the `examples` of operations, pages, sagas, and subscribers in memory, against the port
  * stubs in `given`. Repository saves succeed unless `given` stubs a conflict.
  */
 export async function runExamples<TView = unknown>(
@@ -188,16 +216,7 @@ export async function runExamples<TView = unknown>(
 
   for (const [operationName, entry] of Object.entries(entries)) {
     uncoveredErrors.push(...findUncoveredErrors(operationName, entry));
-    const runs = isSaga(entry)
-      ? entry.examples.map((example) => ({
-          exampleName: example.name,
-          run: () => runSagaExample(operationName, entry, example),
-        }))
-      : entry.examples.map((example) => ({
-          exampleName: example.name,
-          run: () => runExample(operationName, entry, example, options),
-        }));
-    for (const { exampleName, run } of runs) {
+    for (const { exampleName, run } of planRuns(operationName, entry, options)) {
       total += 1;
       const problem = await run();
       if (problem !== null) {
