@@ -23,52 +23,84 @@ export interface AggregateInstance<State, Name extends string = string> {
   readonly version: number;
 }
 
+/** What a derived function knows. It has no `fail` or `emit`, because it only answers. */
+export interface DerivedContext<State> {
+  readonly state: Readonly<State>;
+}
+
+export type DerivedFn<State, Args extends unknown[] = unknown[]> = (
+  ctx: DerivedContext<State>,
+  ...args: Args
+) => unknown;
+
+type DerivedFns<State> = Record<string, DerivedFn<State, never[]>>;
+export type NoDerived = Record<never, never>;
+
+export type BoundDerived<State, Derived> = {
+  readonly [K in keyof Derived]: Derived[K] extends (
+    ctx: DerivedContext<State>,
+    ...args: infer Args
+  ) => infer R
+    ? (...args: Args) => R
+    : never;
+};
+
 export interface ActionContext<
   State,
   Errors extends ErrorSchemas = ErrorSchemas,
+  Derived = NoDerived,
 > {
   readonly state: Readonly<State>;
+  /** The derived functions of the aggregate, about the state before the action. */
+  readonly derived: BoundDerived<State, Derived>;
   readonly fail: Fail<Errors>;
   emit(event: DomainEvent): void;
 }
+
+type ActionOutcome<State, Errors extends ErrorSchemas> =
+  | PlainData<State>
+  | Err<Extract<keyof Errors, string>, unknown>;
 
 export type AggregateActionFn<
   State,
   Errors extends ErrorSchemas = ErrorSchemas,
   Args extends unknown[] = unknown[],
+  Derived = NoDerived,
 > = (
-  ctx: ActionContext<State, Errors>,
+  ctx: ActionContext<State, Errors, Derived>,
   ...args: Args
-) => PlainData<State> | Err<Extract<keyof Errors, string>, unknown>;
+) => ActionOutcome<State, Errors>;
 
-export type BoundAction<
-  State,
-  Errors extends ErrorSchemas,
-  Fn,
-> = Fn extends (ctx: ActionContext<State, Errors>, ...args: infer Args) => infer R
+/**
+ * What `aggregate()` infers its actions from. `AggregateConfig` checks their context, because
+ * a constraint that names `Derived` would keep TypeScript from inferring it.
+ */
+export type AggregateActions<State, Errors extends ErrorSchemas> = Record<
+  string,
+  (ctx: never, ...args: never[]) => ActionOutcome<State, Errors>
+>;
+
+export type BoundAction<Fn> = Fn extends (ctx: never, ...args: infer Args) => infer R
   ? (...args: Args) => Ok<void> | Extract<R, Err<string, unknown>>
   : never;
 
-export type BoundActions<
-  State,
-  Errors extends ErrorSchemas,
-  Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
-> = {
-  readonly [K in keyof Actions]: BoundAction<State, Errors, Actions[K]>;
+export type BoundActions<Actions> = {
+  readonly [K in keyof Actions]: BoundAction<Actions[K]>;
 };
 
-/** An aggregate with its actions as methods, which are the only way to change its state. */
-export type AggregateWithActions<
+/** An aggregate with its actions and derived functions as methods. Only actions change its state. */
+export type AggregateWithMethods<
   Name extends string,
   State,
-  Errors extends ErrorSchemas,
-  Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
-> = AggregateInstance<State, Name> & BoundActions<State, Errors, Actions>;
+  Actions,
+  Derived = NoDerived,
+> = AggregateInstance<State, Name> & BoundActions<Actions> & BoundDerived<State, Derived>;
 
 export interface AggregateConfig<
   StateSchema extends Schema<AggregateState>,
   Errors extends ErrorSchemas,
-  Actions extends Record<string, AggregateActionFn<Infer<StateSchema>, Errors, never[]>>,
+  Actions extends AggregateActions<Infer<StateSchema>, Errors>,
+  Derived extends DerivedFns<Infer<StateSchema>> = NoDerived,
 > {
   /** Must include an `id`. */
   readonly state: StateSchema;
@@ -76,24 +108,31 @@ export interface AggregateConfig<
   readonly errors: Errors;
   /** Checked on every new instance and after every action. A broken invariant throws. */
   readonly invariants?: readonly AggregateInvariant<Infer<StateSchema>>[];
+  /**
+   * Questions that the state answers, such as `canBeCancelled`. Write them before
+   * `actions`, so that TypeScript knows them there.
+   */
+  readonly derived?: Derived & DerivedFns<Infer<StateSchema>>;
   /** Each returns the next state, or `fail.<errorName>(payload)`. */
-  readonly actions: Actions;
+  readonly actions: Actions &
+    Record<string, AggregateActionFn<Infer<StateSchema>, Errors, never[], Derived>>;
 }
 
 export interface AggregateDefinition<
   Name extends string,
   State,
   Errors extends ErrorSchemas,
-  Actions extends Record<string, AggregateActionFn<State, Errors, never[]>>,
+  Actions extends AggregateActions<State, Errors>,
+  Derived = NoDerived,
 > {
   readonly name: Name;
   readonly state: Schema<State>;
   readonly errors: DeclaredErrors<Errors>;
-  create(input: PlainData<State>): AggregateWithActions<Name, State, Errors, Actions>;
+  create(input: PlainData<State>): AggregateWithMethods<Name, State, Actions, Derived>;
   rehydrate(
     input: unknown,
     version: number,
-  ): AggregateWithActions<Name, State, Errors, Actions>;
+  ): AggregateWithMethods<Name, State, Actions, Derived>;
   /** Whether this aggregate produced the instance. */
   owns(instance: unknown): boolean;
   drainEvents(instance: AggregateInstance<State, Name>): readonly DomainEvent[];

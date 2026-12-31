@@ -6,10 +6,14 @@ import { createFail, type ErrorSchemas, type Fail } from "../results/failures";
 import { isErr, ok, type Result } from "../results/result";
 import type {
   AggregateActionFn,
+  AggregateActions,
   AggregateConfig,
   AggregateDefinition,
   AggregateState,
-  AggregateWithActions,
+  AggregateWithMethods,
+  BoundDerived,
+  DerivedFn,
+  NoDerived,
 } from "./aggregate-types";
 import { AggregateValidationError, checkInvariants } from "./invariants";
 import { drainEvents, recordEvents } from "./pending-events";
@@ -17,10 +21,24 @@ import { drainEvents, recordEvents } from "./pending-events";
 /** `then` would make `await repository.get(id)` treat the aggregate as a promise. */
 const RESERVED_INSTANCE_KEYS = new Set(["state", "version", "then"]);
 
-function assertNoReservedActions(aggregateName: string, actions: object): void {
-  for (const key of Object.keys(actions)) {
+function assertNoReservedKeys(
+  aggregateName: string,
+  kind: "action" | "derived function",
+  functions: object,
+): void {
+  for (const key of Object.keys(functions)) {
     if (RESERVED_INSTANCE_KEYS.has(key)) {
-      throw new Error(`Aggregate "${aggregateName}" cannot define reserved action "${key}"`);
+      throw new Error(`Aggregate "${aggregateName}" cannot define reserved ${kind} "${key}"`);
+    }
+  }
+}
+
+function assertDistinctNames(aggregateName: string, actions: object, derived: object): void {
+  for (const key of Object.keys(derived)) {
+    if (Object.hasOwn(actions, key)) {
+      throw new Error(
+        `Aggregate "${aggregateName}" has both an action and a derived function named "${key}"`,
+      );
     }
   }
 }
@@ -28,21 +46,27 @@ function assertNoReservedActions(aggregateName: string, actions: object): void {
 /**
  * Defines a consistency boundary: state, the errors it can report, and the
  * only actions that may change it. Call actions on an instance, as
- * `order.place()`, and commit the change with `save(order)`.
+ * `order.place()`, and commit the change with `save(order)`. Functions in
+ * `derived` answer questions about the state, as `order.canBeCancelled()`.
  */
 export function aggregate<
   const Name extends string,
   StateSchema extends Schema<AggregateState>,
   Errors extends ErrorSchemas,
-  Actions extends Record<string, AggregateActionFn<Infer<StateSchema>, Errors, never[]>>,
+  Actions extends AggregateActions<Infer<StateSchema>, Errors>,
+  Derived extends Record<string, DerivedFn<Infer<StateSchema>, never[]>> = NoDerived,
 >(
   name: Name,
-  config: AggregateConfig<StateSchema, Errors, Actions>,
-): AggregateDefinition<Name, Infer<StateSchema>, Errors, Actions> {
+  config: AggregateConfig<StateSchema, Errors, Actions, Derived>,
+): AggregateDefinition<Name, Infer<StateSchema>, Errors, Actions, Derived> {
   type State = Infer<StateSchema>;
-  type Instance = AggregateWithActions<Name, State, Errors, Actions>;
+  type Instance = AggregateWithMethods<Name, State, Actions, Derived>;
+  type Action = AggregateActionFn<State, Errors, unknown[], Derived>;
 
-  assertNoReservedActions(name, config.actions);
+  const derivedFns = config.derived ?? {};
+  assertNoReservedKeys(name, "action", config.actions);
+  assertNoReservedKeys(name, "derived function", derivedFns);
+  assertDistinctNames(name, config.actions, derivedFns);
   const errors = createPickableErrors(`Aggregate "${name}"`, config.errors);
 
   const stateByInstance = new WeakMap<object, Readonly<State>>();
@@ -65,15 +89,28 @@ export function aggregate<
     return typeof instance === "object" && instance !== null && stateByInstance.has(instance);
   }
 
+  function bindDerived(instance: object): BoundDerived<State, Derived> {
+    const bound = Object.entries(derivedFns as Record<string, DerivedFn<State>>).map(
+      ([derivedName, derive]) => [
+        derivedName,
+        (...args: unknown[]) =>
+          derive({ state: stateByInstance.get(instance) as Readonly<State> }, ...args),
+      ],
+    );
+    return Object.freeze(Object.fromEntries(bound));
+  }
+
   function runAction(
     instance: object,
-    action: AggregateActionFn<State, Errors>,
+    derived: BoundDerived<State, Derived>,
+    action: Action,
     args: unknown[],
   ): Result<void> {
     const emitted: DomainEvent[] = [];
     const outcome = action(
       {
         state: stateByInstance.get(instance) as Readonly<State>,
+        derived,
         fail,
         emit: (domainEvent) => {
           emitted.push(deepFreeze(domainEvent));
@@ -98,11 +135,14 @@ export function aggregate<
       },
       version,
     };
+    const derived = bindDerived(instance);
+    // Not enumerable, so that logging or comparing an instance shows only its data.
+    for (const [derivedName, derive] of Object.entries(derived)) {
+      Object.defineProperty(instance, derivedName, { value: derive });
+    }
     for (const [actionName, action] of Object.entries(config.actions)) {
-      // Not enumerable, so that logging or comparing an instance shows only its data.
       Object.defineProperty(instance, actionName, {
-        value: (...args: unknown[]) =>
-          runAction(instance, action as AggregateActionFn<State, Errors>, args),
+        value: (...args: unknown[]) => runAction(instance, derived, action as Action, args),
       });
     }
     stateByInstance.set(instance, initialState);
