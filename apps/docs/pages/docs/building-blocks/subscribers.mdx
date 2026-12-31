@@ -112,7 +112,7 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 | `retry(delivery, delayMs, reason)` | Make it due after `delayMs`, unless `attempt` has changed |
 | `abandon(delivery, reason)` | Never return it from `claim` again, unless `attempt` has changed |
 
-`new OutboxRelay(options)` runs subscribers without a server, for example in a separate process. `start()` begins, and `stop()` resolves once the subscriber that is running has finished.
+`new OutboxRelay(options)` runs subscribers without a server, for example in a separate process. `start()` begins, and `stop()` resolves once every subscriber that is running has finished.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -125,10 +125,23 @@ It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres
 | `pollIntervalMs` | `1000` | How often to look for deliveries from other processes |
 | `leaseMs` | `60000` | How long a subscriber may take before another relay may run it too |
 | `maxAttempts` | `15` | When to give up |
+| `concurrency` | `1` | How many [run at once](#several-at-once) |
 | `onActivity`, `tracing` | None | As for [`app()`](/docs/production/logs#logs-and-errors), for every attempt |
 | `onError` | Writes to stderr | Called with the error and the delivery for every failed attempt, or without a delivery if the store fails |
 
-A relay runs one subscriber at a time. Start more of them to handle more events.
+### Several at once
+
+A relay runs one subscriber or saga step at a time, so a slow one holds up all others. To run more, set `concurrency`, also for the relay of `app()`:
+
+```ts
+outbox: { store: postgresOutbox(pool), relay: { concurrency: 5 } }
+```
+
+- **Each needs a connection** for its transaction, so the pool must have more than `concurrency`. Requests need some too.
+- **Events may be handled in another order**, and two of the same aggregate at once. Do not rely on the order with a `concurrency` of 1 either: an event that is tried again comes after later ones.
+- **Your `transaction` must be able to run several at once.** That of `@fuchsiajs/postgres` and `@fuchsiajs/mongo` can, but a single SQLite connection cannot.
+
+Several processes can also share an outbox, each with its own relay.
 
 ## `SubscriberDispatcher`
 
