@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { t, type Id, type Infer } from "../../schema/t";
 import { aggregate } from "../aggregates/aggregate";
 import { EventValidationError, event } from "../events/event";
+import type { Err } from "../results/result";
 import { ValueValidationError, value } from "./value";
 
 describe("value()", () => {
@@ -168,6 +169,92 @@ describe("value()", () => {
       value("Email", t.string(), { domain: () => "example.com" }),
     ).toThrow("needs a t.object() schema");
   });
+
+  it("returns the error of a rule that the input breaks", () => {
+    const Subject = createSubject();
+
+    const failure = Subject.tryCreate(" ");
+
+    expect(failure).toEqual({ ok: false, error: "emptySubject", data: undefined });
+    expectTypeOf<Extract<typeof failure, { ok: false }>>().toEqualTypeOf<
+      Err<"emptySubject", void> | Err<"longSubject", void>
+    >();
+  });
+
+  it("returns the value when every rule holds", () => {
+    const created = createSubject().tryCreate("Help");
+
+    expect(created).toEqual({ ok: true, value: "Help" });
+  });
+
+  it("throws from tryCreate() for input that does not match the schema", () => {
+    const Subject = createSubject();
+
+    expect(() => Subject.tryCreate(5 as never)).toThrow("Invalid Subject: Expected string");
+  });
+
+  it("throws from tryCreate() for a broken rule without an error", () => {
+    const Even = value("Even", t.int()).refine((count) => count % 2 === 0, "must be even");
+
+    expect(() => Even.tryCreate(3)).toThrow("Invalid Even: must be even");
+  });
+
+  it("checks rules with an error in create() and parse() too", () => {
+    const Subject = createSubject();
+
+    expect(() => Subject.create("")).toThrow("Invalid Subject: emptySubject");
+    expect(Subject.parse("").ok).toBe(false);
+  });
+
+  it("lets an action return the failure of a value", () => {
+    const Subject = createSubject();
+    const Ticket = aggregate("Ticket", {
+      state: t.object({ id: t.string(), subject: Subject }),
+      errors: Subject.errors.pick("emptySubject", "longSubject"),
+      actions: {
+        rename({ state }, text: string) {
+          const subject = Subject.tryCreate(text);
+          if (!subject.ok) return subject;
+          return { ...state, subject: subject.value };
+        },
+      },
+    });
+    const ticket = Ticket.create({ id: "t1", subject: "Help" });
+
+    const result = ticket.rename("");
+
+    expect(result).toEqual({ ok: false, error: "emptySubject", data: undefined });
+    expect(ticket.state.subject).toBe("Help");
+  });
+
+  it.each([
+    { other: { amount: 500, currency: "USD" }, isEqual: true },
+    { other: { currency: "USD", amount: 500 }, isEqual: true },
+    { other: { amount: 500, currency: "EUR" }, isEqual: false },
+  ])("compares the data of values: $other", ({ other, isEqual }) => {
+    const Money = createMoney();
+    const price = Money.create({ amount: 500, currency: "USD" });
+
+    expect(Money.equals(price, Money.create(other))).toBe(isEqual);
+    expect(Money.equals(price, other)).toBe(isEqual);
+  });
+
+  it("compares nested values and dates", () => {
+    const Booking = value("Booking", t.object({ price: createMoney(), at: t.date() }));
+    const booking = Booking.create({
+      price: { amount: 500, currency: "USD" },
+      at: new Date("2026-01-01"),
+    });
+
+    expect(Booking.equals(booking, { ...booking, at: new Date("2026-01-01") })).toBe(true);
+    expect(Booking.equals(booking, { ...booking, at: new Date("2026-01-02") })).toBe(false);
+  });
+
+  function createSubject() {
+    return value("Subject", t.string())
+      .refine((subject) => subject.trim() !== "", { error: "emptySubject" })
+      .refine((subject) => subject.length <= 120, { error: "longSubject" });
+  }
 
   function createMoney() {
     const MoneySchema = t.object({ amount: t.int(), currency: t.string() });

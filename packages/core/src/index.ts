@@ -26,6 +26,7 @@ export {
   value,
   ValueValidationError,
   type CreatedValue,
+  type NamedRule,
   type ValueDefinition,
   type ValueMethodContext,
 } from "./domain/values/value";
