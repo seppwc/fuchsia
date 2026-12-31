@@ -32,6 +32,18 @@ jobs:
             typescript: "6"
     permissions:
       contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v4
 
@@ -53,6 +65,8 @@ jobs:
         run: pnpm build
 
       - name: Test
+        env:
+          FUCHSIA_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
         run: pnpm test
 
       - name: Test the example in a browser

@@ -23,4 +23,6 @@ export const application = app({
 
 Use `tx` for the reads in your adapters too, and `pool` only where `tx` is `undefined`. Commands that each hold a connection and wait for a second one can wait for each other forever.
 
+Keep the isolation level at `READ COMMITTED`, the default. With a stricter one, a request that repeats an `Idempotency-Key` while the first is still running fails, instead of waiting for its result.
+
 `pg` is a peer dependency. See [Reliable Events](../../apps/docs/pages/docs/tutorials/outbox.mdx) for a complete setup.
