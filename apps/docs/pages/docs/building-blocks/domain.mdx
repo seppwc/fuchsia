@@ -90,7 +90,7 @@ export const OrderCancelled = event(
 | `parse(payload)` | Same, as a `ValidationResult`; takes the payload, not the whole event |
 | `toIr()`, `name`, `schema` | Payload description and definition metadata |
 
-Subscribers are matched by event **name**, so keep names unique across contexts.
+Subscribers are matched by event **name**, so no two events may have the same one, also not in different contexts. Instead of `Cancelled`, write `OrderCancelled` and `InvoiceCancelled`. [`fuchsia check`](/docs/tools/architecture-rules#rules) reports a name that is used twice. `serve()` rejects it if contracts, subscribers, or sagas use both events, which also covers those of [context packages](/docs/building-blocks/context-packages).
 
 ## Aggregates
 

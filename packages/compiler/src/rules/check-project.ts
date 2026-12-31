@@ -32,6 +32,7 @@ import { sagaStepsRule } from "./saga-steps";
 import { successExampleRule } from "./success-example";
 import { templateAndPublicRule } from "./template-and-public";
 import { thinRunRule } from "./thin-run";
+import { uniqueEventsRule } from "./unique-events";
 import { runTeamRule } from "../team-rules/run-team-rule";
 import { expireWarning } from "./warnings";
 
@@ -56,6 +57,7 @@ export { sagaStepsRule } from "./saga-steps";
 export { successExampleRule } from "./success-example";
 export { templateAndPublicRule } from "./template-and-public";
 export { thinRunRule } from "./thin-run";
+export { uniqueEventsRule } from "./unique-events";
 
 export interface CheckProjectOptions {
   readonly rules?: readonly CheckRule[];
@@ -75,6 +77,7 @@ export const DEFAULT_CHECK_RULES: readonly CheckRule[] = Object.freeze([
   contextBoundaryRule,
   importPathsRule,
   contextContractRule,
+  uniqueEventsRule,
   packageImportsRule,
   adapterIoRule,
   globalRolesRule,

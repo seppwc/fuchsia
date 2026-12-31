@@ -38,6 +38,7 @@ Each diagnostic has `file`, `rule`, `message`, and `fix`, plus an optional 1-bas
 | `context-boundary` | The [import rules](/docs/building-blocks/layout#import-rules) between layers and contexts, also through files outside them, and for [site pages](/docs/building-blocks/layout#site-pages) and [shared code](/docs/building-blocks/layout#shared-code) | `contextBoundaryRule` |
 | `import-paths` | [Import paths](#import-paths) use `@/` and `~/` instead of long relative paths | `importPathsRule` |
 | `context-contract` | Each method of a [contract](#context-contract) has one query that answers it | `contextContractRule` |
+| `unique-events` | Every [event](/docs/building-blocks/domain#events) has a name of its own, also across contexts | `uniqueEventsRule` |
 | `package-imports` | In a context, only `adapters/` import [packages](#package-imports) | `packageImportsRule` |
 | `adapter-io` | In a context, only `adapters/` make [network requests or use `process`](#adapter-io) | `adapterIoRule` |
 | `global-roles` | [Roles](/docs/building-blocks/guards-and-ports#roles) are defined in `src/access/roles.ts`, and not in contexts. That file has no functions, classes, I/O, or settings | `globalRolesRule` |

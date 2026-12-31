@@ -6,6 +6,7 @@ import type { SubscriberDelivery } from "../application/subscribers/subscriber-r
 import { SubscriberDispatcher } from "../application/subscribers/subscriber-dispatcher";
 import type { LoadedContexts } from "../node/context-loader";
 import type { AppOptions } from "./app";
+import { assertDistinctEvents, type EventUsers } from "./event-names";
 
 function createSubscriberDispatcher(
   subscribers: LoadedContexts["subscribers"],
@@ -49,7 +50,7 @@ function assertSagaStore(
 }
 
 export function createEventDelivery(
-  { subscribers, sagas }: Pick<LoadedContexts, "subscribers" | "sagas">,
+  contexts: EventUsers,
   options: Pick<
     AppOptions,
     | "adapters"
@@ -62,7 +63,9 @@ export function createEventDelivery(
     | "sagas"
   >,
 ): EventDelivery {
+  const { subscribers, sagas } = contexts;
   assertSagaStore(sagas, options);
+  assertDistinctEvents(contexts);
   const { adapters, transaction, onActivity, tracing, onError, eventDispatcher, outbox } = options;
   // `app()` rejects an outbox without a transaction.
   if (!outbox || !transaction) {
