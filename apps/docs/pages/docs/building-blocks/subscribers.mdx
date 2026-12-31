@@ -92,6 +92,30 @@ In both cases:
 - **Each subscriber gets its own transaction** when `transaction` is configured.
 - **A subscriber saves at most one aggregate.** Write one subscriber per aggregate.
 
+### Slow services
+
+The transaction of a subscriber stays open until `run()` is done. While it waits for a mail service, it keeps a database connection that nothing else can use. With a `transaction` but no outbox, each command that is waiting for its subscribers keeps one. If the pool runs out, every request that needs the database waits too.
+
+So give every call a time limit:
+
+```ts
+const MAIL_TIMEOUT_MS = 10_000;
+
+export const httpMailer = adapter(Mailer, ({ signal }) => ({
+  async sendReceipt(customerId, orderId) {
+    const response = await fetch("https://mail.example.com/receipts", {
+      method: "POST",
+      body: JSON.stringify({ customerId, orderId }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(MAIL_TIMEOUT_MS)]),
+    });
+    if (!response.ok) throw new Error(`The mail service answered ${response.status}`);
+  },
+}));
+```
+
+- **With an outbox**, a relay keeps one connection for each subscriber that it runs. Make the pool larger than that, or run the relay in a process of its own.
+- **Steps of a [saga](/docs/building-blocks/sagas)** have the same cost, and also lock the record of their saga until they are done.
+
 ## Outbox
 
 `app({ outbox: { store } })` stores the events of a command or a subscriber in its transaction, with one row for each event and subscriber. An `OutboxRelay` then runs the subscribers:
