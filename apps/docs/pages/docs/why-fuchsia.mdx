@@ -72,6 +72,23 @@ A request times out, so the client sends it again. The first one had worked, and
 
 With an [idempotency key](/docs/http/transactions#idempotency-keys), the second request gets the answer of the first one, and changes nothing.
 
+## When it is not a good fit
+
+These checks cost code. We wrote one small feature twice: close a ticket that is stored in PostgreSQL, with its tests.
+
+| | FuchsiaJS | Express and Zod |
+| --- | --- | --- |
+| Files | 5 | 3 |
+| Lines | 151 | 105 |
+
+The aggregate, its repository, and its adapter are there for the next command on tickets too, but the first one feels like a lot. Choose something lighter if:
+
+- **Your app mostly stores and shows data.** Without rules to protect, an aggregate for each table is only extra work.
+- **It is a prototype** that you will throw away, or a script.
+- **You need streaming or WebSockets.** Operations answer with JSON, and pages with HTML.
+
+It pays off when rules matter, when several people or agents change the same code, and when the app has to last.
+
 ## A good fit for coding agents
 
 These mistakes are even easier to make for a coding agent, which sees only a part of your project. The same checks help it: there is one place for each kind of code, one command that says whether the work is done, and a suggested fix for every problem. [Coding Agents](/docs/tools/coding-agents) shows how to connect one.
