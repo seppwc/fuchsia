@@ -29,6 +29,3 @@ export type TypeIr =
     }
   | { readonly kind: "nullable"; readonly inner: TypeIr }
   | { readonly kind: "optional"; readonly inner: TypeIr };
-
-/** The HTTP method that calls an operation. */
-export type OperationMethod = "GET" | "POST";

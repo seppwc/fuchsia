@@ -54,7 +54,7 @@
     "@fuchsiajs/compiler": "workspace:*"
   },
   "peerDependencies": {
-    "fuchsiajs": "workspace:^"
+    "fuchsiajs": "workspace:*"
   },
   "devDependencies": {
     "@fuchsiajs/eslint-config": "workspace:*",

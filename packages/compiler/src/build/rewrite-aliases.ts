@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { ImportAliases } from "fuchsiajs";
+import { ImportAliases } from "fuchsiajs/internal";
 import ts from "typescript";
 import { findModuleReferences } from "../rules/ast-helpers";
 

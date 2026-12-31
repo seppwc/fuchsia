@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { ContextLayout, SiteLayout, type ContextFile } from "fuchsiajs";
+import { ContextLayout, SiteLayout, type ContextFile } from "fuchsiajs/internal";
 import ts from "typescript";
 
 export const MANIFEST_OUTPUT = "manifest.js";

@@ -49,7 +49,7 @@
     "typescript": "^5.9.3 || ^6.0.0"
   },
   "peerDependencies": {
-    "fuchsiajs": "workspace:^"
+    "fuchsiajs": "workspace:*"
   },
   "devDependencies": {
     "@fuchsiajs/eslint-config": "workspace:*",

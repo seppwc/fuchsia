@@ -3,8 +3,6 @@ import { resolve } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   AggregateValidationError,
-  CONTEXT_FOLDERS,
-  ContextLayout,
   EventValidationError,
   OperationExecutor,
   VERSION,
@@ -22,8 +20,6 @@ import {
   value,
   type Actor,
   type CommandDefinition,
-  type ContextFolder,
-  type ContextLayer,
   type EntryPointCall,
   type Id,
   type Infer,
@@ -81,7 +77,7 @@ describe("fuchsiajs", () => {
     expectTypeOf<Result<number, "Fail", undefined>>().not.toBeNever();
   });
 
-  it("exports Phase 2 operation, port, layout, executor, and runExamples APIs", async () => {
+  it("exports Phase 2 operation, port, executor, and runExamples APIs", async () => {
     const roles = defineRoles("customer", "staff");
     const Views = readPort<{ ping(): Promise<string> }>("views");
     const Store = writePort<{ save(id: string): Promise<void> }>("store");
@@ -146,15 +142,9 @@ describe("fuchsiajs", () => {
 
     expect(outcome).toEqual({ ok: true, data: { reply: "pong" } });
     expect(examplesResult.ok).toBe(true);
-    expect(ContextLayout.operationRpcName("src/contexts/health/operations/ping.op.ts")).toBe(
-      "health.ping",
-    );
-    expect(CONTEXT_FOLDERS).toContain("operations");
     expectTypeOf<Actor>().not.toBeNever();
     expectTypeOf<CommandDefinition>().not.toBeNever();
     expectTypeOf<QueryDefinition>().not.toBeNever();
-    expectTypeOf<ContextFolder>().not.toBeNever();
-    expectTypeOf<ContextLayer>().not.toBeNever();
     expectTypeOf<OperationAccess>().not.toBeNever();
     expectTypeOf<Port<{ ping(): void }>>().not.toBeNever();
     expectTypeOf<ReadPort<{ ping(): void }>>().not.toBeNever();

@@ -1,5 +1,5 @@
 import { relative, sep } from "node:path";
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout } from "fuchsiajs/internal";
 import {
   DEFINITION_FUNCTIONS,
   type CodeFinder,
