@@ -57,6 +57,19 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 - `apps/docs-check`: Assembles the apps in the documentation from their code blocks, and runs `fuchsia check` on them. Also tests `examples/support-desk`: `pnpm test:browser` clicks through it in Google Chrome, or in the browser that `CHROME_PATH` names
 - `examples/support-desk`: An app to run and learn from
 
+## Entry Points of `fuchsiajs`
+
+Everything that `packages/core` exports is a promise, so export only what somebody needs. Choose the entry point by who uses it:
+
+| Entry point | For |
+| --- | --- |
+| `fuchsiajs` | People who write an app |
+| `fuchsiajs/runtime` | People who run an app in another way, or connect it to a database or a monitoring tool |
+| `fuchsiajs/rules` | People who write rules for `fuchsia check` |
+| `fuchsiajs/internal` | Only our compiler and CLI. It can change in any release |
+
+A test compares the exports with the lists in `packages/core/src/exports/`. After a change on purpose, update them with `pnpm --filter fuchsiajs test exports -u`, and explain new names in the pull request.
+
 ## Pull Request Guidelines
 
 1. Keep pull requests focused on a single bug fix or feature.

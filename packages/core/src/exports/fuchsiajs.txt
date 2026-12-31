@@ -1,0 +1,202 @@
+AggregateValidationError
+EntityValidationError
+EventValidationError
+StrategyValidationError
+VERSION
+ValueValidationError
+adapter
+aggregate
+app
+command
+contextPackage
+contract
+createCookieSession
+createRequestHandler
+defineRoles
+entity
+event
+factory
+guard
+isContract
+isPage
+isRepository
+isSaga
+isSubscriber
+page
+parseCookies
+query
+readPort
+repository
+runExamples
+saga
+serve
+step
+strategy
+subscriber
+t
+type ActionContext
+type Actor
+type ActorLike
+type AdapterContext
+type AdapterImplementation
+type AggregateDefinition
+type AggregateId
+type AggregateInstance
+type App
+type AppContexts
+type AppOptions
+type AppParts
+type Authenticate
+type BoundContracts
+type BuiltinError
+type BuiltinExampleError
+type CallerAccess
+type CloseOptions
+type CommandConfig
+type CommandDefinition
+type CommandRepositoryMethods
+type ContextPackage
+type ContextPackageConfig
+type ContextPackageSettings
+type ContractAdapter
+type ContractAdapterContext
+type ContractClient
+type ContractConfig
+type ContractDefinition
+type ContractEvents
+type ContractMethods
+type ContractSchemas
+type ContractUses
+type CookieSameSite
+type CookieSession
+type CookieSessionOptions
+type CorsOptions
+type CreatedValue
+type DerivedContext
+type DomainEvent
+type Duration
+type EntityDefinition
+type EntityMethodContext
+type EntryPointCall
+type Err
+type EventDefinition
+type ExampleExpect
+type ExampleFailure
+type ExampleGiven
+type ExampleRunnable
+type FactoryMethodContext
+type Fail
+type Failure
+type FuchsiaServer
+type GuardAccess
+type GuardActorOf
+type GuardBoundUses
+type GuardCheckContext
+type GuardConfig
+type GuardDefinition
+type GuardDeny
+type GuardDenyFn
+type GuardDenyReason
+type GuardInputOf
+type GuardUsesConstraint
+type GuardUsesOf
+type HealthCheck
+type HealthOptions
+type HttpRequest
+type HttpResponse
+type Id
+type Infer
+type InferBoundPortMethods
+type InferPortKind
+type InferPortMethods
+type IntSchema
+type InternalAccess
+type ListenOptions
+type NamedRule
+type NumberSchema
+type Ok
+type OperationAccess
+type OperationDefinition
+type OperationExample
+type OperationOutcome
+type OperationResult
+type OperationRunContext
+type OperationSchema
+type OptionalSchema
+type OutboxOptions
+type PackagedAdapterContext
+type PackagedContext
+type PackagedDefinitions
+type PageConfig
+type PageDef
+type PageDefinition
+type PageExample
+type PageExampleExpect
+type PageLoadContext
+type PageRenderContext
+type PageRenderOption
+type PlainData
+type Port
+type PortAdapter
+type PortKind
+type PortMethod
+type PortMethodsConstraint
+type PortStub
+type PublicAccess
+type QueryConfig
+type QueryDefinition
+type RateLimit
+type RateLimitExceeded
+type RateLimitedRequest
+type ReadPort
+type RelaySettings
+type Renderer
+type RepositoryMethods
+type RepositoryPort
+type RequestHandler
+type RequestHeaders
+type RequiredPorts
+type Result
+type RoleSet
+type RolesDefinition
+type RunExamplesOptions
+type RunExamplesResult
+type SagaConfig
+type SagaDefinition
+type SagaExample
+type SagaExampleExpect
+type SagaFailedContext
+type SagaFailure
+type SagaState
+type SaveConflictResult
+type SaveResult
+type SavedState
+type Schema
+type SecurityHeaders
+type SessionCommandNames
+type SessionStore
+type StepConfig
+type StepContext
+type StepDefinition
+type StepRunContext
+type StringSchema
+type SubscriberConfig
+type SubscriberDefinition
+type SubscriberExample
+type SubscriberExampleExpect
+type SubscriberRunContext
+type Success
+type TemplateLoader
+type TemplateRenderer
+type TransactionPort
+type TypeIr
+type UncoveredError
+type UpdatedEntity
+type ValidationIssue
+type ValidationResult
+type ValueDefinition
+type ValueMethodContext
+type When
+type WritePort
+value
+writePort
