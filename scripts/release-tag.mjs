@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { renderChangelogSection } from "./changelog.mjs";
+import { parseChangeset, renderChangelogSection } from "./changelog.mjs";
+
+const CHANGESET_DIRECTORY = ".changeset";
 
 const PACKAGE_JSON_PATHS = [
   "packages/core/package.json",
@@ -67,29 +69,22 @@ function resolveNextVersion(currentVersion, input) {
   return clean;
 }
 
-function getLatestTag() {
-  const tags = run("git", ["tag", "--sort=-v:refname"])
-    .split("\n")
-    .map((t) => t.trim())
-    .filter((t) => /^v\d+\.\d+\.\d+$/.test(t));
-  return tags[0] ?? null;
+function findChangesetPaths() {
+  return fs
+    .readdirSync(CHANGESET_DIRECTORY)
+    .filter((file) => file.endsWith(".md"))
+    .sort()
+    .map((file) => path.join(CHANGESET_DIRECTORY, file));
 }
 
-function readCommits(prevTag) {
-  const range = prevTag ? `${prevTag}..HEAD` : "HEAD";
-  return run("git", ["log", range, "--pretty=format:%h\t%s"])
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      const [hash, ...rest] = line.split("\t");
-      return { hash, subject: rest.join("\t") };
-    });
+function readChangeset(changesetPath) {
+  return parseChangeset(changesetPath, fs.readFileSync(changesetPath, "utf8"));
 }
 
-function updateChangelog(version, prevTag, dryRun) {
+function updateChangelog(version, changesetPaths, dryRun) {
   const changelogPath = path.resolve("CHANGELOG.md");
   const date = new Date().toISOString().slice(0, 10);
-  const section = renderChangelogSection(version, date, readCommits(prevTag));
+  const section = renderChangelogSection(version, date, changesetPaths.map(readChangeset));
 
   const existing = fs.existsSync(changelogPath)
     ? fs.readFileSync(changelogPath, "utf8")
@@ -144,7 +139,6 @@ function main() {
     );
   }
 
-  const prevTag = getLatestTag();
   const rootPkg = JSON.parse(
     fs.readFileSync(path.resolve(PACKAGE_JSON_PATHS[0]), "utf8")
   );
@@ -157,7 +151,8 @@ function main() {
   }
 
   const versionSources = buildVersionSources(nextVersion);
-  const section = updateChangelog(nextVersion, prevTag, dryRun);
+  const changesetPaths = findChangesetPaths();
+  const section = updateChangelog(nextVersion, changesetPaths, dryRun);
 
   if (dryRun) {
     console.log(`[dry-run] Would bump packages to ${nextVersion}`);
@@ -177,11 +172,16 @@ function main() {
     fs.writeFileSync(absPath, content, "utf8");
   }
 
+  for (const changesetPath of changesetPaths) {
+    fs.rmSync(changesetPath);
+  }
+
   run("git", [
     "add",
     ...PACKAGE_JSON_PATHS,
     ...VERSION_SOURCE_PATHS,
     "CHANGELOG.md",
+    CHANGESET_DIRECTORY,
   ]);
   run("git", ["commit", "-m", `chore(release): ${nextTag}`]);
   run("git", ["tag", nextTag]);

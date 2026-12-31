@@ -31,7 +31,7 @@ pnpm release:tag 0.1.0
 The script performs these actions in order:
 
 - Bumps `"version"` in `packages/core`, `packages/compiler`, `packages/cli`, `packages/rpc-client`, `packages/postgres`, `packages/mongo`, `packages/lambda`, `packages/cloud-function`, `packages/jwt`, `packages/opentelemetry`, `packages/swagger`, `packages/explorer`, and `packages/typescript-plugin`, and the matching version constant in the source of the first three.
-- Prepends a grouped release section to `CHANGELOG.md` from commits since the previous `v*` tag.
+- Adds the text of every changeset in `.changeset/` to `CHANGELOG.md`, with breaking changes first, and deletes the changesets.
 - Creates commit `chore(release): v<version>`.
 - Creates tag `v<version>`.
 - Pushes `main` and `v<version>` to `origin`.
