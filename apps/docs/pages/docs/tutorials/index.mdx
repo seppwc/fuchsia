@@ -16,6 +16,7 @@ Build one small app, then connect it to real infrastructure. Each tutorial expla
 | [Redis Cache](/docs/tutorials/redis) | Cached reads, cleared by a subscriber | Support desk, with any database |
 | [File Uploads](/docs/tutorials/files) | Attachments, sent directly to object storage | Support desk, with any database |
 | [Scheduled Work](/docs/tutorials/scheduled-work) | A nightly job, started by cron | Change Many Things at Once |
+| [Receive Webhooks](/docs/tutorials/webhooks) | Signed calls from another service, each handled once | PostgreSQL |
 | [Reliable Events](/docs/tutorials/outbox) | Events that survive a crash, using an outbox table | PostgreSQL |
 | [Write Your Own Outbox](/docs/tutorials/custom-outbox) | The same, for a database without a package, such as SQLite | Support desk |
 | [AWS SNS & SQS](/docs/tutorials/aws-sns-sqs) | Events delivered to other services through AWS | Reliable Events |
@@ -31,6 +32,7 @@ Build one small app, then connect it to real infrastructure. Each tutorial expla
 - **One command has to change many rows:** make them entities of one aggregate, and save them in bulk.
 - **People upload or download files:** add object storage. Operations only exchange JSON.
 - **Something must happen every night or every month:** let a scheduler call the app.
+- **Another service calls you**, such as a payment service: receive its webhooks.
 - **Losing an event would matter**, such as an unsent invoice: add the outbox.
 - **Other services need your events:** add SNS and SQS, or Pub/Sub, whichever cloud you are on.
 
