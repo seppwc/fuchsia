@@ -3,7 +3,7 @@ import { roles } from "~/access/roles.ts";
 import type { TicketState } from "../domain/ticket.ts";
 import { NameLookup } from "../ports/name-lookup.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
-import { TicketRow, toTicketRow } from "../domain/ticket-view.ts";
+import { TicketRow, toTicketRow } from "./views/ticket-view.ts";
 
 const customer = { id: "cus_ada", role: "customer" };
 const ticket: TicketState = {

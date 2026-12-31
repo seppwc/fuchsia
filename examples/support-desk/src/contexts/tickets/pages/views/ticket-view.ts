@@ -1,5 +1,5 @@
 import { t, type Infer } from "fuchsiajs";
-import type { Message, TicketState, TicketStatus } from "./ticket.ts";
+import type { Message, TicketState, TicketStatus } from "@/tickets/domain/ticket.ts";
 
 const STATUS_LABELS: Readonly<Record<TicketStatus, string>> = {
   open: "Waiting for support",
