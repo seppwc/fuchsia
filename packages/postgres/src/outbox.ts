@@ -1,4 +1,4 @@
-import type { ClaimedDelivery, OutboxStore } from "fuchsiajs";
+import type { ClaimedDelivery, OutboxStore } from "fuchsiajs/runtime";
 import type { PostgresClient, PostgresPool } from "./client";
 
 interface OutboxRow {

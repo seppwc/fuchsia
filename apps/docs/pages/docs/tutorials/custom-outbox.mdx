@@ -54,7 +54,7 @@ The ticket repository does not change. It uses the same connection, so its write
 ## 2. Write the store
 
 ```ts filename="src/database/sqlite-outbox.ts"
-import type { OutboxStore } from "fuchsiajs";
+import type { OutboxStore } from "fuchsiajs/runtime";
 import { sqliteTransaction } from "./sqlite-transaction.ts";
 import { database } from "./sqlite.ts";
 

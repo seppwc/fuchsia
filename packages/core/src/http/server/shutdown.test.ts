@@ -8,12 +8,11 @@ import {
   serve,
   t,
   type AppOptions,
-  type ClaimedDelivery,
   type FuchsiaServer,
-  type OutboxStore,
   event,
   subscriber,
 } from "../../index";
+import type { ClaimedDelivery, OutboxStore } from "../../runtime/index";
 
 const Work = readPort<{ finish(): Promise<void> }>("Work");
 const OrderPlaced = event("OrderPlaced", t.object({}));

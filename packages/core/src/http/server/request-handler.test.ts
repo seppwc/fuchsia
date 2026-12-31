@@ -12,8 +12,8 @@ import {
   serve,
   t,
   type HttpRequest,
-  type OutboxStore,
 } from "../../index";
+import type { OutboxStore } from "../../runtime/index";
 
 const OrderPlaced = event("OrderPlaced", t.object({ orderId: t.string() }));
 

@@ -40,18 +40,31 @@ describe("domain-purity and port-usage rules", () => {
     ]);
   });
 
-  it.each(["domain/order.ts", "operations/place-order.op.ts"])(
-    "rejects fuchsiajs/internal in %s",
-    (path) => {
-      const projectDir = createTempProject(tempDirs, {
-        [`src/contexts/ordering/${path}`]: 'import { ContextLayout } from "fuchsiajs/internal";',
-      });
+  it.each([
+    ["domain/order.ts", "fuchsiajs/internal"],
+    ["domain/order.ts", "fuchsiajs/runtime"],
+    ["operations/place-order.op.ts", "fuchsiajs/internal"],
+    ["operations/place-order.op.ts", "fuchsiajs/runtime"],
+  ])("rejects in %s an import of %s", (path, entryPoint) => {
+    const projectDir = createTempProject(tempDirs, {
+      [`src/contexts/ordering/${path}`]: `import { something } from "${entryPoint}";`,
+    });
 
-      const messages = checkProject(projectDir, { typeCheck: false }).map(({ message }) => message);
+    const messages = checkProject(projectDir, { typeCheck: false }).map(({ message }) => message);
 
-      expect(messages).toContainEqual(expect.stringContaining('"fuchsiajs/internal"'));
-    },
-  );
+    expect(messages).toContainEqual(expect.stringContaining(`"${entryPoint}"`));
+  });
+
+  it("allows fuchsiajs/runtime in adapters and outside contexts", () => {
+    const projectDir = createTempProject(tempDirs, {
+      "src/contexts/ordering/adapters/context-files.ts": 'import { loadContexts } from "fuchsiajs/runtime";',
+      "src/relay.ts": 'import { OutboxRelay } from "fuchsiajs/runtime";',
+    });
+
+    const diagnostics = checkProject(projectDir, { typeCheck: false });
+
+    expect(diagnostics).toEqual([]);
+  });
 
   it("allows pure domain code including deterministic Date(timestamp)", () => {
     const projectDir = createTempProject(tempDirs, {

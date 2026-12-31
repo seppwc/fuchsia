@@ -1,4 +1,4 @@
-import type { JsonSchema, OpenApiDocument, OpenApiOperation } from "fuchsiajs";
+import type { JsonSchema, OpenApiDocument, OpenApiOperation } from "fuchsiajs/runtime";
 
 const DECLARED_ERRORS_STATUS = 422;
 

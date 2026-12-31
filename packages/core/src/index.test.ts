@@ -4,7 +4,6 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   AggregateValidationError,
   EventValidationError,
-  OperationExecutor,
   VERSION,
   ValueValidationError,
   adapter,
@@ -39,6 +38,7 @@ import {
   type ValidationResult,
   type WritePort,
 } from "./index";
+import { OperationExecutor } from "./runtime/index";
 
 describe("fuchsiajs", () => {
   it("exports the version from package.json", () => {

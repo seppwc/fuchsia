@@ -57,6 +57,18 @@
       },
       "types": "./dist/rules.d.ts",
       "default": "./dist/rules.mjs"
+    },
+    "./runtime": {
+      "require": {
+        "types": "./dist/runtime.d.cts",
+        "default": "./dist/runtime.cjs"
+      },
+      "import": {
+        "types": "./dist/runtime.d.mts",
+        "default": "./dist/runtime.mjs"
+      },
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.mjs"
     }
   },
   "main": "./dist/index.cjs",

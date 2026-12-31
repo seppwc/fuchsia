@@ -1,4 +1,4 @@
-import type { SagaRecord, SagaStore } from "fuchsiajs";
+import type { SagaRecord, SagaStore } from "fuchsiajs/runtime";
 import type { ClientSession, Db } from "mongodb";
 
 interface SagaKey {

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { buildOpenApiDocument, loadContexts } from "fuchsiajs";
+import { buildOpenApiDocument, loadContexts } from "fuchsiajs/runtime";
 import { readAppInfo } from "fuchsiajs/internal";
 import {
   EXIT_SUCCESS,

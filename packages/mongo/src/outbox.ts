@@ -1,4 +1,4 @@
-import type { ClaimedDelivery, OutboxStore } from "fuchsiajs";
+import type { ClaimedDelivery, OutboxStore } from "fuchsiajs/runtime";
 import type { ClientSession, Db } from "mongodb";
 
 interface OutboxDocument {

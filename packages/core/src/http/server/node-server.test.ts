@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   app,
   adapter,
-  buildOpenApiDocument,
   command,
   defineRoles,
   writePort,
@@ -15,8 +14,8 @@ import {
   type FuchsiaServer,
   type EntryPointCall,
   type AppOptions,
-  type OpenApiDocument,
 } from "../../index";
+import { buildOpenApiDocument, type OpenApiDocument } from "../../runtime/index";
 import type { OperationMethod } from "../../internal/index";
 
 const roles = defineRoles("customer", "staff");

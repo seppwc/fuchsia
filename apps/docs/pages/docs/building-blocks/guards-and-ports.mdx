@@ -274,7 +274,7 @@ This lookup returns plain state, not an aggregate, so its fields are read direct
 
 ## `UnitOfWork`
 
-Every command runs in a `UnitOfWork`, which supplies `tx` to adapters and `events` to `save()`, and buffers saved events for [subscribers](/docs/building-blocks/subscribers). You only need the class when binding repositories outside `OperationExecutor`:
+Every command runs in a `UnitOfWork`, which supplies `tx` to adapters and `events` to `save()`, and buffers saved events for [subscribers](/docs/building-blocks/subscribers). You only need the class, from `fuchsiajs/runtime`, when binding repositories outside `OperationExecutor`:
 
 | Member | Description |
 | --- | --- |

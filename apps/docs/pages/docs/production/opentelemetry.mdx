@@ -121,7 +121,7 @@ The environment variables still work for everything that you do not set in code.
 ```ts
 import { openTelemetryTracing } from "@fuchsiajs/opentelemetry";
 import { trace } from "@opentelemetry/api";
-import type { Tracing } from "fuchsiajs";
+import type { Tracing } from "fuchsiajs/runtime";
 
 const openTelemetry = openTelemetryTracing();
 

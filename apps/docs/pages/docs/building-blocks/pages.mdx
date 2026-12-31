@@ -182,6 +182,6 @@ view: (data) => h("h1", null, `Welcome, ${data.name}`),
 
 ## `PageExecutor`
 
-`PageExecutor` runs pages without HTTP. Its options are `pages`, `adapters`, `authenticate`, `renderer`, `templateLoader`, `templateRenderer`, `onActivity` and `tracing`, and `onError`.
+`PageExecutor`, from `fuchsiajs/runtime`, runs pages without HTTP. Its options are `pages`, `adapters`, `authenticate`, `renderer`, `templateLoader`, `templateRenderer`, `onActivity` and `tracing`, and `onError`.
 
 `execute({ name, input, actor }, { csrfToken }?)` returns `{ ok: true, html, data }` or `{ ok: false, error, data? }`. Unlike `serve()`, it has no defaults for templates, so pass a `templateLoader`, with `load(template)` returning the file contents, and a `templateRenderer` for template pages.

@@ -1,6 +1,9 @@
 # Building Blocks
 
-An app is made of these parts. All of them are exported from the `fuchsiajs` package root.
+An app is made of these parts. They come from two entry points:
+
+- **`fuchsiajs`** has what you write an app with.
+- **`fuchsiajs/runtime`** has what runs it, such as `OperationExecutor` and `OutboxRelay`, and the interfaces for your own stores, such as `OutboxStore`. Use it in an adapter or outside `src/contexts/`, for example in a script, a test, or a package that connects FuchsiaJS to something else.
 
 The code on these pages, and on those about [HTTP](/docs/http/server), [security](/docs/security/authentication), and [testing](/docs/testing), forms one example application: an `ordering` context and a `notifications` context. Blocks with a file name are complete files.
 
