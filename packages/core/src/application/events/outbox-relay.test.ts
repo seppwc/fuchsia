@@ -419,6 +419,73 @@ describe("outbox", () => {
     expect(store.entries).toEqual([]);
   });
 
+  it.each([
+    { concurrency: undefined, startedAtOnce: ["ord_1"] },
+    { concurrency: 2, startedAtOnce: ["ord_1", "ord_2"] },
+  ])("runs $startedAtOnce.length at once with concurrency $concurrency", async ({ concurrency, startedAtOnce }) => {
+    const store = new InMemoryOutbox();
+    const { subscribers, started, finishAll } = createSlowSubscriber();
+    await store.add(["ord_1", "ord_2", "ord_3"].map((id) => orderPlacedFor("mail.slow", id)));
+    startRelay({ store, subscribers, concurrency });
+
+    await vi.waitFor(() => expect(started).toHaveLength(startedAtOnce.length));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(started).toEqual(startedAtOnce);
+    finishAll();
+  });
+
+  it("starts the next subscriber as soon as one of several has finished", async () => {
+    const store = new InMemoryOutbox();
+    const { subscribers, started, finish, finishAll } = createSlowSubscriber();
+    await store.add(["ord_1", "ord_2", "ord_3"].map((id) => orderPlacedFor("mail.slow", id)));
+    startRelay({ store, subscribers, concurrency: 2 });
+    await vi.waitFor(() => expect(started).toHaveLength(2));
+
+    finish("ord_2");
+
+    await vi.waitFor(() => expect(started).toEqual(["ord_1", "ord_2", "ord_3"]));
+    expect(store.entries.map(({ delivery }) => delivery.id)).toEqual(["evt_ord_1", "evt_ord_3"]);
+    finishAll();
+  });
+
+  it("runs what a subscriber caused while another one is still running", async () => {
+    const store = new InMemoryOutbox();
+    const { subscribers, started, finishAll } = createSlowSubscriber();
+    const shippedOrderIds: string[] = [];
+    const notify = subscriber({
+      on: OrderShipped,
+      uses: {},
+      run: ({ event: { payload } }) => void shippedOrderIds.push(payload.orderId),
+    });
+    await store.add([orderPlacedFor("mail.slow", "ord_1"), orderPlacedFor("shipping.ship", "ord_2")]);
+
+    startRelay({
+      store,
+      subscribers: { ...subscribers, "shipping.ship": shipOrder, "mail.notify": notify },
+      concurrency: 3,
+      pollIntervalMs: 60_000,
+    });
+
+    await vi.waitFor(() => expect(shippedOrderIds).toEqual(["ord_2"]));
+    expect(started).toEqual(["ord_1"]);
+    finishAll();
+  });
+
+  it("finishes every subscriber that is running before it stops", async () => {
+    const store = new InMemoryOutbox();
+    const { subscribers, started, finishAll } = createSlowSubscriber();
+    await store.add(["ord_1", "ord_2"].map((id) => orderPlacedFor("mail.slow", id)));
+    const relay = startRelay({ store, subscribers, concurrency: 3 });
+    await vi.waitFor(() => expect(started).toHaveLength(2));
+
+    const stopped = relay.stop();
+    finishAll();
+    await stopped;
+
+    expect(store.entries).toEqual([]);
+  });
+
   it("lets tracing wrap every attempt at a delivery", async () => {
     const store = new InMemoryOutbox({ retryImmediately: true });
     const attempts: unknown[] = [];
@@ -501,10 +568,35 @@ describe("outbox", () => {
 
   type Subscribers = NonNullable<Exclude<AppOptions["contexts"], URL>["subscribers"]>;
 
-  function orderPlacedFor(subscriberName: string): SubscriberDelivery {
-    const payload = { orderId: "ord_1", placedAt: PLACED_AT };
-    const event = OrderPlaced.create(payload);
-    return { id: "evt_1", subscriber: subscriberName, event, requestId: "req_1" };
+  function orderPlacedFor(subscriberName: string, orderId?: string): SubscriberDelivery {
+    const event = OrderPlaced.create({ orderId: orderId ?? "ord_1", placedAt: PLACED_AT });
+    const id = orderId === undefined ? "evt_1" : `evt_${orderId}`;
+    return { id, subscriber: subscriberName, event, requestId: "req_1" };
+  }
+
+  /** `mail.slow` runs until it is told to finish. */
+  function createSlowSubscriber() {
+    const started: string[] = [];
+    const finishers = new Map<string, () => void>();
+    let isFinishingAll = false;
+    const slow = subscriber({
+      on: OrderPlaced,
+      uses: {},
+      run({ event: { payload } }) {
+        started.push(payload.orderId);
+        if (isFinishingAll) return;
+        return new Promise<void>((resolve) => finishers.set(payload.orderId, resolve));
+      },
+    });
+    return {
+      subscribers: { "mail.slow": slow },
+      started,
+      finish: (orderId: string) => finishers.get(orderId)?.(),
+      finishAll() {
+        isFinishingAll = true;
+        finishers.forEach((finish) => finish());
+      },
+    };
   }
 
   function startRelay({
@@ -517,6 +609,7 @@ describe("outbox", () => {
     readonly transaction?: TransactionPort;
     readonly pollIntervalMs?: number;
     readonly leaseMs?: number;
+    readonly concurrency?: number;
     readonly tracing?: AppOptions["tracing"];
     readonly onError?: undefined;
     readonly adapters?: AppOptions["adapters"];

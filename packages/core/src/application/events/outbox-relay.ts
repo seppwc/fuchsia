@@ -22,6 +22,11 @@ export interface RelaySettings {
   readonly leaseMs?: number;
   /** Defaults to 15, which takes about 3 hours. */
   readonly maxAttempts?: number;
+  /**
+   * How many subscribers and saga steps may run at once. Defaults to 1. Each needs a transaction of
+   * its own, and so a database connection. Events may then be handled in another order.
+   */
+  readonly concurrency?: number;
 }
 
 export interface OutboxRelayOptions extends RelaySettings, ActivityHooks {
@@ -58,6 +63,7 @@ export class DeliveryAbandonedError extends Error {
 const DEFAULT_POLL_INTERVAL_MS = 1_000;
 const DEFAULT_LEASE_MS = 60_000;
 const DEFAULT_MAX_ATTEMPTS = 15;
+const DEFAULT_CONCURRENCY = 1;
 const FIRST_RETRY_DELAY_MS = 1_000;
 const MAX_RETRY_DELAY_MS = 3_600_000;
 
@@ -113,6 +119,7 @@ export class OutboxRelay {
   private readonly pollIntervalMs: number;
   private readonly leaseMs: number;
   private readonly maxAttempts: number;
+  private readonly concurrency: number;
 
   private running?: Promise<void>;
   private stopping = false;
@@ -136,6 +143,10 @@ export class OutboxRelay {
       "maxAttempts",
       options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
     );
+    this.concurrency = assertPositiveInteger(
+      "concurrency",
+      options.concurrency ?? DEFAULT_CONCURRENCY,
+    );
   }
 
   start(): void {
@@ -146,7 +157,7 @@ export class OutboxRelay {
     this.running = this.relayUntilStopped();
   }
 
-  /** Resolves once the subscriber that is running, if any, has finished. */
+  /** Resolves once every subscriber that is running has finished. */
   async stop(): Promise<void> {
     this.stopping = true;
     this.endWait?.();
@@ -161,23 +172,41 @@ export class OutboxRelay {
   }
 
   private async relayUntilStopped(): Promise<void> {
+    const running = new Set<Promise<boolean>>();
     while (!this.stopping) {
       this.hasNewDeliveries = false;
-      const delivered = await this.relayNext();
-      if (!delivered) {
+      const delivery = await this.claimNext();
+      if (!delivery) {
+        await this.waitForDeliveries();
+        continue;
+      }
+
+      const handling = this.handle(delivery).finally(() => running.delete(handling));
+      running.add(handling);
+      const isStoreWorking = running.size < this.concurrency || (await Promise.race(running));
+      if (!isStoreWorking) {
         await this.waitForDeliveries();
       }
     }
+    await Promise.all(running);
   }
 
-  /** Returns `false` when there is nothing to do now. */
-  private async relayNext(): Promise<boolean> {
+  /** Returns `null` when there is nothing to do now. */
+  private async claimNext(): Promise<ClaimedDelivery | null> {
     try {
-      const delivery = await this.store.claim(this.leaseMs);
-      if (!delivery) {
-        return false;
-      }
+      return await this.store.claim(this.leaseMs);
+    } catch (error) {
+      this.onError(error);
+      return null;
+    }
+  }
+
+  /** Returns `false` when the store failed. */
+  private async handle(delivery: ClaimedDelivery): Promise<boolean> {
+    try {
       await this.attempt(delivery);
+      // It may have caused other deliveries, such as the next step of a saga.
+      this.wake();
       return true;
     } catch (error) {
       this.onError(error);

@@ -63,7 +63,7 @@ export const supportDesk = app({
 
 That is all. The repository and the subscribers do not change. `serve()` now stores the events of each command, and runs a relay next to the HTTP server. If you followed the [Redis tutorial](/docs/tutorials/redis), keep its adapters in the list.
 
-- **Several app servers can share the table.** Each relay takes a different row.
+- **Several app servers can share the table.** Each relay takes a different row, and runs one subscriber at a time. If slow ones hold up the others, [run several at once](/docs/building-blocks/subscribers#several-at-once).
 - **Responses no longer wait for subscribers**, so a slow email service does not slow down customers. The other side of that is a short delay: with the Redis cache, a closed ticket can show as open for a moment.
 - **`server.close()`**, in `server.ts`, lets a subscriber that is running [finish](/docs/production/health#shutting-down). Whatever is left is handled after the next start.
 
