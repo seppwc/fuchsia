@@ -34,6 +34,18 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.mjs"
     },
+    "./internal": {
+      "require": {
+        "types": "./dist/internal.d.cts",
+        "default": "./dist/internal.cjs"
+      },
+      "import": {
+        "types": "./dist/internal.d.mts",
+        "default": "./dist/internal.mjs"
+      },
+      "types": "./dist/internal.d.ts",
+      "default": "./dist/internal.mjs"
+    },
     "./rules": {
       "require": {
         "types": "./dist/rules.d.cts",

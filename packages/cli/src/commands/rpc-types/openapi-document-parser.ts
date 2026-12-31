@@ -1,4 +1,5 @@
-import type { OperationMethod, TypeIr } from "fuchsiajs";
+import type { TypeIr } from "fuchsiajs";
+import type { OperationMethod } from "fuchsiajs/internal";
 import type { RpcOperation } from "./rpc-operation";
 
 const SUPPORTED_VERSION = "3.1.0";

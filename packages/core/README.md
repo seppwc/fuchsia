@@ -34,8 +34,6 @@ Core runtime and framework primitives for FuchsiaJS.
 - `OutboxRelay`, `OutboxRecorder`, `OutboxStore` — events that survive a crash, and subscribers that are retried
 - `IdempotencyStore` — lets clients repeat a command safely with an `Idempotency-Key`
 - `OperationExecutor`, `PageExecutor`, `SubscriberDispatcher`, `UnitOfWork` — the pipeline without HTTP
-- `ContextLayout` — context folder layout, path parsing, and import boundary rules
-- `SiteLayout` — the same for the pages in `src/pages/`
 
 ### HTTP
 
@@ -68,3 +66,7 @@ A separate entry point, so that an app does not load it:
 - `check()` also gets the `program` and `checker` of TypeScript. They can change in any release, because they come from the TypeScript version in `@fuchsiajs/compiler`.
 
 [Rules of Your Team](../../apps/docs/pages/docs/tools/team-rules.mdx) describes them.
+
+### Internals (`fuchsiajs/internal`)
+
+This entry point is only for `@fuchsiajs/compiler` and `@fuchsiajs/cli`. It can change in any release.

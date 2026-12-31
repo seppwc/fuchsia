@@ -96,7 +96,7 @@ Pages passed directly to `app()`, `runExamples()`, or `PageExecutor` have no kno
 - `.length` works on strings and arrays.
 - `for` is always a loop directive, so `<label for="...">` does not work. Nest the input inside its label.
 
-Templates throw a `TemplateError` for unsafe or invalid markup:
+A page fails with a `TemplateError` for unsafe or invalid markup:
 
 - `<script>` elements and inline handlers such as `onclick`.
 - `javascript:`, `vbscript:`, and `data:text/html` URLs.

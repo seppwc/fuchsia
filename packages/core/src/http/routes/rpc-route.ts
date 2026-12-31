@@ -1,7 +1,7 @@
 import type { OperationDefinition } from "../../application/operations/operation";
 import type { OperationExecutor } from "../../application/operations/operation-executor";
 import { builtinFailure, type OperationOutcome } from "../../application/outcome";
-import type { OperationMethod } from "../../schema/type-ir";
+import type { OperationMethod } from "../../application/operations/operation-method";
 import { readHeader, type HttpResponse } from "../http-message";
 import { parseSearchParamsInput, withEmptyArrays } from "../requests/query-input";
 import type { ReceivedRequest } from "../requests/received-request";
