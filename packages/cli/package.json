@@ -51,14 +51,17 @@
     "dev": "unbuild --stub"
   },
   "dependencies": {
-    "@fuchsiajs/compiler": "workspace:*",
-    "fuchsiajs": "workspace:*"
+    "@fuchsiajs/compiler": "workspace:*"
+  },
+  "peerDependencies": {
+    "fuchsiajs": "workspace:^"
   },
   "devDependencies": {
     "@fuchsiajs/eslint-config": "workspace:*",
     "@fuchsiajs/rpc-client": "workspace:*",
     "@fuchsiajs/typescript-config": "workspace:*",
     "eslint": "^8.57.1",
+    "fuchsiajs": "workspace:*",
     "typescript": "^5.9.3",
     "unbuild": "^2.0.0"
   }
