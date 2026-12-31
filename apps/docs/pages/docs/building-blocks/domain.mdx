@@ -39,6 +39,7 @@ const total = price.add(price);
 
 total.amountCents; // 1000
 total.isFree(); // false
+total.equals(price); // false
 price.amountCents; // 500
 
 Money.parse({ amountCents: -1, currency: "USD" }); // { ok: false, issues: [...] }
@@ -49,6 +50,9 @@ Money.parse({ amountCents: -1, currency: "USD" }); // { ok: false, issues: [...]
 | `create(input)` | Returns the frozen value, or throws `ValueValidationError` |
 | `parse(input)` | Returns a `ValidationResult` without throwing |
 | `refine(predicate, message, path?)` | Returns a **new** definition with an extra rule; the original is unchanged |
+| `refine(predicate, { error })` | The same, for a rule that a [caller can break](#rules-that-a-caller-can-break) |
+| `tryCreate(input)` | Returns `{ ok: true, value }`, or the failure of the first broken rule |
+| `errors` | The errors of the rules, plus `errors.pick(...names)` |
 | `toIr()` | Returns the `TypeIr` of the underlying schema |
 | `name`, `schema` | The arguments you passed |
 
@@ -59,12 +63,43 @@ Methods are called on the value, as `price.add(price)`. The first parameter of a
 
 Keep in mind:
 
+- Compare two values with `price.equals(total)`, not `===`. Every value that is an object has it, and it is `true` if the data is the same. Write a method named `equals` to compare in another way. Values that are only a string or a number are compared with `===`.
 - A value never changes. A method that needs a different one returns `create({ ...value, ... })`.
 - Methods may return anything else too, such as a boolean.
+- A method cannot call another one of the same value. Move what both need to a function in the same file.
 - A value definition is a schema, so `t.object({ total: Money })` works, and the parsed `total` has the methods.
 - Wherever data is validated, such as `create()`, `ok()`, and `examples`, you can pass plain data instead of a value. Port stubs in `given` are not validated, so use `Money.create()` there.
 - Spreading a value, as in `{ ...price }`, copies only its data. Pass the copy through `Money.create()` before you call a method on it.
 - Only values with a `t.object()` schema can have methods. A method cannot share its name with a field, or be named `then` or `toJSON`.
+
+### Rules that a caller can break
+
+`create()` throws when a rule is broken, which becomes a `500` in an operation. That is right for a mistake in your code, but not for an empty subject that someone typed. Give such a rule an error, and use `tryCreate()`:
+
+```ts filename="src/contexts/helpdesk/domain/request.ts"
+import { aggregate, t, value } from "fuchsiajs";
+
+export const Subject = value("Subject", t.string()).refine(
+  (subject) => subject.trim() !== "",
+  { error: "emptySubject" },
+);
+
+export const Request = aggregate("Request", {
+  state: t.object({ id: t.id("request"), subject: Subject }),
+  errors: Subject.errors.pick("emptySubject"),
+  actions: {
+    rename({ state }, text: string) {
+      const subject = Subject.tryCreate(text);
+      if (!subject.ok) return subject;
+      return { ...state, subject: subject.value };
+    },
+  },
+});
+```
+
+- The rule is written once, and every action and factory that needs a subject returns the same failure.
+- Take plain input, such as `text: string`, in the action, and do not use `Subject` as the input schema of an operation. There, a broken rule would be reported as `invalidInput`.
+- `tryCreate()` still throws if the input does not match the schema, or breaks a rule without an error.
 
 ## Events
 
