@@ -12,6 +12,10 @@
     "@fuchsiajs/explorer#test": {
       "dependsOn": ["build"]
     },
+    "@fuchsiajs/postgres#test": {
+      "dependsOn": ["^build"],
+      "env": ["CI", "FUCHSIA_TEST_POSTGRES_URL"]
+    },
     "@fuchsiajs/typescript-plugin#test": {
       "dependsOn": ["build"]
     },

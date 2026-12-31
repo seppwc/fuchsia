@@ -71,7 +71,7 @@ For MongoDB, use `mongoIdempotency(database)` from `@fuchsiajs/mongo`.
 
 - **Use a random key**, such as a UUID, for each thing the user does, and the same key only to repeat it. It can have up to 255 characters.
 - **Only successes are remembered.** A command that failed changed nothing, so it runs again.
-- **If both requests arrive at once**, the second waits for the first.
+- **If both requests arrive at once**, the second waits for the first. With PostgreSQL, this needs the isolation level `READ COMMITTED`, which is the default. With a stricter one, the second fails with a `500` and changes nothing, so the client has to send it again.
 - **The same key with another input** is a `400` with `invalidInput`. So is any key without a store, because the client expects a guarantee that the app cannot give.
 - **A key belongs to one command and one actor.** Everyone who is not signed in shares theirs, so there the key must be impossible to guess.
 - **Access is checked every time.** If the first request took away the actor's access, repeating it returns that failure.
