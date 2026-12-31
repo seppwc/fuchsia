@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join, normalize, relative, resolve, sep } from "node:path";
-import { ImportAliases } from "fuchsiajs";
+import { ImportAliases } from "fuchsiajs/internal";
 import type { RuleContext } from "fuchsiajs/rules";
 import ts from "typescript";
 

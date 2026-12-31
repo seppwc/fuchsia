@@ -82,4 +82,4 @@ The store keeps the output of each command. Delete old rows [on a schedule](/doc
 DELETE FROM fuchsia_idempotency WHERE created_at < now() - interval '1 day';
 ```
 
-For another database, implement `IdempotencyStore`. `reserve(key, tx)` inserts the key in `tx` and returns `null`, or waits for the transaction that has it and returns the receipt. `save(key, receipt, tx)` stores the receipt.
+For another database, implement `IdempotencyStore` from `fuchsiajs/runtime`. `reserve(key, tx)` inserts the key in `tx` and returns `null`, or waits for the transaction that has it and returns the receipt. `save(key, receipt, tx)` stores the receipt.

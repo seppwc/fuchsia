@@ -35,6 +35,9 @@
   "dependencies": {
     "@fuchsiajs/compiler": "workspace:*"
   },
+  "peerDependencies": {
+    "fuchsiajs": "workspace:*"
+  },
   "devDependencies": {
     "@fuchsiajs/eslint-config": "workspace:*",
     "@fuchsiajs/typescript-config": "workspace:*",

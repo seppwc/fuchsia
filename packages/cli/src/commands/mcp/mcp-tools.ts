@@ -1,4 +1,4 @@
-import type { OpenApiDocument } from "fuchsiajs";
+import type { OpenApiDocument } from "fuchsiajs/runtime";
 import { Scaffolder } from "../new/scaffolder";
 import {
   AGENTS_GUIDE,

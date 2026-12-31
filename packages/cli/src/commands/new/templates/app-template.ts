@@ -1,4 +1,5 @@
-import { ImportAliases, VERSION } from "fuchsiajs";
+import { VERSION } from "fuchsiajs";
+import { ImportAliases } from "fuchsiajs/internal";
 
 export interface AppFile {
   /** Relative to the app directory. */

@@ -215,7 +215,7 @@ WHERE status NOT IN ('done', 'failed') ORDER BY updated_at;
 
 For MongoDB, `@fuchsiajs/mongo` has `mongoTransaction(client)`, `mongoOutbox(database)`, and `mongoSagas(database)`.
 
-For another database, implement `SagaStore`:
+For another database, implement `SagaStore` from `fuchsiajs/runtime`:
 
 | Method | Must |
 | --- | --- |

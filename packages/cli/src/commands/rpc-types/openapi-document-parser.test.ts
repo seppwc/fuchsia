@@ -1,4 +1,5 @@
-import { buildOpenApiDocument, command, query, t } from "fuchsiajs";
+import { command, query, t } from "fuchsiajs";
+import { buildOpenApiDocument } from "fuchsiajs/runtime";
 import { describe, expect, it } from "vitest";
 import { parseOpenApiDocument } from "./openapi-document-parser";
 

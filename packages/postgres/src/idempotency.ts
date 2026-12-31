@@ -1,4 +1,4 @@
-import type { CommandReceipt, IdempotencyStore } from "fuchsiajs";
+import type { CommandReceipt, IdempotencyStore } from "fuchsiajs/runtime";
 import type { PostgresClient } from "./client";
 
 // Waits while another transaction holds the same key.

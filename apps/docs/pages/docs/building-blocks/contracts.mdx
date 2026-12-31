@@ -140,6 +140,8 @@ A method without a query, or with two, is reported by [`fuchsia check`](/docs/to
 `serve()` and `createRequestHandler()` connect the contracts to the adapters for you. If you create an `OperationExecutor`, or an `OutboxRelay` in a separate process, do it yourself:
 
 ```ts
+import { connectContracts, loadContexts, OutboxRelay } from "fuchsiajs/runtime";
+
 const { subscribers, ...contexts } = await loadContexts("./src/contexts");
 
 const relay = new OutboxRelay({

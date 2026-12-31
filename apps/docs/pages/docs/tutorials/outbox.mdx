@@ -124,7 +124,7 @@ This keeps heavy subscribers away from the servers that answer requests. Set `ou
 ```ts filename="src/relay.ts"
 import { fileURLToPath } from "node:url";
 import { postgresOutbox } from "@fuchsiajs/postgres";
-import { loadContexts, OutboxRelay } from "fuchsiajs";
+import { loadContexts, OutboxRelay } from "fuchsiajs/runtime";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { transaction, pool } from "./database/postgres.ts";
 

@@ -1,15 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import {
-  event,
-  OutboxRecorder,
-  OutboxRelay,
-  saga,
-  step,
-  t,
-  type DomainEvent,
-  type SagaRecord,
-} from "fuchsiajs";
+import { event, saga, step, t, type DomainEvent } from "fuchsiajs";
+import { OutboxRecorder, OutboxRelay, type SagaRecord } from "fuchsiajs/runtime";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { postgresOutbox, postgresSagas, postgresTransaction, type PostgresPool } from "./index";
 

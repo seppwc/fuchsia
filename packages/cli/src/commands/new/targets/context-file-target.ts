@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout } from "fuchsiajs/internal";
 import {
   KINDS_WITH_FOLDERS,
   renderScaffold,

@@ -4,12 +4,10 @@ import {
   app,
   createRequestHandler,
   readPort,
-  type IdempotencyStore,
-  type OutboxStore,
   type SagaDefinition,
-  type SagaStore,
   type TransactionPort,
 } from "../index";
+import type { IdempotencyStore, OutboxStore, SagaStore } from "../runtime/index";
 
 describe("app", () => {
   it.each([

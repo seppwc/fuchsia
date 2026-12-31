@@ -1,4 +1,4 @@
-import type { SubscriberDelivery } from "fuchsiajs";
+import type { SubscriberDelivery } from "fuchsiajs/runtime";
 import { MongoClient } from "mongodb";
 import { afterAll, afterEach, describe, expect, inject, it } from "vitest";
 import { mongoOutbox, mongoTransaction } from "./index";
