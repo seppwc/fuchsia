@@ -22,7 +22,6 @@ import {
   type EntryPointCall,
   type Id,
   type Infer,
-  type OperationAccess,
   type OperationOutcome,
   type Port,
   type PortAdapter,
@@ -34,7 +33,6 @@ import {
   type RunExamplesResult,
   type Schema,
   type TypeIr,
-  type ValidationIssue,
   type ValidationResult,
   type WritePort,
 } from "./index";
@@ -71,7 +69,6 @@ describe("fuchsiajs", () => {
     expectTypeOf<Id<"Item">>().not.toBeNever();
     expectTypeOf<Infer<typeof Email>>().not.toBeNever();
     expectTypeOf<Schema<string>>().not.toBeNever();
-    expectTypeOf<ValidationIssue>().not.toBeNever();
     expectTypeOf<ValidationResult<string>>().not.toBeNever();
     expectTypeOf<TypeIr>().not.toBeNever();
     expectTypeOf<Result<number, "Fail", undefined>>().not.toBeNever();
@@ -145,7 +142,6 @@ describe("fuchsiajs", () => {
     expectTypeOf<Actor>().not.toBeNever();
     expectTypeOf<CommandDefinition>().not.toBeNever();
     expectTypeOf<QueryDefinition>().not.toBeNever();
-    expectTypeOf<OperationAccess>().not.toBeNever();
     expectTypeOf<Port<{ ping(): void }>>().not.toBeNever();
     expectTypeOf<ReadPort<{ ping(): void }>>().not.toBeNever();
     expectTypeOf<WritePort<{ save(): void }>>().not.toBeNever();

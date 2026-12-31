@@ -8,8 +8,8 @@ import {
   t,
   type AppOptions,
   type FuchsiaServer,
-  type RateLimitedRequest,
 } from "../../index";
+import type { RateLimitedRequest } from "./rate-limit";
 
 describe("rateLimit", () => {
   let server: FuchsiaServer | undefined;

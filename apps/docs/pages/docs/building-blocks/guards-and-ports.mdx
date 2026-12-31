@@ -156,6 +156,7 @@ export const httpExchangeRates = adapter(ExchangeRates, ({ requestId, signal }) 
 - **Use `tx` in every method that reaches the same database**, also to read. A write without it stays when the command fails, and a read without it needs a second connection.
 - **Await one query at a time in a command.** They share one connection.
 - **Keep connections and caches outside the function**, because it runs for every call.
+- **For a function of your own that takes these fields**, use the type `AdapterContext`.
 - An adapter that wraps another one passes the context on, with `source.implement(context)`. The [Redis tutorial](/docs/tutorials/redis) has an example.
 
 ### Asking another context

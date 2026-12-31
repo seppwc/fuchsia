@@ -5,10 +5,10 @@ import {
   page,
   query,
   t,
-  type CorsOptions,
   type HttpRequest,
   type RequestHandler,
 } from "../../index";
+import type { CorsOptions } from "./cors";
 
 const ping = query({
   access: "public",

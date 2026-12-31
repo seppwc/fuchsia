@@ -6,8 +6,8 @@ import {
   event,
   subscriber,
   t,
-  type AppContexts,
 } from "../index";
+import type { AppContexts } from "./app";
 
 describe("event names", () => {
   it("does not start when a subscriber would receive another event with the same name", async () => {
