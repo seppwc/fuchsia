@@ -7,9 +7,10 @@ Before the first release, follow [Set up releases](#set-up-releases).
 ## Release
 
 1. On GitHub, open **Actions > Release > Run workflow**, and keep the branch on `main`. Only the owner of the repository can run it.
-2. Choose the bump, or enter an exact `version`. Select `dry_run` to see the next version and its changelog in the log, without changing anything.
-3. Run it again without `dry_run`.
-4. Follow the **CI** run of the new tag. If publishing fails, run the failed job again: it skips what is on npm already.
+2. Choose the bump, or enter an exact `version`. Leave `dry_run` on.
+3. Read the next version and its changelog in the summary of the run. Nothing has changed yet.
+4. Run it again with `dry_run` off.
+5. Follow the **CI** run of the new tag, and approve **Publish to npm** when it asks. If publishing fails, run the failed job again: it skips what is on npm already.
 
 The packages are already set to `0.1.0` for the first release, so enter `0.1.0` as the `version`. A bump would skip it.
 
@@ -40,9 +41,10 @@ This is needed once.
 
 ### On GitHub
 
-1. In **Settings > Environments**, create `release` and `release-tag`. Limit `release` to tags that match `v*`, and `release-tag` to the `main` branch.
-2. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for only this repository, with read and write access to **Contents**.
-3. Add it to the `release-tag` environment as the secret `RELEASE_TOKEN`. The default token cannot be used, because a tag that it pushes does not start the **CI** workflow.
+1. In **Settings > Environments**, create `release` and `release-tag`. Limit `release` to tags that match `v*`, and `release-tag` to the `main` branch. GitHub creates a missing environment without any protection.
+2. In `release`, add yourself under **Required reviewers**, and leave **Prevent self-review** off. Publishing then waits for your approval.
+3. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for only this repository, with read and write access to **Contents**.
+4. Add it to the `release-tag` environment as the secret `RELEASE_TOKEN`. The default token cannot be used, because a tag that it pushes does not start the **CI** workflow.
 
 If a rule protects `main`, the owner of the token must be allowed to bypass it.
 
@@ -79,3 +81,13 @@ Run these commands in Bash, from the root of the repository, after `npm login`. 
    ```
 
 **Release within 2 days of the last step.** npm removes a trusted publisher that has not published anything by then.
+
+### After the first release
+
+Once `0.1.0` is on npm, open a pull request that removes the notices that FuchsiaJS is unreleased:
+
+- The line at the top of `README.md`.
+- `banner` in `apps/docs/theme.config.tsx`.
+- The styles for `.nextra-banner-container` and `--nextra-banner-height` in `apps/docs/styles.css` and `apps/docs/components/landing.module.css`.
+- The sentence about npm under "Try a finished app" in `apps/docs/components/landing.tsx`.
+- The part about the time until the first release under "Documentation Upkeep" in `AGENTS.md`.
