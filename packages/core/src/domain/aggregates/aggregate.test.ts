@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { t } from "../../schema/t";
 import { aggregate } from "./aggregate";
 import { AggregateValidationError } from "./invariants";
@@ -277,6 +277,97 @@ describe("aggregate()", () => {
     expect(Counter.owns(counter)).toBe(true);
     expect(Counter.owns(forged)).toBe(false);
   });
+
+  it("answers questions about the current state with derived functions", () => {
+    const Basket = createBasket();
+    const basket = Basket.create({ id: "b1", quantity: 2 });
+
+    const before = basket.hasMoreThan(4);
+    basket.add(3);
+
+    expect(before).toBe(false);
+    expect(basket.hasMoreThan(4)).toBe(true);
+    expectTypeOf(basket.hasMoreThan).toEqualTypeOf<(limit: number) => boolean>();
+  });
+
+  it("gives actions the derived functions, about the state before the action", () => {
+    const basket = createBasket().create({ id: "b1", quantity: 10 });
+
+    const result = basket.add(1);
+
+    expect(result).toEqual({ ok: false, error: "full", data: undefined });
+    expect(basket.state.quantity).toBe(10);
+  });
+
+  it("does not let a derived function fail or emit", () => {
+    aggregate("Basket", {
+      state: t.object({ id: t.string() }),
+      errors: { full: t.void() },
+      derived: {
+        // @ts-expect-error only actions can fail
+        failing: ({ fail }) => fail.full(),
+        // @ts-expect-error only actions can emit
+        emitting: ({ emit }) => emit,
+      },
+      actions: {},
+    });
+  });
+
+  it("shows only data when an instance with derived functions is stored", () => {
+    const basket = createBasket().rehydrate({ id: "b1", quantity: 2 }, 3);
+
+    expect(JSON.stringify(basket)).toBe('{"state":{"id":"b1","quantity":2},"version":3}');
+  });
+
+  it.each([
+    { derivedName: "state", message: 'cannot define reserved derived function "state"' },
+    { derivedName: "then", message: 'cannot define reserved derived function "then"' },
+    { derivedName: "place", message: 'both an action and a derived function named "place"' },
+  ])("throws when a derived function is named $derivedName", ({ derivedName, message }) => {
+    expect(() =>
+      aggregate("Order", {
+        state: t.object({ id: t.string() }),
+        errors: {},
+        derived: { [derivedName]: () => true },
+        actions: { place: ({ state }) => state },
+      }),
+    ).toThrow(message);
+  });
+
+  it("accepts an action that returns one of several literals of the state", () => {
+    const Ticket = aggregate("Ticket", {
+      state: t.object({ id: t.string(), status: t.enum(["open", "answered", "closed"]) }),
+      errors: { closed: t.void() },
+      actions: {
+        reply({ state, fail }, byCustomer: boolean) {
+          if (state.status === "closed") return fail.closed();
+          if (byCustomer) return { ...state, status: "open" };
+          return { ...state, status: "answered" };
+        },
+      },
+    });
+    const ticket = Ticket.create({ id: "t1", status: "open" });
+
+    ticket.reply(false);
+
+    expect(ticket.state.status).toBe("answered");
+  });
+
+  function createBasket() {
+    return aggregate("Basket", {
+      state: t.object({ id: t.string(), quantity: t.int() }),
+      errors: { full: t.void() },
+      derived: {
+        hasMoreThan: ({ state }, limit: number) => state.quantity > limit,
+      },
+      actions: {
+        add({ state, derived, fail }, quantity: number) {
+          if (derived.hasMoreThan(9)) return fail.full();
+          return { ...state, quantity: state.quantity + quantity };
+        },
+      },
+    });
+  }
 
   function createCounter() {
     const CounterRaised = event("CounterRaised", t.object({ total: t.int() }));

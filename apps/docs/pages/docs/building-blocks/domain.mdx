@@ -124,6 +124,9 @@ export const Order = aggregate("Order", {
       path: ["total"],
     },
   ],
+  derived: {
+    canBeCancelled: ({ state }) => state.status !== "cancelled",
+  },
   actions: {
     place({ state, fail, emit }) {
       if (state.status !== "draft") {
@@ -134,8 +137,8 @@ export const Order = aggregate("Order", {
       );
       return { ...state, status: "placed" };
     },
-    cancel({ state, fail, emit }, reason: string) {
-      if (state.status === "cancelled") {
+    cancel({ state, derived, fail, emit }, reason: string) {
+      if (!derived.canBeCancelled()) {
         return fail.alreadyCancelled({ orderId: state.id });
       }
       emit(OrderCancelled.create({ orderId: state.id, reason }));
@@ -153,10 +156,12 @@ export const Order = aggregate("Order", {
 | `errors` | Yes | Map of error name to payload schema; use `{}` for none |
 | `actions` | Yes | Functions that take a context, then any arguments |
 | `invariants` | No | Rules checked on every new instance and after every action |
+| `derived` | No | [Questions that the state answers](#derived-functions), such as `canBeCancelled` |
 
 The action context contains:
 
 - `state`: the current frozen state. Return the next state instead of editing it.
+- `derived`: the [derived functions](#derived-functions), about the state before the action.
 - `fail`: builds a typed failure, as `fail.notDraft(payload)`, or `fail.notDraft()` if the error is [`t.void()`](/docs/building-blocks/schema#errors-without-a-payload). You must `return` it.
 - `emit(event)`: records an event. Events are kept only if the action succeeds.
 
@@ -200,12 +205,30 @@ An instance has:
 | `state` | The current state. It is read-only |
 | `version` | The version it was loaded with, or `0` if it is new |
 | `<action>(...args)` | Runs an action. Returns `{ ok: true }` or the failure |
+| `<derived>(...args)` | Answers a question about the current state. Changes nothing |
 
 - Only actions change the state. Assigning to it throws, and `save()` rejects anything that `create()` or `rehydrate()` did not produce, such as `{ ...order, state }`.
 - Nothing is stored until you pass the instance to its repository's `save()`.
 - Actions keep the same `version`; the [repository adapter](/docs/building-blocks/guards-and-ports#repositories) increments it on save.
 - Pending events add up when you call several actions. `save()` drains them, so you rarely call `drainEvents()` outside tests.
-- Actions cannot be named `state`, `version`, or `then`, and errors cannot be named `pick`.
+- Actions and derived functions cannot be named `state`, `version`, or `then`, and errors cannot be named `pick`.
+
+### Derived functions
+
+A function in `derived` works something out from the state. Actions use it as `derived.canBeCancelled()`, and everyone else as `order.canBeCancelled()`, so the rule is written once:
+
+```ts
+if (order.canBeCancelled()) {
+  order.cancel("Changed my mind");
+}
+```
+
+- The first parameter has only `state`, and the caller passes the rest, such as `isOverdue({ state }, now: Date)`. There is no `fail` or `emit`.
+- The action still has to check the rule. Nobody is obliged to ask first.
+- Write `derived` before `actions`. Otherwise TypeScript does not know the functions inside the actions.
+- Do not repeat a field, as in `getStatus()`. Read `order.state.status` instead.
+- A derived function cannot have the name of an action, or call another one. Move what two of them need to a function in the same file.
+- Queries, pages, and guards usually have [plain state](/docs/building-blocks/guards-and-ports#other-lookups), and not an aggregate. If they need the rule too, write a function in `domain/` that takes the state, and call it in `derived`.
 
 ### Invariants
 
@@ -443,6 +466,7 @@ In *Domain-Driven Design*, Eric Evans calls this pattern Policy.
 | Something with an identity inside an aggregate | An [entity](#entities) |
 | Data without an identity, such as money | A [value object](#value-objects) |
 | A rule that changes one aggregate | An [action](#aggregates) |
+| A question that one aggregate can answer | A [derived function](#derived-functions) |
 | Rules for creating an aggregate | A [factory](#factories) |
 | One decision that can be made in several ways | A [strategy](#strategies) |
 | One decision that is always made the same way | A function in `domain/` |

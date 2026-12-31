@@ -47,6 +47,7 @@ export type {
   ActionContext,
   AggregateDefinition,
   AggregateInstance,
+  DerivedContext,
 } from "./domain/aggregates/aggregate-types";
 export { factory, type FactoryMethodContext } from "./domain/factories/factory";
 export { strategy, StrategyValidationError } from "./domain/strategies/strategy";
