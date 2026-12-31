@@ -2,7 +2,7 @@ import { page, t, type Id } from "fuchsiajs";
 import { canViewTicket } from "../access/can-view-ticket.ts";
 import type { TicketState } from "../domain/ticket.ts";
 import { NameLookup } from "../ports/name-lookup.ts";
-import { MessageView, TicketRow, toMessageViews, toTicketRow } from "../domain/ticket-view.ts";
+import { MessageView, TicketRow, toMessageViews, toTicketRow } from "./views/ticket-view.ts";
 
 const customer = { id: "cus_ada", role: "customer" };
 const staff = { id: "stf_sam", role: "staff" };

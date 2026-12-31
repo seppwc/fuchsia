@@ -41,7 +41,7 @@ src/
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
 - Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
 - [Adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) are found in `adapters/<name>.adapter.ts`, also in subfolders. Such a file may export several, under any name.
-- Subfolders of `pages/` may hold components for [`view`](/docs/building-blocks/pages#custom-renderers). Subfolders of `operations/` and `subscribers/` are not allowed.
+- Subfolders of `pages/` may hold components for [`view`](/docs/building-blocks/pages#custom-renderers), and functions that turn state into what a page shows, such as labels and formatted dates. Those do not belong in `domain/`. Subfolders of `operations/` and `subscribers/` are not allowed.
 - The folder of a [saga](/docs/building-blocks/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
 - `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts`. An app in a single file still runs, but cannot pass the check.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
