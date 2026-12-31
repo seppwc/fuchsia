@@ -1,4 +1,4 @@
-import type { CommandReceipt, IdempotencyStore } from "fuchsiajs";
+import type { CommandReceipt, IdempotencyStore } from "fuchsiajs/runtime";
 import type { ClientSession, Db } from "mongodb";
 
 interface IdempotencyDocument {

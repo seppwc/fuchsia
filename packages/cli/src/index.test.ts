@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { CONTEXT_FOLDERS } from "fuchsiajs";
+import { CONTEXT_FOLDERS } from "fuchsiajs/internal";
 import { afterEach, describe, expect, it } from "vitest";
 import { CliProcess } from "./command-line/cli-process";
 import { CheckCommand } from "./commands/check/check-command";

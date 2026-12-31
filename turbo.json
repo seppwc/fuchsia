@@ -6,6 +6,9 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "fuchsiajs#test": {
+      "dependsOn": ["build"]
+    },
     "@fuchsiajs/cli#test": {
       "dependsOn": ["build"]
     },

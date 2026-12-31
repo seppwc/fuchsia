@@ -1,0 +1,19 @@
+DEFINITION_FUNCTIONS
+isTeamRule
+isTeamRuleName
+rule
+testRule
+type CodeFinder
+type DefinitionFunction
+type FoundCode
+type FoundDefinition
+type FoundGlobal
+type FoundImport
+type RuleContext
+type RuleProblem
+type RuleTester
+type TeamRule
+type TeamRuleConfig
+type TeamRuleContext
+type TeamRuleName
+type TeamRuleProblem

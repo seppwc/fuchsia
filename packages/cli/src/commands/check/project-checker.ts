@@ -7,13 +7,8 @@ import {
   type CheckedDiagnostic,
   type CheckProjectOptions,
 } from "@fuchsiajs/compiler";
-import {
-  loadContexts,
-  loadPages,
-  runExamples,
-  type LoadedContexts,
-  type RunExamplesResult,
-} from "fuchsiajs";
+import { runExamples, type RunExamplesResult } from "fuchsiajs";
+import { loadContexts, loadPages, type LoadedContexts } from "fuchsiajs/runtime";
 import { enableAliases } from "../../import-aliases/enable-aliases";
 
 export interface ProjectCheckResult {

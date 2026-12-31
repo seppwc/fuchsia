@@ -5,19 +5,17 @@ import {
   command,
   event,
   guard,
-  OperationExecutor,
   page,
-  PageExecutor,
   query,
   readPort,
   repository,
   subscriber,
-  SubscriberDispatcher,
   t,
   writePort,
   type AdapterContext,
   type EntryPointCall,
 } from "../../index";
+import { OperationExecutor, PageExecutor, SubscriberDispatcher } from "../../runtime/index";
 
 const OrderPlaced = event("OrderPlaced", t.object({ orderId: t.string() }));
 

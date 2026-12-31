@@ -157,7 +157,7 @@ Set `publicDir` to serve files at `/public/`. Common web extensions get a matchi
 
 ## `loadContexts()`
 
-`loadContexts(directory)` imports every [discovered file](/docs/building-blocks/layout#discovery-and-naming) and resolves to:
+`loadContexts(directory)`, from `fuchsiajs/runtime`, imports every [discovered file](/docs/building-blocks/layout#discovery-and-naming) and resolves to:
 
 | Field | Type |
 | --- | --- |
@@ -171,8 +171,8 @@ Relative paths resolve from the working directory. It rejects if the directory i
 
 ## `loadAdapters()`
 
-`loadAdapters(directory, chosen?)` imports the [adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) in `adapters/<name>.adapter.ts` files, and resolves to a list. One in `chosen` replaces the one that was found for its port. `serve()` and `createRequestHandler()` call it for you.
+`loadAdapters(directory, chosen?)`, from `fuchsiajs/runtime`, imports the [adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) in `adapters/<name>.adapter.ts` files, and resolves to a list. One in `chosen` replaces the one that was found for its port. `serve()` and `createRequestHandler()` call it for you.
 
 ## `loadPages()`
 
-`loadPages(directory)` does the same for [site pages](/docs/building-blocks/layout#site-pages), and resolves to a record of page name to page. Pass it to `app({ pages })`.
+`loadPages(directory)`, from `fuchsiajs/runtime`, does the same for [site pages](/docs/building-blocks/layout#site-pages), and resolves to a record of page name to page. Pass it to `app({ pages })`.

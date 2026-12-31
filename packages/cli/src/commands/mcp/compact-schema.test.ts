@@ -1,4 +1,5 @@
-import { buildOpenApiDocument, command, query, t, type OperationDefinition } from "fuchsiajs";
+import { command, query, t, type OperationDefinition } from "fuchsiajs";
+import { buildOpenApiDocument } from "fuchsiajs/runtime";
 import { describe, expect, it } from "vitest";
 import { createCompactSchema } from "./compact-schema";
 

@@ -137,7 +137,8 @@ To include those, or to run examples elsewhere, call `runExamples()` from a scri
 
 ```ts
 import { fileURLToPath } from "node:url";
-import { loadContexts, runExamples } from "fuchsiajs";
+import { runExamples } from "fuchsiajs";
+import { loadContexts } from "fuchsiajs/runtime";
 
 const { operations, pages, sagas, subscribers } = await loadContexts(
   fileURLToPath(new URL("../contexts", import.meta.url)),

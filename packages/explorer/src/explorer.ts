@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import type { OpenApiPage, OpenApiUi } from "fuchsiajs";
+import type { OpenApiPage, OpenApiUi } from "fuchsiajs/runtime";
 
 const HTML_ENTITIES: Readonly<Record<string, string>> = {
   "&": "&amp;",

@@ -9,8 +9,8 @@ import {
   defineRoles,
   type HttpResponse,
   type OpenApiOptions,
-  type OpenApiUi,
 } from "../../index";
+import type { OpenApiUi } from "../../runtime/index";
 
 const roles = defineRoles("staff");
 const session = createCookieSession({ secret: "a-secret-of-at-least-32-characters" });

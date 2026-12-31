@@ -27,15 +27,10 @@ Core runtime and framework primitives for FuchsiaJS.
 - `writePort<Methods>(name)` / `readPort<Methods>(name)` / `repository(Aggregate)` / `.pick(...methods)` / `adapter(port, implementation)` — interfaces to things outside the application, and their implementations
 - `adapter(port, ({ tx, requestId, signal, deadline }) => methods)` — an implementation that uses the transaction, or knows which request it works for
 - `command(config)` / `query(config)` — typed operations with `access`, `schema` (`input`, `output`, and `errors`), `uses`, `run`, and `examples`
-- `contract(name, { methods, events })` — what a context offers to the others, in its `index.ts`. `adapter(port, { uses: { accounts: Accounts.pick("find") } }, ({ uses }) => methods)` calls it, and `connectContracts()` connects the two outside `serve()`
+- `contract(name, { methods, events })` — what a context offers to the others, in its `index.ts`. `adapter(port, { uses: { accounts: Accounts.pick("find") } }, ({ uses }) => methods)` calls it
 - `subscriber({ on, uses, run, examples? })` — reactions to domain events after a command commits
-- `saga(config)` / `step(name, config)` / `SagaStore` — processes of several steps, which are undone if a later one fails, and can wait for events
+- `saga(config)` / `step(name, config)` — processes of several steps, which are undone if a later one fails, and can wait for events
 - `page(config)` — server-rendered pages using a `template` file path or a `view`
-- `OutboxRelay`, `OutboxRecorder`, `OutboxStore` — events that survive a crash, and subscribers that are retried
-- `IdempotencyStore` — lets clients repeat a command safely with an `Idempotency-Key`
-- `OperationExecutor`, `PageExecutor`, `SubscriberDispatcher`, `UnitOfWork` — the pipeline without HTTP
-- `ContextLayout` — context folder layout, path parsing, and import boundary rules
-- `SiteLayout` — the same for the pages in `src/pages/`
 
 ### HTTP
 
@@ -49,15 +44,26 @@ Core runtime and framework primitives for FuchsiaJS.
 - `createRequestHandler(app)` — answers requests without a server, for other runtimes
 - `serve(app, { port, hostname })` — `node:http` server for `/rpc/<context>.<operation>` (`GET` for queries, unless they set `method: "POST"`, and `POST` for commands), `GET /<context>/<page>`, `GET /` and `GET /<page>` for pages outside contexts, `GET /public/*`, and, if turned on with `openapi: { access }`, `GET /openapi.json`
 - `contextPackage(contract, { context, options, requires, adapters })` — shares a context with other apps, in its `package.ts`. An app calls it with a `name`, for `app({ packages })`
-- `loadContexts(directory)` — discovers operations, pages, subscribers, sagas, and contracts
-- `loadAdapters(directory, chosen?)` — imports the adapters in `adapters/<name>.adapter.ts` files, which `serve()` finds itself
-- `loadPages(directory)` — discovers the pages in `src/pages/`
 - `createCookieSession(options)` — signed cookie sessions and CSRF tokens. Sessions last a day, and need HTTPS outside `localhost`, by default; `secret` can be a list, to change it without signing everyone out; `sessionCommands` names the commands that sign in and out
-- `buildOpenApiDocument(operations, { name, version })` — the document served at `GET /openapi.json`
 
 ### Testing
 
 - `runExamples(entries, options?)` — runs the `examples` of a record of operations, pages, or sagas in memory, with `given` port stubs, and compares output, saved state, and events
+
+### Runtime (`fuchsiajs/runtime`)
+
+For those who run an app in another way, or connect it to a database or a monitoring tool:
+
+- `OperationExecutor`, `PageExecutor`, `SubscriberDispatcher`, `UnitOfWork` — the pipeline without HTTP
+- `connectContracts(adapters, contexts)` — connects the contracts of contexts to the adapters that call them, outside `serve()`
+- `OutboxRelay`, `OutboxRecorder`, `OutboxStore` — events that survive a crash, and subscribers that are retried
+- `IdempotencyStore` — lets clients repeat a command safely with an `Idempotency-Key`
+- `SagaStore` — keeps the progress of sagas
+- `loadContexts(directory)` — discovers operations, pages, subscribers, sagas, and contracts
+- `loadAdapters(directory, chosen?)` — imports the adapters in `adapters/<name>.adapter.ts` files, which `serve()` finds itself
+- `loadPages(directory)` — discovers the pages in `src/pages/`
+- `buildOpenApiDocument(operations, { name, version })` — the document served at `GET /openapi.json`
+- `Activity`, `Tracing`, `OpenApiUi`, and other types for integrations
 
 ### Rules (`fuchsiajs/rules`)
 
@@ -68,3 +74,7 @@ A separate entry point, so that an app does not load it:
 - `check()` also gets the `program` and `checker` of TypeScript. They can change in any release, because they come from the TypeScript version in `@fuchsiajs/compiler`.
 
 [Rules of Your Team](../../apps/docs/pages/docs/tools/team-rules.mdx) describes them.
+
+### Internals (`fuchsiajs/internal`)
+
+This entry point is only for `@fuchsiajs/compiler` and `@fuchsiajs/cli`. It can change in any release.

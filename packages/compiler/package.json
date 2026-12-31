@@ -46,13 +46,16 @@
     "dev": "unbuild --stub"
   },
   "dependencies": {
-    "fuchsiajs": "workspace:*",
     "typescript": "^5.9.3 || ^6.0.0"
+  },
+  "peerDependencies": {
+    "fuchsiajs": "workspace:*"
   },
   "devDependencies": {
     "@fuchsiajs/eslint-config": "workspace:*",
     "@fuchsiajs/typescript-config": "workspace:*",
     "eslint": "^8.57.1",
+    "fuchsiajs": "workspace:*",
     "unbuild": "^2.0.0"
   }
 }
