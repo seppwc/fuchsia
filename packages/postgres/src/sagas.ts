@@ -1,4 +1,4 @@
-import type { SagaRecord, SagaStore } from "fuchsiajs";
+import type { SagaRecord, SagaStore } from "onaceajs";
 import type { PostgresClient } from "./client";
 
 interface SagaRow extends Omit<SagaRecord, "toUndo" | "earlyEvents"> {
@@ -8,18 +8,18 @@ interface SagaRow extends Omit<SagaRecord, "toUndo" | "earlyEvents"> {
 
 const LOAD = `
   SELECT saga, id, status, step, state, completed, to_undo, failure, early_events
-  FROM fuchsia_sagas WHERE saga = $1 AND id = $2
+  FROM onacea_sagas WHERE saga = $1 AND id = $2
   FOR UPDATE`;
 
 // Waits while another transaction creates the same saga.
 const CREATE = `
-  INSERT INTO fuchsia_sagas
+  INSERT INTO onacea_sagas
     (saga, id, status, step, state, completed, to_undo, failure, early_events)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
   ON CONFLICT (saga, id) DO NOTHING`;
 
 const SAVE = `
-  UPDATE fuchsia_sagas
+  UPDATE onacea_sagas
   SET status = $3, step = $4, state = $5, completed = $6, to_undo = $7, failure = $8,
     early_events = $9, updated_at = now()
   WHERE saga = $1 AND id = $2`;
@@ -35,7 +35,7 @@ function toRecord({ to_undo: toUndo, early_events: earlyEvents, ...row }: SagaRo
 }
 
 /**
- * Stores the progress of sagas in the table `fuchsia_sagas`, which `sagas.sql` creates.
+ * Stores the progress of sagas in the table `onacea_sagas`, which `sagas.sql` creates.
  * Use it with `postgresTransaction()` and `postgresOutbox()`, on the same database.
  */
 export function postgresSagas(): SagaStore {

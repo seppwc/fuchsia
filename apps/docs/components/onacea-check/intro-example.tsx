@@ -7,7 +7,7 @@ const DATABASE_IN_ENDPOINT: Mistake = {
   firstLine: 1,
   line: 2,
   column: 1,
-  source: `import { query, t } from "fuchsiajs";
+  source: `import { query, t } from "onaceajs";
 import { database } from "~/database.ts";
 
 export const listProducts = query({

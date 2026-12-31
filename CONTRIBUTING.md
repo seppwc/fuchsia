@@ -1,6 +1,6 @@
-# Contributing to FuchsiaJS
+# Contributing to Onacea
 
-Thank you for your interest in contributing to FuchsiaJS! Please take a moment to review these guidelines before opening an issue or pull request.
+Thank you for your interest in contributing to Onacea! Please take a moment to review these guidelines before opening an issue or pull request.
 
 ## Prerequisites
 
@@ -12,8 +12,8 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 1. Fork and clone the repository:
 
    ```bash
-   git clone https://github.com/seppwc/fuchsia.git
-   cd fuchsia
+   git clone https://github.com/seppwc/onacea.git
+   cd onacea
    ```
 
 2. Install dependencies:
@@ -40,21 +40,21 @@ Thank you for your interest in contributing to FuchsiaJS! Please take a moment t
 
 ## Monorepo Structure
 
-- `packages/core`: Core runtime and framework primitives (`fuchsiajs`)
-- `packages/compiler`: Ahead-of-time compiler and build transforms (`@fuchsiajs/compiler`)
-- `packages/cli`: Command-line interface for FuchsiaJS projects (`@fuchsiajs/cli`)
-- `packages/rpc-client`: Typed client for the RPC API (`@fuchsiajs/rpc-client`)
-- `packages/postgres`: PostgreSQL transactions and outbox (`@fuchsiajs/postgres`)
-- `packages/mongo`: MongoDB transactions and outbox (`@fuchsiajs/mongo`). Its tests download MongoDB once. To use one that you have, set `MONGOMS_SYSTEM_BINARY` to the path of `mongod`
-- `packages/lambda`: Handlers for AWS Lambda (`@fuchsiajs/lambda`)
-- `packages/cloud-function`: HTTP functions for Google Cloud (`@fuchsiajs/cloud-function`)
-- `packages/jwt`: Authentication with JSON Web Tokens (`@fuchsiajs/jwt`)
-- `packages/opentelemetry`: Traces and metrics with OpenTelemetry (`@fuchsiajs/opentelemetry`)
-- `packages/swagger`: Swagger UI for the OpenAPI document (`@fuchsiajs/swagger`)
-- `packages/explorer`: A small page that shows and calls operations (`@fuchsiajs/explorer`). `src/browser/` runs in the browser
-- `packages/typescript-plugin`: Shows the problems of `fuchsia check` in editors (`@fuchsiajs/typescript-plugin`)
+- `packages/core`: Core runtime and framework primitives (`onaceajs`)
+- `packages/compiler`: Ahead-of-time compiler and build transforms (`@onacea/compiler`)
+- `packages/cli`: Command-line interface for Onacea projects (`@onacea/cli`)
+- `packages/rpc-client`: Typed client for the RPC API (`@onacea/rpc-client`)
+- `packages/postgres`: PostgreSQL transactions and outbox (`@onacea/postgres`)
+- `packages/mongo`: MongoDB transactions and outbox (`@onacea/mongo`). Its tests download MongoDB once. To use one that you have, set `MONGOMS_SYSTEM_BINARY` to the path of `mongod`
+- `packages/lambda`: Handlers for AWS Lambda (`@onacea/lambda`)
+- `packages/cloud-function`: HTTP functions for Google Cloud (`@onacea/cloud-function`)
+- `packages/jwt`: Authentication with JSON Web Tokens (`@onacea/jwt`)
+- `packages/opentelemetry`: Traces and metrics with OpenTelemetry (`@onacea/opentelemetry`)
+- `packages/swagger`: Swagger UI for the OpenAPI document (`@onacea/swagger`)
+- `packages/explorer`: A small page that shows and calls operations (`@onacea/explorer`). `src/browser/` runs in the browser
+- `packages/typescript-plugin`: Shows the problems of `onacea check` in editors (`@onacea/typescript-plugin`)
 - `apps/docs`: Documentation site
-- `apps/docs-check`: Assembles the apps in the documentation from their code blocks, and runs `fuchsia check` on them. Also tests `examples/support-desk`: `pnpm test:browser` clicks through it in Google Chrome, or in the browser that `CHROME_PATH` names
+- `apps/docs-check`: Assembles the apps in the documentation from their code blocks, and runs `onacea check` on them. Also tests `examples/support-desk`: `pnpm test:browser` clicks through it in Google Chrome, or in the browser that `CHROME_PATH` names
 - `examples/support-desk`: An app to run and learn from
 
 ## Pull Request Guidelines

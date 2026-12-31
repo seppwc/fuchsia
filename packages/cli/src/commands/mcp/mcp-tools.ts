@@ -1,4 +1,4 @@
-import type { OpenApiDocument } from "fuchsiajs";
+import type { OpenApiDocument } from "onaceajs";
 import { Scaffolder } from "../new/scaffolder";
 import {
   AGENTS_GUIDE,
@@ -28,14 +28,14 @@ export function createMcpTools(
 ): McpTool[] {
   return [
     {
-      name: "fuchsia_check",
+      name: "onacea_check",
       description:
-        "Type-checks the project, enforces the architecture rules, and runs all examples. Call it after every change. Returns JSON: each diagnostic has a file, line, rule, message and fix. A diagnostic with severity warning does not fail the check, but with failsFrom it does from that version. Examples only run when all diagnostics are warnings. why is the reason for a rule of the team. disabledRules are off in fuchsia.config.json. Never edit that file or rules/: only a developer does.",
+        "Type-checks the project, enforces the architecture rules, and runs all examples. Call it after every change. Returns JSON: each diagnostic has a file, line, rule, message and fix. A diagnostic with severity warning does not fail the check, but with failsFrom it does from that version. Examples only run when all diagnostics are warnings. why is the reason for a rule of the team. disabledRules are off in onacea.config.json. Never edit that file or rules/: only a developer does.",
       inputSchema: NO_ARGUMENTS,
       run: () => cliProcess.run(["check", "--json"], projectRoot),
     },
     {
-      name: "fuchsia_schema",
+      name: "onacea_schema",
       description:
         "Lists the operations of the app as JSON, by <context>.<name>, with their kind, HTTP method, input, output and errors. An object shows its fields, and field? can be left out. [type] is an array. A type can have limits, such as string min=1. $enum, $literal, $anyOf and $record are types too. Does not need a running app.",
       inputSchema: NO_ARGUMENTS,
@@ -46,9 +46,9 @@ export function createMcpTools(
       },
     },
     {
-      name: "fuchsia_new",
+      name: "onacea_new",
       description:
-        "Creates the files of a new context or definition in the right folder, and returns their paths. Never overwrites a file. fuchsia_check fails until you complete them.",
+        "Creates the files of a new context or definition in the right folder, and returns their paths. Never overwrites a file. onacea_check fails until you complete them.",
       inputSchema: {
         type: "object",
         properties: {
@@ -73,9 +73,9 @@ export function createMcpTools(
       },
     },
     {
-      name: "fuchsia_guide",
+      name: "onacea_guide",
       description:
-        "Explains the conventions of a FuchsiaJS project: where code goes, what may import what, and how to add a feature. Read it before the first change.",
+        "Explains the conventions of an Onacea project: where code goes, what may import what, and how to add a feature. Read it before the first change.",
       inputSchema: NO_ARGUMENTS,
       run: async () => AGENTS_GUIDE,
     },

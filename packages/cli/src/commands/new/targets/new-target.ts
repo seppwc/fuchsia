@@ -1,8 +1,8 @@
 import type { ScaffoldResult } from "./create-files";
 
-/** One thing that `fuchsia new` can create. */
+/** One thing that `onacea new` can create. */
 export interface NewTarget {
-  /** The argument after `fuchsia new` that selects this target. */
+  /** The argument after `onacea new` that selects this target. */
   readonly kind: string;
   /** Creates it from the arguments after `kind`. */
   create(projectRoot: string, args: readonly string[]): ScaffoldResult;
@@ -25,7 +25,7 @@ export function requireSingleArgument(
 ): string {
   const [argument, ...rest] = args;
   if (!argument || rest.length > 0) {
-    throw new Error(`Usage: fuchsia new ${usage}`);
+    throw new Error(`Usage: onacea new ${usage}`);
   }
   return argument;
 }

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createRequestHandler, type App, type AppParts } from "fuchsiajs";
+import { createRequestHandler, type App, type AppParts } from "onaceajs";
 
 /** Google's functions framework reads the body first, and leaves it in `rawBody`. */
 export interface CloudFunctionRequest extends IncomingMessage {

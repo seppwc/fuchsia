@@ -7,7 +7,7 @@ import {
   type NewTarget,
 } from "./new-target";
 
-/** A rule of the team for `fuchsia check`, with its test. */
+/** A rule of the team for `onacea check`, with its test. */
 export class RuleTarget implements NewTarget {
   readonly kind = "rule";
 

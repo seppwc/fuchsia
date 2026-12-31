@@ -14,7 +14,7 @@ export interface ListenOptions {
   readonly hostname?: string;
 }
 
-export interface FuchsiaServer {
+export interface OnaceaServer {
   readonly port: number;
   readonly url: string;
   readonly server: Server;
@@ -32,7 +32,7 @@ const DEFAULT_HOSTNAME = "127.0.0.1";
 export async function serve<TView = unknown>(
   definedApp: App<TView>,
   { port: requestedPort = DEFAULT_PORT, hostname = DEFAULT_HOSTNAME }: ListenOptions = {},
-): Promise<FuchsiaServer> {
+): Promise<OnaceaServer> {
   const contexts = await addPackages(await resolveDefinitions(definedApp), definedApp.packages);
   const app = await connectApp(definedApp, contexts);
   const eventDelivery = createEventDelivery(contexts, app);

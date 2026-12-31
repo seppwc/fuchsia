@@ -1,4 +1,4 @@
-import type { CheckProjectOptions } from "@fuchsiajs/compiler";
+import type { CheckProjectOptions } from "@onacea/compiler";
 import {
   EXIT_FAILURE,
   EXIT_SUCCESS,
@@ -103,7 +103,7 @@ export class CheckCommand implements CliCommand {
         (pageName) =>
           `warning: skipped the examples of "${pageName}"; run view pages with runExamples() and your renderer\n`,
       ),
-      ...disabledRules.map((rule) => `note: "${rule}" is off in fuchsia.config.json\n`),
+      ...disabledRules.map((rule) => `note: "${rule}" is off in onacea.config.json\n`),
     ].join("");
   }
 }

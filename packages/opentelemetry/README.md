@@ -1,10 +1,10 @@
-# `@fuchsiajs/opentelemetry`
+# `@onacea/opentelemetry`
 
-Traces and metrics for FuchsiaJS, with [OpenTelemetry](https://opentelemetry.io).
+Traces and metrics for Onacea, with [OpenTelemetry](https://opentelemetry.io).
 
 ```ts
-import { openTelemetryTracing } from "@fuchsiajs/opentelemetry";
-import { app } from "fuchsiajs";
+import { openTelemetryTracing } from "@onacea/opentelemetry";
+import { app } from "onaceajs";
 
 export const orderDesk = app({
   contexts: new URL("./contexts", import.meta.url),

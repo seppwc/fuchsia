@@ -11,7 +11,7 @@ import {
   readPort,
   serve,
   t,
-  type FuchsiaServer,
+  type OnaceaServer,
   type Renderer,
 } from "../../index";
 
@@ -27,7 +27,7 @@ interface CustomVNode {
 }
 
 describe("serve pages and /public/*", () => {
-  const activeServers: FuchsiaServer[] = [];
+  const activeServers: OnaceaServer[] = [];
   const tempDirs: string[] = [];
 
   afterEach(async () => {
@@ -188,7 +188,7 @@ describe("serve pages and /public/*", () => {
     expect(html).toBe("<p>Welcome Grace</p>");
   });
 
-  async function startPageServer(): Promise<FuchsiaServer> {
+  async function startPageServer(): Promise<OnaceaServer> {
     const templatePath = join(await createTempDir(), "hello.html");
     await writeFile(templatePath, "<main><h1>{{ greeting }}</h1></main>", "utf8");
 
@@ -253,7 +253,7 @@ describe("serve pages and /public/*", () => {
     return server;
   }
 
-  async function startSiteServer(): Promise<FuchsiaServer> {
+  async function startSiteServer(): Promise<OnaceaServer> {
     const titled = (title: string) =>
       page({
         access: "public",
@@ -274,7 +274,7 @@ describe("serve pages and /public/*", () => {
     return server;
   }
 
-  async function startPublicFileServer(): Promise<FuchsiaServer> {
+  async function startPublicFileServer(): Promise<OnaceaServer> {
     const root = await createTempDir();
     const publicDir = join(root, "public");
     await mkdir(join(publicDir, "nested"), { recursive: true });
@@ -291,7 +291,7 @@ describe("serve pages and /public/*", () => {
   }
 
   async function createTempDir(): Promise<string> {
-    const dir = await mkdtemp(join(tmpdir(), "fuchsia-page-srv-"));
+    const dir = await mkdtemp(join(tmpdir(), "onacea-page-srv-"));
     tempDirs.push(dir);
     return dir;
   }

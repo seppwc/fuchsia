@@ -7,7 +7,7 @@ export interface AppInfo {
   readonly version: string;
 }
 
-const DEFAULT_APP_INFO: AppInfo = { name: "FuchsiaJS app", version: "1.0.0" };
+const DEFAULT_APP_INFO: AppInfo = { name: "Onacea app", version: "1.0.0" };
 
 function readManifest(path: string): Readonly<Record<string, unknown>> {
   try {

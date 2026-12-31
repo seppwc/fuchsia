@@ -5,7 +5,7 @@ import styles from "./check-result.module.css";
 export interface Mistake {
   file: string;
   firstLine: number;
-  /** The position that `fuchsia check` reports. */
+  /** The position that `onacea check` reports. */
   line: number;
   column: number;
   source: string;
@@ -14,7 +14,7 @@ export interface Mistake {
   fix: string;
 }
 
-/** Code with a mistake in it, and what `fuchsia check` prints about it. */
+/** Code with a mistake in it, and what `onacea check` prints about it. */
 export function CheckResult({ mistake }: { mistake: Mistake }) {
   return (
     <div className={styles.result}>
@@ -35,7 +35,7 @@ export function CheckResult({ mistake }: { mistake: Mistake }) {
         </code>
       </pre>
       <div className={styles.output}>
-        <p className={styles.prompt}>$ fuchsia check</p>
+        <p className={styles.prompt}>$ onacea check</p>
         <p>
           {mistake.file}:{mistake.line}:{mistake.column}{" "}
           <strong className={styles.rule}>[{mistake.rule}]</strong> {mistake.message}

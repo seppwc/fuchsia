@@ -7,7 +7,7 @@ See what your app does, and find everything that one request caused.
 `onActivity` is called after every operation, page, subscriber, and saga step:
 
 ```ts
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 
 export const orderDesk = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -44,7 +44,7 @@ Every request has an ID. It is the `X-Request-Id` header if a proxy or client se
 `authenticate`, `onError`, and [adapters](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call) receive it, also when they work for a subscriber or saga that the request caused, even hours later. Log it, and everything that one request led to can be found:
 
 ```ts
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 
 export const orderDesk = app({
   contexts: new URL("./contexts", import.meta.url),

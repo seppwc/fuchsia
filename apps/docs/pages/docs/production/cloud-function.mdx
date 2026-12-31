@@ -1,15 +1,15 @@
 # Google Cloud Functions
 
-`cloudFunction(app, parts?)` from `@fuchsiajs/cloud-function` turns an [app](/docs/http/server#app) into an HTTP function. URLs, access, sessions, and errors work as they do with `serve()`.
+`cloudFunction(app, parts?)` from `@onacea/cloud-function` turns an [app](/docs/http/server#app) into an HTTP function. URLs, access, sessions, and errors work as they do with `serve()`.
 
 For a container on Cloud Run you do not need it: use `serve()` with `hostname: "0.0.0.0"`.
 
 ```bash
-npm install @fuchsiajs/cloud-function @google-cloud/functions-framework
+npm install @onacea/cloud-function @google-cloud/functions-framework
 ```
 
 ```ts filename="src/functions.ts"
-import { cloudFunction } from "@fuchsiajs/cloud-function";
+import { cloudFunction } from "@onacea/cloud-function";
 import { orderDesk } from "./app.ts";
 
 /** The whole app. */
@@ -23,7 +23,7 @@ You can also name single operations and pages. See [Serve part of an app](/docs/
 
 ## Run and deploy
 
-Google loads the `main` file of your `package.json`, so set it to `dist/functions.js`. Try a function on your computer after `fuchsia build`:
+Google loads the `main` file of your `package.json`, so set it to `dist/functions.js`. Try a function on your computer after `onacea build`:
 
 ```bash
 npx functions-framework --target=ordering

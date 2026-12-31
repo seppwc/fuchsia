@@ -1,15 +1,15 @@
-import type { CommandReceipt, IdempotencyStore } from "fuchsiajs";
+import type { CommandReceipt, IdempotencyStore } from "onaceajs";
 import type { PostgresClient } from "./client";
 
 // Waits while another transaction holds the same key.
 const RESERVE = `
-  INSERT INTO fuchsia_idempotency (key) VALUES ($1)
+  INSERT INTO onacea_idempotency (key) VALUES ($1)
   ON CONFLICT (key) DO NOTHING`;
-const FIND = "SELECT receipt FROM fuchsia_idempotency WHERE key = $1";
-const SAVE = "UPDATE fuchsia_idempotency SET receipt = $2 WHERE key = $1";
+const FIND = "SELECT receipt FROM onacea_idempotency WHERE key = $1";
+const SAVE = "UPDATE onacea_idempotency SET receipt = $2 WHERE key = $1";
 
 /**
- * Remembers commands in the table `fuchsia_idempotency`, which `idempotency.sql`
+ * Remembers commands in the table `onacea_idempotency`, which `idempotency.sql`
  * creates. Use it with `postgresTransaction()`, on the same database.
  */
 export function postgresIdempotency(): IdempotencyStore {

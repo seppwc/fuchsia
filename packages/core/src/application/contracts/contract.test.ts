@@ -380,7 +380,7 @@ describe("contract", () => {
   }
 
   function createContext(folder: string, contractName: string): string {
-    const contextsDir = mkdtempSync(join(tmpdir(), "fuchsia-contracts-"));
+    const contextsDir = mkdtempSync(join(tmpdir(), "onacea-contracts-"));
     tempDirs.push(contextsDir);
     const core = resolve(__dirname, "../../index.ts");
     const files = {

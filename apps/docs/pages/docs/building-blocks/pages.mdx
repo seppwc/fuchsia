@@ -3,7 +3,7 @@
 `page()` serves server-rendered HTML at `GET /<context>/<page>`. A page is a query that ends in HTML: `load` produces validated data, and a template or view renders it.
 
 ```ts filename="src/contexts/ordering/pages/order-detail.page.ts"
-import { page, t, type Id } from "fuchsiajs";
+import { page, t, type Id } from "onaceajs";
 import { canViewOrder } from "../access/can-view-order.ts";
 import { Money } from "../domain/money.ts";
 
@@ -103,7 +103,7 @@ Templates throw a `TemplateError` for unsafe or invalid markup:
 - Interpolation inside a `/public/` path of this site.
 - Elements that are not closed explicitly, apart from void elements such as `<br>`.
 
-`fuchsia check` also verifies that the template file exists, that its expressions match `data`, and that `/public/` files exist in the project's `public/` directory.
+`onacea check` also verifies that the template file exists, that its expressions match `data`, and that `/public/` files exist in the project's `public/` directory.
 
 ### Forms
 
@@ -123,7 +123,7 @@ If the visitor has a [cookie session](/docs/security/sessions), a hidden `_csrf`
 To build the HTML yourself, return any value from `view` and give `app()` a matching `renderer`:
 
 ```ts
-import { app, page, serve, t, type Renderer } from "fuchsiajs";
+import { app, page, serve, t, type Renderer } from "onaceajs";
 
 interface Heading {
   readonly text: string;
@@ -176,7 +176,7 @@ import { h } from "preact";
 view: (data) => h("h1", null, `Welcome, ${data.name}`),
 ```
 
-- `fuchsia check` rejects [any other package](/docs/building-blocks/layout#packages) in pages, and every package if there is no `library`.
+- `onacea check` rejects [any other package](/docs/building-blocks/layout#packages) in pages, and every package if there is no `library`.
 - Write the name as a string, because the check reads `src/app.ts` without running it. The renderer may be a constant, also from another file.
 - `library` changes nothing when the app runs.
 

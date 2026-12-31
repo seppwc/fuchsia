@@ -34,11 +34,11 @@ export interface OutboxOptions {
 
 export interface OpenApiOptions extends Partial<AppInfo> {
   readonly access: GuardAccess;
-  /** Shows the document at `/openapi`, such as `explorer()` from `@fuchsiajs/explorer`. */
+  /** Shows the document at `/openapi`, such as `explorer()` from `@onacea/explorer`. */
   readonly ui?: OpenApiUi;
 }
 
-/** Contexts that are already loaded, as in the manifest that `fuchsia build` generates. */
+/** Contexts that are already loaded, as in the manifest that `onacea build` generates. */
 export interface AppContexts extends Partial<LoadedContexts> {
   /** The exports of each `adapters/<name>.adapter.ts` file. */
   readonly adapterFiles?: readonly AdapterFile[];
@@ -164,7 +164,7 @@ function assertCompatibleOptions(options: AppOptions<never>): void {
 
 /**
  * Describes an application, without starting it or loading its contexts. Pass
- * the result to `serve()`, or to a package for another runtime, such as `@fuchsiajs/lambda`.
+ * the result to `serve()`, or to a package for another runtime, such as `@onacea/lambda`.
  */
 export function app<TView = unknown>(options: AppOptions<TView>): App<TView> {
   assertCompatibleOptions(options as AppOptions<never>);

@@ -2,14 +2,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { app, serve, type FuchsiaServer } from "../../index";
+import { app, serve, type OnaceaServer } from "../../index";
 
 describe("caching of public files", () => {
   let publicDir: string;
-  let server: FuchsiaServer;
+  let server: OnaceaServer;
 
   beforeEach(async () => {
-    publicDir = await mkdtemp(join(tmpdir(), "fuchsia-caching-"));
+    publicDir = await mkdtemp(join(tmpdir(), "onacea-caching-"));
     await writeFile(join(publicDir, "styles.css"), "body {}");
     server = await serve(app({ contexts: {}, publicDir }), { port: 0 });
   });

@@ -1,4 +1,4 @@
-import type { HttpRequest, HttpResponse } from "fuchsiajs";
+import type { HttpRequest, HttpResponse } from "onaceajs";
 
 const PAYLOAD_VERSION = "2.0";
 

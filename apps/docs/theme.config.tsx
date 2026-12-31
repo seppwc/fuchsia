@@ -4,18 +4,18 @@ import { DocsThemeConfig, useConfig } from "nextra-theme-docs";
 import { Logo } from "./components/logo";
 
 const DEFAULT_DESCRIPTION =
-  "FuchsiaJS is a TypeScript Node.js backend framework built for AI to write.";
+  "Onacea is a TypeScript Node.js backend framework built for AI to write.";
 
 const config: DocsThemeConfig = {
-  logo: <Logo className="fuchsia-nav-logo" />,
+  logo: <Logo className="onacea-nav-logo" />,
   logoLink: "/",
   banner: {
     // The browser remembers under this key that a reader dismissed the notice.
     key: "unreleased-notice",
-    text: "FuchsiaJS is currently unreleased.",
+    text: "Onacea is currently unreleased.",
   },
   project: {
-    link: "https://github.com/seppwc/fuchsia",
+    link: "https://github.com/seppwc/onacea",
   },
   chat: {
     icon: null,
@@ -24,13 +24,13 @@ const config: DocsThemeConfig = {
     autoCollapse: true,
     toggleButton: true,
   },
-  docsRepositoryBase: "https://github.com/seppwc/fuchsia/tree/main/apps/docs",
+  docsRepositoryBase: "https://github.com/seppwc/onacea/tree/main/apps/docs",
   footer: {
     text: (
       <span>
         MIT {new Date().getFullYear()} ©{" "}
-        <a href="https://github.com/seppwc/fuchsia" target="_blank">
-          FuchsiaJS
+        <a href="https://github.com/seppwc/onacea" target="_blank">
+          Onacea
         </a>
         .
       </span>
@@ -44,7 +44,7 @@ const config: DocsThemeConfig = {
       };
     }
     return {
-      titleTemplate: "%s - FuchsiaJS",
+      titleTemplate: "%s - Onacea",
     };
   },
   head() {
@@ -60,7 +60,7 @@ const config: DocsThemeConfig = {
         )}
         <meta name="twitter:card" content="summary" />
         <meta property="og:description" content={description} />
-        <meta name="apple-mobile-web-app-title" content="FuchsiaJS" />
+        <meta name="apple-mobile-web-app-title" content="Onacea" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       </>
     );

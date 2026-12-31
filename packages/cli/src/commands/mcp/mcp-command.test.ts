@@ -29,7 +29,7 @@ interface ToolReply {
   };
 }
 
-describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
+describe("onacea mcp", { timeout: TEST_TIMEOUT_MS }, () => {
   const tempDirs: string[] = [];
   const servers: ChildProcessWithoutNullStreams[] = [];
 
@@ -46,9 +46,9 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     const projectDir = createProject();
     const callTool = startServer(projectDir);
 
-    const before = await callTool("fuchsia_check");
-    replaceInOperation(projectDir, '"Hello, Fuchsia"', '"Goodbye"');
-    const after = await callTool("fuchsia_check");
+    const before = await callTool("onacea_check");
+    replaceInOperation(projectDir, '"Hello, Onacea"', '"Goodbye"');
+    const after = await callTool("onacea_check");
 
     expect(JSON.parse(before.result.content[0].text)).toMatchObject({
       ok: true,
@@ -68,7 +68,7 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     );
     const callTool = startServer(projectDir);
 
-    const { result } = await callTool("fuchsia_schema");
+    const { result } = await callTool("onacea_schema");
 
     expect(JSON.parse(result.content[0].text)).toMatchObject({
       "greeting.sayHello": { output: { greeting: "string" } },
@@ -83,7 +83,7 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     );
     const callTool = startServer(projectDir);
 
-    const { result } = await callTool("fuchsia_schema");
+    const { result } = await callTool("onacea_schema");
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("no database");
@@ -93,7 +93,7 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     const projectDir = createProject();
     const callTool = startServer(projectDir);
 
-    const { result } = await callTool("fuchsia_new", {
+    const { result } = await callTool("onacea_new", {
       kind: "port",
       name: "greeting/clock",
     });
@@ -109,10 +109,10 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     [{ kind: "app", name: "desk" }, "kind must be one of: context, aggregate"],
     [{ kind: "port" }, "name must be a string."],
     [{ kind: "port", name: "../../clock" }, "Invalid"],
-  ])("rejects fuchsia_new with %j", async (toolArguments, message) => {
+  ])("rejects onacea_new with %j", async (toolArguments, message) => {
     const callTool = startServer(createProject());
 
-    const { result } = await callTool("fuchsia_new", toolArguments);
+    const { result } = await callTool("onacea_new", toolArguments);
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain(message);
@@ -121,7 +121,7 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
   it("explains the conventions", async () => {
     const callTool = startServer(createProject());
 
-    const { result } = await callTool("fuchsia_guide");
+    const { result } = await callTool("onacea_guide");
 
     expect(result.content[0].text).toContain("## Where code goes");
   });
@@ -133,7 +133,7 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     const running = new CliProcess(BIN_PATH, 1_500).run(["openapi"], projectDir);
 
     await expect(running).rejects.toThrow(
-      '"fuchsia openapi" did not finish in 1500 ms.',
+      '"onacea openapi" did not finish in 1500 ms.',
     );
   });
 
@@ -172,7 +172,7 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
   }
 
   function createProject(): string {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-mcp-test-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-mcp-test-"));
     tempDirs.push(projectDir);
     cpSync(join(CLI_PACKAGE_ROOT, "test/fixtures/minimal-app"), projectDir, {
       recursive: true,
@@ -181,7 +181,7 @@ describe("fuchsia mcp", { timeout: TEST_TIMEOUT_MS }, () => {
     mkdirSync(join(projectDir, "node_modules"), { recursive: true });
     symlinkSync(
       resolve(CLI_PACKAGE_ROOT, "../core"),
-      join(projectDir, "node_modules/fuchsiajs"),
+      join(projectDir, "node_modules/onaceajs"),
       "dir",
     );
     return projectDir;

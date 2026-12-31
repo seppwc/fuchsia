@@ -1,11 +1,11 @@
-# Architecture Rules (`@fuchsiajs/compiler`)
+# Architecture Rules (`@onacea/compiler`)
 
-`@fuchsiajs/compiler` type-checks a project and enforces the architecture rules. [`fuchsia check`](/docs/tools/cli#fuchsia-check) is the usual way to run it.
+`@onacea/compiler` type-checks a project and enforces the architecture rules. [`onacea check`](/docs/tools/cli#onacea-check) is the usual way to run it.
 
 ## `checkProject()`
 
 ```ts
-import { checkProject } from "@fuchsiajs/compiler";
+import { checkProject } from "@onacea/compiler";
 
 const diagnostics = checkProject(process.cwd());
 
@@ -22,7 +22,7 @@ for (const { file, line, rule, message, fix } of diagnostics) {
 | `extraRules` | `[]` | Adds rules after them, such as [your own](#your-own-rules) |
 | `typeCheck` | `true` | Set to `false` to skip TypeScript errors. `noCheck` in `tsconfig.json` has no effect |
 
-Each diagnostic has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line`, `column`, `endLine`, and `endColumn`. The `endColumn` is the one after the last character. A problem with a whole file has no end. A [rule of your team](/docs/tools/team-rules) also adds its `why`. The `severity` is `"error"` or `"warning"`, and only an error fails `fuchsia check`. A warning with `failsFrom`, such as `"2.0.0"`, is an error from that version of FuchsiaJS.
+Each diagnostic has `file`, `rule`, `message`, and `fix`, plus an optional 1-based `line`, `column`, `endLine`, and `endColumn`. The `endColumn` is the one after the last character. A problem with a whole file has no end. A [rule of your team](/docs/tools/team-rules) also adds its `why`. The `severity` is `"error"` or `"warning"`, and only an error fails `onacea check`. A warning with `failsFrom`, such as `"2.0.0"`, is an error from that version of Onacea.
 
 ## `checkProgram()`
 
@@ -59,7 +59,7 @@ Each diagnostic has `file`, `rule`, `message`, and `fix`, plus an optional 1-bas
 
 ### Configure rules
 
-Every rule is on. To change that, name the rule in a `fuchsia.config.json` in the root of the project, next to `package.json`:
+Every rule is on. To change that, name the rule in an `onacea.config.json` in the root of the project, next to `package.json`:
 
 ```jsonc
 {
@@ -72,15 +72,15 @@ Every rule is on. To change that, name the rule in a `fuchsia.config.json` in th
 ```
 
 - **`"off"`** does not check the rule. **`"warn"`** prints what it finds, but passes. **`"on"`** is the same as leaving it out.
-- **Say why in a comment**, so that others know when a line can go. Comments and trailing commas are allowed, as in `tsconfig.json`. If VS Code underlines them, set `"files.associations": { "fuchsia.config.json": "jsonc" }`.
+- **Say why in a comment**, so that others know when a line can go. Comments and trailing commas are allowed, as in `tsconfig.json`. If VS Code underlines them, set `"files.associations": { "onacea.config.json": "jsonc" }`.
 - **It applies to the whole project**, and also to [rules of your team](/docs/tools/team-rules).
-- **`fuchsia check` names the rules that are off** each time, so that nobody forgets them.
+- **`onacea check` names the rules that are off** each time, so that nobody forgets them.
 - **`typescript` and `context-layout` are always on.** The others need them to find and understand your code.
 - **What the app checks itself stays on.** For example, a command without `access` still throws, and so does a second `save()` with `single-save` off.
-- **Change this file by hand.** The `AGENTS.md` from [`fuchsia new agents`](/docs/tools/coding-agents) tells coding agents never to edit it, so that they fix the code and do not turn off the rule.
+- **Change this file by hand.** The `AGENTS.md` from [`onacea new agents`](/docs/tools/coding-agents) tells coding agents never to edit it, so that they fix the code and do not turn off the rule.
 - An unknown rule or option is an error, so a typing mistake does not go unnoticed.
 
-Turn off a rule when it does not suit your project. While you move an existing project to FuchsiaJS, let rules warn, and turn them on one at a time. [FuchsiaJS & DDD](/docs/fuchsia-and-ddd) explains what you give up with some of them.
+Turn off a rule when it does not suit your project. While you move an existing project to Onacea, let rules warn, and turn them on one at a time. [Onacea & DDD](/docs/onacea-and-ddd) explains what you give up with some of them.
 
 ### `context-layout`
 
@@ -89,7 +89,7 @@ The other rules read definitions from source, so a definition they cannot read i
 - `src/contexts/` must exist, and every module in it must belong to a layer. Every module in `src/pages/` must be a [site page](/docs/building-blocks/layout#site-pages), or be in a subfolder.
 - Every module in `src/contexts/`, `src/pages/`, and `src/shared/`, and `src/access/roles.ts`, must be part of the TypeScript project, and must not contain `// @ts-nocheck`. A JavaScript file is part of it with `allowJs`. Tests are not limited. Put generated code in another folder, such as `src/generated/`, and import it from an adapter.
 - Each file must export what its place in the [layout](/docs/building-blocks/layout#discovery-and-naming) asks for: one definition named after the file, at least one `adapter()` in an `.adapter.ts` file, and only the [contract](/docs/building-blocks/contracts#offer-something) in `index.ts`.
-- `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline. Call them as imported from `fuchsiajs`, under any name, and not through a variable or a wrapper.
+- `command()`, `query()`, `page()`, `subscriber()`, `saga()`, `step()`, and `guard()` must receive an object literal without spreads, with `run`, `load`, `initialState`, or `check` written inline. Call them as imported from `onaceajs`, under any name, and not through a variable or a wrapper.
 
 The rules look at what a name refers to, so your own function named `query()` or `page()` is not a definition.
 
@@ -121,7 +121,7 @@ An `index.ts` that is not one `contract()` with everything written inline is rep
 
 ### `package-imports`
 
-A [package](/docs/building-blocks/layout#packages) here is anything from npm except `fuchsiajs`, or a module of Node.js, such as `node:fs`. Importing one is rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, `package.ts`, and `src/pages/`, even for only its types. `domain/`, `src/shared/`, and `ports/` have the same limit through `no-domain-io` and `port-declaration`.
+A [package](/docs/building-blocks/layout#packages) here is anything from npm except `onaceajs`, or a module of Node.js, such as `node:fs`. Importing one is rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `events.ts`, `package.ts`, and `src/pages/`, even for only its types. `domain/`, `src/shared/`, and `ports/` have the same limit through `no-domain-io` and `port-declaration`.
 
 Pages may import one package: the [view library](/docs/building-blocks/pages#view-libraries) that the `renderer` of `app()` names. There is no setting to allow others: use them in an adapter.
 
@@ -139,7 +139,7 @@ Rejected in `access/`, `operations/`, `pages/`, `subscribers/`, `sagas/`, `event
 
 Rejected in `domain/` and `src/shared/`:
 
-- Importing anything except the module's own `domain/`, `src/shared/`, and `t`, `value`, `event`, `aggregate`, `entity`, `factory`, `strategy`, and types from `fuchsiajs`. In `src/shared/`, only `t` and types.
+- Importing anything except the module's own `domain/`, `src/shared/`, and `t`, `value`, `event`, `aggregate`, `entity`, `factory`, `strategy`, and types from `onaceajs`. In `src/shared/`, only `t` and types.
 - `fetch`, `WebSocket`, `XMLHttpRequest`, and `EventSource`.
 - `setTimeout`, `setInterval`, and `setImmediate`.
 - `Date.now`, `new Date()` without arguments, and `performance`.
@@ -162,7 +162,7 @@ A port is an interface to something outside the application, so files in `ports/
 
 - `export const <Name> = readPort<...>("<Name>")`, `writePort<...>("<Name>")`, or `repository(<Aggregate>)`.
 - Interfaces, type aliases, and type exports.
-- Imports from `fuchsiajs`, `domain/`, `src/shared/`, and other ports. Importing a client library, even only its types, would tie the port to one implementation.
+- Imports from `onaceajs`, `domain/`, `src/shared/`, and other ports. Importing a client library, even only its types, would tie the port to one implementation.
 
 Put business rules in `domain/`, and code that talks to the outside in `adapters/`.
 
@@ -221,7 +221,7 @@ For a rule about more than one aggregate, call a [function in `domain/`](/docs/b
 An operation that passes:
 
 ```ts
-import { command, t } from "fuchsiajs";
+import { command, t } from "onaceajs";
 
 export const rename = command({
   access: "public",
@@ -259,10 +259,10 @@ For pages with a `template` written as a string literal, a constant in the same 
 
 ## Your own rules
 
-[Rules of Your Team](/docs/tools/team-rules) describes how to write a rule, test it, and share it between projects. `fuchsia check` finds them. In a script of your own, load them first:
+[Rules of Your Team](/docs/tools/team-rules) describes how to write a rule, test it, and share it between projects. `onacea check` finds them. In a script of your own, load them first:
 
 ```ts
-import { checkProject, loadTeamRules } from "@fuchsiajs/compiler";
+import { checkProject, loadTeamRules } from "@onacea/compiler";
 
 const extraRules = await loadTeamRules(process.cwd());
 const diagnostics = checkProject(process.cwd(), { extraRules });
@@ -270,7 +270,7 @@ const diagnostics = checkProject(process.cwd(), { extraRules });
 
 ## `buildProject()`
 
-`buildProject({ projectRoot, outDir? })` performs the build behind [`fuchsia build`](/docs/tools/cli#fuchsia-build). It returns:
+`buildProject({ projectRoot, outDir? })` performs the build behind [`onacea build`](/docs/tools/cli#onacea-build). It returns:
 
 | Field | Description |
 | --- | --- |
@@ -279,8 +279,8 @@ const diagnostics = checkProject(process.cwd(), { extraRules });
 | `copiedTemplates` | Copied `.html` files |
 | `copiedAssets` | Files copied from `public/` |
 
-It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory, or an existing `src/pages/`, as shown in [`fuchsia build`](/docs/tools/cli#fuchsia-build), a file in them does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.
+It throws if there is no `src/server.ts`, `src/app.ts` does not name the contexts directory, or an existing `src/pages/`, as shown in [`onacea build`](/docs/tools/cli#onacea-build), a file in them does not fit the layout, a file has a syntax error, or the output directory is not safe to replace.
 
 ## `buildContextPackage()`
 
-`buildContextPackage({ projectRoot, context, outDir? })` performs the build behind [`fuchsia build --context`](/docs/building-blocks/context-packages#publish-it). It returns `outDir`, `emittedFiles`, and `entry`, the compiled `package.ts`. [Why it can fail](/docs/building-blocks/context-packages#why-it-can-fail) lists what makes it throw.
+`buildContextPackage({ projectRoot, context, outDir? })` performs the build behind [`onacea build --context`](/docs/building-blocks/context-packages#publish-it). It returns `outDir`, `emittedFiles`, and `entry`, the compiled `package.ts`. [Why it can fail](/docs/building-blocks/context-packages#why-it-can-fail) lists what makes it throw.

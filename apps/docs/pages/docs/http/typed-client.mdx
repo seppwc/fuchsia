@@ -1,21 +1,21 @@
-# Typed Client (`@fuchsiajs/rpc-client`)
+# Typed Client (`@onacea/rpc-client`)
 
-Call the operations of a FuchsiaJS app from other TypeScript code, such as a web front end or another service. It has no dependencies, and runs wherever `fetch` does.
+Call the operations of an Onacea app from other TypeScript code, such as a web front end or another service. It has no dependencies, and runs wherever `fetch` does.
 
 ## 1. Generate the client
 
 In the app, [turn on `/openapi.json`](/docs/http/openapi) and start it. In the project that calls it, run:
 
 ```bash
-npm install @fuchsiajs/rpc-client
-npm install -D @fuchsiajs/cli
-npx fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
+npm install @onacea/rpc-client
+npm install -D @onacea/cli
+npx onacea rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
 ```
 
 If the document is not public, pass credentials that your [`authenticate`](/docs/security/authentication) accepts:
 
 ```bash
-npx fuchsia rpc-types --url https://api.example.com/openapi.json --out src/api.ts --header "authorization: Bearer $TOKEN"
+npx onacea rpc-types --url https://api.example.com/openapi.json --out src/api.ts --header "authorization: Bearer $TOKEN"
 ```
 
 The file exports the `Api` type and a `createClient()`. Run the command again when operations change. An operation with a [`sunset`](/docs/building-blocks/operations#changing-an-operation) is marked as `@deprecated`.

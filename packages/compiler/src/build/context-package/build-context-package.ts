@@ -35,7 +35,7 @@ function useManifest(code: string): string {
       `${PACKAGE_SOURCE} must pass \`context: new URL(".", import.meta.url)\` to contextPackage().`,
     );
   }
-  return `import { manifest as fuchsiaManifest } from "../../${MANIFEST_OUTPUT}";\n${code.slice(0, url.getStart())}fuchsiaManifest${code.slice(url.getEnd())}`;
+  return `import { manifest as onaceaManifest } from "../../${MANIFEST_OUTPUT}";\n${code.slice(0, url.getStart())}onaceaManifest${code.slice(url.getEnd())}`;
 }
 
 /**

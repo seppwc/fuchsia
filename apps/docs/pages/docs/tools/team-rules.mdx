@@ -2,14 +2,14 @@
 
 Every team has agreements that no framework can know: use this date library, never log in that place, every command needs a signed-in user. They often live in a document that nobody reads twice, and in the comments of the same patient reviewer.
 
-Write such an agreement as a rule, and `fuchsia check` keeps it for you. Everyone hears about it while they write the code, not a day later in a review. A coding agent gets the same message, and can fix its work before you see it.
+Write such an agreement as a rule, and `onacea check` keeps it for you. Everyone hears about it while they write the code, not a day later in a review. A coding agent gets the same message, and can fix its work before you see it.
 
 ## Write a rule
 
-`fuchsia new rule acme/no-moment` creates a rule and its test in `rules/no-moment/`, next to `src/`:
+`onacea new rule acme/no-moment` creates a rule and its test in `rules/no-moment/`, next to `src/`:
 
 ```ts filename="rules/no-moment/no-moment.rule.ts"
-import { rule } from "fuchsiajs/rules";
+import { rule } from "onaceajs/rules";
 
 export const noMoment = rule("acme/no-moment", {
   why: "We use Temporal, so that all dates have a time zone.",
@@ -34,7 +34,7 @@ The check finds every `rules/**/*.rule.ts` by its name, so there is no list to k
 
 ### The name starts with your team
 
-`acme/no-moment` can never be the name of a built-in rule. Without `acme/`, a rule that FuchsiaJS adds later could take the name of yours.
+`acme/no-moment` can never be the name of a built-in rule. Without `acme/`, a rule that Onacea adds later could take the name of yours.
 
 ### The reason is required
 
@@ -52,10 +52,10 @@ Each one returns a list. Every item has the `node` for `report()`, the `path` in
 
 ### `findDefinitions()`
 
-`findDefinitions("command", "query")` finds what is made with these functions of `fuchsiajs`. Without an argument, it finds all that define something, such as `aggregate()`, `event()`, and `adapter()`. Each has its `kind`, the `name` of its constant, and `option()`, which returns the code of one option:
+`findDefinitions("command", "query")` finds what is made with these functions of `onaceajs`. Without an argument, it finds all that define something, such as `aggregate()`, `event()`, and `adapter()`. Each has its `kind`, the `name` of its constant, and `option()`, which returns the code of one option:
 
 ```ts filename="rules/commands-need-a-user/commands-need-a-user.rule.ts"
-import { rule } from "fuchsiajs/rules";
+import { rule } from "onaceajs/rules";
 
 export const commandsNeedAUser = rule("acme/commands-need-a-user", {
   why: "The audit log names a person for every change.",
@@ -78,7 +78,7 @@ export const commandsNeedAUser = rule("acme/commands-need-a-user", {
 `findGlobals("console")` finds `console.log()`, and also `globalThis.console`. A variable of your own that is called `console` does not count. `members` has what the code reads from it, such as `["log"]`:
 
 ```ts filename="rules/no-console-in-contexts/no-console-in-contexts.rule.ts"
-import { rule } from "fuchsiajs/rules";
+import { rule } from "onaceajs/rules";
 
 export const noConsoleInContexts = rule("acme/no-console-in-contexts", {
   why: "Only the logger removes personal data.",
@@ -99,7 +99,7 @@ export const noConsoleInContexts = rule("acme/no-console-in-contexts", {
 
 `check()` also gets the `sourceFiles`, `program`, and `checker` of [TypeScript](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API), with which you can find anything. Their API is large, so try the functions above first. `report(sourceFile, ...)` reports a problem of a whole file.
 
-**They can change in any release of FuchsiaJS.** They come from the TypeScript version in `@fuchsiajs/compiler`, and so does the `node` that the functions above return. A move to TypeScript 7 will change how you use them. A rule that only passes `node` to `report()` keeps working.
+**They can change in any release of Onacea.** They come from the TypeScript version in `@onacea/compiler`, and so does the `node` that the functions above return. A move to TypeScript 7 will change how you use them. A rule that only passes `node` to `report()` keeps working.
 
 The files in `rules/` are not checked by these rules, because they contain the code that they look for.
 
@@ -110,7 +110,7 @@ A rule that reports too much makes people turn it off, and one that finds nothin
 ```ts filename="rules/no-moment/no-moment.test.ts"
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { testRule } from "fuchsiajs/rules";
+import { testRule } from "onaceajs/rules";
 import { noMoment } from "./no-moment.rule.ts";
 
 const FILE = "src/contexts/billing/adapters/invoices.adapter.ts";
@@ -128,11 +128,11 @@ test("accepts another package", () => {
 });
 ```
 
-Run it with `node --test "rules/**/*.test.ts"`. If your project uses Vitest, import `test` from `vitest` instead of `node:test`, because Vitest also finds this file. Give the code a real path, because `context` depends on it. Nothing is written to disk, and the code may import packages that you have not installed. `testRule()` uses the `@fuchsiajs/compiler` of your project, which `fuchsia new app` adds.
+Run it with `node --test "rules/**/*.test.ts"`. If your project uses Vitest, import `test` from `vitest` instead of `node:test`, because Vitest also finds this file. Give the code a real path, because `context` depends on it. Nothing is written to disk, and the code may import packages that you have not installed. `testRule()` uses the `@onacea/compiler` of your project, which `onacea new app` adds.
 
 ## Introduce a rule
 
-A new rule can find a hundred places in an existing project. Let it warn first, in [`fuchsia.config.json`](/docs/tools/architecture-rules#configure-rules):
+A new rule can find a hundred places in an existing project. Let it warn first, in [`onacea.config.json`](/docs/tools/architecture-rules#configure-rules):
 
 ```json
 {
@@ -144,11 +144,11 @@ The check prints the places and passes, so nobody has to stop their work. Remove
 
 ## Share rules between projects
 
-Rules that several projects need go in a package. Each project installs it, and names it in `fuchsia.config.json`:
+Rules that several projects need go in a package. Each project installs it, and names it in `onacea.config.json`:
 
 ```json
 {
-  "extends": ["@acme/fuchsia-rules"],
+  "extends": ["@acme/onacea-rules"],
   "rules": { "acme/commands-need-a-user": "off" }
 }
 ```
@@ -187,16 +187,16 @@ In `package.json`, `prepack` runs it before each `npm publish`:
 
 ```json
 {
-  "name": "@acme/fuchsia-rules",
+  "name": "@acme/onacea-rules",
   "version": "1.0.0",
   "type": "module",
   "exports": "./dist/index.js",
   "files": ["dist"],
   "scripts": { "prepack": "tsc" },
-  "peerDependencies": { "fuchsiajs": "^0.1.0" },
+  "peerDependencies": { "onaceajs": "^0.1.0" },
   "devDependencies": {
-    "@fuchsiajs/compiler": "^0.1.0",
-    "fuchsiajs": "^0.1.0",
+    "@onacea/compiler": "^0.1.0",
+    "onaceajs": "^0.1.0",
     "typescript": "^5.9.3 || ^6.0.0"
   }
 }
@@ -225,8 +225,8 @@ A project may want only some of them. For a group of rules about dates, export t
 }
 ```
 
-The project then extends `@acme/fuchsia-rules/dates`.
+The project then extends `@acme/onacea-rules/dates`.
 
 ## Coding agents
 
-The `AGENTS.md` from [`fuchsia new agents`](/docs/tools/coding-agents) tells an agent to change `rules/` only if a developer asks it to write a rule. Otherwise, it could make the check pass by making a rule weaker. Rules are also ordinary files, so any change to one shows up in your review.
+The `AGENTS.md` from [`onacea new agents`](/docs/tools/coding-agents) tells an agent to change `rules/` only if a developer asks it to write a rule. Otherwise, it could make the check pass by making a rule weaker. Rules are also ordinary files, so any change to one shows up in your review.

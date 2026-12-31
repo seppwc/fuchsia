@@ -10,7 +10,7 @@ import {
   NodeTracerProvider,
   SimpleSpanProcessor,
 } from "@opentelemetry/sdk-trace-node";
-import { adapter, app, command, createRequestHandler, readPort, t } from "fuchsiajs";
+import { adapter, app, command, createRequestHandler, readPort, t } from "onaceajs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openTelemetryTracing } from "./index";
 
@@ -62,10 +62,10 @@ describe("openTelemetryTracing", () => {
       name: "orders.placeOrder",
       status: { code: SpanStatusCode.UNSET },
       attributes: {
-        "fuchsia.kind": "operation",
-        "fuchsia.name": "orders.placeOrder",
-        "fuchsia.request_id": "req_1",
-        "fuchsia.outcome": "ok",
+        "onacea.kind": "operation",
+        "onacea.name": "orders.placeOrder",
+        "onacea.request_id": "req_1",
+        "onacea.outcome": "ok",
       },
     });
   });
@@ -95,7 +95,7 @@ describe("openTelemetryTracing", () => {
 
     const operation = spans.getFinishedSpans().at(-1)!;
     expect(operation.status).toEqual({ code: SpanStatusCode.ERROR, message: "Error: disk full" });
-    expect(operation.attributes["fuchsia.outcome"]).toBe("internal");
+    expect(operation.attributes["onacea.outcome"]).toBe("internal");
     expect(operation.events).toMatchObject([
       { name: "exception", attributes: { "exception.message": "disk full" } },
     ]);
@@ -106,7 +106,7 @@ describe("openTelemetryTracing", () => {
 
     const operation = spans.getFinishedSpans().at(-1)!;
     expect(operation.status).toEqual({ code: SpanStatusCode.UNSET });
-    expect(operation.attributes["fuchsia.outcome"]).toBe("soldOut");
+    expect(operation.attributes["onacea.outcome"]).toBe("soldOut");
   });
 
   it("can be wrapped to add attributes to a span", async () => {
@@ -131,14 +131,14 @@ describe("openTelemetryTracing", () => {
 
     const [histogram] = recordedMetrics.getMetrics()[0]!.scopeMetrics[0]!.metrics;
     expect(histogram).toMatchObject({
-      descriptor: { name: "fuchsia.activity.duration", unit: "s" },
+      descriptor: { name: "onacea.activity.duration", unit: "s" },
       dataPoints: [
         {
           value: { count: 1 },
           attributes: {
-            "fuchsia.kind": "operation",
-            "fuchsia.name": "orders.placeOrder",
-            "fuchsia.outcome": "ok",
+            "onacea.kind": "operation",
+            "onacea.name": "orders.placeOrder",
+            "onacea.outcome": "ok",
           },
         },
       ],

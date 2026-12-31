@@ -7,5 +7,5 @@ export function logError(
   { name, requestId }: { readonly name: string; readonly requestId?: string },
 ): void {
   const request = requestId === undefined ? "" : ` (request ${requestId})`;
-  console.error(`[fuchsia] ${name || "HTTP request"} failed${request}:`, error);
+  console.error(`[onacea] ${name || "HTTP request"} failed${request}:`, error);
 }

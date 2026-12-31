@@ -32,7 +32,7 @@
 `null` is rejected everywhere except in `t.nullable()`. A nullable field must still be present; use `t.optional()` for a field that can be left out.
 
 ```ts
-import { t, type Infer } from "fuchsiajs";
+import { t, type Infer } from "onaceajs";
 
 const OrderInput = t.object({
   customerId: t.id("customer"),
@@ -50,7 +50,7 @@ type OrderInput = Infer<typeof OrderInput>;
 When a field tells the objects apart, use `t.discriminatedUnion()`. That field must be a `t.literal()` or `t.enum()` in every option:
 
 ```ts
-import { t } from "fuchsiajs";
+import { t } from "onaceajs";
 
 const Payment = t.discriminatedUnion("method", [
   t.object({ method: t.literal("card"), last4: t.string().min(4).max(4) }),
@@ -66,7 +66,7 @@ For everything else there is `t.union()`, such as `t.union([t.int(), t.boolean()
 ## Patterns
 
 ```ts
-import { t } from "fuchsiajs";
+import { t } from "onaceajs";
 
 const Currency = t.string().pattern(/^[A-Z]{3}$/, "Expected a currency code");
 ```
@@ -94,7 +94,7 @@ Keep `t.object({})` for an operation's `input` and a page's `data`, which are al
 `schema.parse(input)` never throws on invalid input. It returns a `ValidationResult<T>`:
 
 ```ts
-import { t } from "fuchsiajs";
+import { t } from "onaceajs";
 
 const Item = t.object({ sku: t.string(), quantity: t.int().min(1) });
 
@@ -130,7 +130,7 @@ if (result.ok) {
 `t.id("order")` infers `Id<"order">`, so an order ID cannot be passed where a customer ID is expected. The brand exists only in types. Cast literals in examples and tests:
 
 ```ts
-import type { Id } from "fuchsiajs";
+import type { Id } from "onaceajs";
 
 const orderId = "ord_1" as Id<"order">;
 ```
@@ -144,7 +144,7 @@ Schemas have no `.refine()`. Add rules with [`value()`](/docs/building-blocks/do
 `schema.toIr()` returns a JSON-serializable description of the shape:
 
 ```ts
-import { t } from "fuchsiajs";
+import { t } from "onaceajs";
 
 t.object({ total: t.int().min(0) }).toIr();
 // { kind: "object", fields: { total: { kind: "int", min: 0 } } }

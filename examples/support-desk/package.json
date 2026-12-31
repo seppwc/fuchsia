@@ -8,17 +8,17 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "fuchsia dev",
-    "check": "fuchsia check",
-    "build": "fuchsia build",
+    "dev": "onacea dev",
+    "check": "onacea check",
+    "build": "onacea build",
     "start": "node dist/server.js"
   },
   "dependencies": {
-    "fuchsiajs": "workspace:*"
+    "onaceajs": "workspace:*"
   },
   "devDependencies": {
-    "@fuchsiajs/cli": "workspace:*",
-    "@fuchsiajs/compiler": "workspace:*",
+    "@onacea/cli": "workspace:*",
+    "@onacea/compiler": "workspace:*",
     "@types/node": "^22.0.0",
     "typescript": "^5.9.3"
   }

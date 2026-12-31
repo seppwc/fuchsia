@@ -34,12 +34,12 @@ describe("CommandLine", () => {
       const exitCode = await commandLine.run(argv, context);
 
       expect(exitCode).toBe(0);
-      expect(output.stdout).toBe(`fuchsia v1.2.3
+      expect(output.stdout).toBe(`onacea v1.2.3
 
 Usage:
-  fuchsia build <name>
-  fuchsia greet <name>
-  fuchsia --help
+  onacea build <name>
+  onacea greet <name>
+  onacea --help
 `);
     },
   );
@@ -52,7 +52,7 @@ Usage:
 
     expect(exitCode).toBe(1);
     expect(output.stderr).toBe("Unknown command: biuld\n");
-    expect(output.stdout).toContain("fuchsia build <name>");
+    expect(output.stdout).toContain("onacea build <name>");
   });
 
   function createCommand(name: string, exitCode: number): CliCommand {

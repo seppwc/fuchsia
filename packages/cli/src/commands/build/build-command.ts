@@ -4,7 +4,7 @@ import {
   buildProject,
   type BuildContextPackageResult,
   type BuildProjectResult,
-} from "@fuchsiajs/compiler";
+} from "@onacea/compiler";
 import {
   EXIT_SUCCESS,
   type CliCommand,

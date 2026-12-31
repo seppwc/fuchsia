@@ -1,4 +1,4 @@
-import { serve } from "fuchsiajs";
+import { serve } from "onaceajs";
 import { minimalApp } from "./app.ts";
 
 const DEFAULT_PORT = 3000;

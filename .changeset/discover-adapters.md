@@ -1,7 +1,7 @@
 ---
-"fuchsiajs": minor
-"@fuchsiajs/compiler": minor
-"@fuchsiajs/cli": minor
+"onaceajs": minor
+"@onacea/compiler": minor
+"@onacea/cli": minor
 ---
 
 `app()` finds the adapters that files named `adapters/<name>.adapter.ts` export, so you no longer have to list them. An adapter in the `adapters` of `app()` replaces the one that was found for its port. Other files in `adapters/` work as before.

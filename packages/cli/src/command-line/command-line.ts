@@ -40,10 +40,10 @@ export class CommandLine {
       "--help",
     ];
     return [
-      `fuchsia v${this.version}`,
+      `onacea v${this.version}`,
       "",
       "Usage:",
-      ...usage.map((line) => `  fuchsia ${line}`),
+      ...usage.map((line) => `  onacea ${line}`),
       "",
     ].join("\n");
   }

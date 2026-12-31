@@ -6,7 +6,7 @@ interface LabelledMistake extends Mistake {
   label: string;
 }
 
-/** What the architecture rules of `fuchsia check` report for each mistake, made in examples/support-desk. */
+/** What the architecture rules of `onacea check` report for each mistake, made in examples/support-desk. */
 const MISTAKES: readonly LabelledMistake[] = [
   {
     label: "Query the database from an endpoint",
@@ -14,7 +14,7 @@ const MISTAKES: readonly LabelledMistake[] = [
     firstLine: 1,
     line: 2,
     column: 1,
-    source: `import { command, t, type Id } from "fuchsiajs";
+    source: `import { command, t, type Id } from "onaceajs";
 import { database } from "~/database/sqlite.ts";
 import { roles } from "~/access/roles.ts";
 import { Ticket } from "../domain/ticket.ts";
@@ -45,7 +45,7 @@ import { TicketRepository } from "../ports/ticket-repository.ts";`,
     firstLine: 1,
     line: 2,
     column: 1,
-    source: `import { subscriber } from "fuchsiajs";
+    source: `import { subscriber } from "onaceajs";
 import { TicketOpened } from "@/tickets/domain/ticket-events.ts";
 import { Notifier } from "../ports/notifier.ts";
 
@@ -62,7 +62,7 @@ export const alertAgents = subscriber({
     firstLine: 1,
     line: 3,
     column: 32,
-    source: `import { command, t } from "fuchsiajs";
+    source: `import { command, t } from "onaceajs";
 
 export const signOut = command({
   schema: {
@@ -76,7 +76,7 @@ export const signOut = command({
   },
 ];
 
-/** Lets the reader pick a mistake and see what `fuchsia check` says about it. */
+/** Lets the reader pick a mistake and see what `onacea check` says about it. */
 export function MistakeChecker() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const mistake = MISTAKES[selectedIndex];

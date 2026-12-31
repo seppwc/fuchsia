@@ -2,7 +2,7 @@
 
 Every night, close the tickets that have been open for more than 30 days. This tutorial continues from [Change Many Things at Once](/docs/tutorials/bulk-changes).
 
-FuchsiaJS has no scheduler of its own. Use the one your platform has, and let it call a command like any other client:
+Onacea has no scheduler of its own. Use the one your platform has, and let it call a command like any other client:
 
 ```text
 cron, every night at 3:17  -->  POST /rpc/tickets.closeStaleTickets  -->  app
@@ -15,7 +15,7 @@ cron, every night at 3:17  -->  POST /rpc/tickets.closeStaleTickets  -->  app
 What changes together is the aggregate: all tickets that were opened before some day. That day is its ID.
 
 ```ts filename="src/contexts/tickets/domain/stale-tickets.ts"
-import { aggregate, t, type Id } from "fuchsiajs";
+import { aggregate, t, type Id } from "onaceajs";
 import { ListedTicket } from "./listed-ticket.ts";
 import { TicketClosed } from "./ticket-events.ts";
 
@@ -45,14 +45,14 @@ export function staleTicketsIdAt(now: Date): Id<"stale-tickets"> {
 **Why everything older than 30 days, and not the tickets that turned 30 days old today?** If a night is missed, the next one catches up by itself.
 
 ```ts filename="src/contexts/tickets/ports/stale-tickets-repository.ts"
-import { repository } from "fuchsiajs";
+import { repository } from "onaceajs";
 import { StaleTickets } from "../domain/stale-tickets.ts";
 
 export const StaleTicketsRepository = repository(StaleTickets);
 ```
 
 ```ts filename="src/contexts/tickets/ports/clock.ts"
-import { readPort } from "fuchsiajs";
+import { readPort } from "onaceajs";
 
 export const Clock = readPort<{ now(): Date }>("Clock");
 ```
@@ -64,7 +64,7 @@ The clock is a port, so that the examples can choose the time.
 Nothing marks it as scheduled. Staff could call it too.
 
 ```ts filename="src/contexts/tickets/operations/close-stale-tickets.op.ts"
-import { command, t, type Id } from "fuchsiajs";
+import { command, t, type Id } from "onaceajs";
 import { roles } from "~/access/roles.ts";
 import { StaleTickets, staleTicketsIdAt } from "../domain/stale-tickets.ts";
 import { TicketClosed } from "../domain/ticket-events.ts";
@@ -139,7 +139,7 @@ If there is nothing to do, the list is empty, and that is a success. An error wo
 ## 3. Add the adapters
 
 ```ts filename="src/contexts/tickets/adapters/postgres-stale-tickets.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { connectionOf } from "~/database/postgres.ts";
 import { StaleTickets } from "../domain/stale-tickets.ts";
 import { StaleTicketsRepository } from "../ports/stale-tickets-repository.ts";
@@ -170,14 +170,14 @@ export const postgresStaleTicketsRepository = adapter(StaleTicketsRepository, ({
 The `UPDATE` is explained in [Change Many Things at Once](/docs/tutorials/bulk-changes#3-save-with-one-statement).
 
 ```ts filename="src/contexts/tickets/adapters/system-clock.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { Clock } from "../ports/clock.ts";
 
 export const systemClock = adapter(Clock, { now: () => new Date() });
 ```
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { postgresCustomerTicketsRepository } from "./contexts/tickets/adapters/postgres-customer-tickets.ts";
@@ -212,7 +212,7 @@ export const supportDesk = app({
 It signs in like everyone else, with a token of its own:
 
 ```ts filename="src/access/authenticate.ts"
-import type { Actor, EntryPointCall } from "fuchsiajs";
+import type { Actor, EntryPointCall } from "onaceajs";
 
 // Demo only: replace with real credential checks.
 const actorsByAuthorization = new Map<unknown, Actor>([
@@ -231,7 +231,7 @@ export function authenticate({ headers }: EntryPointCall): Actor | null {
 
 ## 5. Try it
 
-Run `npx fuchsia check` and `npx fuchsia dev`. Open a ticket [as before](/docs/tutorials/support-desk#9-try-it), and make it look old:
+Run `npx onacea check` and `npx onacea dev`. Open a ticket [as before](/docs/tutorials/support-desk#9-try-it), and make it look old:
 
 ```bash
 docker exec support-desk-postgres psql -U postgres \
@@ -284,7 +284,7 @@ However often this runs, the customer gets one invoice for December. The key onl
 Deleting old rows is not a decision of your domain, so it needs no operation. Run the SQL on a schedule:
 
 ```text
-47 3 * * * psql "$DATABASE_URL" -c "DELETE FROM fuchsia_idempotency WHERE created_at < now() - interval '1 day'"
+47 3 * * * psql "$DATABASE_URL" -c "DELETE FROM onacea_idempotency WHERE created_at < now() - interval '1 day'"
 ```
 
 ## Next steps

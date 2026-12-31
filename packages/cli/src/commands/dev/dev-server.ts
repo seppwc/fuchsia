@@ -1,5 +1,5 @@
 import { join, resolve } from "node:path";
-import { findAppEntry } from "@fuchsiajs/compiler";
+import { findAppEntry } from "@onacea/compiler";
 import { AppProcess } from "./app-process";
 import { watchDirectory, type DirectoryWatcher } from "../../file-watching/watch-directory";
 

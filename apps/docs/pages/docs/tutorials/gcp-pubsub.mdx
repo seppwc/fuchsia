@@ -74,7 +74,7 @@ On the real Pub/Sub, its service account also needs permission to publish to the
 Publishing is one more reaction to an event, so it goes in a subscriber. The outbox already makes sure that it runs, and tries again while Pub/Sub is unreachable.
 
 ```ts filename="src/contexts/integration/ports/event-publisher.ts"
-import { writePort, type DomainEvent } from "fuchsiajs";
+import { writePort, type DomainEvent } from "onaceajs";
 
 export const EventPublisher = writePort<{
   publish(event: DomainEvent, idempotencyKey: string): Promise<void>;
@@ -82,7 +82,7 @@ export const EventPublisher = writePort<{
 ```
 
 ```ts filename="src/contexts/integration/subscribers/publish-ticket-opened.subscriber.ts"
-import { subscriber } from "fuchsiajs";
+import { subscriber } from "onaceajs";
 import { Tickets } from "@/tickets";
 import { EventPublisher } from "../ports/event-publisher.ts";
 
@@ -97,7 +97,7 @@ export const publishTicketOpened = subscriber({
 
 ```ts filename="src/contexts/integration/adapters/pubsub-event-publisher.ts"
 import { PubSub } from "@google-cloud/pubsub";
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { EventPublisher } from "../ports/event-publisher.ts";
 
 export function pubSubEventPublisher(topicName: string) {
@@ -119,8 +119,8 @@ Awaiting `publishMessage()` matters. It resolves once Pub/Sub has stored the mes
 Add it to `app.ts`:
 
 ```ts filename="src/app.ts"
-import { postgresOutbox } from "@fuchsiajs/postgres";
-import { app } from "fuchsiajs";
+import { postgresOutbox } from "@onacea/postgres";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { pubSubEventPublisher } from "./contexts/integration/adapters/pubsub-event-publisher.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
@@ -190,8 +190,8 @@ console.log("Waiting for messages");
 Run each in its own terminal, with the variables set:
 
 ```bash
-npx fuchsia dev
-node --import @fuchsiajs/cli/aliases src/worker.ts
+npx onacea dev
+node --import @onacea/cli/aliases src/worker.ts
 ```
 
 [Open a ticket](/docs/tutorials/support-desk#9-try-it). The worker prints the event. Stop the worker, open another ticket, and start it again: the message was waiting in the subscription.

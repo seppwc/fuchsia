@@ -134,7 +134,7 @@ describe("loadAdapters", () => {
   }
 
   function createContexts(files: Readonly<Record<string, string>>): string {
-    const contextsDir = mkdtempSync(join(tmpdir(), "fuchsia-adapters-"));
+    const contextsDir = mkdtempSync(join(tmpdir(), "onacea-adapters-"));
     tempDirs.push(contextsDir);
     for (const [path, content] of Object.entries(files)) {
       const target = join(contextsDir, path);

@@ -12,7 +12,7 @@ The current `mongodb` driver (version 8) needs Node.js `>=22.24`.
 docker run -d --name support-desk-mongo -p 27017:27017 mongo:8 --replSet rs0
 docker exec support-desk-mongo mongosh --quiet --eval \
   'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
-npm install mongodb @fuchsiajs/mongo
+npm install mongodb @onacea/mongo
 ```
 
 **Why a replica set with one member?** MongoDB supports transactions only on replica sets. Hosted services such as Atlas already run one. If the second command cannot connect, wait a few seconds for MongoDB to start and repeat it.
@@ -21,7 +21,7 @@ npm install mongodb @fuchsiajs/mongo
 
 ```ts filename="src/database/mongo.ts"
 import { MongoClient } from "mongodb";
-import { mongoTransaction } from "@fuchsiajs/mongo";
+import { mongoTransaction } from "@onacea/mongo";
 
 const client = new MongoClient(
   process.env.MONGODB_URL ?? "mongodb://127.0.0.1:27017/support-desk?replicaSet=rs0",
@@ -40,7 +40,7 @@ It also **runs the command again** when MongoDB reports a temporary error, such 
 
 ```ts filename="src/contexts/tickets/adapters/mongo-tickets.ts"
 import { MongoServerError, type ClientSession, type WithId } from "mongodb";
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { database } from "~/database/mongo.ts";
 import { Ticket, type TicketState } from "../domain/ticket.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
@@ -127,7 +127,7 @@ docker exec support-desk-mongo mongosh support-desk --quiet --eval \
 ## 4. Swap the adapters
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
@@ -155,7 +155,7 @@ You can now delete `src/database/sqlite.ts` and `sqlite-tickets.ts`.
 
 ## 5. Try it
 
-Run `npx fuchsia check` and `npx fuchsia dev`, then repeat the [requests from the first tutorial](/docs/tutorials/support-desk#9-try-it). Look at what was stored:
+Run `npx onacea check` and `npx onacea dev`, then repeat the [requests from the first tutorial](/docs/tutorials/support-desk#9-try-it). Look at what was stored:
 
 ```bash
 docker exec support-desk-mongo mongosh support-desk --quiet --eval 'db.tickets.find()'
@@ -166,7 +166,7 @@ docker exec support-desk-mongo mongosh support-desk --quiet --eval 'db.tickets.f
 `mongoOutbox()` stores the events of a command in its transaction, as [Reliable Events](/docs/tutorials/outbox) explains for PostgreSQL. Pass it the `database` from `mongo.ts`:
 
 ```ts
-import { mongoOutbox } from "@fuchsiajs/mongo";
+import { mongoOutbox } from "@onacea/mongo";
 import { MongoClient } from "mongodb";
 
 const database = new MongoClient("mongodb://127.0.0.1:27017/support-desk?replicaSet=rs0").db();
@@ -178,7 +178,7 @@ Then add `outbox` to the options of `app()`, and create the index of the outbox:
 
 ```bash
 docker exec support-desk-mongo mongosh support-desk --quiet --eval \
-  'db.fuchsia_outbox.createIndex({ abandonedAt: 1, availableAt: 1, position: 1 })'
+  'db.onacea_outbox.createIndex({ abandonedAt: 1, availableAt: 1, position: 1 })'
 ```
 
 ## Next steps

@@ -1,4 +1,4 @@
-import type { JsonSchema } from "fuchsiajs";
+import type { JsonSchema } from "onaceajs";
 
 const INDENT = "  ";
 

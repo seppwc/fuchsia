@@ -3,16 +3,16 @@
 Build a sign-in form, a page for members, and a sign-out button, without any client-side JavaScript. This tutorial stands on its own, so start with a new app:
 
 ```bash
-npx @fuchsiajs/cli new app members
+npx @onacea/cli new app members
 cd members
 npm install
-npx fuchsia new context accounts
+npx onacea new context accounts
 ```
 
 ## 1. Say who can sign in
 
 ```ts filename="src/access/roles.ts"
-import { defineRoles } from "fuchsiajs";
+import { defineRoles } from "onaceajs";
 
 export const roles = defineRoles("member");
 ```
@@ -20,7 +20,7 @@ export const roles = defineRoles("member");
 Checking a password needs a user store and a slow hash, so it belongs behind a port:
 
 ```ts filename="src/contexts/accounts/ports/credential-checker.ts"
-import { readPort } from "fuchsiajs";
+import { readPort } from "onaceajs";
 
 export interface Member {
   readonly id: string;
@@ -36,7 +36,7 @@ export const CredentialChecker = readPort<{
 ```ts filename="src/contexts/accounts/adapters/in-memory-credential-checker.ts"
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { CredentialChecker } from "../ports/credential-checker.ts";
 
 const KEY_BYTES = 64;
@@ -67,7 +67,7 @@ export const inMemoryCredentialChecker = adapter(CredentialChecker, {
 Signing in is a command that returns who signed in. It does not know about cookies:
 
 ```ts filename="src/contexts/accounts/operations/sign-in.op.ts"
-import { command, t } from "fuchsiajs";
+import { command, t } from "onaceajs";
 import { CredentialChecker } from "../ports/credential-checker.ts";
 
 const input = { email: "ada@example.com", password: "correct horse" };
@@ -103,7 +103,7 @@ export const signIn = command({
 ```
 
 ```ts filename="src/contexts/accounts/operations/sign-out.op.ts"
-import { command, t } from "fuchsiajs";
+import { command, t } from "onaceajs";
 
 export const signOut = command({
   access: "public",
@@ -123,7 +123,7 @@ The error does not say whether the email or the password was wrong, because that
 ## 3. Add the pages
 
 ```ts filename="src/contexts/accounts/pages/sign-in.page.ts"
-import { page, t } from "fuchsiajs";
+import { page, t } from "onaceajs";
 
 export const signIn = page({
   access: "public",
@@ -168,7 +168,7 @@ After signing in, the form goes on to `redirect`. A failed attempt goes to `erro
 The page for members requires a role, like any operation:
 
 ```ts filename="src/contexts/accounts/pages/home.page.ts"
-import { page, t } from "fuchsiajs";
+import { page, t } from "onaceajs";
 import { roles } from "~/access/roles.ts";
 
 export const home = page({
@@ -212,7 +212,7 @@ export const home = page({
 Last, a page for everything that goes wrong. It belongs to no context, so it goes in [`src/pages/`](/docs/building-blocks/layout#site-pages):
 
 ```ts filename="src/pages/error.page.ts"
-import { page, t } from "fuchsiajs";
+import { page, t } from "onaceajs";
 
 export const error = page({
   access: "public",
@@ -256,7 +256,7 @@ export const error = page({
 
 ```ts filename="src/app.ts"
 import { randomBytes } from "node:crypto";
-import { app, createCookieSession } from "fuchsiajs";
+import { app, createCookieSession } from "onaceajs";
 import { inMemoryCredentialChecker } from "./contexts/accounts/adapters/in-memory-credential-checker.ts";
 
 const session = createCookieSession({
@@ -276,7 +276,7 @@ export const members = app({
 ```
 
 ```ts filename="src/server.ts"
-import { serve } from "fuchsiajs";
+import { serve } from "onaceajs";
 import { members } from "./app.ts";
 
 const server = await serve(members, { port: Number(process.env.PORT ?? 3000) });
@@ -293,8 +293,8 @@ A session lasts a day, and browsers only send its cookie over HTTPS. Both are th
 ## 5. Try it
 
 ```bash
-npx fuchsia check
-npx fuchsia dev
+npx onacea check
+npx onacea dev
 ```
 
 1. Open `http://127.0.0.1:3000/accounts/home`. The error page asks you to sign in.

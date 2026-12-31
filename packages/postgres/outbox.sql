@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS fuchsia_outbox (
+CREATE TABLE IF NOT EXISTS onacea_outbox (
   id TEXT PRIMARY KEY,
   position BIGINT GENERATED ALWAYS AS IDENTITY,
   subscriber TEXT NOT NULL,
@@ -11,6 +11,6 @@ CREATE TABLE IF NOT EXISTS fuchsia_outbox (
   abandoned_at TIMESTAMPTZ
 );
 
-CREATE INDEX IF NOT EXISTS fuchsia_outbox_due
-  ON fuchsia_outbox (available_at, position)
+CREATE INDEX IF NOT EXISTS onacea_outbox_due
+  ON onacea_outbox (available_at, position)
   WHERE abandoned_at IS NULL;

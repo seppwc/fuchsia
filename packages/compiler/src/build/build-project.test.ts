@@ -224,7 +224,7 @@ console.log(site.contexts.pages["site.home"].template.href);`,
   });
 
   function createProject(files: Record<string, string>): string {
-    const projectRoot = realpathSync(mkdtempSync(join(tmpdir(), "fuchsia-build-project-")));
+    const projectRoot = realpathSync(mkdtempSync(join(tmpdir(), "onacea-build-project-")));
     tempDirs.push(projectRoot);
     writeFileSync(join(projectRoot, "package.json"), '{ "type": "module" }', "utf8");
     for (const [relativePath, content] of Object.entries(files)) {

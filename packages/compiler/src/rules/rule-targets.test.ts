@@ -42,7 +42,7 @@ describe("what the rules apply to", () => {
   it("checks a guard that is imported under another name", () => {
     const diagnostics = check({
       "src/contexts/ordering/access/owner.ts": `
-        import { guard as allow, t } from "fuchsiajs";
+        import { guard as allow, t } from "onaceajs";
         const parts = { access: "public" as const };
         export const owner = allow({ ...parts, input: t.object({}), uses: {}, check: () => ({}) });
       `,
@@ -56,19 +56,19 @@ describe("what the rules apply to", () => {
   it("rejects an operation whose command() is a wrapper", () => {
     const diagnostics = check({
       "src/contexts/ordering/access/define.ts": `
-        import * as framework from "fuchsiajs";
+        import * as framework from "onaceajs";
         const { command: define } = framework;
         export const command = ((config: Parameters<typeof define>[0]) =>
           define.call(null, config)) as unknown as typeof define;
       `,
       [OPERATION_FILE]: operationSource("return ok({ part: input.part });").replace(
-        'import { command, t } from "fuchsiajs";',
-        'import { t } from "fuchsiajs";\nimport { command } from "../access/define";',
+        'import { command, t } from "onaceajs";',
+        'import { t } from "onaceajs";\nimport { command } from "../access/define";',
       ),
     });
 
     expect(diagnostics.map(({ message }) => message)).toEqual([
-      'command() must be called as imported from "fuchsiajs", not through a variable or a wrapper.',
+      'command() must be called as imported from "onaceajs", not through a variable or a wrapper.',
     ]);
   });
 
@@ -150,7 +150,7 @@ describe("what the rules apply to", () => {
   });
 
   function operationSource(body: string): string {
-    return `import { command, t } from "fuchsiajs";
+    return `import { command, t } from "onaceajs";
       export const show = command({
         access: "public",
         schema: {
@@ -168,7 +168,7 @@ describe("what the rules apply to", () => {
   }
 
   function check(files: Readonly<Record<string, string>>): Diagnostic[] {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-rule-targets-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-rule-targets-"));
     tempDirs.push(projectDir);
     mkdirSync(join(projectDir, "src/contexts"), { recursive: true });
     const compilerOptions = {
@@ -177,7 +177,7 @@ describe("what the rules apply to", () => {
       moduleResolution: "Bundler",
       strict: true,
       skipLibCheck: true,
-      paths: { fuchsiajs: [CORE_ENTRY] },
+      paths: { onaceajs: [CORE_ENTRY] },
     };
     const tsconfig = JSON.stringify({ compilerOptions, include: ["src"] });
     for (const [path, content] of Object.entries({ "tsconfig.json": tsconfig, ...files })) {

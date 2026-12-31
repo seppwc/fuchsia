@@ -9,22 +9,22 @@ POST                                48 ms
    └─ pg.query:INSERT               38 ms
 ```
 
-Each line is a **span**, and together they are a **trace**. FuchsiaJS adds the operations, pages, subscribers, and saga steps. OpenTelemetry adds HTTP requests, and the queries of common database clients.
+Each line is a **span**, and together they are a **trace**. Onacea adds the operations, pages, subscribers, and saga steps. OpenTelemetry adds HTTP requests, and the queries of common database clients.
 
 If you only want a log line for each request, use [`onActivity`](/docs/production/logs#logs-and-errors) instead.
 
 ## Set it up
 
 ```bash
-npm install @fuchsiajs/opentelemetry @opentelemetry/api \
+npm install @onacea/opentelemetry @opentelemetry/api \
   @opentelemetry/instrumentation @opentelemetry/auto-instrumentations-node
 ```
 
 Pass `openTelemetryTracing()` to the app:
 
 ```ts
-import { openTelemetryTracing } from "@fuchsiajs/opentelemetry";
-import { app } from "fuchsiajs";
+import { openTelemetryTracing } from "@onacea/opentelemetry";
+import { app } from "onaceajs";
 
 export const orderDesk = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -35,7 +35,7 @@ export const orderDesk = app({
 Then build the app, and load OpenTelemetry before it:
 
 ```bash
-npx fuchsia build
+npx onacea build
 
 OTEL_SERVICE_NAME=order-desk \
 OTEL_TRACES_EXPORTER=console \
@@ -52,7 +52,7 @@ Each request now prints its spans.
 
 ## Configure it
 
-Most settings are environment variables, so they can differ between development and production without a change to the code. They belong to OpenTelemetry, and FuchsiaJS does not read them. Most have the same names in every language and framework, so the instructions of your provider apply as they are:
+Most settings are environment variables, so they can differ between development and production without a change to the code. They belong to OpenTelemetry, and Onacea does not read them. Most have the same names in every language and framework, so the instructions of your provider apply as they are:
 
 | Variable | Description |
 | --- | --- |
@@ -119,9 +119,9 @@ The environment variables still work for everything that you do not set in code.
 `openTelemetryTracing()` returns a function, so you can wrap it. This adds the tenant to every span, and leaves `site.ping` out:
 
 ```ts
-import { openTelemetryTracing } from "@fuchsiajs/opentelemetry";
+import { openTelemetryTracing } from "@onacea/opentelemetry";
 import { trace } from "@opentelemetry/api";
-import type { Tracing } from "fuchsiajs";
+import type { Tracing } from "onaceajs";
 
 const openTelemetry = openTelemetryTracing();
 
@@ -145,14 +145,14 @@ Every span is named `<context>.<name>`, and has these attributes:
 
 | Attribute | Value |
 | --- | --- |
-| `fuchsia.kind` | `operation`, `page`, `subscriber`, or `saga` |
-| `fuchsia.name` | `<context>.<name>` |
-| `fuchsia.outcome` | `ok`, or the name of the error |
-| `fuchsia.request_id` | The same for a command and everything that it causes |
-| `fuchsia.event`, `fuchsia.step`, `fuchsia.attempt` | For subscribers and sagas, where they apply |
+| `onacea.kind` | `operation`, `page`, `subscriber`, or `saga` |
+| `onacea.name` | `<context>.<name>` |
+| `onacea.outcome` | `ok`, or the name of the error |
+| `onacea.request_id` | The same for a command and everything that it causes |
+| `onacea.event`, `onacea.step`, `onacea.attempt` | For subscribers and sagas, where they apply |
 
-- **Only thrown errors mark a span as failed.** A refusal such as `forbidden`, or an error that you declared, is an answer, and only shows in `fuchsia.outcome`.
+- **Only thrown errors mark a span as failed.** A refusal such as `forbidden`, or an error that you declared, is an answer, and only shows in `onacea.outcome`.
 - **A span continues the trace of the caller**, from the `traceparent` header.
-- **With an outbox, subscribers and sagas start a new trace**, because they can run much later, in another process. Find them with `fuchsia.request_id`.
+- **With an outbox, subscribers and sagas start a new trace**, because they can run much later, in another process. Find them with `onacea.request_id`.
 
-There is one metric: `fuchsia.activity.duration`, a histogram in seconds, with `fuchsia.kind`, `fuchsia.name`, and `fuchsia.outcome`. Its count tells how often something ran.
+There is one metric: `onacea.activity.duration`, a histogram in seconds, with `onacea.kind`, `onacea.name`, and `onacea.outcome`. Its count tells how often something ran.

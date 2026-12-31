@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS fuchsia_sagas (
+CREATE TABLE IF NOT EXISTS onacea_sagas (
   saga TEXT NOT NULL,
   id TEXT NOT NULL,
   status TEXT NOT NULL,

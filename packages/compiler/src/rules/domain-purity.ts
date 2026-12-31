@@ -1,4 +1,4 @@
-import { ContextLayout, type ContextLayer } from "fuchsiajs";
+import { ContextLayout, type ContextLayer } from "onaceajs";
 import ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {

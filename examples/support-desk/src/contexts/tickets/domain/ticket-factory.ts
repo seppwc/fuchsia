@@ -1,4 +1,4 @@
-import { factory, t, type Id } from "fuchsiajs";
+import { factory, t, type Id } from "onaceajs";
 import { TicketOpened } from "./ticket-events.ts";
 import { Ticket, type Message } from "./ticket.ts";
 

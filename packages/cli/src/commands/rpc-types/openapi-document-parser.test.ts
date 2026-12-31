@@ -1,4 +1,4 @@
-import { buildOpenApiDocument, command, query, t } from "fuchsiajs";
+import { buildOpenApiDocument, command, query, t } from "onaceajs";
 import { describe, expect, it } from "vitest";
 import { parseOpenApiDocument } from "./openapi-document-parser";
 

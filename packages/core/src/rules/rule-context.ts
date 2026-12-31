@@ -2,7 +2,7 @@ import type ts from "typescript";
 
 /**
  * The parsed project, as TypeScript describes it. Everything except `projectRoot` comes from the
- * TypeScript version in `@fuchsiajs/compiler`, and can change in any release.
+ * TypeScript version in `@onacea/compiler`, and can change in any release.
  */
 export interface RuleContext {
   readonly program: ts.Program;
@@ -12,7 +12,7 @@ export interface RuleContext {
   readonly sourceFiles: readonly ts.SourceFile[];
 }
 
-/** The functions of `fuchsiajs` that define something. */
+/** The functions of `onaceajs` that define something. */
 export const DEFINITION_FUNCTIONS = Object.freeze([
   "adapter",
   "aggregate",
@@ -34,7 +34,7 @@ export const DEFINITION_FUNCTIONS = Object.freeze([
   "writePort",
 ] as const);
 
-/** A function of `fuchsiajs` that defines something. */
+/** A function of `onaceajs` that defines something. */
 export type DefinitionFunction = (typeof DEFINITION_FUNCTIONS)[number];
 
 /** A place in the code of the project. */

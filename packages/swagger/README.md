@@ -1,10 +1,10 @@
-# `@fuchsiajs/swagger`
+# `@onacea/swagger`
 
-Shows the operations of a FuchsiaJS app with [Swagger UI](https://swagger.io/tools/swagger-ui/), and lets you call them from the browser.
+Shows the operations of an Onacea app with [Swagger UI](https://swagger.io/tools/swagger-ui/), and lets you call them from the browser.
 
 ```ts
-import { swaggerUi } from "@fuchsiajs/swagger";
-import { app } from "fuchsiajs";
+import { swaggerUi } from "@onacea/swagger";
+import { app } from "onaceajs";
 
 export const billing = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -14,7 +14,7 @@ export const billing = app({
 
 Open `/openapi`. It has the same `access` as `/openapi.json`.
 
-- **"Try it out" calls the real app.** With a cookie session, it acts as the user who is signed in. There is no button to enter a token, which [`@fuchsiajs/explorer`](../explorer/README.md) has.
+- **"Try it out" calls the real app.** With a cookie session, it acts as the user who is signed in. There is no button to enter a token, which [`@onacea/explorer`](../explorer/README.md) has.
 - **It loads nothing from other sites.** The files come from `swagger-ui-dist`, which you can update with `npm update swagger-ui-dist`.
 - **Installing `swagger-ui-dist` reports the installation** to an analytics service. Set `SCARF_ANALYTICS=false` to turn that off.
 

@@ -1,4 +1,4 @@
-import type { TransactionPort } from "fuchsiajs";
+import type { TransactionPort } from "onaceajs";
 import type { PostgresPool } from "./client";
 
 function toError(error: unknown): Error {

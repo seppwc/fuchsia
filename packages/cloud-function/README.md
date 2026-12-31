@@ -1,10 +1,10 @@
-# `@fuchsiajs/cloud-function`
+# `@onacea/cloud-function`
 
-Runs a FuchsiaJS app, or part of it, as an HTTP function on Google Cloud.
+Runs an Onacea app, or part of it, as an HTTP function on Google Cloud.
 
 ```ts
 // src/functions.ts
-import { cloudFunction } from "@fuchsiajs/cloud-function";
+import { cloudFunction } from "@onacea/cloud-function";
 import { application } from "./app.ts";
 
 export const billing = cloudFunction(application, { contexts: ["billing"] });

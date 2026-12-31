@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../index";
 
 const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
-const ROLES = 'import { defineRoles } from "fuchsiajs";\nexport const roles = defineRoles("staff");\n';
+const ROLES = 'import { defineRoles } from "onaceajs";\nexport const roles = defineRoles("staff");\n';
 const CLOCK = "export const now = () => Date.now();\n";
 const NOT_CHECKED = "This file is not part of the TypeScript project, so it cannot be checked.";
 const NO_CHECK = "@ts-nocheck hides type errors, and the rules need correct types.";
@@ -121,7 +121,7 @@ describe("files that could escape the rules", () => {
   it("allows role sets, names, and types in the roles file", () => {
     const messages = check({
       "src/access/roles.ts": `
-        import { defineRoles } from "fuchsiajs";
+        import { defineRoles } from "onaceajs";
         const names = ["customer", "staff"] as const;
         export const roles = defineRoles(...names);
         export const employees = roles.any("staff");
@@ -137,7 +137,7 @@ describe("files that could escape the rules", () => {
     files: Readonly<Record<string, string>>,
     extraOptions: Readonly<Record<string, boolean>> = {},
   ): string[] {
-    const workspaceDir = mkdtempSync(join(tmpdir(), "fuchsia-unchecked-files-"));
+    const workspaceDir = mkdtempSync(join(tmpdir(), "onacea-unchecked-files-"));
     tempDirs.push(workspaceDir);
     const projectDir = join(workspaceDir, "app");
     mkdirSync(join(projectDir, "src/contexts"), { recursive: true });
@@ -148,7 +148,7 @@ describe("files that could escape the rules", () => {
       strict: true,
       skipLibCheck: true,
       types: [],
-      paths: { fuchsiajs: [CORE_ENTRY] },
+      paths: { onaceajs: [CORE_ENTRY] },
       ...extraOptions,
     };
     const tsconfig = JSON.stringify({ compilerOptions, include: ["src"] });

@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isTeamRule, isTeamRuleName, type TeamRule } from "fuchsiajs/rules";
+import { isTeamRule, isTeamRuleName, type TeamRule } from "onaceajs/rules";
 import { CONFIG_FILE, loadProjectConfig } from "../config/project-config";
 import { RULES_FOLDER } from "./run-team-rule";
 
@@ -77,7 +77,7 @@ function assertKnownNames(configuredRules: readonly string[], teamRules: readonl
 
 /**
  * Imports the `.rule.ts` files in `rules/` and its subfolders, and those of the packages in `extends` of
- * `fuchsia.config.json`. Pass them to `checkProject()` as `extraRules`.
+ * `onacea.config.json`. Pass them to `checkProject()` as `extraRules`.
  */
 export async function loadTeamRules(projectRoot: string): Promise<TeamRule[]> {
   const root = resolve(projectRoot);

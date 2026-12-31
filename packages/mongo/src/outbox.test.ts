@@ -1,4 +1,4 @@
-import type { SubscriberDelivery } from "fuchsiajs";
+import type { SubscriberDelivery } from "onaceajs";
 import { MongoClient } from "mongodb";
 import { afterAll, afterEach, describe, expect, inject, it } from "vitest";
 import { mongoOutbox, mongoTransaction } from "./index";
@@ -12,7 +12,7 @@ describe("mongoOutbox()", () => {
   const { run } = mongoTransaction(client);
 
   afterEach(async () => {
-    await database.collection("fuchsia_outbox").deleteMany();
+    await database.collection("onacea_outbox").deleteMany();
   });
 
   afterAll(() => client.close());
@@ -164,7 +164,7 @@ describe("mongoOutbox()", () => {
 
   async function storedDeliveries(): Promise<readonly unknown[]> {
     const documents = await database
-      .collection("fuchsia_outbox")
+      .collection("onacea_outbox")
       .find()
       .toArray();
     return documents.map(({ _id, lastError, abandonedAt }) => ({

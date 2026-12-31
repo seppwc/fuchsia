@@ -1,4 +1,4 @@
-import { writePort } from "fuchsiajs";
+import { writePort } from "onaceajs";
 
 export const Notifier = writePort<{
   tellStaff(text: string): Promise<void>;

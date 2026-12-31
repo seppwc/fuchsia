@@ -1,5 +1,5 @@
-import { swaggerUi } from "@fuchsiajs/swagger";
-import { app, command, createCookieSession, defineRoles, serve, t } from "fuchsiajs";
+import { swaggerUi } from "@onacea/swagger";
+import { app, command, createCookieSession, defineRoles, serve, t } from "onaceajs";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -27,7 +27,7 @@ const issueInvoice = command({
   ],
 });
 
-describe("@fuchsiajs/swagger in a browser", () => {
+describe("@onacea/swagger in a browser", () => {
   let server;
   let browser;
 

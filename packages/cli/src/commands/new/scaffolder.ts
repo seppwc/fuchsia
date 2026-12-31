@@ -24,7 +24,7 @@ export class Scaffolder {
 
   constructor(private readonly projectRoot: string) {}
 
-  /** Takes the arguments of `fuchsia new`, such as `"command", "ordering/place-order"`. */
+  /** Takes the arguments of `onacea new`, such as `"command", "ordering/place-order"`. */
   create(kind: string, ...args: readonly string[]): ScaffoldResult {
     return this.findTarget(kind).create(this.projectRoot, args);
   }

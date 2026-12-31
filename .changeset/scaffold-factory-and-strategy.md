@@ -1,5 +1,5 @@
 ---
-"@fuchsiajs/cli": minor
+"@onacea/cli": minor
 ---
 
-Add `fuchsia new factory <context>/<aggregate>` and `fuchsia new strategy <context>/<name>`. Coding agents can create them through `fuchsia mcp` too.
+Add `onacea new factory <context>/<aggregate>` and `onacea new strategy <context>/<name>`. Coding agents can create them through `onacea mcp` too.

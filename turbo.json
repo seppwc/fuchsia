@@ -6,13 +6,13 @@
     "test": {
       "dependsOn": ["^build"]
     },
-    "@fuchsiajs/cli#test": {
+    "@onacea/cli#test": {
       "dependsOn": ["build"]
     },
-    "@fuchsiajs/explorer#test": {
+    "@onacea/explorer#test": {
       "dependsOn": ["build"]
     },
-    "@fuchsiajs/typescript-plugin#test": {
+    "@onacea/typescript-plugin#test": {
       "dependsOn": ["build"]
     },
     "docs-check#test": {

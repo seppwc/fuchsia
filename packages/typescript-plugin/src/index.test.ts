@@ -33,7 +33,7 @@ describe("the TypeScript plugin", () => {
         end: { line: 1, offset: 30 },
         text: expect.stringMatching(/\[no-domain-io\]\nFix: Pass the current time/),
         category: "error",
-        source: "fuchsia",
+        source: "onacea",
       },
     ]);
   }, TEST_TIMEOUT_MS);
@@ -50,13 +50,13 @@ describe("the TypeScript plugin", () => {
     ]);
   }, TEST_TIMEOUT_MS);
 
-  it("follows changes of fuchsia.config.json", async () => {
+  it("follows changes of onacea.config.json", async () => {
     const { projectDir, server, clockFile } = openProject({ [CLOCK_PATH]: READS_CLOCK });
     server.open(clockFile, READS_CLOCK);
 
     writeRules(projectDir, '{ "no-domain-io": "warn" }');
     const warnings = await server.findProblems(clockFile);
-    rmSync(join(projectDir, "fuchsia.config.json"));
+    rmSync(join(projectDir, "onacea.config.json"));
     const errors = await server.findProblems(clockFile);
     writeRules(projectDir, '{ "no-domain-io": "off" }');
     const none = await server.findProblems(clockFile);
@@ -100,10 +100,10 @@ describe("the TypeScript plugin", () => {
   }
 
   function createProject(files: Readonly<Record<string, string>>): string {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-plugin-test-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-plugin-test-"));
     projectDirs.push(projectDir);
     const tsconfig = {
-      compilerOptions: { strict: true, types: [], plugins: [{ name: "@fuchsiajs/typescript-plugin" }] },
+      compilerOptions: { strict: true, types: [], plugins: [{ name: "@onacea/typescript-plugin" }] },
       include: ["src"],
     };
     const contents = { ...files, "tsconfig.json": JSON.stringify(tsconfig) };
@@ -111,12 +111,12 @@ describe("the TypeScript plugin", () => {
       mkdirSync(dirname(join(projectDir, path)), { recursive: true });
       writeFileSync(join(projectDir, path), content, "utf8");
     }
-    mkdirSync(join(projectDir, "node_modules/@fuchsiajs"), { recursive: true });
-    symlinkSync(PLUGIN_ROOT, join(projectDir, "node_modules/@fuchsiajs/typescript-plugin"), "dir");
+    mkdirSync(join(projectDir, "node_modules/@onacea"), { recursive: true });
+    symlinkSync(PLUGIN_ROOT, join(projectDir, "node_modules/@onacea/typescript-plugin"), "dir");
     return projectDir;
   }
 
   function writeRules(projectDir: string, rules: string): void {
-    writeFileSync(join(projectDir, "fuchsia.config.json"), `{ "rules": ${rules} }`, "utf8");
+    writeFileSync(join(projectDir, "onacea.config.json"), `{ "rules": ${rules} }`, "utf8");
   }
 });

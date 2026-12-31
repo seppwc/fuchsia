@@ -8,7 +8,7 @@ import {
   t,
   type DomainEvent,
   type SagaRecord,
-} from "fuchsiajs";
+} from "onaceajs";
 import { MongoClient } from "mongodb";
 import { afterAll, afterEach, describe, expect, inject, it, vi } from "vitest";
 import { mongoOutbox, mongoSagas, mongoTransaction } from "./index";
@@ -53,8 +53,8 @@ describe("mongoSagas()", () => {
   const { run } = transaction;
 
   afterEach(async () => {
-    await database.collection("fuchsia_outbox").deleteMany();
-    await database.collection("fuchsia_sagas").deleteMany();
+    await database.collection("onacea_outbox").deleteMany();
+    await database.collection("onacea_sagas").deleteMany();
   });
 
   afterAll(() => client.close());
@@ -244,7 +244,7 @@ describe("mongoSagas()", () => {
     readonly { id: string; status: string }[]
   > {
     const documents = await database
-      .collection<{ _id: { id: string }; status: string }>("fuchsia_sagas")
+      .collection<{ _id: { id: string }; status: string }>("onacea_sagas")
       .find()
       .toArray();
     return documents.map(({ _id, status }) => ({ id: _id.id, status }));

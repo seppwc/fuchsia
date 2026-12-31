@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { CONTEXT_FOLDERS } from "fuchsiajs";
+import { CONTEXT_FOLDERS } from "onaceajs";
 import { createFiles, type ScaffoldResult } from "./create-files";
 import {
   assertKebabCase,

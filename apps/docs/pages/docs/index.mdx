@@ -1,10 +1,10 @@
 ---
-title: FuchsiaJS
+title: Onacea
 description: A Node.js backend framework with strict boundaries, explicit capabilities, and compile-time checks.
 ---
 
 import { Logo } from "../../components/logo";
-import { IntroExample } from "../../components/fuchsia-check/intro-example";
+import { IntroExample } from "../../components/onacea-check/intro-example";
 
 <div style={{ display: "flex", justifyContent: "center", padding: "3.5rem 0 2.5rem" }}>
   <Logo style={{ width: "100%", maxWidth: "520px", height: "auto" }} />
@@ -18,22 +18,22 @@ import { IntroExample } from "../../components/fuchsia-check/intro-example";
 
 ## Architecture First, Not Convention by Hope
 
-Backend codebases drift when any file can import any table, call any external API, or mutate state without a transaction. FuchsiaJS makes the architecture executable: every bounded context separates pure domain rules, capability-typed ports, access guards, operations, and post-commit subscribers into fixed folders checked at compile time.
+Backend codebases drift when any file can import any table, call any external API, or mutate state without a transaction. Onacea makes the architecture executable: every bounded context separates pure domain rules, capability-typed ports, access guards, operations, and post-commit subscribers into fixed folders checked at compile time.
 
 <IntroExample />
 
-This endpoint queries the database directly. That works at first, but soon every endpoint knows your tables, and none can be tested without a database. `fuchsia check` stops it, and says where the query belongs: in an [adapter](/docs/building-blocks/guards-and-ports#adapters), behind a port. [Why FuchsiaJS](/docs/why-fuchsia) shows other mistakes that it prevents.
+This endpoint queries the database directly. That works at first, but soon every endpoint knows your tables, and none can be tested without a database. `onacea check` stops it, and says where the query belongs: in an [adapter](/docs/building-blocks/guards-and-ports#adapters), behind a port. [Why Onacea](/docs/why-onacea) shows other mistakes that it prevents.
 
 ## Documentation
 
-- [Why FuchsiaJS (`/docs/why-fuchsia`)](/docs/why-fuchsia) — Common mistakes in a backend, and how FuchsiaJS prevents them.
+- [Why Onacea (`/docs/why-onacea`)](/docs/why-onacea) — Common mistakes in a backend, and how Onacea prevents them.
 - [Core Concepts (`/docs/core-concepts`)](/docs/core-concepts) — Aggregates, ports, adapters, and the other terms in plain words, and how they connect. Start here if domain-driven design is new to you.
-- [FuchsiaJS & DDD (`/docs/fuchsia-and-ddd`)](/docs/fuchsia-and-ddd) — What we decided against and why, with examples, and what to read about DDD.
-- [Getting Started (`/docs/getting-started`)](/docs/getting-started) — Install packages, scaffold a context, and run `fuchsia check` and `fuchsia dev`.
+- [Onacea & DDD (`/docs/onacea-and-ddd`)](/docs/onacea-and-ddd) — What we decided against and why, with examples, and what to read about DDD.
+- [Getting Started (`/docs/getting-started`)](/docs/getting-started) — Install packages, scaffold a context, and run `onacea check` and `onacea dev`.
 - [Tutorials (`/docs/tutorials`)](/docs/tutorials) — Build a support desk, then add PostgreSQL, MongoDB, Redis, an outbox, AWS SNS/SQS, or GCP Pub/Sub.
 - [Building Blocks (`/docs/building-blocks`)](/docs/building-blocks) — Schemas (`t`), domain primitives, operations, guards, ports, subscribers, sagas, and pages.
 - [HTTP (`/docs/http/server`)](/docs/http/server) — `app()` and `serve()`, forms, transactions, OpenAPI, and a typed client.
 - [Security (`/docs/security/authentication`)](/docs/security/authentication) — Authentication, sessions, CORS, security headers, and rate limits.
 - [Production (`/docs/production/logs`)](/docs/production/logs) — Logs, health checks, OpenTelemetry, AWS Lambda, and Google Cloud Functions.
 - [Testing (`/docs/testing`)](/docs/testing) — Co-located `examples` and in-memory execution with `runExamples`.
-- [Tools (`/docs/tools/cli`)](/docs/tools/cli) — The `fuchsia` command, the architecture rules that it checks, and coding agents.
+- [Tools (`/docs/tools/cli`)](/docs/tools/cli) — The `onacea` command, the architecture rules that it checks, and coding agents.

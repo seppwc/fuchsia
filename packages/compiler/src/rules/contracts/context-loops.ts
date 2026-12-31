@@ -1,4 +1,4 @@
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout } from "onaceajs";
 import type { RuleContext } from "../../program";
 import { findModuleReferences, resolveImportTarget } from "../ast-helpers";
 import { findDependencyLoops, type Dependency, type DependencyLoop } from "../dependency-loops";

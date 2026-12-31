@@ -4,10 +4,10 @@ import type { ProjectCheckResult } from "../check/project-checker";
 import { renderDiagnostic } from "../check/render-diagnostic";
 import { WatchedCheck } from "../check/watch/watched-check";
 
-const LINE_PREFIX = "[fuchsia check]";
+const LINE_PREFIX = "[onacea check]";
 const RULES_CHECK = ["check", "--json", "--no-examples"];
 
-/** Checks the rules beside the app of `fuchsia dev`, and only writes about problems. */
+/** Checks the rules beside the app of `onacea dev`, and only writes about problems. */
 export class DevRulesCheck {
   private readonly watchedCheck: WatchedCheck;
   private hasProblems = false;
@@ -40,7 +40,7 @@ export class DevRulesCheck {
     }
     if (this.hasProblems) {
       this.hasProblems = false;
-      this.write('The rules pass. Run "fuchsia check" to run the examples too.');
+      this.write('The rules pass. Run "onacea check" to run the examples too.');
     }
   }
 

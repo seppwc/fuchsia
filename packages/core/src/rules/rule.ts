@@ -2,12 +2,12 @@ import type { TeamRuleContext } from "./rule-context";
 import { isTeamRuleName, type TeamRuleName } from "./rule-name";
 
 export interface TeamRuleConfig {
-  /** The reason for the rule. `fuchsia check` prints it with every problem. */
+  /** The reason for the rule. `onacea check` prints it with every problem. */
   readonly why: string;
   readonly check: (ctx: TeamRuleContext) => void;
 }
 
-/** A rule of a team, which `rule()` defines and `fuchsia check` runs. */
+/** A rule of a team, which `rule()` defines and `onacea check` runs. */
 export interface TeamRule extends TeamRuleConfig {
   readonly kind: "rule";
   readonly name: TeamRuleName;
@@ -19,8 +19,8 @@ export function isTeamRule(value: unknown): value is TeamRule {
 }
 
 /**
- * Defines a rule of your team. `fuchsia check` runs those in `rules/<name>/<name>.rule.ts`, and those of
- * the packages in `extends` of `fuchsia.config.json`.
+ * Defines a rule of your team. `onacea check` runs those in `rules/<name>/<name>.rule.ts`, and those of
+ * the packages in `extends` of `onacea.config.json`.
  */
 export function rule(name: TeamRuleName, { why, check }: TeamRuleConfig): TeamRule {
   if (!isTeamRuleName(name)) {

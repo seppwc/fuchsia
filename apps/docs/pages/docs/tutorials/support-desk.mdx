@@ -1,6 +1,6 @@
 # Build a Support Desk
 
-Customers open tickets, and support staff close them. The app is small, but it uses every main part of FuchsiaJS: an aggregate, ports, roles, a guard, commands, queries, and a subscriber that connects two contexts. [Core Concepts](/docs/core-concepts) explains these terms.
+Customers open tickets, and support staff close them. The app is small, but it uses every main part of Onacea: an aggregate, ports, roles, a guard, commands, queries, and a subscriber that connects two contexts. [Core Concepts](/docs/core-concepts) explains these terms.
 
 You will build:
 
@@ -16,8 +16,8 @@ You will build:
 Follow steps 1 and 2 of [Getting Started](/docs/getting-started#1-install) to install the packages and create `tsconfig.json`, then create two contexts:
 
 ```bash
-npx fuchsia new context tickets
-npx fuchsia new context notifications
+npx onacea new context tickets
+npx onacea new context notifications
 ```
 
 **Why two?** Tickets have rules about who can close what. Notifications are about reaching people. They change for different reasons, so neither should depend on how the other works inside.
@@ -29,7 +29,7 @@ SQLite needs no installation, because Node includes it as `node:sqlite`. Node ma
 Start with what must always be true, before thinking about storage or HTTP. A ticket is opened once and closed once:
 
 ```ts filename="src/contexts/tickets/domain/ticket-events.ts"
-import { event, t } from "fuchsiajs";
+import { event, t } from "onaceajs";
 
 export const TicketOpened = event(
   "TicketOpened",
@@ -43,7 +43,7 @@ export const TicketClosed = event(
 ```
 
 ```ts filename="src/contexts/tickets/domain/ticket.ts"
-import { aggregate, t, type Infer } from "fuchsiajs";
+import { aggregate, t, type Infer } from "onaceajs";
 import { TicketClosed } from "./ticket-events.ts";
 
 const TicketStateSchema = t.object({
@@ -75,7 +75,7 @@ export const Ticket = aggregate("Ticket", {
 Opening a ticket has a rule and an event of its own. Those belong to a factory, so the ticket does not have to know how it was made:
 
 ```ts filename="src/contexts/tickets/domain/ticket-factory.ts"
-import { factory, t, type Id } from "fuchsiajs";
+import { factory, t, type Id } from "onaceajs";
 import { TicketOpened } from "./ticket-events.ts";
 import { Ticket } from "./ticket.ts";
 
@@ -101,7 +101,7 @@ export { TicketClosed, TicketOpened } from "./domain/ticket-events.ts";
 Other contexts may import only `index.ts`, which offers those events in a [contract](/docs/building-blocks/contracts).
 
 ```ts filename="src/contexts/tickets/index.ts"
-import { contract } from "fuchsiajs";
+import { contract } from "onaceajs";
 import { TicketClosed, TicketOpened } from "./events.ts";
 
 export const Tickets = contract("tickets", { events: { TicketClosed, TicketOpened } });
@@ -112,14 +112,14 @@ export const Tickets = contract("tickets", { events: { TicketClosed, TicketOpene
 The operations need to store tickets, look them up, and get new IDs. Declare each as a port:
 
 ```ts filename="src/contexts/tickets/ports/ticket-repository.ts"
-import { repository } from "fuchsiajs";
+import { repository } from "onaceajs";
 import { Ticket } from "../domain/ticket.ts";
 
 export const TicketRepository = repository(Ticket);
 ```
 
 ```ts filename="src/contexts/tickets/ports/ticket-lookup.ts"
-import { readPort, type Id } from "fuchsiajs";
+import { readPort, type Id } from "onaceajs";
 import type { TicketState } from "../domain/ticket.ts";
 
 export const TicketLookup = readPort<{
@@ -129,7 +129,7 @@ export const TicketLookup = readPort<{
 ```
 
 ```ts filename="src/contexts/tickets/ports/ticket-id-generator.ts"
-import { readPort, type Id } from "fuchsiajs";
+import { readPort, type Id } from "onaceajs";
 
 export const TicketIdGenerator = readPort<{
   next(): Id<"ticket">;
@@ -143,7 +143,7 @@ export const TicketIdGenerator = readPort<{
 ## 4. Decide who may do what
 
 ```ts filename="src/access/roles.ts"
-import { defineRoles } from "fuchsiajs";
+import { defineRoles } from "onaceajs";
 
 export const roles = defineRoles("customer", "staff");
 ```
@@ -153,7 +153,7 @@ Every context shares these roles, because a person has the same role everywhere 
 A role is enough for most operations. Viewing a ticket also depends on whose ticket it is, and that takes a guard:
 
 ```ts filename="src/contexts/tickets/access/can-view-ticket.ts"
-import { guard, t } from "fuchsiajs";
+import { guard, t } from "onaceajs";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 import { roles } from "~/access/roles.ts";
 
@@ -179,7 +179,7 @@ export const canViewTicket = guard({
 Each operation follows the same steps: load, ask the domain, save, answer. The `examples` are its tests.
 
 ```ts filename="src/contexts/tickets/operations/open-ticket.op.ts"
-import { command, t, type Id } from "fuchsiajs";
+import { command, t, type Id } from "onaceajs";
 import { roles } from "~/access/roles.ts";
 import { TicketOpened } from "../domain/ticket-events.ts";
 import { TicketFactory } from "../domain/ticket-factory.ts";
@@ -235,7 +235,7 @@ export const openTicket = command({
 ```
 
 ```ts filename="src/contexts/tickets/operations/close-ticket.op.ts"
-import { command, t, type Id } from "fuchsiajs";
+import { command, t, type Id } from "onaceajs";
 import { roles } from "~/access/roles.ts";
 import { TicketClosed } from "../domain/ticket-events.ts";
 import { Ticket } from "../domain/ticket.ts";
@@ -312,7 +312,7 @@ export const closeTicket = command({
 The guard has already loaded the ticket for `getTicket`, and passes it on as `resource`:
 
 ```ts filename="src/contexts/tickets/operations/get-ticket.op.ts"
-import { query, t, type Id } from "fuchsiajs";
+import { query, t, type Id } from "onaceajs";
 import { canViewTicket } from "../access/can-view-ticket.ts";
 import type { TicketState } from "../domain/ticket.ts";
 
@@ -354,7 +354,7 @@ export const getTicket = query({
 ```
 
 ```ts filename="src/contexts/tickets/operations/list-open-tickets.op.ts"
-import { query, t, type Id } from "fuchsiajs";
+import { query, t, type Id } from "onaceajs";
 import { roles } from "~/access/roles.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
 
@@ -404,7 +404,7 @@ export const listOpenTickets = query({
 `notifications` subscribes to the event. The `tickets` context does not know that it exists:
 
 ```ts filename="src/contexts/notifications/ports/staff-notifier.ts"
-import { writePort } from "fuchsiajs";
+import { writePort } from "onaceajs";
 
 export const StaffNotifier = writePort<{
   ticketOpened(ticketId: string, subject: string): Promise<void>;
@@ -412,7 +412,7 @@ export const StaffNotifier = writePort<{
 ```
 
 ```ts filename="src/contexts/notifications/subscribers/alert-staff.subscriber.ts"
-import { subscriber } from "fuchsiajs";
+import { subscriber } from "onaceajs";
 import { Tickets } from "@/tickets";
 import { StaffNotifier } from "../ports/staff-notifier.ts";
 
@@ -438,7 +438,7 @@ export const alertStaff = subscriber({
 Stop here and run the check. There is no database and no server yet, but the examples already prove the behavior:
 
 ```bash
-npx fuchsia check
+npx onacea check
 ```
 
 It passes, and every declared error has an example.
@@ -464,7 +464,7 @@ database.exec(`
 One adapter file serves both ports, because both read the same table:
 
 ```ts filename="src/contexts/tickets/adapters/sqlite-tickets.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { database } from "~/database/sqlite.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
@@ -526,7 +526,7 @@ The other two adapters are short:
 
 ```ts filename="src/contexts/tickets/adapters/random-ticket-id-generator.ts"
 import { randomUUID } from "node:crypto";
-import { adapter, type Id } from "fuchsiajs";
+import { adapter, type Id } from "onaceajs";
 import { TicketIdGenerator } from "../ports/ticket-id-generator.ts";
 
 export const randomTicketIdGenerator = adapter(TicketIdGenerator, {
@@ -535,7 +535,7 @@ export const randomTicketIdGenerator = adapter(TicketIdGenerator, {
 ```
 
 ```ts filename="src/contexts/notifications/adapters/console-staff-notifier.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { StaffNotifier } from "../ports/staff-notifier.ts";
 
 export const consoleStaffNotifier = adapter(StaffNotifier, {
@@ -550,7 +550,7 @@ export const consoleStaffNotifier = adapter(StaffNotifier, {
 `app.ts` is the only place that knows both the ports and the technology behind them. Authentication gets its own file, next to the roles, because the later tutorials change `app.ts`. `server.ts` starts the app, and stays the same:
 
 ```ts filename="src/access/authenticate.ts"
-import type { Actor, EntryPointCall } from "fuchsiajs";
+import type { Actor, EntryPointCall } from "onaceajs";
 
 // Demo only: replace with real credential checks.
 const actorsByAuthorization = new Map<unknown, Actor>([
@@ -565,7 +565,7 @@ export function authenticate({ headers }: EntryPointCall): Actor | null {
 ```
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
@@ -588,7 +588,7 @@ export const supportDesk = app({
 ```
 
 ```ts filename="src/server.ts"
-import { serve } from "fuchsiajs";
+import { serve } from "onaceajs";
 import { supportDesk } from "./app.ts";
 
 const server = await serve(supportDesk, { port: Number(process.env.PORT ?? 3000) });
@@ -601,8 +601,8 @@ process.once("SIGTERM", () => void server.close());
 ## 9. Try it
 
 ```bash
-npx fuchsia check
-npx fuchsia dev
+npx onacea check
+npx onacea dev
 ```
 
 In another terminal, open a ticket as a customer:
@@ -655,9 +655,9 @@ Leave the server running, and create a second project next to it. Generate a cli
 mkdir ../ticket-cleanup && cd ../ticket-cleanup
 npm init -y
 npm pkg set type=module
-npm install @fuchsiajs/rpc-client
-npm install -D @fuchsiajs/cli
-npx fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out api.ts \
+npm install @onacea/rpc-client
+npm install -D @onacea/cli
+npx onacea rpc-types --url http://127.0.0.1:3000/openapi.json --out api.ts \
   --header 'authorization: Bearer staff'
 # Wrote a client for 4 operation(s) -> api.ts
 ```
@@ -698,7 +698,7 @@ node main.ts
 
 ## Next steps
 
-- [Support Desk example](https://github.com/seppwc/fuchsia/tree/main/examples/support-desk): where this can go, with pages, sign-in, and conversations.
+- [Support Desk example](https://github.com/seppwc/onacea/tree/main/examples/support-desk): where this can go, with pages, sign-in, and conversations.
 - [PostgreSQL](/docs/tutorials/postgres) or [MongoDB](/docs/tutorials/mongodb): run more than one server.
 - [Redis Cache](/docs/tutorials/redis): make frequent reads cheaper.
 - [Testing](/docs/testing): everything `given` and `expect` can do.

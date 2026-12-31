@@ -30,7 +30,7 @@ describe("ImportAliases", () => {
     );
   });
 
-  it.each(["./order.ts", "@scope/package", "fuchsiajs"])("leaves %s alone", (specifier) => {
+  it.each(["./order.ts", "@scope/package", "onaceajs"])("leaves %s alone", (specifier) => {
     expect(ImportAliases.toSourcePath(specifier)).toBeNull();
   });
 });

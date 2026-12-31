@@ -1,5 +1,5 @@
 ---
-"@fuchsiajs/opentelemetry": minor
+"@onacea/opentelemetry": minor
 ---
 
-Add `@fuchsiajs/opentelemetry`. `openTelemetryTracing()` creates a span and records the duration of every operation, page, subscriber, and saga step, for `app({ tracing })`.
+Add `@onacea/opentelemetry`. `openTelemetryTracing()` creates a span and records the duration of every operation, page, subscriber, and saga step, for `app({ tracing })`.

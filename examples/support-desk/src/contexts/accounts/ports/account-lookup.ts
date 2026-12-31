@@ -1,4 +1,4 @@
-import { readPort } from "fuchsiajs";
+import { readPort } from "onaceajs";
 
 export interface Account {
   readonly id: string;

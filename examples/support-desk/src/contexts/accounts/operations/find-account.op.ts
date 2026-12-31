@@ -1,4 +1,4 @@
-import { query } from "fuchsiajs";
+import { query } from "onaceajs";
 import { findAccountSchema } from "../schemas.ts";
 import { AccountLookup } from "../ports/account-lookup.ts";
 

@@ -1,12 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ImportAliases } from "fuchsiajs";
+import { ImportAliases } from "onaceajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../index";
 
 const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
-const ROLES = 'import { defineRoles } from "fuchsiajs";\nexport const roles = defineRoles("staff");\n';
+const ROLES = 'import { defineRoles } from "onaceajs";\nexport const roles = defineRoles("staff");\n';
 const IMPORT_ROLES = 'export { roles } from "~/access/roles";\n';
 
 describe("global roles", () => {
@@ -31,7 +31,7 @@ describe("global roles", () => {
     const messages = check({
       "src/access/roles.ts": ROLES,
       "src/contexts/ordering/operations/count-orders.op.ts": `
-        import { query, t } from "fuchsiajs";
+        import { query, t } from "onaceajs";
         import { roles } from "~/access/roles";
         export const countOrders = query({
           access: roles.any("staff"),
@@ -78,7 +78,7 @@ describe("global roles", () => {
     ["defineRoles", ROLES],
     [
       "defineRoles under another name",
-      'import { defineRoles as define } from "fuchsiajs";\nexport const roles = define("staff");\n',
+      'import { defineRoles as define } from "onaceajs";\nexport const roles = define("staff");\n',
     ],
   ])("rejects %s in a context or a site page", (_, source) => {
     const messages = check({
@@ -99,11 +99,11 @@ describe("global roles", () => {
       "src/contexts/ordering/events.ts": "export {};\n",
     });
 
-    expect(messages).toEqual(['global-roles: src/access/roles.ts may import only "fuchsiajs".']);
+    expect(messages).toEqual(['global-roles: src/access/roles.ts may import only "onaceajs".']);
   });
 
   function check(files: Record<string, string>): string[] {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-global-roles-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-global-roles-"));
     tempDirs.push(projectDir);
     const tsconfig = JSON.stringify({
       compilerOptions: {
@@ -113,7 +113,7 @@ describe("global roles", () => {
         strict: true,
         skipLibCheck: true,
         noEmit: true,
-        paths: { ...ImportAliases.tsconfigPaths, fuchsiajs: [CORE_ENTRY] },
+        paths: { ...ImportAliases.tsconfigPaths, onaceajs: [CORE_ENTRY] },
       },
       include: ["src"],
     });

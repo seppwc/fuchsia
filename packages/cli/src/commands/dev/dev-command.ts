@@ -28,7 +28,7 @@ export class DevCommand implements CliCommand {
     const server = new DevServer(projectRoot, {
       ...(port !== undefined ? { port } : {}),
       onReload: (changedFile) => {
-        stdout.write(`[fuchsia dev] Reloading (${changedFile})...\n`);
+        stdout.write(`[onacea dev] Reloading (${changedFile})...\n`);
       },
     });
 

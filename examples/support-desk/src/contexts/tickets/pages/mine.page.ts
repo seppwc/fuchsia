@@ -1,4 +1,4 @@
-import { page, t, type Id } from "fuchsiajs";
+import { page, t, type Id } from "onaceajs";
 import { roles } from "~/access/roles.ts";
 import type { TicketState } from "../domain/ticket.ts";
 import { NameLookup } from "../ports/name-lookup.ts";

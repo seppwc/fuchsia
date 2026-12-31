@@ -7,7 +7,7 @@ A transaction makes a command change everything or nothing. An idempotency key m
 `transaction` is an object with one method, `run(fn)`. Call `fn` with your transaction handle, commit when it resolves, and roll back when it rejects:
 
 ```ts
-import type { TransactionPort } from "fuchsiajs";
+import type { TransactionPort } from "onaceajs";
 
 interface Connection {
   query(sql: string): Promise<unknown>;
@@ -36,7 +36,7 @@ export const transaction: TransactionPort = {
 
 The handle reaches [adapters](/docs/building-blocks/guards-and-ports#what-an-adapter-knows-about-a-call) as `tx`. Return `fn`'s result and rethrow its errors, because the response depends on both. `fn` also rejects when the command returns `fail`. Queries and pages do not open a transaction.
 
-For PostgreSQL, `postgresTransaction(pool)` from `@fuchsiajs/postgres` does this for you. For MongoDB, use `mongoTransaction(client)` from `@fuchsiajs/mongo`.
+For PostgreSQL, `postgresTransaction(pool)` from `@onacea/postgres` does this for you. For MongoDB, use `mongoTransaction(client)` from `@onacea/mongo`.
 
 ## Idempotency keys
 
@@ -50,12 +50,12 @@ curl -X POST http://127.0.0.1:3000/rpc/ordering.placeOrder \
   -d '{"total":{"amountCents":500,"currency":"USD"}}'
 ```
 
-The first request places the order. Others with the same key return the same response, and change nothing. To turn this on, pass a store in the same database as your `transaction`. `@fuchsiajs/postgres` has one, whose table is in `idempotency.sql`:
+The first request places the order. Others with the same key return the same response, and change nothing. To turn this on, pass a store in the same database as your `transaction`. `@onacea/postgres` has one, whose table is in `idempotency.sql`:
 
 ```ts
 import pg from "pg";
-import { postgresIdempotency, postgresTransaction } from "@fuchsiajs/postgres";
-import { app, serve } from "fuchsiajs";
+import { postgresIdempotency, postgresTransaction } from "@onacea/postgres";
+import { app, serve } from "onaceajs";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
@@ -67,7 +67,7 @@ const server = await serve(app({
 await server.close();
 ```
 
-For MongoDB, use `mongoIdempotency(database)` from `@fuchsiajs/mongo`.
+For MongoDB, use `mongoIdempotency(database)` from `@onacea/mongo`.
 
 - **Use a random key**, such as a UUID, for each thing the user does, and the same key only to repeat it. It can have up to 255 characters.
 - **Only successes are remembered.** A command that failed changed nothing, so it runs again.
@@ -79,7 +79,7 @@ For MongoDB, use `mongoIdempotency(database)` from `@fuchsiajs/mongo`.
 The store keeps the output of each command. Delete old rows [on a schedule](/docs/tutorials/scheduled-work#cleaning-up-tables), after the longest time in which a client may try again:
 
 ```sql
-DELETE FROM fuchsia_idempotency WHERE created_at < now() - interval '1 day';
+DELETE FROM onacea_idempotency WHERE created_at < now() - interval '1 day';
 ```
 
 For another database, implement `IdempotencyStore`. `reserve(key, tx)` inserts the key in `tx` and returns `null`, or waits for the transaction that has it and returns the receipt. `save(key, receipt, tx)` stores the receipt.

@@ -89,7 +89,7 @@ describe("loadContexts", () => {
   });
 
   it("throws when contexts directory does not exist", async () => {
-    await expect(loadContexts("/nonexistent-fuchsia-contexts-dir")).rejects.toThrow(
+    await expect(loadContexts("/nonexistent-onacea-contexts-dir")).rejects.toThrow(
       /does not exist/,
     );
   });
@@ -213,7 +213,7 @@ export const orderList = page({
   }
 
   async function createTempDir(): Promise<string> {
-    const dir = await mkdtemp(join(tmpdir(), "fuchsia-ctx-"));
+    const dir = await mkdtemp(join(tmpdir(), "onacea-ctx-"));
     tempDirs.push(dir);
     return dir;
   }

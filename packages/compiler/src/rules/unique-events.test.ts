@@ -52,11 +52,11 @@ describe("unique-events", () => {
   });
 
   function eventSource(name: string): string {
-    return `import { event, t } from "fuchsiajs";\nexport const Example = event(${name}, t.object({}));\n`;
+    return `import { event, t } from "onaceajs";\nexport const Example = event(${name}, t.object({}));\n`;
   }
 
   function check(files: Readonly<Record<string, string>>): string[] {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-unique-events-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-unique-events-"));
     tempDirs.push(projectDir);
     const compilerOptions = {
       target: "ES2022",
@@ -66,7 +66,7 @@ describe("unique-events", () => {
       noEmit: true,
       strict: true,
       skipLibCheck: true,
-      paths: { fuchsiajs: [CORE_ENTRY] },
+      paths: { onaceajs: [CORE_ENTRY] },
     };
     const project = {
       "tsconfig.json": JSON.stringify({ compilerOptions, include: ["src"] }),

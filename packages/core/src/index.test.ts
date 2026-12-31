@@ -44,7 +44,7 @@ import {
   type WritePort,
 } from "./index";
 
-describe("fuchsiajs", () => {
+describe("onaceajs", () => {
   it("exports the version from package.json", () => {
     const manifest = JSON.parse(
       readFileSync(resolve(__dirname, "../package.json"), "utf8"),

@@ -126,7 +126,7 @@ describe("domain-loops", () => {
   }
 
   function createProject(files: Readonly<Record<string, string>>): string {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-domain-loops-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-domain-loops-"));
     tempDirs.push(projectDir);
     const compilerOptions = {
       module: "ESNext",

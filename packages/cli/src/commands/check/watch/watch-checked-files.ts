@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { watchDirectory, type DirectoryWatcher } from "../../../file-watching/watch-directory";
 
 const CHECKED_FOLDERS = ["src", "rules"];
-const CONFIG_FILES = ["fuchsia.config.json", "tsconfig.json"];
+const CONFIG_FILES = ["onacea.config.json", "tsconfig.json"];
 const POLL_INTERVAL_MS = 150;
 
 /** Polls one path, which does not have to exist yet. */

@@ -1,4 +1,4 @@
-import { event, t } from "fuchsiajs";
+import { event, t } from "onaceajs";
 
 export const TicketOpened = event(
   "TicketOpened",

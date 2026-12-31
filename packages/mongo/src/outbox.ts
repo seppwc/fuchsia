@@ -1,4 +1,4 @@
-import type { ClaimedDelivery, OutboxStore } from "fuchsiajs";
+import type { ClaimedDelivery, OutboxStore } from "onaceajs";
 import type { ClientSession, Db } from "mongodb";
 
 interface OutboxDocument {
@@ -39,11 +39,11 @@ function toDelivery(document: OutboxDocument): ClaimedDelivery {
 }
 
 /**
- * Stores events in the collection `fuchsia_outbox`. Use it with `mongoTransaction()`,
+ * Stores events in the collection `onacea_outbox`. Use it with `mongoTransaction()`,
  * on the same database.
  */
 export function mongoOutbox(database: Db): OutboxStore {
-  const outbox = database.collection<OutboxDocument>("fuchsia_outbox");
+  const outbox = database.collection<OutboxDocument>("onacea_outbox");
   return {
     async add(deliveries, tx) {
       const upserts = deliveries.map(

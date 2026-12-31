@@ -1,5 +1,5 @@
 ---
-"fuchsiajs": minor
+"onaceajs": minor
 ---
 
 Send security headers, and accept several session secrets.

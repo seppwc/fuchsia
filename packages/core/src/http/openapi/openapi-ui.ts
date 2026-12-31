@@ -5,7 +5,7 @@ export interface OpenApiPage {
   readonly csrfToken: string | null;
 }
 
-/** Shows the OpenAPI document to people. `@fuchsiajs/explorer` and `@fuchsiajs/swagger` have one. */
+/** Shows the OpenAPI document to people. `@onacea/explorer` and `@onacea/swagger` have one. */
 export interface OpenApiUi {
   /**
    * Returns the HTML of `/openapi`. It finds the document at `openapi.json`, and the

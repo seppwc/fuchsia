@@ -1,14 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ImportAliases } from "fuchsiajs";
+import { ImportAliases } from "onaceajs";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject } from "../../index";
 
 const CORE_ENTRY = resolve(__dirname, "../../../../core/src/index.ts");
 
 const SCHEMAS = `
-  import { t } from "fuchsiajs";
+  import { t } from "onaceajs";
   export const findSchema = {
     input: t.object({ id: t.string() }),
     output: t.object({ name: t.string() }),
@@ -16,12 +16,12 @@ const SCHEMAS = `
   };
 `;
 const INDEX = `
-  import { contract } from "fuchsiajs";
+  import { contract } from "onaceajs";
   import { findSchema } from "./schemas";
   export const Accounts = contract("accounts", { methods: { find: findSchema } });
 `;
 const QUERY = `
-  import { query } from "fuchsiajs";
+  import { query } from "onaceajs";
   import { findSchema } from "../schemas";
   export const findAccount = query({
     schema: findSchema,
@@ -32,11 +32,11 @@ const QUERY = `
   });
 `;
 const PORT = `
-  import { readPort } from "fuchsiajs";
+  import { readPort } from "onaceajs";
   export const NameLookup = readPort<{ nameOf(id: string): Promise<string> }>("NameLookup");
 `;
 const ADAPTER = `
-  import { adapter } from "fuchsiajs";
+  import { adapter } from "onaceajs";
   import { Accounts } from "@/accounts";
   import { NameLookup } from "../ports/name-lookup";
   export const names = adapter(
@@ -70,13 +70,13 @@ describe("contracts", () => {
     const diagnostics = check({
       ...PROJECT,
       "accounts/events.ts":
-        'import { event, t } from "fuchsiajs";\nexport const AccountClosed = event("AccountClosed", t.object({ id: t.string() }));\n',
+        'import { event, t } from "onaceajs";\nexport const AccountClosed = event("AccountClosed", t.object({ id: t.string() }));\n',
       "accounts/index.ts": INDEX.replace("{ methods", "{ events: { AccountClosed }, methods").replace(
         'from "./schemas";',
         'from "./schemas";\nimport { AccountClosed } from "./events";',
       ),
       "tickets/subscribers/close-tickets.subscriber.ts": `
-        import { subscriber } from "fuchsiajs";
+        import { subscriber } from "onaceajs";
         import { Accounts } from "@/accounts";
         export const closeTickets = subscriber({
           on: Accounts.events.AccountClosed,
@@ -116,9 +116,9 @@ describe("contracts", () => {
   it("warns about an event from the events.ts of another context until 1.0.0", () => {
     const files = {
       "accounts/events.ts":
-        'import { event, t } from "fuchsiajs";\nexport const Closed = event("Closed", t.object({ id: t.string() }));\n',
+        'import { event, t } from "onaceajs";\nexport const Closed = event("Closed", t.object({ id: t.string() }));\n',
       "tickets/subscribers/close-tickets.subscriber.ts": `
-        import { subscriber } from "fuchsiajs";
+        import { subscriber } from "onaceajs";
         import { Closed } from "@/accounts/events";
         export const closeTickets = subscriber({ on: Closed, uses: {}, run() {} });
       `,
@@ -293,7 +293,7 @@ describe("contracts", () => {
   }
 
   function createProject(files: Readonly<Record<string, string>>): string {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-context-contracts-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-context-contracts-"));
     tempDirs.push(projectDir);
     const compilerOptions = {
       target: "ES2022",
@@ -304,12 +304,12 @@ describe("contracts", () => {
       skipLibCheck: true,
       types: [],
       lib: ["ES2023", "DOM"],
-      paths: { fuchsiajs: [CORE_ENTRY], ...ImportAliases.tsconfigPaths },
+      paths: { onaceajs: [CORE_ENTRY], ...ImportAliases.tsconfigPaths },
     };
     const project = {
       "tsconfig.json": JSON.stringify({ compilerOptions, include: ["src"] }),
       "src/access/roles.ts":
-        'import { defineRoles } from "fuchsiajs";\nexport const roles = defineRoles("staff");\n',
+        'import { defineRoles } from "onaceajs";\nexport const roles = defineRoles("staff");\n',
       ...Object.fromEntries(
         Object.entries(files).map(([path, content]) => [`src/contexts/${path}`, content]),
       ),

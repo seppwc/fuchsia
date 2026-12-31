@@ -8,7 +8,7 @@ const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
 const FAILURE = '{ name: "is closed", input: {}, expect: { error: "closed" } }';
 const SUCCESS = '{ name: "is open", input: {}, expect: { output: { id: "1" } } }';
 const ORDER = `
-  import { aggregate, t } from "fuchsiajs";
+  import { aggregate, t } from "onaceajs";
   export const Order = aggregate("Order", {
     state: t.object({ id: t.string() }),
     errors: {},
@@ -100,9 +100,9 @@ describe("operations that prove that they work", () => {
     const diagnostics = check({
       "domain/order.ts": ORDER,
       "events.ts":
-        'import { event, t } from "fuchsiajs";\nexport const OrderPlaced = event("OrderPlaced", t.object({ id: t.string() }));\n',
+        'import { event, t } from "onaceajs";\nexport const OrderPlaced = event("OrderPlaced", t.object({ id: t.string() }));\n',
       "subscribers/restore.subscriber.ts": `
-        import { subscriber } from "fuchsiajs";
+        import { subscriber } from "onaceajs";
         import { Order } from "../domain/order";
         import { OrderPlaced } from "../events";
         export const restore = subscriber({
@@ -145,7 +145,7 @@ describe("operations that prove that they work", () => {
     examples: string;
   }): string {
     return `
-      import { command, t } from "fuchsiajs";
+      import { command, t } from "onaceajs";
       ${before}
       export const show = command({
         access: "public",
@@ -165,7 +165,7 @@ describe("operations that prove that they work", () => {
 
   /** Checks files of the context "ordering". */
   function check(files: Readonly<Record<string, string>>): Diagnostic[] {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-proven-operations-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-proven-operations-"));
     tempDirs.push(projectDir);
     const compilerOptions = {
       target: "ES2022",
@@ -173,7 +173,7 @@ describe("operations that prove that they work", () => {
       moduleResolution: "Bundler",
       strict: true,
       skipLibCheck: true,
-      paths: { fuchsiajs: [CORE_ENTRY] },
+      paths: { onaceajs: [CORE_ENTRY] },
     };
     writeFileSync(
       join(projectDir, "tsconfig.json"),

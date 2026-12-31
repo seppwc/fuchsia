@@ -35,7 +35,7 @@
   --snap-timing: var(--snap-duration) 400ms backwards;
 }
 
-.snapping :global(.fuchsia-cube-top-piece) {
+.snapping :global(.onacea-cube-top-piece) {
   animation: snap-piece var(--snap-timing);
 }
 
@@ -210,7 +210,7 @@
   }
 
   .snapping,
-  .snapping :global(.fuchsia-cube-top-piece),
+  .snapping :global(.onacea-cube-top-piece),
   .knockedLoose,
   .looseCells :is(.drop, .peel, .underside) {
     animation: none;

@@ -1,4 +1,4 @@
-import { ContextLayout, SiteLayout, type ContextLayer } from "fuchsiajs";
+import { ContextLayout, SiteLayout, type ContextLayer } from "onaceajs";
 import type ts from "typescript";
 import type { RuleContext } from "../../program";
 

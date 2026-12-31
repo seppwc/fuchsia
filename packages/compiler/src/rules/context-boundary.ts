@@ -1,4 +1,4 @@
-import { ContextLayout, SiteLayout, type ParsedContextLocation } from "fuchsiajs";
+import { ContextLayout, SiteLayout, type ParsedContextLocation } from "onaceajs";
 import type ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext, Version } from "../program";
 import {

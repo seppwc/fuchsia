@@ -5,9 +5,9 @@
       "breadcrumb": false
     }
   },
-  "why-fuchsia": "Why FuchsiaJS",
+  "why-onacea": "Why Onacea",
   "core-concepts": "Core Concepts",
-  "fuchsia-and-ddd": "FuchsiaJS & DDD",
+  "onacea-and-ddd": "Onacea & DDD",
   "getting-started": "Getting Started",
   "tutorials": "Tutorials",
   "building-blocks": "Building Blocks",
@@ -18,6 +18,6 @@
   "tools": "Tools",
   "stability": {
     "title": "Stability",
-    "href": "https://github.com/seppwc/fuchsia/blob/main/STABILITY.md"
+    "href": "https://github.com/seppwc/onacea/blob/main/STABILITY.md"
   }
 }

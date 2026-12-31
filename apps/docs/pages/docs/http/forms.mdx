@@ -30,7 +30,7 @@ A target must be a path on this site that starts with `/`; others are ignored. T
 Failures are JSON by default. To show people a page instead, name a public page whose input is `{ status: t.int(), error: t.string() }`:
 
 ```ts
-import { app, page, serve, t } from "fuchsiajs";
+import { app, page, serve, t } from "onaceajs";
 
 const error = page({
   access: "public",

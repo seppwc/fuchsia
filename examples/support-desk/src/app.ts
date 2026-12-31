@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { app, createCookieSession } from "fuchsiajs";
+import { app, createCookieSession } from "onaceajs";
 import { createSampleTickets } from "./contexts/tickets/adapters/sample-tickets.ts";
 import { addTicketsIfEmpty } from "./contexts/tickets/adapters/sqlite-tickets.adapter.ts";
 

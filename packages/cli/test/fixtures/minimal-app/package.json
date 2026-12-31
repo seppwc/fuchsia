@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "fuchsia dev",
-    "check": "fuchsia check"
+    "dev": "onacea dev",
+    "check": "onacea check"
   }
 }

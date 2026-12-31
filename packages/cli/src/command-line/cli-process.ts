@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 /**
- * Runs `fuchsia` commands in a new process each time. Node keeps the modules it
+ * Runs `onacea` commands in a new process each time. Node keeps the modules it
  * has imported, so one process would not see later changes to the project.
  */
 export class CliProcess {
@@ -39,7 +39,7 @@ export class CliProcess {
       });
       child.once("close", (exitCode) => {
         clearTimeout(timer);
-        const command = `fuchsia ${args.join(" ")}`;
+        const command = `onacea ${args.join(" ")}`;
         if (hasTimedOut) {
           reject(
             new Error(`"${command}" did not finish in ${this.timeoutMs} ms.`),

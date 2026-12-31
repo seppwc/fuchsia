@@ -7,7 +7,7 @@ import { createDocumentedApp } from "./documented-app.js";
 import { startApp } from "./running-app.js";
 
 const SERVER = `
-  import { serve } from "fuchsiajs";
+  import { serve } from "onaceajs";
   import { shop } from "./app.ts";
   const { url } = await serve(shop, { port: 0 });
   console.log(url);
@@ -17,7 +17,7 @@ const rootDir = createDocumentedApp("context-packages", ["building-blocks/contex
 const packageDir = join(rootDir, "packages/billing");
 cpSync(join(rootDir, "tsconfig.json"), join(packageDir, "tsconfig.json"));
 
-it("passes fuchsia check in the documented context package", async () => {
+it("passes onacea check in the documented context package", async () => {
   const { diagnostics, examples } = await checkApp(packageDir);
 
   expect(describeAll(diagnostics)).toEqual([]);
@@ -43,7 +43,7 @@ describe.each([
 
   afterAll(() => shop?.stop());
 
-  it("passes fuchsia check", async () => {
+  it("passes onacea check", async () => {
     const { diagnostics } = await checkApp(shopDir);
 
     expect(describeAll(diagnostics)).toEqual([]);

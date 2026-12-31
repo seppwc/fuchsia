@@ -3,7 +3,7 @@
 A subscriber reacts to a domain event after the command that caused it has committed. Subscribers are how one context reacts to another. To ask another context for data, use a [contract](/docs/building-blocks/contracts).
 
 ```ts filename="src/contexts/notifications/ports/mailer.ts"
-import { writePort } from "fuchsiajs";
+import { writePort } from "onaceajs";
 
 export const Mailer = writePort<{
   sendReceipt(customerId: string, orderId: string): Promise<void>;
@@ -11,7 +11,7 @@ export const Mailer = writePort<{
 ```
 
 ```ts filename="src/contexts/notifications/subscribers/send-receipt.subscriber.ts"
-import { subscriber } from "fuchsiajs";
+import { subscriber } from "onaceajs";
 import { Ordering } from "@/ordering";
 import { Mailer } from "../ports/mailer.ts";
 
@@ -33,7 +33,7 @@ export const sendReceipt = subscriber({
 ```
 
 ```ts filename="src/contexts/notifications/adapters/console-mailer.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { Mailer } from "../ports/mailer.ts";
 
 export const consoleMailer = adapter(Mailer, {
@@ -56,7 +56,7 @@ export const consoleMailer = adapter(Mailer, {
 
 ## Examples
 
-`fuchsia check` runs `examples` in memory, like those of an [operation](/docs/testing):
+`onacea check` runs `examples` in memory, like those of an [operation](/docs/testing):
 
 | Field | Required | Description |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ In both cases:
 - **The response does not wait** for subscribers.
 - **After 15 attempts**, about 3 hours, the relay reports a `DeliveryAbandonedError` to `onError` and leaves the row for you to inspect.
 
-It needs a `transaction`, and a store in the same database. `@fuchsiajs/postgres` has both, and [Reliable Events](/docs/tutorials/outbox) shows how to set them up. `@fuchsiajs/mongo` has them for MongoDB. For another database, implement `OutboxStore`, as [Write Your Own Outbox](/docs/tutorials/custom-outbox) does for SQLite:
+It needs a `transaction`, and a store in the same database. `@onacea/postgres` has both, and [Reliable Events](/docs/tutorials/outbox) shows how to set them up. `@onacea/mongo` has them for MongoDB. For another database, implement `OutboxStore`, as [Write Your Own Outbox](/docs/tutorials/custom-outbox) does for SQLite:
 
 | Method | Must |
 | --- | --- |
@@ -135,7 +135,7 @@ A relay runs one subscriber at a time. Start more of them to handle more events.
 `serve()` creates one automatically when there is no outbox. Construct it yourself to use with `OperationExecutor`:
 
 ```ts
-import { SubscriberDispatcher } from "fuchsiajs";
+import { SubscriberDispatcher } from "onaceajs";
 import { consoleMailer } from "../contexts/notifications/adapters/console-mailer.ts";
 import { sendReceipt } from "../contexts/notifications/subscribers/send-receipt.subscriber.ts";
 

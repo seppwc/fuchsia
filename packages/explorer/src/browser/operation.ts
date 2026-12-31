@@ -1,4 +1,4 @@
-import type { JsonSchema, OpenApiDocument, OpenApiOperation } from "fuchsiajs";
+import type { JsonSchema, OpenApiDocument, OpenApiOperation } from "onaceajs";
 
 const DECLARED_ERRORS_STATUS = 422;
 const NO_DATA: JsonSchema = { not: {} };
@@ -13,7 +13,7 @@ export interface Operation {
   /** `<context>.<operation>`. */
   readonly name: string;
   readonly context: string;
-  readonly kind: OpenApiOperation["x-fuchsia-kind"];
+  readonly kind: OpenApiOperation["x-onacea-kind"];
   readonly method: "GET" | "POST";
   /** Relative to the page. */
   readonly url: string;
@@ -53,7 +53,7 @@ export function readOperations({ paths }: OpenApiDocument): Operation[] {
     return {
       name: operation.operationId,
       context: operation.tags[0] ?? "",
-      kind: operation["x-fuchsia-kind"],
+      kind: operation["x-onacea-kind"],
       method: "get" in item ? "GET" : "POST",
       url: path.replace(/^\//, ""),
       sunset: operation["x-sunset"],

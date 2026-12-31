@@ -12,10 +12,10 @@ Without `authenticate` or `session` there is never an actor, so everything that 
 
 ## JSON Web Tokens
 
-If a service such as Auth0, Clerk, or Amazon Cognito signs your users in, clients send its token in the `Authorization: Bearer` header. `@fuchsiajs/jwt` verifies the token and finds the actor in it. Pass the result to `app({ authenticate })`:
+If a service such as Auth0, Clerk, or Amazon Cognito signs your users in, clients send its token in the `Authorization: Bearer` header. `@onacea/jwt` verifies the token and finds the actor in it. Pass the result to `app({ authenticate })`:
 
 ```ts
-import { jwtAuthentication } from "@fuchsiajs/jwt";
+import { jwtAuthentication } from "@onacea/jwt";
 
 export const authenticate = jwtAuthentication({
   jwksUrl: "https://id.example.com/.well-known/jwks.json",

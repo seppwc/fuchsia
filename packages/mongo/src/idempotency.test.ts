@@ -15,7 +15,7 @@ describe("mongoIdempotency()", () => {
   const { run } = mongoTransaction(client);
 
   afterEach(async () => {
-    await database.collection("fuchsia_idempotency").deleteMany();
+    await database.collection("onacea_idempotency").deleteMany();
   });
 
   afterAll(() => client.close());

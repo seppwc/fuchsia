@@ -7,12 +7,12 @@ import {
   serve,
   t,
   type AppOptions,
-  type FuchsiaServer,
+  type OnaceaServer,
   type RateLimitedRequest,
 } from "../../index";
 
 describe("rateLimit", () => {
-  let server: FuchsiaServer | undefined;
+  let server: OnaceaServer | undefined;
 
   afterEach(async () => {
     await server?.close();

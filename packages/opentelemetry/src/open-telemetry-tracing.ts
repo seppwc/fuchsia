@@ -10,9 +10,9 @@ import {
   type Histogram,
   type Span,
 } from "@opentelemetry/api";
-import type { Activity, ActivityResult, Tracing } from "fuchsiajs";
+import type { Activity, ActivityResult, Tracing } from "onaceajs";
 
-const INSTRUMENTATION_NAME = "@fuchsiajs/opentelemetry";
+const INSTRUMENTATION_NAME = "@onacea/opentelemetry";
 const MILLISECONDS_PER_SECOND = 1_000;
 
 /** The boundaries that OpenTelemetry advises for durations in seconds. */
@@ -21,7 +21,7 @@ const DURATION_BUCKETS = [
 ];
 
 function createDurationHistogram(): Histogram {
-  return metrics.getMeter(INSTRUMENTATION_NAME).createHistogram("fuchsia.activity.duration", {
+  return metrics.getMeter(INSTRUMENTATION_NAME).createHistogram("onacea.activity.duration", {
     description: "How long operations, pages, subscribers, and saga steps take",
     unit: "s",
     advice: { explicitBucketBoundaries: DURATION_BUCKETS },
@@ -30,12 +30,12 @@ function createDurationHistogram(): Histogram {
 
 function spanAttributesOf({ kind, name, requestId, event, step, attempt }: Activity): Attributes {
   return {
-    "fuchsia.kind": kind,
-    "fuchsia.name": name,
-    "fuchsia.request_id": requestId,
-    "fuchsia.event": event,
-    "fuchsia.step": step,
-    "fuchsia.attempt": attempt,
+    "onacea.kind": kind,
+    "onacea.name": name,
+    "onacea.request_id": requestId,
+    "onacea.event": event,
+    "onacea.step": step,
+    "onacea.attempt": attempt,
   };
 }
 
@@ -49,7 +49,7 @@ function parentOf({ headers }: Activity): { readonly parent: Context; readonly k
 
 /** Refusals and declared errors are answers. Only what was thrown is a failure of the app. */
 function recordResult(span: Span, { outcome, thrown }: ActivityResult): void {
-  span.setAttribute("fuchsia.outcome", outcome);
+  span.setAttribute("onacea.outcome", outcome);
   if (thrown === undefined) {
     return;
   }
@@ -77,9 +77,9 @@ export function openTelemetryTracing(): Tracing {
       // Not created earlier, because a meter from before the SDK is registered never works.
       duration ??= createDurationHistogram();
       duration.record(result.durationMs / MILLISECONDS_PER_SECOND, {
-        "fuchsia.kind": activity.kind,
-        "fuchsia.name": activity.name,
-        "fuchsia.outcome": result.outcome,
+        "onacea.kind": activity.kind,
+        "onacea.name": activity.name,
+        "onacea.outcome": result.outcome,
       });
     });
   };

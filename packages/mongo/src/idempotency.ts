@@ -1,4 +1,4 @@
-import type { CommandReceipt, IdempotencyStore } from "fuchsiajs";
+import type { CommandReceipt, IdempotencyStore } from "onaceajs";
 import type { ClientSession, Db } from "mongodb";
 
 interface IdempotencyDocument {
@@ -9,13 +9,12 @@ interface IdempotencyDocument {
 }
 
 /**
- * Remembers commands in the collection `fuchsia_idempotency`. Use it with
+ * Remembers commands in the collection `onacea_idempotency`. Use it with
  * `mongoTransaction()`, on the same database.
  */
 export function mongoIdempotency(database: Db): IdempotencyStore {
-  const commands = database.collection<IdempotencyDocument>(
-    "fuchsia_idempotency",
-  );
+  const commands =
+    database.collection<IdempotencyDocument>("onacea_idempotency");
   return {
     async reserve(key, tx) {
       // While another transaction holds the key, this one fails and is run again.

@@ -6,14 +6,14 @@ import {
   loadTeamRules,
   type CheckedDiagnostic,
   type CheckProjectOptions,
-} from "@fuchsiajs/compiler";
+} from "@onacea/compiler";
 import {
   loadContexts,
   loadPages,
   runExamples,
   type LoadedContexts,
   type RunExamplesResult,
-} from "fuchsiajs";
+} from "onaceajs";
 import { enableAliases } from "../../import-aliases/enable-aliases";
 
 export interface ProjectCheckResult {
@@ -23,7 +23,7 @@ export interface ProjectCheckResult {
   readonly examples: RunExamplesResult;
   /** View pages. Their renderer is only known to the `app()` call. */
   readonly skippedPages: readonly string[];
-  /** The rules that `fuchsia.config.json` turns off. */
+  /** The rules that `onacea.config.json` turns off. */
   readonly disabledRules: readonly string[];
 }
 

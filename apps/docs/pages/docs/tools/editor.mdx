@@ -1,13 +1,13 @@
-# Editor (`@fuchsiajs/typescript-plugin`)
+# Editor (`@onacea/typescript-plugin`)
 
-Shows the problems that [`fuchsia check`](/docs/tools/cli#fuchsia-check) finds while you type, next to the type errors. The message says which rule it is, and how to fix the code.
+Shows the problems that [`onacea check`](/docs/tools/cli#onacea-check) finds while you type, next to the type errors. The message says which rule it is, and how to fix the code.
 
 ## Set it up
 
 1. Install the plugin:
 
    ```bash
-   npm install --save-dev @fuchsiajs/typescript-plugin
+   npm install --save-dev @onacea/typescript-plugin
    ```
 
 2. Add it to the `compilerOptions` of your `tsconfig.json`:
@@ -15,7 +15,7 @@ Shows the problems that [`fuchsia check`](/docs/tools/cli#fuchsia-check) finds w
    ```json
    {
      "compilerOptions": {
-       "plugins": [{ "name": "@fuchsiajs/typescript-plugin" }]
+       "plugins": [{ "name": "@onacea/typescript-plugin" }]
      }
    }
    ```
@@ -24,19 +24,19 @@ Shows the problems that [`fuchsia check`](/docs/tools/cli#fuchsia-check) finds w
 
 The plugin needs an editor that uses `tsserver`, the language server of TypeScript 5.9 and 6. It does not work with the native TypeScript 7.
 
-Your project and `@fuchsiajs/compiler` must use the same minor version of TypeScript. Otherwise a warning at the start of each open file names both. `npm ls typescript` shows which ones are installed.
+Your project and `@onacea/compiler` must use the same minor version of TypeScript. Otherwise a warning at the start of each open file names both. `npm ls typescript` shows which ones are installed.
 
 ## What it shows
 
 - It runs the [built-in rules](/docs/tools/architecture-rules#rules) on the code in the editor, also before you save it.
-- It follows [`fuchsia.config.json`](/docs/tools/architecture-rules#configure-rules): a rule that is `"off"` shows nothing, and one that is `"warn"` shows a warning.
+- It follows [`onacea.config.json`](/docs/tools/architecture-rules#configure-rules): a rule that is `"off"` shows nothing, and one that is `"warn"` shows a warning.
 - It only shows problems in files that are open.
 
-**Keep running `fuchsia check`,** also in CI. The plugin does not run the [rules of your team](/docs/tools/team-rules) or the examples, and `tsc` ignores it.
+**Keep running `onacea check`,** also in CI. The plugin does not run the [rules of your team](/docs/tools/team-rules) or the examples, and `tsc` ignores it.
 
 ## If it shows nothing
 
 - **Is it installed next to `tsconfig.json`?** In a monorepo, TypeScript may not find it there. In VS Code, add the folder of the app to the `typescript.tsserver.pluginPaths` setting.
-- **Did the editor load it?** Restart the language server with **TypeScript: Restart TS Server**. Then look for `@fuchsiajs/typescript-plugin` in the file that **TypeScript: Open TS Server log** opens.
+- **Did the editor load it?** Restart the language server with **TypeScript: Restart TS Server**. Then look for `@onacea/typescript-plugin` in the file that **TypeScript: Open TS Server log** opens.
 
-If the rules cannot run, such as with a mistake in `fuchsia.config.json`, a warning at the start of each open file says why.
+If the rules cannot run, such as with a mistake in `onacea.config.json`, a warning at the start of each open file says why.

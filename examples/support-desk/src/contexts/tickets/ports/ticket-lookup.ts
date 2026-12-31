@@ -1,4 +1,4 @@
-import { readPort, type Id } from "fuchsiajs";
+import { readPort, type Id } from "onaceajs";
 import type { TicketState, TicketStatus } from "../domain/ticket.ts";
 
 export const TicketLookup = readPort<{

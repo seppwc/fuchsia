@@ -31,7 +31,7 @@ export interface OpenApiOperation {
   readonly operationId: string;
   /** The context. */
   readonly tags: readonly string[];
-  readonly "x-fuchsia-kind": OperationDefinition["kind"];
+  readonly "x-onacea-kind": OperationDefinition["kind"];
   readonly deprecated?: true;
   /** The day on which the operation is planned to be removed. */
   readonly "x-sunset"?: string;
@@ -165,7 +165,7 @@ function describeOperation(name: string, operation: OperationDefinition): OpenAp
   return {
     operationId: name,
     tags: [context],
-    "x-fuchsia-kind": kind,
+    "x-onacea-kind": kind,
     ...(sunset !== undefined && { deprecated: true, "x-sunset": sunset }),
     ...describeInput(operation),
     responses: describeResponses(operation),

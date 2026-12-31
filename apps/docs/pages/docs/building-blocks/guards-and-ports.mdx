@@ -5,7 +5,7 @@
 `defineRoles(...names)` declares the roles in your application, in `src/access/roles.ts`. `roles.any(...)` selects the ones allowed to do something.
 
 ```ts filename="src/access/roles.ts"
-import { defineRoles } from "fuchsiajs";
+import { defineRoles } from "onaceajs";
 
 export const roles = defineRoles("customer", "staff");
 ```
@@ -13,7 +13,7 @@ export const roles = defineRoles("customer", "staff");
 - `roles.names` lists every role. `roles.any("staff")` returns a role set for use as `access`.
 - Role names must be unique and non-empty, and `"public"` is reserved.
 - `roles.any()` with no arguments allows nobody.
-- An actor has one role in the whole application, so contexts share this file. `fuchsia check` rejects `defineRoles()` in a context.
+- An actor has one role in the whole application, so contexts share this file. `onacea check` rejects `defineRoles()` in a context.
 - A role that only applies to one thing, such as the owner of an order, is not a role here. Check it in a [guard](#guards).
 
 An actor is `{ id: string, role: string }`. You supply it through [`authenticate` or `session`](/docs/security/authentication).
@@ -23,7 +23,7 @@ An actor is `{ id: string, role: string }`. You supply it through [`authenticate
 Use `guard()` when access depends on data, such as ownership. Whatever `check` returns becomes the operation's typed `resource`.
 
 ```ts filename="src/contexts/ordering/access/can-view-order.ts"
-import { guard, t } from "fuchsiajs";
+import { guard, t } from "onaceajs";
 import { OrderLookup } from "../ports/order-lookup.ts";
 import { roles } from "~/access/roles.ts";
 
@@ -72,14 +72,14 @@ There are three ways to declare one, depending on what you need:
 Pass the methods of a `readPort()` or `writePort()` as a type argument:
 
 ```ts filename="src/contexts/ordering/ports/order-id-generator.ts"
-import { readPort, type Id } from "fuchsiajs";
+import { readPort, type Id } from "onaceajs";
 
 export const OrderIdGenerator = readPort<{
   next(): Id<"order">;
 }>("OrderIdGenerator");
 ```
 
-`fuchsia check` allows only these declarations and types in `ports/`; see [`port-declaration`](/docs/tools/architecture-rules#port-declaration). It checks where a port is used, but not that the adapter of a `readPort()` really changes nothing.
+`onacea check` allows only these declarations and types in `ports/`; see [`port-declaration`](/docs/tools/architecture-rules#port-declaration). It checks where a port is used, but not that the adapter of a `readPort()` really changes nothing.
 
 Each call creates a separate port, even with the same name. Export the port once and import it everywhere.
 
@@ -95,7 +95,7 @@ That queries, guards, and pages only take read ports is a rule of the types, so 
 
 ```ts filename="src/contexts/ordering/adapters/random-order-id-generator.ts"
 import { randomUUID } from "node:crypto";
-import { adapter, type Id } from "fuchsiajs";
+import { adapter, type Id } from "onaceajs";
 import { OrderIdGenerator } from "../ports/order-id-generator.ts";
 
 export const randomOrderIdGenerator = adapter(OrderIdGenerator, {
@@ -122,16 +122,16 @@ export const orderDesk = app({
 });
 ```
 
-- A file can export several adapters, and helpers. `fuchsia check` rejects an `.adapter.ts` file without any.
+- A file can export several adapters, and helpers. `onacea check` rejects an `.adapter.ts` file without any.
 - The app also imports a file whose adapters are replaced. Connect to a database on first use, not when the file is imported.
-- `fuchsia check` does not run adapters, so their files can need settings that a build server does not have.
+- `onacea check` does not run adapters, so their files can need settings that a build server does not have.
 
 ### What an adapter knows about a call
 
 An adapter that needs the transaction, or wants to know which request it works for, is a function. It runs once for each command, query, guard, page, subscriber, or saga step that uses the port, and returns the methods:
 
 ```ts
-import { adapter, readPort } from "fuchsiajs";
+import { adapter, readPort } from "onaceajs";
 
 const ExchangeRates = readPort<{ today(currency: string): Promise<number> }>("ExchangeRates");
 
@@ -173,7 +173,7 @@ A missing adapter makes `serve()` reject at startup, with an error naming the po
 A repository is a port with `get` and `save` built in. The framework passes it the transaction, collects the aggregate's events, and turns save conflicts into a `409`:
 
 ```ts filename="src/contexts/ordering/ports/order-repository.ts"
-import { repository } from "fuchsiajs";
+import { repository } from "onaceajs";
 import { Order } from "../domain/order.ts";
 
 export const OrderRepository = repository(Order);
@@ -189,7 +189,7 @@ The adapter and the operation see different `save` signatures:
 `events` are the aggregate's pending events. To use the transaction, make the adapter [a function](#what-an-adapter-knows-about-a-call) that takes `{ tx }`. This one has no transaction:
 
 ```ts filename="src/contexts/ordering/adapters/in-memory-orders.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { Order, type OrderState } from "../domain/order.ts";
 import { OrderLookup } from "../ports/order-lookup.ts";
 import { OrderRepository } from "../ports/order-repository.ts";
@@ -252,7 +252,7 @@ function toRow({ id, customerId, status, total }: OrderState): Omit<OrderRow, "v
 A repository only has `get` and `save`. Declare every other lookup as a `readPort()`, which queries, guards, and pages can use too:
 
 ```ts filename="src/contexts/ordering/ports/order-lookup.ts"
-import { readPort, type Id } from "fuchsiajs";
+import { readPort, type Id } from "onaceajs";
 import type { OrderState } from "../domain/order.ts";
 
 export const OrderLookup = readPort<{

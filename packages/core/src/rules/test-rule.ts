@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { RuleProblem } from "./rule-context";
 import type { TeamRule } from "./rule";
 
-const COMPILER = "@fuchsiajs/compiler";
+const COMPILER = "@onacea/compiler";
 
 /** What a rule reported, and where. */
 export interface TeamRuleProblem extends RuleProblem {
@@ -37,6 +37,6 @@ function loadRuleTester(): RuleTester {
 /**
  * Runs a rule on a few files, given by their path in a project, such as
  * `src/contexts/ordering/events.ts`. Returns what it reports, with the same paths. Nothing is
- * written, and the files are not type-checked. Needs `@fuchsiajs/compiler`.
+ * written, and the files are not type-checked. Needs `@onacea/compiler`.
  */
 export const testRule: RuleTester = (rule, files) => loadRuleTester()(rule, files);

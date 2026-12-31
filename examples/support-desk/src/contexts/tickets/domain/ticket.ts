@@ -1,4 +1,4 @@
-import { aggregate, t, type Infer } from "fuchsiajs";
+import { aggregate, t, type Infer } from "onaceajs";
 import { TicketAnswered } from "./ticket-events.ts";
 
 const MessageSchema = t.object({

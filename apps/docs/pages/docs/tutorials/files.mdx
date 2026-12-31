@@ -35,7 +35,7 @@ The AWS SDK reads the `AWS_` variables itself. To use the real S3, unset `AWS_EN
 Which files make sense on a ticket is a rule of the app, so it belongs in `domain/`:
 
 ```ts filename="src/contexts/tickets/domain/attachment-type.ts"
-import { t, type Infer } from "fuchsiajs";
+import { t, type Infer } from "onaceajs";
 
 export const AttachmentTypeSchema = t.enum(["image/png", "image/jpeg", "application/pdf"]);
 
@@ -43,7 +43,7 @@ export type AttachmentType = Infer<typeof AttachmentTypeSchema>;
 ```
 
 ```ts filename="src/contexts/tickets/ports/attachment-storage.ts"
-import { readPort, type Id } from "fuchsiajs";
+import { readPort, type Id } from "onaceajs";
 import type { AttachmentType } from "../domain/attachment-type.ts";
 
 export interface NewAttachment {
@@ -72,7 +72,7 @@ export const AttachmentStorage = readPort<{
 Both reuse the guard from the support desk. Whoever can see a ticket can add files to it and download them, and for everyone else it does not exist:
 
 ```ts filename="src/contexts/tickets/operations/request-attachment-upload.op.ts"
-import { query, t, type Id } from "fuchsiajs";
+import { query, t, type Id } from "onaceajs";
 import { canViewTicket } from "../access/can-view-ticket.ts";
 import { AttachmentTypeSchema, type AttachmentType } from "../domain/attachment-type.ts";
 import type { TicketState } from "../domain/ticket.ts";
@@ -137,7 +137,7 @@ export const requestAttachmentUpload = query({
 ```
 
 ```ts filename="src/contexts/tickets/operations/list-attachments.op.ts"
-import { query, t, type Id } from "fuchsiajs";
+import { query, t, type Id } from "onaceajs";
 import { canViewTicket } from "../access/can-view-ticket.ts";
 import type { TicketState } from "../domain/ticket.ts";
 import { AttachmentStorage, type Attachment } from "../ports/attachment-storage.ts";
@@ -200,7 +200,7 @@ import { randomUUID } from "node:crypto";
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { AttachmentStorage, type Attachment } from "../ports/attachment-storage.ts";
 
 const MAX_SIZE_BYTES = 5 * 1024 * 1024;
@@ -255,7 +255,7 @@ One listing returns up to 1,000 files. For more, continue with its `NextContinua
 ## 5. Wire it up
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
@@ -283,7 +283,7 @@ With another database, only add `s3AttachmentStorage` to the adapters you have.
 
 ## 6. Try it
 
-Run `npx fuchsia check` and `npx fuchsia dev`. This script does what a browser would: it opens a ticket, asks for the form, and sends the file to storage:
+Run `npx onacea check` and `npx onacea dev`. This script does what a browser would: it opens a ticket, asks for the form, and sends the file to storage:
 
 ```ts filename="scripts/upload-attachment.ts"
 const APP_URL = process.env.APP_URL ?? "http://127.0.0.1:3000";

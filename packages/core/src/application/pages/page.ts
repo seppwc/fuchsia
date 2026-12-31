@@ -50,7 +50,7 @@ export interface TemplateRenderer {
 
 export interface Renderer<View = unknown> {
   /**
-   * The package that pages build their views with, such as `preact`. `fuchsia check` lets pages
+   * The package that pages build their views with, such as `preact`. `onacea check` lets pages
    * import it, and no other package. Write it as a string, because the check does not run the app.
    */
   readonly library?: string;

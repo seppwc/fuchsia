@@ -1,4 +1,4 @@
-import type { ClaimedDelivery, OutboxStore } from "fuchsiajs";
+import type { ClaimedDelivery, OutboxStore } from "onaceajs";
 import type { PostgresClient, PostgresPool } from "./client";
 
 interface OutboxRow {
@@ -11,15 +11,15 @@ interface OutboxRow {
 }
 
 const ADD = `
-  INSERT INTO fuchsia_outbox (id, subscriber, event_type, payload, request_id, available_at)
+  INSERT INTO onacea_outbox (id, subscriber, event_type, payload, request_id, available_at)
   VALUES ($1, $2, $3, $4, $5, now() + $6 * interval '1 millisecond')`;
 
 // SKIP LOCKED lets relays that claim at the same moment take different rows.
 const CLAIM = `
-  UPDATE fuchsia_outbox
+  UPDATE onacea_outbox
   SET attempt = attempt + 1, available_at = now() + $1 * interval '1 millisecond'
   WHERE id = (
-    SELECT id FROM fuchsia_outbox
+    SELECT id FROM onacea_outbox
     WHERE abandoned_at IS NULL AND available_at <= now()
     ORDER BY available_at, position
     LIMIT 1
@@ -28,16 +28,16 @@ const CLAIM = `
   RETURNING id, subscriber, event_type, payload, request_id, attempt`;
 
 const COMPLETE = `
-  DELETE FROM fuchsia_outbox
+  DELETE FROM onacea_outbox
   WHERE id = $1 AND attempt = $2 AND abandoned_at IS NULL`;
 
 const RETRY = `
-  UPDATE fuchsia_outbox
+  UPDATE onacea_outbox
   SET available_at = now() + $3 * interval '1 millisecond', last_error = $4
   WHERE id = $1 AND attempt = $2 AND abandoned_at IS NULL`;
 
 const ABANDON = `
-  UPDATE fuchsia_outbox
+  UPDATE onacea_outbox
   SET abandoned_at = now(), last_error = $3
   WHERE id = $1 AND attempt = $2 AND abandoned_at IS NULL`;
 
@@ -52,7 +52,7 @@ function toDelivery(row: OutboxRow): ClaimedDelivery {
 }
 
 /**
- * Stores events in the table `fuchsia_outbox`, which `outbox.sql` creates. Use it
+ * Stores events in the table `onacea_outbox`, which `outbox.sql` creates. Use it
  * with `postgresTransaction()`, on the same database.
  */
 export function postgresOutbox(pool: PostgresPool): OutboxStore {

@@ -2,7 +2,7 @@
 
 Use an [outbox](/docs/tutorials/outbox) with a database that has no package for it. This tutorial writes one for SQLite, and continues from [Build a Support Desk](/docs/tutorials/support-desk).
 
-An outbox has two halves. FuchsiaJS brings the relay, which decides when to run a subscriber, when to try again, and when to give up. You write the `OutboxStore`, which only stores rows. It has five methods:
+An outbox has two halves. Onacea brings the relay, which decides when to run a subscriber, when to try again, and when to give up. You write the `OutboxStore`, which only stores rows. It has five methods:
 
 | Method | When it is called |
 | --- | --- |
@@ -21,7 +21,7 @@ You will add two files and change `app.ts`.
 The support desk has none yet, and the outbox needs one:
 
 ```ts filename="src/database/sqlite-transaction.ts"
-import type { TransactionPort } from "fuchsiajs";
+import type { TransactionPort } from "onaceajs";
 import { database } from "./sqlite.ts";
 
 let lastTransaction: Promise<unknown> = Promise.resolve();
@@ -54,7 +54,7 @@ The ticket repository does not change. It uses the same connection, so its write
 ## 2. Write the store
 
 ```ts filename="src/database/sqlite-outbox.ts"
-import type { OutboxStore } from "fuchsiajs";
+import type { OutboxStore } from "onaceajs";
 import { sqliteTransaction } from "./sqlite-transaction.ts";
 import { database } from "./sqlite.ts";
 
@@ -136,12 +136,12 @@ export const sqliteOutbox: OutboxStore = {
 - **`delayMs` is for [sagas](/docs/building-blocks/sagas)**, which use it for their timeouts. Other deliveries have none.
 - **`add` and `complete` are called inside a transaction**, and the others are not. `claim`, `retry`, and `abandon` start their own, so that they never become part of a command that rolls back.
 
-**Using a database server?** `add` and `complete` receive the transaction as their last argument, `tx`. Run their queries on it, and the queries of the other methods outside it. This store can ignore `tx` only because it has a single connection. `claim` must also give two relays different rows when they ask at once. The [PostgreSQL store](https://github.com/seppwc/fuchsia/blob/main/packages/postgres/src/outbox.ts) does that with `FOR UPDATE SKIP LOCKED`. For MongoDB, `@fuchsiajs/mongo` has a store.
+**Using a database server?** `add` and `complete` receive the transaction as their last argument, `tx`. Run their queries on it, and the queries of the other methods outside it. This store can ignore `tx` only because it has a single connection. `claim` must also give two relays different rows when they ask at once. The [PostgreSQL store](https://github.com/seppwc/onacea/blob/main/packages/postgres/src/outbox.ts) does that with `FOR UPDATE SKIP LOCKED`. For MongoDB, `@onacea/mongo` has a store.
 
 ## 3. Turn it on
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { randomTicketIdGenerator } from "./contexts/tickets/adapters/random-ticket-id-generator.ts";
@@ -169,7 +169,7 @@ export const supportDesk = app({
 
 ## 4. Try it
 
-Make the alert fail, by throwing an error in `consoleStaffNotifier`. Run `npx fuchsia dev` and [open a ticket](/docs/tutorials/support-desk#9-try-it). The request succeeds, and the terminal shows the error of each attempt. Now remove the error. The app restarts, and the alert arrives.
+Make the alert fail, by throwing an error in `consoleStaffNotifier`. Run `npx onacea dev` and [open a ticket](/docs/tutorials/support-desk#9-try-it). The request succeeds, and the terminal shows the error of each attempt. Now remove the error. The app restarts, and the alert arrives.
 
 ## Limits of this version
 

@@ -1,12 +1,12 @@
 import { relative, sep } from "node:path";
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout } from "onaceajs";
 import {
   DEFINITION_FUNCTIONS,
   type CodeFinder,
   type FoundCode,
   type FoundDefinition,
   type RuleContext,
-} from "fuchsiajs/rules";
+} from "onaceajs/rules";
 import ts from "typescript";
 import {
   findModuleReferences,

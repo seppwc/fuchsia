@@ -1,4 +1,4 @@
-import { createRequestHandler, type App, type AppParts } from "fuchsiajs";
+import { createRequestHandler, type App, type AppParts } from "onaceajs";
 import {
   toHttpRequest,
   toLambdaResult,

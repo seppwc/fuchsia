@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug or unexpected behavior in FuchsiaJS
+description: Report a bug or unexpected behavior in Onacea
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -16,7 +16,7 @@ body:
       label: Minimal Reproduction
       description: Share a code snippet or link to a minimal reproduction repository.
       placeholder: |
-        import { ... } from "fuchsiajs";
+        import { ... } from "onaceajs";
         ...
     validations:
       required: true
@@ -29,6 +29,6 @@ body:
     id: versions
     attributes:
       label: Package & Environment Versions
-      description: e.g. fuchsiajs@0.1.0, Node 22
+      description: e.g. onaceajs@0.1.0, Node 22
     validations:
       required: true

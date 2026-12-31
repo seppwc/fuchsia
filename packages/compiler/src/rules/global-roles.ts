@@ -1,4 +1,4 @@
-import { ContextLayout, SiteLayout } from "fuchsiajs";
+import { ContextLayout, SiteLayout } from "onaceajs";
 import ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import {

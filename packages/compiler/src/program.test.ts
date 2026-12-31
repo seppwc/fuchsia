@@ -24,7 +24,7 @@ describe("a project without a tsconfig.json", () => {
   });
 
   function createProject(source: string): string {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-program-test-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-program-test-"));
     projectDirs.push(projectDir);
     mkdirSync(join(projectDir, "node_modules/@types"), { recursive: true });
     symlinkSync(NODE_TYPES, join(projectDir, "node_modules/@types/node"), "dir");

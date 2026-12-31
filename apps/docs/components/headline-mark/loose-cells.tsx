@@ -3,7 +3,7 @@ import { CUBE_CELLS, CubeShade, SPLIT_VIEW_BOX, ShadedCell, TOP_CELL_INDEX } fro
 import { crookedCellStyle } from "./crooked-cell";
 import styles from "./headline-mark.module.css";
 
-const SHADE_ID = "fuchsia-loose-cells-shade";
+const SHADE_ID = "onacea-loose-cells-shade";
 const UNDERSIDE_COLOR = "#FFC2F5";
 const LAST_ROW = 6;
 const ROW_DELAY_MS = 90;
@@ -49,7 +49,7 @@ export function LooseCells({
         return (
           <g
             key={outline}
-            className={index === TOP_CELL_INDEX ? "fuchsia-cube-top-piece" : undefined}
+            className={index === TOP_CELL_INDEX ? "onacea-cube-top-piece" : undefined}
           >
             <g
               transform={`translate(${hingeX} ${hingeY})`}

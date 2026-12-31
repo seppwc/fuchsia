@@ -1,6 +1,6 @@
 {
-  "name": "@fuchsiajs/cli",
-  "description": "Command-line interface for FuchsiaJS",
+  "name": "@onacea/cli",
+  "description": "Command-line interface for Onacea",
   "author": "Sepp Wikramaratna-Clarke <phl3bas87@gmail.com>",
   "version": "0.1.0",
   "private": false,
@@ -8,13 +8,13 @@
     "node": ">=22.18"
   },
   "bin": {
-    "fuchsia": "./bin/fuchsia.mjs"
+    "onacea": "./bin/onacea.mjs"
   },
   "license": "MIT",
-  "homepage": "https://github.com/seppwc/fuchsia#readme",
+  "homepage": "https://github.com/seppwc/onacea#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/seppwc/fuchsia.git"
+    "url": "git+https://github.com/seppwc/onacea.git"
   },
   "type": "module",
   "publishConfig": {
@@ -51,13 +51,13 @@
     "dev": "unbuild --stub"
   },
   "dependencies": {
-    "@fuchsiajs/compiler": "workspace:*",
-    "fuchsiajs": "workspace:*"
+    "@onacea/compiler": "workspace:*",
+    "onaceajs": "workspace:*"
   },
   "devDependencies": {
-    "@fuchsiajs/eslint-config": "workspace:*",
-    "@fuchsiajs/rpc-client": "workspace:*",
-    "@fuchsiajs/typescript-config": "workspace:*",
+    "@onacea/eslint-config": "workspace:*",
+    "@onacea/rpc-client": "workspace:*",
+    "@onacea/typescript-config": "workspace:*",
     "eslint": "^8.57.1",
     "typescript": "^5.9.3",
     "unbuild": "^2.0.0"

@@ -9,7 +9,7 @@ import {
   t,
   type DomainEvent,
   type SagaRecord,
-} from "fuchsiajs";
+} from "onaceajs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { postgresOutbox, postgresSagas, postgresTransaction, type PostgresPool } from "./index";
 
@@ -54,7 +54,7 @@ describe("postgresSagas()", () => {
   });
 
   afterEach(async () => {
-    await pool.query("TRUNCATE fuchsia_outbox, fuchsia_sagas");
+    await pool.query("TRUNCATE onacea_outbox, onacea_sagas");
   });
 
   afterAll(() => database.close());
@@ -189,7 +189,7 @@ describe("postgresSagas()", () => {
   }
 
   async function storedSagas(): Promise<readonly { id: string; status: string }[]> {
-    const { rows } = await pool.query("SELECT id, status FROM fuchsia_sagas");
+    const { rows } = await pool.query("SELECT id, status FROM onacea_sagas");
     return rows as readonly { id: string; status: string }[];
   }
 

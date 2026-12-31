@@ -14,11 +14,11 @@ export interface CommandContext {
 export const EXIT_SUCCESS = 0;
 export const EXIT_FAILURE = 1;
 
-/** One subcommand of `fuchsia`. */
+/** One subcommand of `onacea`. */
 export interface CliCommand {
   /** What selects this command, such as `["--version", "-v"]`. */
   readonly names: readonly string[];
-  /** Its lines in the help, without the leading `fuchsia`. */
+  /** Its lines in the help, without the leading `onacea`. */
   readonly usage: readonly string[];
   /** The options it accepts, such as `["--port", "-p"]`. Each takes a value. */
   readonly options: readonly string[];

@@ -213,7 +213,7 @@ describe("contextPackage", () => {
 
   /** The definitions are in this file, so that the test and the package have the same ports. */
   function createBilling() {
-    const contextDir = mkdtempSync(join(tmpdir(), "fuchsia-package-"));
+    const contextDir = mkdtempSync(join(tmpdir(), "onacea-package-"));
     tempDirs.push(contextDir);
     (globalThis as { packagedDefinitions?: unknown }).packagedDefinitions = { getPrice, summary };
     const files = {

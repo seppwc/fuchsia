@@ -9,7 +9,7 @@ import {
   t,
   type AppOptions,
   type ClaimedDelivery,
-  type FuchsiaServer,
+  type OnaceaServer,
   type OutboxStore,
   event,
   subscriber,
@@ -19,7 +19,7 @@ const Work = readPort<{ finish(): Promise<void> }>("Work");
 const OrderPlaced = event("OrderPlaced", t.object({}));
 
 describe("close()", () => {
-  let server: FuchsiaServer | undefined;
+  let server: OnaceaServer | undefined;
 
   afterEach(() => server?.close());
 

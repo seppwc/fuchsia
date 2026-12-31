@@ -1,10 +1,10 @@
-# `@fuchsiajs/explorer`
+# `@onacea/explorer`
 
-A small page that shows the operations of a FuchsiaJS app, and lets you call them from the browser. It has no dependencies.
+A small page that shows the operations of an Onacea app, and lets you call them from the browser. It has no dependencies.
 
 ```ts
-import { explorer } from "@fuchsiajs/explorer";
-import { app } from "fuchsiajs";
+import { explorer } from "@onacea/explorer";
+import { app } from "onaceajs";
 
 export const billing = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -18,7 +18,7 @@ Open `/openapi`. It has the same `access` as `/openapi.json`.
 - **It calls the real app.** With a cookie session, it acts as the user who is signed in. If your app needs a token, enter one. It is forgotten when you leave the page.
 - **It loads nothing from other sites.**
 
-It only reads the OpenAPI document of a FuchsiaJS app. For [Swagger UI](https://swagger.io/tools/swagger-ui/), use [`@fuchsiajs/swagger`](../swagger/README.md).
+It only reads the OpenAPI document of an Onacea app. For [Swagger UI](https://swagger.io/tools/swagger-ui/), use [`@onacea/swagger`](../swagger/README.md).
 
 This package has only ES modules.
 

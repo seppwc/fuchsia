@@ -11,7 +11,7 @@ You will add two files and change `app.ts`. Nothing in `domain/`, `ports/`, `acc
 ```bash
 docker run -d --name support-desk-postgres \
   -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
-npm install pg @fuchsiajs/postgres
+npm install pg @onacea/postgres
 npm install -D @types/pg
 ```
 
@@ -40,7 +40,7 @@ The app does not create its own tables here, because several servers starting to
 
 ```ts filename="src/database/postgres.ts"
 import pg from "pg";
-import { postgresTransaction } from "@fuchsiajs/postgres";
+import { postgresTransaction } from "@onacea/postgres";
 
 const connectionString =
   process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres";
@@ -59,7 +59,7 @@ export function connectionOf(tx: unknown): Pick<pg.Pool, "query"> {
 
 `postgresTransaction()` runs each command between `BEGIN` and `COMMIT`. It rolls back when the command throws, returns `fail`, or hits a save conflict.
 
-**Why `connectionOf()`?** Commands have a transaction, and queries, guards, and pages do not. The adapter below works for both. FuchsiaJS works with any database, so it types `tx` as `unknown`. `postgresTransaction()` passes a client of the pool you gave it.
+**Why `connectionOf()`?** Commands have a transaction, and queries, guards, and pages do not. The adapter below works for both. Onacea works with any database, so it types `tx` as `unknown`. `postgresTransaction()` passes a client of the pool you gave it.
 
 **Do not read from `pool` during a command.** The command already holds a connection, and would wait for a second one. With a pool of 10, ten simultaneous commands could take every connection and then wait forever for an eleventh.
 
@@ -68,7 +68,7 @@ export function connectionOf(tx: unknown): Pick<pg.Pool, "query"> {
 ## 3. Write the adapter
 
 ```ts filename="src/contexts/tickets/adapters/postgres-tickets.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { connectionOf } from "~/database/postgres.ts";
 import { Ticket } from "../domain/ticket.ts";
 import { TicketLookup } from "../ports/ticket-lookup.ts";
@@ -133,7 +133,7 @@ export const postgresTicketLookup = adapter(TicketLookup, ({ tx }) => ({
 ## 4. Swap the adapters
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
@@ -161,7 +161,7 @@ You can now delete `src/database/sqlite.ts` and `sqlite-tickets.ts`.
 
 ## 5. Try it
 
-Run `npx fuchsia check` and `npx fuchsia dev`, then repeat the [requests from the first tutorial](/docs/tutorials/support-desk#9-try-it). The responses are the same.
+Run `npx onacea check` and `npx onacea dev`, then repeat the [requests from the first tutorial](/docs/tutorials/support-desk#9-try-it). The responses are the same.
 
 To see the version at work, open a ticket and close it twice at the same moment:
 

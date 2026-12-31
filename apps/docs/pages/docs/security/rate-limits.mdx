@@ -1,9 +1,9 @@
 # Rate Limits
 
-`rateLimit` runs before every operation, page, and file, and decides whether the client has sent too many requests. FuchsiaJS does not count them, because several servers have to share the count. This example allows ten sign-ins a minute from one address, and counts them in Redis:
+`rateLimit` runs before every operation, page, and file, and decides whether the client has sent too many requests. Onacea does not count them, because several servers have to share the count. This example allows ten sign-ins a minute from one address, and counts them in Redis:
 
 ```ts filename="src/rate-limits/limit-sign-ins.ts"
-import type { RateLimit } from "fuchsiajs";
+import type { RateLimit } from "onaceajs";
 import { createClient } from "redis";
 
 const WINDOW_SECONDS = 60;

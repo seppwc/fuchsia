@@ -1,6 +1,6 @@
 # Core Concepts
 
-FuchsiaJS borrows its vocabulary from domain-driven design (DDD) and from ports and adapters. You do not need to know either. This page explains each idea in plain words, then shows how the pieces connect. For why they work the way they do, read [FuchsiaJS & DDD](/docs/fuchsia-and-ddd).
+Onacea borrows its vocabulary from domain-driven design (DDD) and from ports and adapters. You do not need to know either. This page explains each idea in plain words, then shows how the pieces connect. For why they work the way they do, read [Onacea & DDD](/docs/onacea-and-ddd).
 
 The code comes from the [Support Desk tutorial](/docs/tutorials/support-desk), where customers open tickets and support staff close them. It is shortened here, so read it rather than copy it.
 
@@ -24,7 +24,7 @@ app.post("/tickets/:id/close", async (req, res) => {
 
 It works, but you cannot test the rule without a database, or change the email without risking the rule.
 
-FuchsiaJS splits that handler into parts with one job each:
+Onacea splits that handler into parts with one job each:
 
 - The check of the role becomes the `access` of an operation.
 - The rule about closed tickets goes in `domain/`.
@@ -109,7 +109,7 @@ One thing that a caller can ask for. A [`command()`](/docs/building-blocks/opera
 
 Its `run()` gets validated input and ports, never a request or a response. It only coordinates: it loads, calls the domain, and saves.
 
-Checks of the request itself, such as "the subject must be text", go in its `input` schema. An operation [cannot call another one](/docs/fuchsia-and-ddd#operations-cannot-call-each-other).
+Checks of the request itself, such as "the subject must be text", go in its `input` schema. An operation [cannot call another one](/docs/onacea-and-ddd#operations-cannot-call-each-other).
 
 ### Guard
 
@@ -252,9 +252,9 @@ A failure at steps 1 to 5 ends the request with the status on the right. A faili
 
 By default, step 6 happens in memory: a subscriber that fails is not tried again, and a crash loses the event. When that matters, add an [outbox](/docs/building-blocks/subscribers#outbox). It stores the event together with the ticket, sends the response without waiting for subscribers, and tries failed ones again.
 
-## What `fuchsia check` cannot see
+## What `onacea check` cannot see
 
-`fuchsia check` finds most misplaced code, but some habits are yours to keep:
+`onacea check` finds most misplaced code, but some habits are yours to keep:
 
 - **Clocks and random values outside `domain/`:** a command that uses `Date.now()` or `crypto.randomUUID()` directly passes the check. Go through a port anyway, or its examples cannot stub the call.
 - **Adapters:** examples replace them, so your SQL needs its own tests.
@@ -267,5 +267,5 @@ By default, step 6 happens in memory: a subscriber that fails is not tried again
 - [Getting Started](/docs/getting-started): build one context with one command.
 - [Build a Support Desk](/docs/tutorials/support-desk): write the app that this page describes.
 - [Context Layout](/docs/building-blocks/layout): every folder, and what it may import.
-- [FuchsiaJS & DDD](/docs/fuchsia-and-ddd): what we decided against, and why.
+- [Onacea & DDD](/docs/onacea-and-ddd): what we decided against, and why.
 - [Guards & Ports](/docs/building-blocks/guards-and-ports): the full reference for ports, adapters, and repositories.

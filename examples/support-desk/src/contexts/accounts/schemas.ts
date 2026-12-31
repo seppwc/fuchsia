@@ -1,4 +1,4 @@
-import { t } from "fuchsiajs";
+import { t } from "onaceajs";
 
 export const findAccountSchema = {
   input: t.object({ accountId: t.string() }),

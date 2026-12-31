@@ -1,6 +1,6 @@
 {
-  "name": "@fuchsiajs/postgres",
-  "description": "PostgreSQL transactions, outbox, idempotency keys, and saga store for FuchsiaJS",
+  "name": "@onacea/postgres",
+  "description": "PostgreSQL transactions, outbox, idempotency keys, and saga store for Onacea",
   "author": "Sepp Wikramaratna-Clarke <phl3bas87@gmail.com>",
   "version": "0.1.0",
   "private": false,
@@ -8,10 +8,10 @@
     "node": ">=22.18"
   },
   "license": "MIT",
-  "homepage": "https://github.com/seppwc/fuchsia#readme",
+  "homepage": "https://github.com/seppwc/onacea#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/seppwc/fuchsia.git"
+    "url": "git+https://github.com/seppwc/onacea.git"
   },
   "type": "module",
   "publishConfig": {
@@ -52,16 +52,16 @@
     "dev": "unbuild --stub"
   },
   "peerDependencies": {
-    "fuchsiajs": "workspace:^",
+    "onaceajs": "workspace:^",
     "pg": "^8.0.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
-    "@fuchsiajs/eslint-config": "workspace:*",
-    "@fuchsiajs/typescript-config": "workspace:*",
+    "@onacea/eslint-config": "workspace:*",
+    "@onacea/typescript-config": "workspace:*",
     "@types/pg": "^8.0.0",
     "eslint": "^8.57.1",
-    "fuchsiajs": "workspace:*",
+    "onaceajs": "workspace:*",
     "pg": "^8.0.0",
     "typescript": "^5.9.3",
     "unbuild": "^2.0.0"

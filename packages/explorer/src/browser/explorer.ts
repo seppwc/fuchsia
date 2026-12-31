@@ -1,4 +1,4 @@
-import type { OpenApiDocument } from "fuchsiajs";
+import type { OpenApiDocument } from "onaceajs";
 import { createContextTabs } from "./context-tabs";
 import { element } from "./element";
 import { readOperations } from "./operation";

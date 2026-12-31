@@ -2,7 +2,7 @@ import { dirname } from "node:path";
 import type ts from "typescript";
 import { EditorDiagnostics } from "./editor-diagnostics";
 
-/** Shows the problems that `fuchsia check` finds in editors that use the language server of TypeScript. */
+/** Shows the problems that `onacea check` finds in editors that use the language server of TypeScript. */
 export default function init({
   typescript,
 }: {

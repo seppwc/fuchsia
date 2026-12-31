@@ -20,7 +20,7 @@ describe("template-and-public rules", () => {
       "src/contexts/ordering/pages/page.html":
         '<h1>{{ orderNumber }} - {{ missingField }}</h1><ul><li for="item in items">{{ item.unknownProp }}</li></ul>',
       "src/contexts/ordering/pages/order.page.ts": `
-        import { page, t } from "fuchsiajs";
+        import { page, t } from "onaceajs";
         export const order = page({
           access: "public",
           input: t.object({ id: t.string() }),
@@ -53,7 +53,7 @@ describe("template-and-public rules", () => {
       "src/contexts/ordering/pages/page.html":
         '<link rel="stylesheet" href="/public/styles.css"><h1 if="showSummary">{{ orderNumber }}</h1><ul><li for="item in items">{{ item.sku }} ({{ item.qty }})</li></ul>',
       "src/contexts/ordering/pages/order.page.ts": `
-        import { page, t } from "fuchsiajs";
+        import { page, t } from "onaceajs";
         export const order = page({
           access: "public",
           input: t.object({ id: t.string() }),
@@ -84,7 +84,7 @@ describe("template-and-public rules", () => {
       "src/contexts/ordering/pages/page.html":
         '<link rel="stylesheet" href="/public/missing.css"><script-like src="/public/app.js?v=1"></script-like><h1>{{ title }}</h1>',
       "src/contexts/ordering/pages/home.page.ts": `
-        import { page, t } from "fuchsiajs";
+        import { page, t } from "onaceajs";
         export const home = page({
           access: "public",
           input: t.object({}),
@@ -112,7 +112,7 @@ describe("template-and-public rules", () => {
       "src/contexts/ordering/pages/page.html":
         '<img src="https://cdn.example.com/public/logo.png"><img src="//cdn.example.com/public/logo.png">',
       "src/contexts/ordering/pages/home.page.ts": `
-        import { page, t } from "fuchsiajs";
+        import { page, t } from "onaceajs";
         export const home = page({
           access: "public",
           input: t.object({}),
@@ -147,7 +147,7 @@ describe("template-and-public rules", () => {
       "public/large.png": "",
       "src/contexts/ordering/pages/page.html": template,
       "src/contexts/ordering/pages/home.page.ts": `
-        import { page, t } from "fuchsiajs";
+        import { page, t } from "onaceajs";
         export const home = page({
           access: "public",
           input: t.object({}),
@@ -175,7 +175,7 @@ describe("template-and-public rules", () => {
       "src/contexts/ordering/pages/page.html":
         '<button onclick="alert(1)">{{ title }}</button>',
       "src/contexts/ordering/pages/unsafe.page.ts": `
-        import { page, t } from "fuchsiajs";
+        import { page, t } from "onaceajs";
         export const unsafe = page({
           access: "public",
           input: t.object({}),
@@ -232,7 +232,7 @@ describe("template-and-public rules", () => {
       "src/contexts/ordering/pages/page.html":
         "<p>{{ total }}</p>",
       "src/contexts/ordering/pages/orders.page.ts": `
-        import { page, t } from "fuchsiajs";
+        import { page, t } from "onaceajs";
         export const orders = page({
           access: "public",
           input: t.object({ count: t.int() }),
@@ -261,7 +261,7 @@ describe("template-and-public rules", () => {
 
   function createHomePage(template: string): string {
     return `
-      import { page, t } from "fuchsiajs";
+      import { page, t } from "onaceajs";
       export const orders = page({
         access: "public",
         input: t.object({}),
@@ -279,7 +279,7 @@ describe("template-and-public rules", () => {
     dirs: string[],
     files: Record<string, string>,
   ): string {
-    const dir = mkdtempSync(join(tmpdir(), "fuchsia-compiler-template-public-"));
+    const dir = mkdtempSync(join(tmpdir(), "onacea-compiler-template-public-"));
     dirs.push(dir);
 
     const tsconfig = {
@@ -291,7 +291,7 @@ describe("template-and-public rules", () => {
         noEmit: true,
         skipLibCheck: true,
         paths: {
-          fuchsiajs: [CORE_ENTRY],
+          onaceajs: [CORE_ENTRY],
         },
       },
       include: ["src/contexts/**/*.ts"],

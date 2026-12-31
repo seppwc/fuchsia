@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    name: "@fuchsiajs/typescript-plugin",
+    name: "@onacea/typescript-plugin",
     environment: "node",
   },
 });

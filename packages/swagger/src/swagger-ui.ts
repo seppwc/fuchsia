@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { OpenApiPage, OpenApiUi } from "fuchsiajs";
+import type { OpenApiPage, OpenApiUi } from "onaceajs";
 
 const HTML_ENTITIES: Readonly<Record<string, string>> = {
   "&": "&amp;",

@@ -1,6 +1,6 @@
-# `fuchsiajs`
+# `onaceajs`
 
-Core runtime and framework primitives for FuchsiaJS.
+Core runtime and framework primitives for Onacea.
 
 ## Primitives
 
@@ -39,7 +39,7 @@ Core runtime and framework primitives for FuchsiaJS.
 
 ### HTTP
 
-- `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@fuchsiajs/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@fuchsiajs/cloud-function`](../cloud-function/README.md)
+- `app(options)` — describes an application, to run with `serve(app)`, with `lambda(app)` from [`@onacea/lambda`](../lambda/README.md), or with `cloudFunction(app)` from [`@onacea/cloud-function`](../cloud-function/README.md)
 - `app({ cors: { origins } })` — lets other sites call operations from a browser, without cookies
 - `app({ health })` — serves `/health/live` and `/health/ready` for load balancers. `server.close({ drainMs, timeoutMs })` limits how long a shutdown takes
 - `app({ onActivity })` — called after every operation, page, subscriber, and saga step, with its outcome and duration. `tracing` connects a tool such as OpenTelemetry
@@ -59,12 +59,12 @@ Core runtime and framework primitives for FuchsiaJS.
 
 - `runExamples(entries, options?)` — runs the `examples` of a record of operations, pages, or sagas in memory, with `given` port stubs, and compares output, saved state, and events
 
-### Rules (`fuchsiajs/rules`)
+### Rules (`onaceajs/rules`)
 
 A separate entry point, so that an app does not load it:
 
-- `rule("<team>/<name>", { why, check })` defines a rule of your team for `fuchsia check`.
-- `testRule(rule, files)` runs it on a few files, given as `{ path: code }`. It needs `@fuchsiajs/compiler` in the project.
-- `check()` also gets the `program` and `checker` of TypeScript. They can change in any release, because they come from the TypeScript version in `@fuchsiajs/compiler`.
+- `rule("<team>/<name>", { why, check })` defines a rule of your team for `onacea check`.
+- `testRule(rule, files)` runs it on a few files, given as `{ path: code }`. It needs `@onacea/compiler` in the project.
+- `check()` also gets the `program` and `checker` of TypeScript. They can change in any release, because they come from the TypeScript version in `@onacea/compiler`.
 
 [Rules of Your Team](../../apps/docs/pages/docs/tools/team-rules.mdx) describes them.

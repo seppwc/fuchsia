@@ -1,6 +1,6 @@
-# FuchsiaJS & DDD
+# Onacea & DDD
 
-FuchsiaJS takes most of its ideas from domain-driven design (DDD), but it is stricter than the books in some places, and leaves things out in others. This page explains those choices: what we decided against, what you gain, and what it costs you.
+Onacea takes most of its ideas from domain-driven design (DDD), but it is stricter than the books in some places, and leaves things out in others. This page explains those choices: what we decided against, what you gain, and what it costs you.
 
 These are choices of the framework, not rules of DDD. If a term is new to you, [Core Concepts](/docs/core-concepts) explains it first.
 
@@ -9,7 +9,7 @@ These are choices of the framework, not rules of DDD. If a term is new to you, [
 In the books, a repository can have any method that finds aggregates. We decided against this:
 
 ```ts
-// Not possible in FuchsiaJS
+// Not possible in Onacea
 const tickets = await uses.ticketRepository.findOpenByCustomer(customerId);
 ```
 
@@ -32,13 +32,13 @@ export const TicketLookup = readPort<{
 A classic factory hides which type you get. You pass it a type, and it chooses:
 
 ```ts
-// Not how a FuchsiaJS factory works
+// Not how an Onacea factory works
 const payment = PaymentFactory.create("bank", id, iban);
 ```
 
 This helps when the caller does not care about the type. Here it does: a repository saves one kind of aggregate, so the caller must know which one it got. The arguments are a problem too. A card needs its last four digits and a bank transfer needs an IBAN, so one `create()` has to describe both, and gets harder to read with every type you add.
 
-In FuchsiaJS, each way to create something has [its own method](/docs/building-blocks/domain#factories):
+In Onacea, each way to create something has [its own method](/docs/building-blocks/domain#factories):
 
 ```ts
 const byCard = PaymentFactory.byCard(id, "4242");
@@ -56,7 +56,7 @@ If the type of object is the same and only a calculation differs, you do not nee
 In many DDD examples, an aggregate throws when a rule is broken:
 
 ```ts
-// Not how an action fails in FuchsiaJS
+// Not how an action fails in Onacea
 if (state.status === "closed") throw new TicketClosedError(state.id);
 ```
 
@@ -68,7 +68,7 @@ An [action](/docs/building-blocks/domain#aggregates) returns its failure:
 if (state.status === "closed") return fail.ticketClosed();
 ```
 
-**What you gain:** the caller sees every failure in the types, and `fuchsia check` reports a result that you ignore. A failed action leaves the aggregate as it was, so nothing is half changed. Exceptions are left for real mistakes, such as a broken invariant.
+**What you gain:** the caller sees every failure in the types, and `onacea check` reports a result that you ignore. A failed action leaves the aggregate as it was, so nothing is half changed. Exceptions are left for real mistakes, such as a broken invariant.
 
 **What it costs:** you write `if (!result.ok) return result;` after an action.
 
@@ -77,7 +77,7 @@ if (state.status === "closed") return fail.ticketClosed();
 Many teams allow a harmless `new Date()` in an aggregate. We decided against that, and against random values, network calls, and packages in `domain/`:
 
 ```ts
-// fuchsia check rejects this in domain/
+// onacea check rejects this in domain/
 const message = { body, sentAt: new Date() };
 ```
 
@@ -95,7 +95,7 @@ const result = ticket.reply({ authorId, authorName, body, sentAt: uses.clock.now
 
 ## One command saves one aggregate
 
-Vaughn Vernon advises changing one aggregate in each transaction, and describes when to break that rule. We do not let you break it. This fails `fuchsia check`, and at run time:
+Vaughn Vernon advises changing one aggregate in each transaction, and describes when to break that rule. We do not let you break it. This fails `onacea check`, and at run time:
 
 ```ts
 // The second save is rejected
@@ -123,10 +123,10 @@ export const reserveStock = subscriber({
 
 ## Operations cannot call each other
 
-In the books, application services sit between the outside world and the domain. In FuchsiaJS, a command or a query is that service, so there is no extra layer to write. But one cannot use another:
+In the books, application services sit between the outside world and the domain. In Onacea, a command or a query is that service, so there is no extra layer to write. But one cannot use another:
 
 ```ts
-// Not possible in FuchsiaJS
+// Not possible in Onacea
 async run({ input }) {
   await closeTicket({ ticketId: input.ticketId });
   await sendSurvey({ ticketId: input.ticketId });
@@ -193,7 +193,7 @@ export const NameLookup = readPort<{
 
 ### Domain services
 
-Evans uses a Domain Service for a rule that belongs to no single object. In FuchsiaJS, write a function in `domain/`. A service needs no state and no setup, so there is nothing that a framework could do for it.
+Evans uses a Domain Service for a rule that belongs to no single object. In Onacea, write a function in `domain/`. A service needs no state and no setup, so there is nothing that a framework could do for it.
 
 ### Mappers
 
@@ -201,11 +201,11 @@ Some frameworks have a separate mapper between the database and the domain. Here
 
 ### Something called a module
 
-In Evans' book, a Module is a group of related concepts inside one model. In FuchsiaJS, that is just a [subfolder of `domain/`](/docs/building-blocks/layout#splitting-a-large-domain), such as `domain/pricing/`. In Node.js, every file is already a module, so we do not use the word for anything else.
+In Evans' book, a Module is a group of related concepts inside one model. In Onacea, that is just a [subfolder of `domain/`](/docs/building-blocks/layout#splitting-a-large-domain), such as `domain/pricing/`. In Node.js, every file is already a module, so we do not use the word for anything else.
 
 ## What is still up to you
 
-`fuchsia check` can tell that a file is in the wrong folder. It cannot tell that a model is wrong. These parts of DDD are conversations, not code:
+`onacea check` can tell that a file is in the wrong folder. It cannot tell that a model is wrong. These parts of DDD are conversations, not code:
 
 - **Ubiquitous Language:** use the words of the people who know the business in the names of your contexts, aggregates, actions, and events.
 - **The boundaries of your contexts:** if a word means two things, such as "customer" in sales and in support, you probably have two contexts.
@@ -220,7 +220,7 @@ In Evans' book, a Module is a group of related concepts inside one model. In Fuc
 
 **For more code**, read Vaughn Vernon, *Implementing Domain-Driven Design* (2013). Domain events are in chapter 8, aggregates in chapter 10, factories in chapter 11, and repositories in chapter 12.
 
-Some parts of FuchsiaJS do not come from Evans' book:
+Some parts of Onacea do not come from Evans' book:
 
 - **Ports and adapters:** Alistair Cockburn, [*Hexagonal Architecture*](https://alistair.cockburn.us/hexagonal-architecture/) (2005).
 - **Separate commands and queries:** Martin Fowler, [*CQRS*](https://www.martinfowler.com/bliki/CQRS.html) (2011), who credits the idea to Greg Young and also explains when not to use it.

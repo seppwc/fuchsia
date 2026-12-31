@@ -95,7 +95,7 @@ describe("import paths", () => {
     files: Record<string, string>,
     paths: Record<string, string[]> | null = ALIASES,
   ): string[] {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-import-paths-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-import-paths-"));
     tempDirs.push(projectDir);
     const compilerOptions = {
       module: "ESNext",

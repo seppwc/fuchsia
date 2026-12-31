@@ -3,7 +3,7 @@
 An operation is one entry point into a context. `command()` changes state; `query()` only reads.
 
 ```ts filename="src/contexts/ordering/operations/place-order.op.ts"
-import { command, t, type Id } from "fuchsiajs";
+import { command, t, type Id } from "onaceajs";
 import { roles } from "~/access/roles.ts";
 import { Money } from "../domain/money.ts";
 import { OrderPlaced } from "../domain/order-events.ts";
@@ -65,7 +65,7 @@ export const placeOrder = command({
 ```
 
 ```ts filename="src/contexts/ordering/operations/get-order.op.ts"
-import { query, t, type Id } from "fuchsiajs";
+import { query, t, type Id } from "onaceajs";
 import { canViewOrder } from "../access/can-view-order.ts";
 import { Money } from "../domain/money.ts";
 
@@ -135,7 +135,7 @@ Queries are called with `GET`, which puts the input in the query string: `/rpc/o
 - The input is private. URLs end up in access logs and in the browser history.
 
 ```ts
-import { query, t } from "fuchsiajs";
+import { query, t } from "onaceajs";
 
 export const findByEmail = query({
   method: "POST",
@@ -166,7 +166,7 @@ Clients that you do not deploy together with the app keep calling the operation 
 For any other change, add a second operation and keep the first for a while. Its file name is its version, so it needs nothing special: `get-status-v2.op.ts` is served at `/rpc/ordering.getStatusV2`. Both call the same domain code. Announce the end of the old one with `sunset`:
 
 ```ts filename="src/contexts/ordering/operations/get-status.op.ts"
-import { query, t } from "fuchsiajs";
+import { query, t } from "onaceajs";
 
 export const getStatus = query({
   sunset: "2027-06-01",
@@ -183,7 +183,7 @@ export const getStatus = query({
 ```
 
 - Every response has a `Sunset: Tue, 01 Jun 2027 00:00:00 GMT` header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)), and [`/openapi.json`](/docs/http/openapi) marks the operation as deprecated, with the date.
-- [`fuchsia rpc-types`](/docs/http/typed-client) marks the operation as `@deprecated`, so editors strike through calls to it.
+- [`onacea rpc-types`](/docs/http/typed-client) marks the operation as `@deprecated`, so editors strike through calls to it.
 - The operation keeps working after that day, until you delete its file.
 
 ## The `run` context
@@ -202,7 +202,7 @@ export const getStatus = query({
 - `ok()` and `fail` turn plain data into a result, as in `return ok({ orderId })`.
 - An aggregate action already returns a result, so return its failure as it is: `if (!result.ok) return result`. Declare its errors, as `place-order` does with `errors.pick()`.
 
-`fuchsia check` also keeps `run()` [thin](/docs/tools/architecture-rules#thin-run). The only branches it accepts are `if (...) return fail.<name>(...)` and `if (!result.ok) return result`.
+`onacea check` also keeps `run()` [thin](/docs/tools/architecture-rules#thin-run). The only branches it accepts are `if (...) return fail.<name>(...)` and `if (!result.ok) return result`.
 
 ## Execution order
 
@@ -238,7 +238,7 @@ Consequences to know about:
 [`serve()`](/docs/http/server) uses this class internally. Use it directly to run operations over another transport:
 
 ```ts
-import { OperationExecutor } from "fuchsiajs";
+import { OperationExecutor } from "onaceajs";
 import {
   inMemoryOrderLookup,
   inMemoryOrderRepository,

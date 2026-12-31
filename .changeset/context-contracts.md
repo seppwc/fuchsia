@@ -1,7 +1,7 @@
 ---
-"fuchsiajs": minor
-"@fuchsiajs/compiler": minor
-"@fuchsiajs/cli": minor
+"onaceajs": minor
+"@onacea/compiler": minor
+"@onacea/cli": minor
 ---
 
 A context can ask another one for data. It offers a `contract()` in its `index.ts`, with the schemas of its queries and its events:
@@ -22,4 +22,4 @@ export const accountsNameLookup = adapter(
 );
 ```
 
-A query with `access: "internal"` can be called only this way, and has no URL. `fuchsia check` has a new rule, `context-contract`. `schemas.ts` and `index.ts` directly in a context now have this meaning, and were rejected before.
+A query with `access: "internal"` can be called only this way, and has no URL. `onacea check` has a new rule, `context-contract`. `schemas.ts` and `index.ts` directly in a context now have this meaning, and were rejected before.

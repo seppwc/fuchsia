@@ -1,4 +1,4 @@
-import { command, t, type Id } from "fuchsiajs";
+import { command, t, type Id } from "onaceajs";
 import { canViewTicket } from "../access/can-view-ticket.ts";
 import { TicketAnswered } from "../domain/ticket-events.ts";
 import { Ticket } from "../domain/ticket.ts";

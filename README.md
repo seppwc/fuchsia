@@ -1,19 +1,22 @@
 <p align="center">
-  <img src="./assets/fuchsia-logo.svg" alt="FuchsiaJS" width="360" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/onacea-logo-dark.svg" />
+    <img src="./assets/onacea-logo.svg" alt="Onacea" width="360" />
+  </picture>
 </p>
 
-> **FuchsiaJS is currently unreleased.** Its packages are not on npm yet.
+> **Onacea is currently unreleased.** Its packages are not on npm yet.
 
 A Node.js backend framework with strict boundaries, explicit capabilities, and compile-time checks.
 
-## Why FuchsiaJS
+## Why Onacea
 
 - **Pure domain:** aggregates, value objects, and events have no I/O, clocks, or randomness.
 - **Explicit ports:** an operation declares each thing it needs from outside the application. Queries, guards, and pages can only read.
 - **Required access and examples:** every operation states who may call it, and has examples that run as tests.
 - **No route tables:** `billing/operations/issue-invoice.op.ts` is served at `POST /rpc/billing.issueInvoice`.
-- **Checked architecture:** `fuchsia check` enforces these rules, and every diagnostic includes a suggested `fix`.
-- **Ready for coding agents:** `fuchsia mcp` lets an agent check its work, list your operations, and scaffold files through the Model Context Protocol.
+- **Checked architecture:** `onacea check` enforces these rules, and every diagnostic includes a suggested `fix`.
+- **Ready for coding agents:** `onacea mcp` lets an agent check its work, list your operations, and scaffold files through the Model Context Protocol.
 
 ## Example
 
@@ -21,7 +24,7 @@ An aggregate holds the business rule:
 
 ```ts
 // src/contexts/billing/domain/invoice.ts
-import { aggregate, t } from "fuchsiajs";
+import { aggregate, t } from "onaceajs";
 
 export const Invoice = aggregate("Invoice", {
   state: t.object({
@@ -46,7 +49,7 @@ A port declares how it is loaded and saved:
 
 ```ts
 // src/contexts/billing/ports/invoice-repository.ts
-import { repository } from "fuchsiajs";
+import { repository } from "onaceajs";
 import { Invoice } from "../domain/invoice.ts";
 
 export const InvoiceRepository = repository(Invoice);
@@ -56,7 +59,7 @@ A command coordinates the two:
 
 ```ts
 // src/contexts/billing/operations/issue-invoice.op.ts
-import { command, t, type Id } from "fuchsiajs";
+import { command, t, type Id } from "onaceajs";
 import { Invoice } from "../domain/invoice.ts";
 import { InvoiceRepository } from "../ports/invoice-repository.ts";
 
@@ -113,31 +116,31 @@ export const issueInvoice = command({
 });
 ```
 
-`fuchsia check` type-checks the project, enforces the architecture rules, and runs the examples in memory. To serve the command, add an adapter for the port, `src/app.ts`, and `src/server.ts`, as shown in [Getting Started](./apps/docs/pages/docs/getting-started.mdx).
+`onacea check` type-checks the project, enforces the architecture rules, and runs the examples in memory. To serve the command, add an adapter for the port, `src/app.ts`, and `src/server.ts`, as shown in [Getting Started](./apps/docs/pages/docs/getting-started.mdx).
 
 ## Packages
 
 | Package | Description |
 | --- | --- |
-| [`fuchsiajs`](./packages/core/README.md) | Core runtime: schemas, domain primitives, operations, ports, pages, and the HTTP server |
-| [`@fuchsiajs/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
-| [`@fuchsiajs/cli`](./packages/cli/README.md) | The `fuchsia` command: `new`, `dev`, `check`, `build`, `openapi`, `rpc-types`, and `mcp` |
-| [`@fuchsiajs/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, an outbox for reliable events, idempotency keys, and a store for sagas |
-| [`@fuchsiajs/mongo`](./packages/mongo/README.md) | The same for MongoDB |
-| [`@fuchsiajs/lambda`](./packages/lambda/README.md) | Runs an app, or part of it, on AWS Lambda |
-| [`@fuchsiajs/cloud-function`](./packages/cloud-function/README.md) | Runs an app, or part of it, on Google Cloud Functions |
-| [`@fuchsiajs/jwt`](./packages/jwt/README.md) | Finds the actor of a request in a JSON Web Token |
-| [`@fuchsiajs/opentelemetry`](./packages/opentelemetry/README.md) | Sends traces and metrics to OpenTelemetry |
-| [`@fuchsiajs/swagger`](./packages/swagger/README.md) | Shows your operations with Swagger UI, and lets you try them |
-| [`@fuchsiajs/explorer`](./packages/explorer/README.md) | The same with a small page made for FuchsiaJS |
-| [`@fuchsiajs/typescript-plugin`](./packages/typescript-plugin/README.md) | Shows the problems that `fuchsia check` finds in your editor |
-| [`@fuchsiajs/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
+| [`onaceajs`](./packages/core/README.md) | Core runtime: schemas, domain primitives, operations, ports, pages, and the HTTP server |
+| [`@onacea/compiler`](./packages/compiler/README.md) | Architecture checks and the project build |
+| [`@onacea/cli`](./packages/cli/README.md) | The `onacea` command: `new`, `dev`, `check`, `build`, `openapi`, `rpc-types`, and `mcp` |
+| [`@onacea/postgres`](./packages/postgres/README.md) | PostgreSQL transactions, an outbox for reliable events, idempotency keys, and a store for sagas |
+| [`@onacea/mongo`](./packages/mongo/README.md) | The same for MongoDB |
+| [`@onacea/lambda`](./packages/lambda/README.md) | Runs an app, or part of it, on AWS Lambda |
+| [`@onacea/cloud-function`](./packages/cloud-function/README.md) | Runs an app, or part of it, on Google Cloud Functions |
+| [`@onacea/jwt`](./packages/jwt/README.md) | Finds the actor of a request in a JSON Web Token |
+| [`@onacea/opentelemetry`](./packages/opentelemetry/README.md) | Sends traces and metrics to OpenTelemetry |
+| [`@onacea/swagger`](./packages/swagger/README.md) | Shows your operations with Swagger UI, and lets you try them |
+| [`@onacea/explorer`](./packages/explorer/README.md) | The same with a small page made for Onacea |
+| [`@onacea/typescript-plugin`](./packages/typescript-plugin/README.md) | Shows the problems that `onacea check` finds in your editor |
+| [`@onacea/rpc-client`](./packages/rpc-client/README.md) | Typed client for calling operations from other TypeScript code |
 
 ## Documentation
 
-- [Why FuchsiaJS](./apps/docs/pages/docs/why-fuchsia.mdx)
+- [Why Onacea](./apps/docs/pages/docs/why-onacea.mdx)
 - [Core Concepts](./apps/docs/pages/docs/core-concepts.mdx)
-- [FuchsiaJS & DDD](./apps/docs/pages/docs/fuchsia-and-ddd.mdx)
+- [Onacea & DDD](./apps/docs/pages/docs/onacea-and-ddd.mdx)
 - [Getting Started](./apps/docs/pages/docs/getting-started.mdx)
 - [Tutorials](./apps/docs/pages/docs/tutorials/index.mdx)
 - [Building Blocks](./apps/docs/pages/docs/building-blocks/index.mdx)
@@ -157,8 +160,8 @@ To read the documentation as a site, run `pnpm --filter docs dev` in a local che
 Requires Node.js `>=22.18` and pnpm.
 
 ```bash
-git clone https://github.com/seppwc/fuchsia.git
-cd fuchsia
+git clone https://github.com/seppwc/onacea.git
+cd onacea
 pnpm install
 pnpm build
 pnpm test

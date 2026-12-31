@@ -1,45 +1,45 @@
-# CLI (`@fuchsiajs/cli`)
+# CLI (`@onacea/cli`)
 
-The `fuchsia` command scaffolds, runs, checks, and builds a project. Run it from the project root.
+The `onacea` command scaffolds, runs, checks, and builds a project. Run it from the project root.
 
 See [Getting Started](/docs/getting-started#requirements) for the Node.js requirements.
 
 | Command | Purpose |
 | --- | --- |
-| `fuchsia new app <name>` | Create an app in a new directory |
-| `fuchsia new context <name>` | Create a context |
-| `fuchsia new <kind> <context>/<name>` | Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, `subscriber`, or `saga` |
-| `fuchsia new <kind> <context>/<folder>/<name>` | The same in a [subfolder](/docs/building-blocks/layout#splitting-a-large-domain), for an `aggregate`, `entity`, `factory`, `strategy`, `port`, or `guard` |
-| `fuchsia new page <name>` | Create a [page that belongs to no context](/docs/building-blocks/layout#site-pages) |
-| `fuchsia new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/building-blocks/sagas) |
-| `fuchsia new rule <team>/<name>` | Create a [rule of your team](/docs/tools/team-rules), with a test |
-| `fuchsia new agents` | Create an `AGENTS.md` guide for coding agents |
-| `fuchsia dev [--port <port>] [--no-check]` | Run the app, restart it on changes, and check the rules |
-| `fuchsia check [--json \| --watch] [--no-examples]` | Run diagnostics and examples |
-| `fuchsia build [--out <dir>]` | Build for production |
-| `fuchsia build --context <name> [--out <dir>]` | Build one context as a [package](/docs/building-blocks/context-packages#publish-it) for other apps |
-| `fuchsia openapi` | Print an OpenAPI description of the project |
-| `fuchsia rpc-types --url <openapi-url> --out <file>` | Generate a [typed client](/docs/http/typed-client) for a running app |
-| `fuchsia mcp` | Serve the project to a [coding agent](/docs/tools/coding-agents) |
-| `fuchsia --version`, `fuchsia --help` | Also `-v` and `-h` |
+| `onacea new app <name>` | Create an app in a new directory |
+| `onacea new context <name>` | Create a context |
+| `onacea new <kind> <context>/<name>` | Create an `aggregate`, `entity`, `factory`, `strategy`, `port`, `guard`, `command`, `query`, `page`, `subscriber`, or `saga` |
+| `onacea new <kind> <context>/<folder>/<name>` | The same in a [subfolder](/docs/building-blocks/layout#splitting-a-large-domain), for an `aggregate`, `entity`, `factory`, `strategy`, `port`, or `guard` |
+| `onacea new page <name>` | Create a [page that belongs to no context](/docs/building-blocks/layout#site-pages) |
+| `onacea new step <context>/<saga>/<name>` | Create a step of a [saga](/docs/building-blocks/sagas) |
+| `onacea new rule <team>/<name>` | Create a [rule of your team](/docs/tools/team-rules), with a test |
+| `onacea new agents` | Create an `AGENTS.md` guide for coding agents |
+| `onacea dev [--port <port>] [--no-check]` | Run the app, restart it on changes, and check the rules |
+| `onacea check [--json \| --watch] [--no-examples]` | Run diagnostics and examples |
+| `onacea build [--out <dir>]` | Build for production |
+| `onacea build --context <name> [--out <dir>]` | Build one context as a [package](/docs/building-blocks/context-packages#publish-it) for other apps |
+| `onacea openapi` | Print an OpenAPI description of the project |
+| `onacea rpc-types --url <openapi-url> --out <file>` | Generate a [typed client](/docs/http/typed-client) for a running app |
+| `onacea mcp` | Serve the project to a [coding agent](/docs/tools/coding-agents) |
+| `onacea --version`, `onacea --help` | Also `-v` and `-h` |
 
-A failed command exits with status `1`. So does one with an option it does not have, such as `fuchsia dev --prot 4000`.
+A failed command exits with status `1`. So does one with an option it does not have, such as `onacea dev --prot 4000`.
 
-## `fuchsia new`
+## `onacea new`
 
 ```bash
-fuchsia new app support-desk
-fuchsia new context order-desk
-fuchsia new command order-desk/place-order
-fuchsia new aggregate order-desk/order
-fuchsia new factory order-desk/order
-fuchsia new aggregate order-desk/pricing/discount
-fuchsia new strategy order-desk/shipping-cost
-fuchsia new page about
-fuchsia new saga order-desk/fulfil-order
-fuchsia new step order-desk/fulfil-order/reserve-stock
-fuchsia new rule acme/no-moment
-fuchsia new agents
+onacea new app support-desk
+onacea new context order-desk
+onacea new command order-desk/place-order
+onacea new aggregate order-desk/order
+onacea new factory order-desk/order
+onacea new aggregate order-desk/pricing/discount
+onacea new strategy order-desk/shipping-cost
+onacea new page about
+onacea new saga order-desk/fulfil-order
+onacea new step order-desk/fulfil-order/reserve-stock
+onacea new rule acme/no-moment
+onacea new agents
 ```
 
 - Names must be kebab-case: lowercase letters, digits, and hyphens, starting with a letter.
@@ -51,9 +51,9 @@ fuchsia new agents
 - `new rule` creates `rules/no-moment/no-moment.rule.ts` and its test. The check fails until you write down the reason for the rule.
 - `new saga` creates the saga and its state. Add each step with `new step`, and list it in the saga.
 
-Generated commands, queries, pages, and guards have no `access`, generated subscribers and sagas have no `on`, and generated steps have no `undo`. `fuchsia check` fails until you add them, so nothing becomes public by default.
+Generated commands, queries, pages, and guards have no `access`, generated subscribers and sagas have no `on`, and generated steps have no `undo`. `onacea check` fails until you add them, so nothing becomes public by default.
 
-## `fuchsia dev`
+## `onacea dev`
 
 Runs `src/server.ts` using Node's built-in TypeScript support.
 
@@ -62,16 +62,16 @@ Runs `src/server.ts` using Node's built-in TypeScript support.
 - The [import aliases](/docs/building-blocks/layout#import-paths) `@/` and `~/` work.
 - It runs the [rules](/docs/tools/architecture-rules#rules), including type checking, at the start and after each change. `--no-check` turns this off.
 
-The rules run beside the app, so a problem never stops it or delays a restart. Lines about problems start with `[fuchsia check]`:
+The rules run beside the app, so a problem never stops it or delays a restart. Lines about problems start with `[onacea check]`:
 
 ```text
-[fuchsia check] /app/src/contexts/ordering/domain/order.ts:12:20 [no-domain-io] Domain modules must not call Date.now(); inject time as an input.
-[fuchsia check]   fix: Pass the current timestamp as a parameter from the operation or a clock port.
+[onacea check] /app/src/contexts/ordering/domain/order.ts:12:20 [no-domain-io] Domain modules must not call Date.now(); inject time as an input.
+[onacea check]   fix: Pass the current timestamp as a parameter from the operation or a clock port.
 ```
 
-`fuchsia dev` does not run the examples. Run `fuchsia check` for those.
+`onacea dev` does not run the examples. Run `onacea check` for those.
 
-## `fuchsia check`
+## `onacea check`
 
 1. Runs every [built-in rule](/docs/tools/architecture-rules#rules), including type checking, and the [rules of your team](/docs/tools/team-rules).
 2. If nothing fails, loads `src/contexts/` and `src/pages/`, and runs the [examples](/docs/testing) of every operation, saga, subscriber, and template page.
@@ -87,7 +87,7 @@ Problems are printed with a suggested fix:
   fix: Pass the current timestamp as a parameter from the operation or a clock port.
 ```
 
-New rules only warn until the next major version of FuchsiaJS. A warning does not fail the check, and says when it will:
+New rules only warn until the next major version of Onacea. A warning does not fail the check, and says when it will:
 
 ```text
 warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is wrong.
@@ -95,25 +95,25 @@ warning: /app/src/contexts/ordering/ports/orders.ts:3:1 [example-rule] What is w
   This will fail from version 2.0.0.
 ```
 
-To turn off a rule for your project, or to let it only warn, name it in [`fuchsia.config.json`](/docs/tools/architecture-rules#configure-rules).
+To turn off a rule for your project, or to let it only warn, name it in [`onacea.config.json`](/docs/tools/architecture-rules#configure-rules).
 
 Loading contexts executes your operation, page, subscriber, and saga modules, so avoid side effects at the top level. It also prints warnings, which do not fail the check, for declared errors that no example expects and for `view` pages, whose examples are not run; see [Running examples](/docs/testing#running-examples).
 
 ### `--watch`
 
-`fuchsia check --watch` checks the project, and checks it again when a file in `src/` or `rules/`, `fuchsia.config.json`, or `tsconfig.json` changes. It keeps watching after a failure, until you stop it with Ctrl+C. A change during a check starts that check again.
+`onacea check --watch` checks the project, and checks it again when a file in `src/` or `rules/`, `onacea.config.json`, or `tsconfig.json` changes. It keeps watching after a failure, until you stop it with Ctrl+C. A change during a check starts that check again.
 
-- In `src/` and `rules/`, it watches the same kinds of files as [`fuchsia dev`](#fuchsia-dev).
+- In `src/` and `rules/`, it watches the same kinds of files as [`onacea dev`](#onacea-dev).
 - It does not watch `public/` or `node_modules/`. Save a source file to check again after a change there.
 - It cannot be combined with `--json`.
 
 ### `--no-examples`
 
-`fuchsia check --no-examples` runs only the rules, as `fuchsia dev` does. It does not load your contexts and pages.
+`onacea check --no-examples` runs only the rules, as `onacea dev` does. It does not load your contexts and pages.
 
 ### `--json`
 
-`fuchsia check --json` prints the result to standard output as one JSON object, for scripts and coding agents:
+`onacea check --json` prints the result to standard output as one JSON object, for scripts and coding agents:
 
 ```json
 {
@@ -147,12 +147,12 @@ Loading contexts executes your operation, page, subscriber, and saga modules, so
 - The exit status is the same as without `--json`. Use the outer `ok`: `examples.ok` is also `true` when a failure kept the examples from running.
 - The `severity` is `"error"` or `"warning"`. `ok` can be `true` when there are only warnings. One with `failsFrom`, such as `"2.0.0"`, is an error from that version.
 - A [rule of your team](/docs/tools/team-rules) adds its reason as `why`.
-- `disabledRules` has the rules that [`fuchsia.config.json`](/docs/tools/architecture-rules#configure-rules) turns off.
+- `disabledRules` has the rules that [`onacea.config.json`](/docs/tools/architecture-rules#configure-rules) turns off.
 - `line`, `column`, `endLine`, and `endColumn` are left out if they are not known, such as for a file that is not part of the project. A problem with a whole file can have only `line` and `column`.
 - What your modules print while they are checked goes to standard error.
 - If a module throws while it is loaded, there is no JSON, only the message of the error on standard error.
 
-## `fuchsia build`
+## `onacea build`
 
 Compiles the project to `dist/`, or to the directory given with `--out`, and prints a summary. Run the result with `node dist/server.js`.
 
@@ -182,12 +182,12 @@ Compiles the project to `dist/`, or to the directory given with `--out`, and pri
 - `*.test.*`, `*.spec.*`, and `.d.ts` files are left out.
 - The output directory is replaced on each build. The command refuses a non-empty directory that has no `server.js` from an earlier build, and one that overlaps your source files.
 
-It does not check types. Run `fuchsia check` first.
+It does not check types. Run `onacea check` first.
 
-## `fuchsia openapi`
+## `onacea openapi`
 
 ```bash
-fuchsia openapi > openapi.json
+onacea openapi > openapi.json
 ```
 
 Loads `src/contexts/` and prints the [OpenAPI document](/docs/http/openapi) of its operations: their URL, HTTP method, input, output, and errors. The app does not have to run.
@@ -196,10 +196,10 @@ The title and version are the `name` and `version` in `package.json`. The comman
 
 What your modules print while they are loaded goes to standard error.
 
-## `fuchsia rpc-types`
+## `onacea rpc-types`
 
 ```bash
-fuchsia rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
+onacea rpc-types --url http://127.0.0.1:3000/openapi.json --out src/api.ts
 ```
 
 Requests the [OpenAPI document](/docs/http/openapi) of a running app, and writes a [typed client](/docs/http/typed-client) for its operations. Because it only needs the URL, you can run it in another project than the app. Run it again when operations change; the file is replaced.
@@ -207,9 +207,9 @@ Requests the [OpenAPI document](/docs/http/openapi) of a running app, and writes
 - `--url` is the full URL of the endpoint. The app has to turn it on with `app({ openapi: { access } })`.
 - `--header "<name>: <value>"` adds a header to the request, for a document that is not public. Repeat it for more headers.
 
-If the request fails or the response is not the document of a FuchsiaJS app, nothing is written. It does not read other OpenAPI documents.
+If the request fails or the response is not the document of an Onacea app, nothing is written. It does not read other OpenAPI documents.
 
-## `fuchsia mcp`
+## `onacea mcp`
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output, for the project in the current directory. You do not run it yourself: a coding agent starts it. [Coding Agents](/docs/tools/coding-agents) shows how to connect one, and lists the tools.
 
@@ -225,7 +225,7 @@ The logic behind the commands is exported as classes, which return results inste
 | `RpcClientGenerator({ url, headers? })` | `rpc-types` | `generate()` returns a promise of `{ source, operationCount }`, and writes no file |
 
 ```ts
-import { ProjectChecker } from "@fuchsiajs/cli";
+import { ProjectChecker } from "@onacea/cli";
 
 const { ok, diagnostics } = await new ProjectChecker(process.cwd()).check();
 ```

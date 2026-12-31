@@ -40,7 +40,7 @@ export type Tracing = (
 export interface ActivityHooks {
   /** Called after everything that runs, with its outcome and duration. */
   readonly onActivity?: OnActivity;
-  /** Wraps everything that runs. See `@fuchsiajs/opentelemetry`. */
+  /** Wraps everything that runs. See `@onacea/opentelemetry`. */
   readonly tracing?: Tracing;
 }
 

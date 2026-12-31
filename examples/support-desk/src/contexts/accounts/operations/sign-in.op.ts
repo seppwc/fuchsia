@@ -1,4 +1,4 @@
-import { command, t } from "fuchsiajs";
+import { command, t } from "onaceajs";
 import { AccountLookup } from "../ports/account-lookup.ts";
 
 // Demo only: anyone can sign in as anyone. The "Sign In with Cookies" tutorial checks a password.

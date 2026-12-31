@@ -1,19 +1,19 @@
 # OpenAPI
 
-[OpenAPI](https://www.openapis.org) is a standard way to describe an HTTP API, which many tools can read. FuchsiaJS writes the description for you, from the `schema` of your operations. It cannot be out of date, because the same definitions check each request.
+[OpenAPI](https://www.openapis.org) is a standard way to describe an HTTP API, which many tools can read. Onacea writes the description for you, from the `schema` of your operations. It cannot be out of date, because the same definitions check each request.
 
 | What | Where | For |
 | --- | --- | --- |
 | [Document](#turn-it-on) | `/openapi.json` | Tools |
 | [API Explorer](#api-explorer) or [Swagger UI](#swagger-ui) | `/openapi` | People |
-| [`fuchsia openapi`](/docs/tools/cli#fuchsia-openapi) | Your terminal | The document, without running the app |
+| [`onacea openapi`](/docs/tools/cli#onacea-openapi) | Your terminal | The document, without running the app |
 
 ## Turn it on
 
 It is off by default. To turn it on, say who may read it:
 
 ```ts
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 
 export const billing = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -28,7 +28,7 @@ export const billing = app({
 | `version` | `version` in `package.json` | The version of the document |
 | `ui` | None | A [page for people](#pages-for-people) at `/openapi` |
 
-`package.json` is read from the directory in which you start the app. If it is not there, such as in a bundle that is deployed without it, the title is `FuchsiaJS app` and the version `1.0.0`.
+`package.json` is read from the directory in which you start the app. If it is not there, such as in a bundle that is deployed without it, the title is `Onacea app` and the version `1.0.0`.
 
 ## What is in the document
 
@@ -40,7 +40,7 @@ Every operation that the app serves, as [OpenAPI 3.1](https://spec.openapis.org/
     "post": {
       "operationId": "billing.issueInvoice",
       "tags": ["billing"],
-      "x-fuchsia-kind": "command",
+      "x-onacea-kind": "command",
       "requestBody": {
         "required": true,
         "content": {
@@ -66,7 +66,7 @@ Every operation that the app serves, as [OpenAPI 3.1](https://spec.openapis.org/
 | `schema.errors` | The `422` response, with each error and its data |
 | Errors that every operation can have, such as `invalidInput` | Shared responses |
 | Limits in [`t`](/docs/building-blocks/schema), such as `t.string().max(120)` | The same limits, such as `maxLength` |
-| `command()` or `query()` | `x-fuchsia-kind` |
+| `command()` or `query()` | `x-onacea-kind` |
 | [`sunset`](/docs/building-blocks/operations#changing-an-operation) | `deprecated`, and the date in `x-sunset` |
 
 These are not in it:
@@ -79,15 +79,15 @@ These are not in it:
 
 | To | Use |
 | --- | --- |
-| Call the app from TypeScript | [`fuchsia rpc-types`](/docs/http/typed-client), which makes a typed client |
+| Call the app from TypeScript | [`onacea rpc-types`](/docs/http/typed-client), which makes a typed client |
 | Call it from another language | A client generator for that language that supports OpenAPI 3.1 |
 | Give it to an API tool | The URL of `/openapi.json`, or a file |
-| Connect a coding agent | [`fuchsia mcp`](/docs/tools/coding-agents), which describes operations in a shorter form |
+| Connect a coding agent | [`onacea mcp`](/docs/tools/coding-agents), which describes operations in a shorter form |
 
 To make a file, for example to keep with your code or to compare in a pull request, run:
 
 ```bash
-fuchsia openapi > openapi.json
+onacea openapi > openapi.json
 ```
 
 In code, `buildOpenApiDocument(operations, { name, version })` returns the same document.
@@ -98,8 +98,8 @@ Set `ui` to show the operations at `/openapi`, and to call them from the browser
 
 | | API Explorer | Swagger UI |
 | --- | --- | --- |
-| Package | `@fuchsiajs/explorer` | `@fuchsiajs/swagger` |
-| Made for | FuchsiaJS | Any API, so many developers know it |
+| Package | `@onacea/explorer` | `@onacea/swagger` |
+| Made for | Onacea | Any API, so many developers know it |
 | Field for a token | Yes | No |
 | Dependencies | None | `swagger-ui-dist`, about 13 MB |
 
@@ -108,12 +108,12 @@ Set `ui` to show the operations at `/openapi`, and to call them from the browser
 ![The API Explorer shows the input, output, and errors of a command, and the response after running it](/explorer.png)
 
 ```bash
-npm install @fuchsiajs/explorer
+npm install @onacea/explorer
 ```
 
 ```ts
-import { explorer } from "@fuchsiajs/explorer";
-import { app } from "fuchsiajs";
+import { explorer } from "@onacea/explorer";
+import { app } from "onaceajs";
 
 export const billing = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -133,12 +133,12 @@ Start the app and open `/openapi`, such as `http://localhost:3000/openapi`.
 ![Swagger UI shows the same command, with an example of its input](/swagger-ui.png)
 
 ```bash
-npm install @fuchsiajs/swagger
+npm install @onacea/swagger
 ```
 
 ```ts
-import { swaggerUi } from "@fuchsiajs/swagger";
-import { app } from "fuchsiajs";
+import { swaggerUi } from "@onacea/swagger";
+import { app } from "onaceajs";
 
 export const billing = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -157,8 +157,8 @@ Start the app and open `/openapi`. To run an operation, open it and select **Try
 `access` applies to the page, its files, and `/openapi.json`. With `"public"`, everyone who can reach your app can open them, also in production. To limit that, use roles:
 
 ```ts
-import { explorer } from "@fuchsiajs/explorer";
-import { app, createCookieSession, defineRoles } from "fuchsiajs";
+import { explorer } from "@onacea/explorer";
+import { app, createCookieSession, defineRoles } from "onaceajs";
 
 const roles = defineRoles("developer");
 

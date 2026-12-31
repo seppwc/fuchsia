@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
-    "@fuchsiajs/eslint-config": "workspace:*",
+    "@onacea/eslint-config": "workspace:*",
     "@types/node": "^22.0.0",
     "eslint": "^8.57.1",
     "prettier": "^3.10.2",

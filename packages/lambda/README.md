@@ -1,10 +1,10 @@
-# `@fuchsiajs/lambda`
+# `@onacea/lambda`
 
-Runs a FuchsiaJS app, or part of it, on AWS Lambda.
+Runs an Onacea app, or part of it, on AWS Lambda.
 
 ```ts
 // src/lambda/billing.ts
-import { lambda } from "@fuchsiajs/lambda";
+import { lambda } from "@onacea/lambda";
 import { application } from "../app.ts";
 
 export const handler = lambda(application, { contexts: ["billing"] });

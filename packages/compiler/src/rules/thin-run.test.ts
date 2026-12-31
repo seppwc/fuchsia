@@ -7,7 +7,7 @@ import { checkProject, thinRunRule, type Diagnostic } from "../index";
 const CORE_ENTRY = resolve(__dirname, "../../../core/src/index.ts");
 
 const DOMAIN_SOURCE = `
-  import { aggregate, t } from "fuchsiajs";
+  import { aggregate, t } from "onaceajs";
   export const Order = aggregate("Order", {
     state: t.object({ id: t.string(), status: t.enum(["draft", "shipped"]), totalCents: t.int() }),
     errors: {},
@@ -65,7 +65,7 @@ describe("thin-run and the state of an aggregate", () => {
   });
 
   function checkCondition(condition: string): Diagnostic[] {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-thin-run-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-thin-run-"));
     tempDirs.push(projectDir);
     const compilerOptions = {
       target: "ES2022",
@@ -75,7 +75,7 @@ describe("thin-run and the state of an aggregate", () => {
       noEmit: true,
       strict: true,
       skipLibCheck: true,
-      paths: { fuchsiajs: [CORE_ENTRY] },
+      paths: { onaceajs: [CORE_ENTRY] },
     };
     const files = {
       "tsconfig.json": JSON.stringify({ compilerOptions, include: ["src"] }),
@@ -91,7 +91,7 @@ describe("thin-run and the state of an aggregate", () => {
 
   function operationSource(condition: string): string {
     return `
-      import { command, repository, t } from "fuchsiajs";
+      import { command, repository, t } from "onaceajs";
       import { isLate, Order } from "../domain/order.ts";
       const other = { state: { status: "shipped" as "draft" | "shipped" } };
       export const helpers = { isLate, other };

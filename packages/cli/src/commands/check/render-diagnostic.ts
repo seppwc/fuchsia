@@ -1,4 +1,4 @@
-import type { CheckedDiagnostic } from "@fuchsiajs/compiler";
+import type { CheckedDiagnostic } from "@onacea/compiler";
 
 /** The lines about one problem, for a person to read. */
 export function renderDiagnostic({

@@ -1,5 +1,5 @@
 ---
-"fuchsiajs": minor
+"onaceajs": minor
 ---
 
 Make cookie sessions safe by default.

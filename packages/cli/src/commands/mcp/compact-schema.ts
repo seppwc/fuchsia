@@ -1,4 +1,4 @@
-import type { JsonSchema, OpenApiDocument, OpenApiOperation } from "fuchsiajs";
+import type { JsonSchema, OpenApiDocument, OpenApiOperation } from "onaceajs";
 
 const DECLARED_ERRORS_STATUS = 422;
 
@@ -9,7 +9,7 @@ type CompactType =
   | { readonly [name: string]: CompactType | JsonSchema["const"] };
 
 interface CompactOperation {
-  readonly kind: OpenApiOperation["x-fuchsia-kind"];
+  readonly kind: OpenApiOperation["x-onacea-kind"];
   readonly method: "GET" | "POST";
   readonly sunset?: string;
   readonly input: CompactType;
@@ -102,7 +102,7 @@ function describeOperation(
   const errors = describeErrors(operation);
   const sunset = operation["x-sunset"];
   return {
-    kind: operation["x-fuchsia-kind"],
+    kind: operation["x-onacea-kind"],
     method,
     ...(sunset !== undefined && { sunset }),
     input: describeInput(operation),

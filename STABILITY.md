@@ -1,6 +1,6 @@
 # Stability
 
-What you can rely on when you upgrade FuchsiaJS.
+What you can rely on when you upgrade Onacea.
 
 > **These promises start with version 1.0.0.** Until then, a minor version such as 0.2.0 may break your app. The changelog marks what does with **Breaking**.
 
@@ -17,7 +17,7 @@ All packages are released together and have the same version. Upgrade them toget
 | Part | May happen in a minor version | Needs a major version |
 | --- | --- | --- |
 | [Exports](#exports) | New exports and optional options | Removing, renaming, or changing what is documented |
-| [`fuchsia check`](#fuchsia-check) | New rules that warn | New rules that fail the check, and renaming a rule |
+| [`onacea check`](#onacea-check) | New rules that warn | New rules that fail the check, and renaming a rule |
 | [RPC and OpenAPI](#rpc-and-openapi) | New fields | Removing a field, or changing what it means |
 | [Database tables](#database-tables) | Additions, with the SQL for them | Anything that the previous version cannot work with |
 | Node.js and TypeScript | Support for new versions | Dropping a version |
@@ -30,7 +30,7 @@ Some of them pass on a part of another package. That part changes with the other
 
 Some interfaces are for you to implement, such as `OutboxStore` or `IdempotencyStore`. They get new methods only as optional ones.
 
-### `fuchsia check`
+### `onacea check`
 
 A project that passes keeps passing until the next major version. A new or stricter rule only warns at first, and says from which version it will fail. The names of rules, and the shape of the `--json` output, change only in a major version. The text of messages can always change.
 
@@ -42,10 +42,10 @@ How to change your own operations without breaking clients is described in [Chan
 
 ### Database tables
 
-This covers the tables of `@fuchsiajs/postgres` and the collections of `@fuchsiajs/mongo`. If a version changes them:
+This covers the tables of `@onacea/postgres` and the collections of `@onacea/mongo`. If a version changes them:
 
 - The package contains the SQL that upgrades the tables of the version before. The changelog tells you to run it.
-- Both the old and the new version of FuchsiaJS work with the upgraded tables. So upgrade the tables first, and then deploy the app, without stopping it.
+- Both the old and the new version of Onacea work with the upgraded tables. So upgrade the tables first, and then deploy the app, without stopping it.
 
 The packages never change your tables by themselves.
 

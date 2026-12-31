@@ -259,7 +259,7 @@ describe("errors without onError", () => {
     await placeOrder("broken");
 
     expect(written.mock.calls).toEqual([
-      ["[fuchsia] orders.placeOrder failed (request req_1):", new Error("disk full")],
+      ["[onacea] orders.placeOrder failed (request req_1):", new Error("disk full")],
     ]);
   });
 

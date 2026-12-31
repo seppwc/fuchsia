@@ -1,13 +1,13 @@
 # Domain
 
-Files in `domain/` hold business rules only. `fuchsia check` rejects I/O, clocks, timers, randomness, and packages there (see [`no-domain-io`](/docs/tools/architecture-rules#rules)); pass times and generated IDs in as arguments.
+Files in `domain/` hold business rules only. `onacea check` rejects I/O, clocks, timers, randomness, and packages there (see [`no-domain-io`](/docs/tools/architecture-rules#rules)); pass times and generated IDs in as arguments.
 
 ## Value objects
 
 `value(name, schema, methods?)` defines immutable data that checks itself, with methods.
 
 ```ts filename="src/contexts/ordering/domain/money.ts"
-import { t, value, type Infer } from "fuchsiajs";
+import { t, value, type Infer } from "onaceajs";
 
 const MoneySchema = t.object({
   amountCents: t.int().min(0),
@@ -77,7 +77,7 @@ Keep in mind:
 `create()` throws when a rule is broken, which becomes a `500` in an operation. That is right for a mistake in your code, but not for an empty subject that someone typed. Give such a rule an error, and use `tryCreate()`:
 
 ```ts filename="src/contexts/helpdesk/domain/request.ts"
-import { aggregate, t, value } from "fuchsiajs";
+import { aggregate, t, value } from "onaceajs";
 
 export const Subject = value("Subject", t.string()).refine(
   (subject) => subject.trim() !== "",
@@ -106,7 +106,7 @@ export const Request = aggregate("Request", {
 `event(name, schema)` defines a domain event. The payload is a schema, usually `t.object()`.
 
 ```ts filename="src/contexts/ordering/domain/order-events.ts"
-import { event, t } from "fuchsiajs";
+import { event, t } from "onaceajs";
 
 export const OrderPlaced = event(
   "OrderPlaced",
@@ -125,14 +125,14 @@ export const OrderCancelled = event(
 | `parse(payload)` | Same, as a `ValidationResult`; takes the payload, not the whole event |
 | `toIr()`, `name`, `schema` | Payload description and definition metadata |
 
-Subscribers are matched by event **name**, so no two events may have the same one, also not in different contexts. Instead of `Cancelled`, write `OrderCancelled` and `InvoiceCancelled`. [`fuchsia check`](/docs/tools/architecture-rules#rules) reports a name that is used twice. `serve()` rejects it if contracts, subscribers, or sagas use both events, which also covers those of [context packages](/docs/building-blocks/context-packages).
+Subscribers are matched by event **name**, so no two events may have the same one, also not in different contexts. Instead of `Cancelled`, write `OrderCancelled` and `InvoiceCancelled`. [`onacea check`](/docs/tools/architecture-rules#rules) reports a name that is used twice. `serve()` rejects it if contracts, subscribers, or sagas use both events, which also covers those of [context packages](/docs/building-blocks/context-packages).
 
 ## Aggregates
 
 `aggregate(name, config)` defines state plus the actions that may change it.
 
 ```ts filename="src/contexts/ordering/domain/order.ts"
-import { aggregate, t, type Infer } from "fuchsiajs";
+import { aggregate, t, type Infer } from "onaceajs";
 import { Money } from "./money.ts";
 import { OrderCancelled, OrderPlaced } from "./order-events.ts";
 
@@ -202,10 +202,10 @@ The action context contains:
 
 ### Using an aggregate
 
-Call actions as methods of the instance. A successful action changes the instance, and a failed one leaves it as it was. Either way it returns a `Result`, so check `ok` before you save. [`fuchsia check`](/docs/tools/architecture-rules#checked-action-result) reports results that you ignore.
+Call actions as methods of the instance. A successful action changes the instance, and a failed one leaves it as it was. Either way it returns a `Result`, so check `ok` before you save. [`onacea check`](/docs/tools/architecture-rules#checked-action-result) reports results that you ignore.
 
 ```ts
-import type { Id } from "fuchsiajs";
+import type { Id } from "onaceajs";
 import { Order } from "../contexts/ordering/domain/order.ts";
 
 const order = Order.create({
@@ -228,7 +228,7 @@ if (result.ok) {
 | Member | Behavior |
 | --- | --- |
 | `create(state)` | New instance at `version: 0`. Emits no events; use a [factory](#factories) to emit a "created" event |
-| `rehydrate(state, version)` | Restores a stored instance; `version` must be a non-negative integer. For adapters and examples: `fuchsia check` rejects it in `run()`, because it skips the actions |
+| `rehydrate(state, version)` | Restores a stored instance; `version` must be a non-negative integer. For adapters and examples: `onacea check` rejects it in `run()`, because it skips the actions |
 | `errors` | The error schemas, plus `errors.pick(...names)` for reuse in an operation |
 | `owns(value)` | Whether this aggregate produced the instance |
 | `drainEvents(instance)` | Returns the pending events and clears them |
@@ -271,10 +271,10 @@ Invariants run in `create()`, `rehydrate()`, and after every successful action. 
 
 ## Entities
 
-`entity(name, schema, methods?)` defines something with its own identity inside an aggregate, such as a line of an order. It works like a value object, but its schema needs an `id`, which never changes. `fuchsia new entity ordering/cart-line` creates one.
+`entity(name, schema, methods?)` defines something with its own identity inside an aggregate, such as a line of an order. It works like a value object, but its schema needs an `id`, which never changes. `onacea new entity ordering/cart-line` creates one.
 
 ```ts filename="src/contexts/ordering/domain/cart-line.ts"
-import { entity, t } from "fuchsiajs";
+import { entity, t } from "onaceajs";
 
 export const CartLine = entity(
   "CartLine",
@@ -294,7 +294,7 @@ export const CartLine = entity(
 Use `CartLine.list` as a field of the aggregate, and change a line in an action:
 
 ```ts filename="src/contexts/ordering/domain/cart.ts"
-import { aggregate, t, type Id } from "fuchsiajs";
+import { aggregate, t, type Id } from "onaceajs";
 import { CartLine } from "./cart-line.ts";
 
 export const Cart = aggregate("Cart", {
@@ -342,10 +342,10 @@ Keep in mind:
 
 ## Factories
 
-`factory(name, config)` defines the ways to create aggregates. Use one when creation has its own rules, emits an event, or comes in several forms. The aggregate protects its state from then on, and does not know how it was made. `fuchsia new factory ordering/order` creates one for `Order`.
+`factory(name, config)` defines the ways to create aggregates. Use one when creation has its own rules, emits an event, or comes in several forms. The aggregate protects its state from then on, and does not know how it was made. `onacea new factory ordering/order` creates one for `Order`.
 
 ```ts filename="src/contexts/payments/domain/payment.ts"
-import { aggregate, t } from "fuchsiajs";
+import { aggregate, t } from "onaceajs";
 
 const PaymentStatus = t.enum(["pending", "paid"]);
 
@@ -367,7 +367,7 @@ export const BankPayment = aggregate("BankPayment", {
 ```
 
 ```ts filename="src/contexts/payments/domain/payment-factory.ts"
-import { event, factory, t, type Id } from "fuchsiajs";
+import { event, factory, t, type Id } from "onaceajs";
 import { BankPayment, CardPayment } from "./payment.ts";
 
 export const PaymentStarted = event(
@@ -393,7 +393,7 @@ export const PaymentFactory = factory("PaymentFactory", {
 ```
 
 ```ts
-import type { Id } from "fuchsiajs";
+import type { Id } from "onaceajs";
 import { PaymentFactory } from "../contexts/payments/domain/payment-factory.ts";
 
 const started = PaymentFactory.byBank("pay_1" as Id<"payment">, "NL91ABNA0417164300");
@@ -428,10 +428,10 @@ Keep in mind:
 
 ## Strategies
 
-`strategy(name, config)` defines one decision that can be made in several ways, such as what shipping costs. Every variant receives the same input and returns the same kind of output, so you can swap one for another. `fuchsia new strategy ordering/shipping-cost` creates one.
+`strategy(name, config)` defines one decision that can be made in several ways, such as what shipping costs. Every variant receives the same input and returns the same kind of output, so you can swap one for another. `onacea new strategy ordering/shipping-cost` creates one.
 
 ```ts filename="src/contexts/ordering/domain/shipping-cost.ts"
-import { strategy, t } from "fuchsiajs";
+import { strategy, t } from "onaceajs";
 import { Money } from "./money.ts";
 
 const FREE_FROM_CENTS = 5000;
@@ -452,7 +452,7 @@ export const ShippingCost = strategy("ShippingCost", {
 Often the choice is stored. `ShippingCost.variant` is a schema that accepts only the names of the variants, so use it as a field, and pass the stored name to `use()`:
 
 ```ts filename="src/contexts/ordering/domain/customer.ts"
-import { aggregate, t, type Infer } from "fuchsiajs";
+import { aggregate, t, type Infer } from "onaceajs";
 import { ShippingCost } from "./shipping-cost.ts";
 
 type ShippingPlan = Infer<typeof ShippingCost.variant>;
@@ -467,7 +467,7 @@ export const Customer = aggregate("Customer", {
 ```
 
 ```ts
-import type { Id } from "fuchsiajs";
+import type { Id } from "onaceajs";
 import { Customer } from "../contexts/ordering/domain/customer.ts";
 import { ShippingCost } from "../contexts/ordering/domain/shipping-cost.ts";
 
@@ -506,7 +506,7 @@ In *Domain-Driven Design*, Eric Evans calls this pattern Policy.
 | One decision that can be made in several ways | A [strategy](#strategies) |
 | One decision that is always made the same way | A function in `domain/` |
 
-A function needs nothing from FuchsiaJS, also when it looks at several aggregates:
+A function needs nothing from Onacea, also when it looks at several aggregates:
 
 ```ts filename="src/contexts/ordering/domain/can-refund.ts"
 import type { OrderState } from "./order.ts";
@@ -525,7 +525,7 @@ The operation then chooses the failure, as in `if (!canRefund(order.state, place
 A decision that can fail in several ways names its own errors. Export them next to the function, and let it take the `fail` of the operation:
 
 ```ts filename="src/contexts/ordering/domain/check-refund.ts"
-import { t, type Fail } from "fuchsiajs";
+import { t, type Fail } from "onaceajs";
 import type { OrderState } from "./order.ts";
 
 const REFUND_DAYS = 30;

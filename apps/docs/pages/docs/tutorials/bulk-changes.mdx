@@ -17,7 +17,7 @@ The adapter decides how to store it. Here, one `UPDATE` changes every row.
 ## 1. Model it
 
 ```ts filename="src/contexts/tickets/domain/listed-ticket.ts"
-import { entity, t } from "fuchsiajs";
+import { entity, t } from "onaceajs";
 
 /** What it takes to close a ticket as part of a list. */
 export const ListedTicket = entity(
@@ -31,7 +31,7 @@ export const ListedTicket = entity(
 ```
 
 ```ts filename="src/contexts/tickets/domain/customer-tickets.ts"
-import { aggregate, t } from "fuchsiajs";
+import { aggregate, t } from "onaceajs";
 import { ListedTicket } from "./listed-ticket.ts";
 import { TicketClosed } from "./ticket-events.ts";
 
@@ -52,7 +52,7 @@ export const CustomerTickets = aggregate("CustomerTickets", {
 Each ticket has its own `TicketClosed`, so subscribers cannot tell whether it was closed alone or with others.
 
 ```ts filename="src/contexts/tickets/ports/customer-tickets-repository.ts"
-import { repository } from "fuchsiajs";
+import { repository } from "onaceajs";
 import { CustomerTickets } from "../domain/customer-tickets.ts";
 
 export const CustomerTicketsRepository = repository(CustomerTickets);
@@ -63,7 +63,7 @@ export const CustomerTicketsRepository = repository(CustomerTickets);
 It loads, changes, and saves, like any other:
 
 ```ts filename="src/contexts/tickets/operations/close-customer-tickets.op.ts"
-import { command, t, type Id } from "fuchsiajs";
+import { command, t, type Id } from "onaceajs";
 import { roles } from "~/access/roles.ts";
 import { CustomerTickets } from "../domain/customer-tickets.ts";
 import { TicketClosed } from "../domain/ticket-events.ts";
@@ -137,7 +137,7 @@ export const closeCustomerTickets = command({
 ## 3. Save with one statement
 
 ```ts filename="src/contexts/tickets/adapters/postgres-customer-tickets.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { connectionOf } from "~/database/postgres.ts";
 import { CustomerTickets } from "../domain/customer-tickets.ts";
 import { CustomerTicketsRepository } from "../ports/customer-tickets-repository.ts";
@@ -188,7 +188,7 @@ if (count !== closedIds.length) return { ok: false, error: "conflict" };
 Add the adapter:
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { postgresCustomerTicketsRepository } from "./contexts/tickets/adapters/postgres-customer-tickets.ts";
@@ -214,7 +214,7 @@ export const supportDesk = app({
 });
 ```
 
-Run `npx fuchsia check` and `npx fuchsia dev`, open two tickets [as before](/docs/tutorials/support-desk#9-try-it), and close them:
+Run `npx onacea check` and `npx onacea dev`, open two tickets [as before](/docs/tutorials/support-desk#9-try-it), and close them:
 
 ```bash
 curl -X POST http://127.0.0.1:3000/rpc/tickets.closeCustomerTickets \

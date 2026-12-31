@@ -40,7 +40,7 @@ describe("loadPages", () => {
   });
 
   async function createPagesDir(files: Record<string, string>): Promise<string> {
-    const dir = await mkdtemp(join(tmpdir(), "fuchsia-pages-"));
+    const dir = await mkdtemp(join(tmpdir(), "onacea-pages-"));
     tempDirs.push(dir);
     for (const [path, content] of Object.entries(files)) {
       await mkdir(dirname(join(dir, path)), { recursive: true });

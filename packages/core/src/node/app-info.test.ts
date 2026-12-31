@@ -8,7 +8,7 @@ describe("readAppInfo", () => {
   let directory: string;
 
   beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), "fuchsia-app-info-"));
+    directory = mkdtempSync(join(tmpdir(), "onacea-app-info-"));
   });
 
   afterEach(() => {
@@ -18,7 +18,7 @@ describe("readAppInfo", () => {
   it.each([
     ['{ "name": "billing", "version": "2.3.0" }', { name: "billing", version: "2.3.0" }],
     ['{ "name": "billing" }', { name: "billing", version: "1.0.0" }],
-    ["{}", { name: "FuchsiaJS app", version: "1.0.0" }],
+    ["{}", { name: "Onacea app", version: "1.0.0" }],
   ])("reads the package.json %s", (manifest, expected) => {
     writeFileSync(join(directory, "package.json"), manifest);
 
@@ -26,7 +26,7 @@ describe("readAppInfo", () => {
   });
 
   it("uses the defaults without a package.json", () => {
-    expect(readAppInfo(directory)).toEqual({ name: "FuchsiaJS app", version: "1.0.0" });
+    expect(readAppInfo(directory)).toEqual({ name: "Onacea app", version: "1.0.0" });
   });
 
   it("names a package.json that is not JSON", () => {

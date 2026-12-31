@@ -1,4 +1,4 @@
-import { subscriber } from "fuchsiajs";
+import { subscriber } from "onaceajs";
 import { Tickets } from "@/tickets";
 import { Notifier } from "../ports/notifier.ts";
 

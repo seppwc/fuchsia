@@ -29,14 +29,14 @@ The package contains the SQL. In a real project, copy it into a migration:
 
 ```bash
 docker exec -i support-desk-postgres psql -U postgres \
-  < node_modules/@fuchsiajs/postgres/outbox.sql
+  < node_modules/@onacea/postgres/outbox.sql
 ```
 
 ## 2. Turn on the outbox
 
 ```ts filename="src/app.ts"
-import { postgresOutbox } from "@fuchsiajs/postgres";
-import { app } from "fuchsiajs";
+import { postgresOutbox } from "@onacea/postgres";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {
@@ -72,9 +72,9 @@ That is all. The repository and the subscribers do not change. `serve()` now sto
 Make the alert fail, by throwing an error in `consoleStaffNotifier`. Start the app, open a ticket, and look at the table:
 
 ```bash
-npx fuchsia dev
+npx onacea dev
 docker exec support-desk-postgres psql -U postgres \
-  -c 'SELECT subscriber, attempt, available_at, last_error FROM fuchsia_outbox'
+  -c 'SELECT subscriber, attempt, available_at, last_error FROM onacea_outbox'
 ```
 
 The event is waiting for its next attempt. Now remove the error. The app restarts, the alert arrives, and the row is gone.
@@ -86,7 +86,7 @@ Each subscriber has its own row, so a subscriber that fails does not repeat or h
 Set an alarm on that error. Once the cause is fixed, make the relay try again:
 
 ```sql
-UPDATE fuchsia_outbox SET abandoned_at = NULL, attempt = 0, available_at = now()
+UPDATE onacea_outbox SET abandoned_at = NULL, attempt = 0, available_at = now()
 WHERE abandoned_at IS NOT NULL;
 ```
 
@@ -99,7 +99,7 @@ A row remembers its subscriber by name, such as `notifications.alertStaff`. If y
 **A subscriber that calls another service** can do so twice: the process can stop after the call, but before the commit. This is called *at-least-once* delivery, and no outbox or message broker can avoid it when the effect is outside the database. So every subscriber receives an `idempotencyKey`, which is unique for the event and the subscriber, and the same on every attempt. Many email and payment APIs accept such a key, and ignore a request they have already handled:
 
 ```ts
-import { event, subscriber, t, writePort } from "fuchsiajs";
+import { event, subscriber, t, writePort } from "onaceajs";
 
 const InvoiceIssued = event("InvoiceIssued", t.object({ invoiceId: t.string() }));
 
@@ -123,8 +123,8 @@ This keeps heavy subscribers away from the servers that answer requests. Set `ou
 
 ```ts filename="src/relay.ts"
 import { fileURLToPath } from "node:url";
-import { postgresOutbox } from "@fuchsiajs/postgres";
-import { loadContexts, OutboxRelay } from "fuchsiajs";
+import { postgresOutbox } from "@onacea/postgres";
+import { loadContexts, OutboxRelay } from "onaceajs";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import { transaction, pool } from "./database/postgres.ts";
 

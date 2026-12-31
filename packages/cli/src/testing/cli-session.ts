@@ -13,15 +13,15 @@ const POLL_INTERVAL_MS = 20;
 
 /** Copies the minimal app to a new temporary folder. */
 export function createMinimalApp(): string {
-  const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-session-test-"));
+  const projectDir = mkdtempSync(join(tmpdir(), "onacea-session-test-"));
   cpSync(MINIMAL_APP_FIXTURE, projectDir, { recursive: true });
   mkdirSync(join(projectDir, "node_modules/@types"), { recursive: true });
-  symlinkSync(CORE_PACKAGE_ROOT, join(projectDir, "node_modules/fuchsiajs"), "dir");
+  symlinkSync(CORE_PACKAGE_ROOT, join(projectDir, "node_modules/onaceajs"), "dir");
   symlinkSync(NODE_TYPES, join(projectDir, "node_modules/@types/node"), "dir");
   return projectDir;
 }
 
-/** A `fuchsia` command that keeps running, such as `fuchsia dev`. */
+/** An `onacea` command that keeps running, such as `onacea dev`. */
 export class CliSession {
   /** Everything that the command printed, to both outputs. */
   output = "";

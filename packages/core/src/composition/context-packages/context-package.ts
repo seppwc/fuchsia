@@ -9,7 +9,7 @@ type AnyAdapter = PortAdapter<unknown, PortKind>;
 /** The ports that the app implements, each under a name for the `adapters` of the call. */
 export type RequiredPorts = Readonly<Record<string, Port<unknown, PortKind>>>;
 
-/** Definitions that are already loaded, as in the manifest that `fuchsia build --context` generates. */
+/** Definitions that are already loaded, as in the manifest that `onacea build --context` generates. */
 export type PackagedDefinitions = Omit<LoadedContexts, "contracts">;
 
 export interface PackagedAdapterContext<TOptions> {

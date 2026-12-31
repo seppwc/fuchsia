@@ -12,7 +12,7 @@ import {
   readPort,
   serve,
   t,
-  type FuchsiaServer,
+  type OnaceaServer,
   type EntryPointCall,
   type OperationMethod,
   type AppOptions,
@@ -64,7 +64,7 @@ function createCheckStockQuery(method?: OperationMethod) {
 }
 
 describe("serve (node:http)", () => {
-  const activeServers: FuchsiaServer[] = [];
+  const activeServers: OnaceaServer[] = [];
 
   afterEach(async () => {
     while (activeServers.length > 0) {
@@ -77,7 +77,7 @@ describe("serve (node:http)", () => {
 
   async function startCheckStockServer(
     options: Pick<AppOptions, "maxBodyBytes" | "onError" | "openapi"> = {},
-  ): Promise<FuchsiaServer> {
+  ): Promise<OnaceaServer> {
     const server = await serve(app({
       contexts: {
         operations: {
@@ -477,7 +477,7 @@ describe("serve (node:http)", () => {
 
     const { info } = (await (await fetch(`${server.url}/openapi.json`)).json()) as OpenApiDocument;
 
-    expect(info).toEqual({ title: "fuchsiajs", version: "2.3.0" });
+    expect(info).toEqual({ title: "onaceajs", version: "2.3.0" });
   });
 
   it("does not serve /openapi.json unless it is turned on", async () => {
@@ -501,7 +501,7 @@ describe("serve (node:http)", () => {
   });
 
   /** `fetch()` normalizes the target, so this sends it as is. */
-  function requestStatus(server: FuchsiaServer, target: string): Promise<number | undefined> {
+  function requestStatus(server: OnaceaServer, target: string): Promise<number | undefined> {
     return new Promise((resolveStatus, rejectStatus) => {
       request({ port: server.port, path: target }, (res) => {
         res.resume();

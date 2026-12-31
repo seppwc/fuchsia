@@ -9,7 +9,7 @@ import {
   t,
   type AdapterContext,
   type AppOptions,
-  type FuchsiaServer,
+  type OnaceaServer,
 } from "../../index";
 
 const Reports = readPort<{ load(): Promise<string> }>("Reports");
@@ -27,7 +27,7 @@ const showReport = query({
 });
 
 describe("request context", () => {
-  let server: FuchsiaServer | undefined;
+  let server: OnaceaServer | undefined;
 
   afterEach(async () => {
     await server?.close();

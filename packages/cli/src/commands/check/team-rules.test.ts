@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 const PACKAGES = resolve(__dirname, "../../../..");
 const BIN_PATH = join(PACKAGES, "cli/dist/bin.mjs");
 const MINIMAL_APP = join(PACKAGES, "cli/test/fixtures/minimal-app");
-const NO_CLOCK_RULE = `import { rule } from "fuchsiajs/rules";
+const NO_CLOCK_RULE = `import { rule } from "onaceajs/rules";
 export const noClock = rule("acme/no-clock", {
   why: "Tests cannot control the clock.",
   check: ({ findGlobals, report }) =>
@@ -45,7 +45,7 @@ describe("rules of a team", () => {
     const projectDir = createProject({
       "rules/no-clock.rule.ts": NO_CLOCK_RULE,
       "src/clock.ts": "export const now = () => Date.now();\n",
-      "fuchsia.config.json": '{ "rules": { "acme/no-clock": "warn" } }',
+      "onacea.config.json": '{ "rules": { "acme/no-clock": "warn" } }',
     });
 
     const { status, stdout } = runCli(projectDir, "check", "--json");
@@ -62,11 +62,11 @@ describe("rules of a team", () => {
 
   it("runs the rules of a package that has only ES modules", () => {
     const projectDir = createProject({
-      "node_modules/@acme/fuchsia-rules/package.json":
-        '{ "name": "@acme/fuchsia-rules", "type": "module", "exports": "./index.js" }',
-      "node_modules/@acme/fuchsia-rules/index.js": NO_CLOCK_RULE,
+      "node_modules/@acme/onacea-rules/package.json":
+        '{ "name": "@acme/onacea-rules", "type": "module", "exports": "./index.js" }',
+      "node_modules/@acme/onacea-rules/index.js": NO_CLOCK_RULE,
       "src/clock.ts": "export const now = () => Date.now();\n",
-      "fuchsia.config.json": '{ "extends": ["@acme/fuchsia-rules"] }',
+      "onacea.config.json": '{ "extends": ["@acme/onacea-rules"] }',
     });
 
     const { status, stderr } = runCli(projectDir, "check");
@@ -97,14 +97,14 @@ describe("rules of a team", () => {
     const projectDir = createProject({
       "rules/no-clock.rule.ts": NO_CLOCK_RULE,
       "rules/no-clock.test.ts":
-        'import { testRule } from "fuchsiajs/rules"; import { noClock } from "./no-clock.rule.ts"; testRule(noClock, {});',
+        'import { testRule } from "onaceajs/rules"; import { noClock } from "./no-clock.rule.ts"; testRule(noClock, {});',
     });
-    rmSync(join(projectDir, "node_modules/@fuchsiajs"), { recursive: true });
+    rmSync(join(projectDir, "node_modules/@onacea"), { recursive: true });
 
     const { status, stderr } = runNode(projectDir, "rules/no-clock.test.ts");
 
     expect(status).toBe(1);
-    expect(stderr).toContain('testRule() could not load "@fuchsiajs/compiler". Add it to the devDependencies');
+    expect(stderr).toContain('testRule() could not load "@onacea/compiler". Add it to the devDependencies');
   });
 
   it.each([["no-team"], ["acme/a/b"], ["Acme/rule"]])("does not create a rule %s", (name) => {
@@ -115,13 +115,13 @@ describe("rules of a team", () => {
   });
 
   function createProject(files: Readonly<Record<string, string>>): string {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-team-rules-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-team-rules-"));
     tempDirs.push(projectDir);
     cpSync(MINIMAL_APP, projectDir, { recursive: true });
     rmSync(join(projectDir, "src/server.ts"));
-    mkdirSync(join(projectDir, "node_modules/@fuchsiajs"), { recursive: true });
-    symlinkSync(join(PACKAGES, "core"), join(projectDir, "node_modules/fuchsiajs"), "dir");
-    symlinkSync(join(PACKAGES, "compiler"), join(projectDir, "node_modules/@fuchsiajs/compiler"), "dir");
+    mkdirSync(join(projectDir, "node_modules/@onacea"), { recursive: true });
+    symlinkSync(join(PACKAGES, "core"), join(projectDir, "node_modules/onaceajs"), "dir");
+    symlinkSync(join(PACKAGES, "compiler"), join(projectDir, "node_modules/@onacea/compiler"), "dir");
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(dirname(join(projectDir, path)), { recursive: true });
       writeFileSync(join(projectDir, path), content);

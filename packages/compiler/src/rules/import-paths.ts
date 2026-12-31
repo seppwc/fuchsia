@@ -1,5 +1,5 @@
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { ImportAliases } from "fuchsiajs";
+import { ImportAliases } from "onaceajs";
 import type ts from "typescript";
 import { TEST_FILE, type CheckRule, type Diagnostic, type RuleContext } from "../program";
 import { createDiagnostic, findModuleReferences, resolveImportTarget } from "./ast-helpers";

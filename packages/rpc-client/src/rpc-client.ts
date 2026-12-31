@@ -1,4 +1,4 @@
-/** The types of one operation, as `fuchsia rpc-types` writes them. */
+/** The types of one operation, as `onacea rpc-types` writes them. */
 export interface RpcOperationTypes {
   readonly input: unknown;
   readonly output: unknown;
@@ -9,7 +9,7 @@ export interface RpcOperationTypes {
 /** Operations by context and name. */
 export type RpcApi = Readonly<Record<string, Readonly<Record<string, RpcOperationTypes>>>>;
 
-/** Describes the operations of an app. `fuchsia rpc-types` writes it. */
+/** Describes the operations of an app. `onacea rpc-types` writes it. */
 export interface RpcApiDescription<Api extends RpcApi> {
   /** Only for type inference. It is never set. */
   readonly types?: Api;
@@ -88,7 +88,7 @@ export interface RpcClientOptions<Api extends RpcApi> {
   readonly fetch?: typeof globalThis.fetch;
 }
 
-/** Thrown when something other than a FuchsiaJS app answers, such as a proxy. */
+/** Thrown when something other than an Onacea app answers, such as a proxy. */
 export class RpcResponseError extends Error {
   readonly status: number;
 
@@ -177,8 +177,8 @@ function lazyObject(createProperty: (name: string) => unknown): object {
 }
 
 /**
- * Calls the operations of a FuchsiaJS app. The `createClient()` that
- * `fuchsia rpc-types` writes calls this with the right `api`.
+ * Calls the operations of an Onacea app. The `createClient()` that
+ * `onacea rpc-types` writes calls this with the right `api`.
  * A failure is returned, not thrown. A call rejects only if there is no outcome.
  */
 export function createRpcClient<Api extends RpcApi>(

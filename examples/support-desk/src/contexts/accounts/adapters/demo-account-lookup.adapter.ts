@@ -1,4 +1,4 @@
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { demoPeople } from "~/demo-people.ts";
 import { AccountLookup } from "../ports/account-lookup.ts";
 

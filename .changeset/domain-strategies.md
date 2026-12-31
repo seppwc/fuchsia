@@ -1,7 +1,7 @@
 ---
-"fuchsiajs": minor
-"@fuchsiajs/compiler": minor
-"@fuchsiajs/cli": minor
+"onaceajs": minor
+"@onacea/compiler": minor
+"@onacea/cli": minor
 ---
 
 Define a decision that can be made in several ways with `strategy(name, { input, output, variants })`.

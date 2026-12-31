@@ -23,7 +23,7 @@ export class RpcTypesCommand implements CliCommand {
     const url = args.url("--url");
     const outFile = args.path("--out");
     if (url === undefined || outFile === undefined) {
-      throw new Error(`Usage: fuchsia ${USAGE}`);
+      throw new Error(`Usage: onacea ${USAGE}`);
     }
 
     const generator = new RpcClientGenerator({

@@ -8,7 +8,7 @@ import {
 } from "../ports/ports";
 import { isRoleSet, type Actor, type PublicAccess, type RoleSet } from "./roles";
 
-const GUARD_DENY = Symbol("fuchsia.guard.deny");
+const GUARD_DENY = Symbol("onacea.guard.deny");
 
 export type GuardDenyReason = "notFound" | "forbidden" | "unauthenticated";
 

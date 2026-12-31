@@ -39,11 +39,11 @@ src/
 
 - Each of these files, and each step of a saga, exports one definition, written inline and named after the file in camelCase: `place-order.op.ts` has `export const placeOrder = command({ ... })`. Other exported values are rejected; types are fine.
 - The name must be usable as an export, so `delete.op.ts` is rejected. Use `delete-order.op.ts`.
-- Every module under `src/contexts/` must fit the layout. `loadContexts()` and `fuchsia check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
+- Every module under `src/contexts/` must fit the layout. `loadContexts()` and `onacea check` reject unknown folders and misnamed files, such as `placeOrder.op.ts`, instead of skipping them.
 - [Adapters](/docs/building-blocks/guards-and-ports#choosing-an-adapter) are found in `adapters/<name>.adapter.ts`, also in subfolders. Such a file may export several, under any name.
 - Subfolders of `pages/` may hold components for [`view`](/docs/building-blocks/pages#custom-renderers), and functions that turn state into what a page shows, such as labels and formatted dates. Those do not belong in `domain/`. Subfolders of `operations/` and `subscribers/` are not allowed.
 - The folder of a [saga](/docs/building-blocks/sagas#files) may hold only `<name>.saga.ts`, `<name>.state.ts`, and `steps/<step>.step.ts`.
-- `fuchsia check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts`. An app in a single file still runs, but cannot pass the check.
+- `onacea check` rejects a definition outside its folder, such as a `command()` in `adapters/`, or an `adapter()` in `src/app.ts`. An app in a single file still runs, but cannot pass the check.
 - Tests (`*.test.*`, `*.spec.*`) can be anywhere, and other rules ignore them.
 
 ## Splitting a large domain
@@ -60,14 +60,14 @@ src/contexts/ordering/
     orders/      order-repository.ts, order-lookup.ts
 ```
 
-Eric Evans calls such a group a Module in *Domain-Driven Design*. `fuchsia new aggregate ordering/pricing/discount` creates files in one.
+Eric Evans calls such a group a Module in *Domain-Driven Design*. `onacea new aggregate ordering/pricing/discount` creates files in one.
 
 - **Name a folder after a concept that the business knows**, not after a type of code, such as `entities/` or `helpers/`.
 - **Keep an aggregate together** with its entities, factory, and events.
 - **Let the folders depend on each other in one direction.** Here, `orders` may use `pricing`. If `pricing` needs `orders` too, they are one group.
 - **Use the same names** for subfolders of `ports/` and `access/`.
 
-`fuchsia check` warns about folders of `domain/` that import each other [in a loop](/docs/tools/architecture-rules#domain-loops). The rest are conventions, which it does not look at. All folders of a context still share one model. If a word means something else in each group, make them separate contexts, which ask each other through a [contract](/docs/building-blocks/contracts).
+`onacea check` warns about folders of `domain/` that import each other [in a loop](/docs/tools/architecture-rules#domain-loops). The rest are conventions, which it does not look at. All folders of a context still share one model. If a word means something else in each group, make them separate contexts, which ask each other through a [contract](/docs/building-blocks/contracts).
 
 ## Site pages
 
@@ -87,7 +87,7 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 
 ## Import rules
 
-`fuchsia check` enforces these through the [`context-boundary`](/docs/tools/architecture-rules#rules) rule. They cover static and dynamic imports, re-exports, and import types.
+`onacea check` enforces these through the [`context-boundary`](/docs/tools/architecture-rules#rules) rule. They cover static and dynamic imports, re-exports, and import types.
 
 | From | May import from the same context |
 | --- | --- |
@@ -104,7 +104,7 @@ Pages that belong to no context, such as a home page or an error page, go in `sr
 | `sagas/` | `domain`, `ports`, `events`, `sagas` |
 | `adapters/` | `domain`, `ports`, `adapters` |
 
-`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `fuchsiajs`, and has no functions or classes. It is the only place for [`defineRoles()`](/docs/building-blocks/guards-and-ports#roles).
+`access/`, `operations/`, `pages/`, and `adapters/` may also import `src/access/roles.ts`, which may import only `onaceajs`, and has no functions or classes. It is the only place for [`defineRoles()`](/docs/building-blocks/guards-and-ports#roles).
 
 Every layer may import [`src/shared/`](#shared-code).
 
@@ -121,7 +121,7 @@ Subscribers and sagas may import the contract of a [context package](/docs/build
 
 A detour does not help: an adapter may not import a file outside `src/contexts/`, such as `src/bridge.ts`, that imports something from another context.
 
-`schemas.ts` and `index.ts` are part of what other contexts see, so they have the limits of `domain/`: no I/O and no packages. `schemas.ts` may use only `t` from `fuchsiajs`, and `index.ts` only `contract`.
+`schemas.ts` and `index.ts` are part of what other contexts see, so they have the limits of `domain/`: no I/O and no packages. `schemas.ts` may use only `t` from `onaceajs`, and `index.ts` only `contract`.
 
 Because `domain/` cannot import `events.ts`, define events in `domain/` and re-export the public ones:
 
@@ -143,7 +143,7 @@ Use a relative path for a file nearby, with one `../` at most, and an alias for 
 - `"@/ordering"` stands for the `index.ts` of that context, which has its [contract](/docs/building-blocks/contracts). Every other import names a file, with its extension.
 - An alias also works in the same context, which the files of a [saga](/docs/building-blocks/sagas#files) need: `"@/ordering/ports/stock.ts"`.
 
-The aliases do not change what a layer may import. They need these `paths` in the `compilerOptions` of `tsconfig.json`, which `fuchsia new app` adds:
+The aliases do not change what a layer may import. They need these `paths` in the `compilerOptions` of `tsconfig.json`, which `onacea new app` adds:
 
 ```json
 "paths": {
@@ -152,13 +152,13 @@ The aliases do not change what a layer may import. They need these `paths` in th
 }
 ```
 
-### Outside the `fuchsia` command
+### Outside the `onacea` command
 
-`fuchsia dev`, `check`, and `openapi` resolve the aliases, and `fuchsia build` replaces them with relative paths. Node.js does not know them, so load them when you run TypeScript files yourself, such as a script or a test:
+`onacea dev`, `check`, and `openapi` resolve the aliases, and `onacea build` replaces them with relative paths. Node.js does not know them, so load them when you run TypeScript files yourself, such as a script or a test:
 
 ```bash
-node --import @fuchsiajs/cli/aliases src/worker.ts
-node --import @fuchsiajs/cli/aliases --test
+node --import @onacea/cli/aliases src/worker.ts
+node --import @onacea/cli/aliases --test
 ```
 
 This finds `src/` next to the nearest `package.json`. Tools that resolve imports themselves, such as Vitest, need the aliases in their own configuration.
@@ -185,7 +185,7 @@ There are two exceptions:
 Put general helpers that several contexts need in `src/shared/`, such as a function that makes a slug, or the schema of a page of results:
 
 ```ts
-import { t } from "fuchsiajs";
+import { t } from "onaceajs";
 
 export const PageSchema = t.object({ page: t.int().min(1), pageSize: t.int().min(1).max(100) });
 
@@ -196,7 +196,7 @@ export const slugify = (text: string): string =>
 Every layer of every context may import it, so the [rules for `domain/`](/docs/tools/architecture-rules#no-domain-io) apply to it too:
 
 - **No I/O, clock, randomness, or packages.** A database client goes in another folder, such as `src/database.ts`, where only adapters can reach it.
-- **From `fuchsiajs`, only `t` and types.** A value object, an aggregate, or an event has a meaning in one context, so it belongs in the `domain/` of that context. To tell other contexts that something happened, use [`events.ts`](#import-rules).
+- **From `onaceajs`, only `t` and types.** A value object, an aggregate, or an event has a meaning in one context, so it belongs in the `domain/` of that context. To tell other contexts that something happened, use [`events.ts`](#import-rules).
 - **From the project, only other files in `src/shared/`.**
 
 **Share helpers, not business concepts.** When two contexts share a file, neither can change it alone. `Money` in sales may need a discount, and `Money` in accounting may allow negative amounts, so let each context have its own.
@@ -206,7 +206,7 @@ Every layer of every context may import it, so the [rules for `domain/`](/docs/t
 The same rules are available in code for custom tooling:
 
 ```ts
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout } from "onaceajs";
 
 ContextLayout.parseOperationPath("ordering/operations/place-order.op.ts");
 // { context: "ordering", operation: "placeOrder", rpcName: "ordering.placeOrder" }

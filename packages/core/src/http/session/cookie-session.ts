@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { parseCookies } from "./cookies";
 import { createSigner } from "./signature";
 
-const DEFAULT_COOKIE_NAME = "fuchsia_session";
+const DEFAULT_COOKIE_NAME = "onacea_session";
 const DEFAULT_PATH = "/";
 const DEFAULT_SAME_SITE = "Lax";
 const DEFAULT_MAX_AGE_SECONDS = 86_400;

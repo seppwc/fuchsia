@@ -1,5 +1,5 @@
-import { explorer } from "@fuchsiajs/explorer";
-import { app, command, createCookieSession, defineRoles, query, serve, t } from "fuchsiajs";
+import { explorer } from "@onacea/explorer";
+import { app, command, createCookieSession, defineRoles, query, serve, t } from "onaceajs";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -42,7 +42,7 @@ const findInvoices = query({
   ],
 });
 
-describe("@fuchsiajs/explorer in a browser", () => {
+describe("@onacea/explorer in a browser", () => {
   const operations = {
     "billing.issueInvoice": issueInvoice,
     "reports.findInvoices": findInvoices,

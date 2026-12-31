@@ -279,7 +279,7 @@ export {
 export type { AppParts } from "./composition/app-parts";
 export {
   serve,
-  type FuchsiaServer,
+  type OnaceaServer,
   type ListenOptions,
 } from "./http/server/node-server";
 export { createRequestHandler } from "./http/server/request-handler";

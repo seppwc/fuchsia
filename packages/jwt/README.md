@@ -1,9 +1,9 @@
-# `@fuchsiajs/jwt`
+# `@onacea/jwt`
 
-JSON Web Token authentication for FuchsiaJS. It verifies tokens that a service such as Auth0, Clerk, or Amazon Cognito issued, with [`jose`](https://github.com/panva/jose). It does not issue tokens.
+JSON Web Token authentication for Onacea. It verifies tokens that a service such as Auth0, Clerk, or Amazon Cognito issued, with [`jose`](https://github.com/panva/jose). It does not issue tokens.
 
 ```ts
-import { jwtAuthentication } from "@fuchsiajs/jwt";
+import { jwtAuthentication } from "@onacea/jwt";
 
 export const authenticate = jwtAuthentication({
   jwksUrl: "https://id.example.com/.well-known/jwks.json",

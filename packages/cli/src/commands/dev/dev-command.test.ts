@@ -20,7 +20,7 @@ const MINIMAL_APP_FIXTURE = resolve(
   "test/fixtures/minimal-app",
 );
 
-describe("fuchsia dev and minimal-app fixture", () => {
+describe("onacea dev and minimal-app fixture", () => {
   const tempDirs: string[] = [];
   const activeProcesses: ChildProcess[] = [];
 
@@ -33,7 +33,7 @@ describe("fuchsia dev and minimal-app fixture", () => {
     }
   });
 
-  it("passes fuchsia check against minimal-app fixture", () => {
+  it("passes onacea check against minimal-app fixture", () => {
     const result = spawnSync(process.execPath, [BIN_PATH, "check"], {
       cwd: MINIMAL_APP_FIXTURE,
       encoding: "utf8",
@@ -43,7 +43,7 @@ describe("fuchsia dev and minimal-app fixture", () => {
     expect(result.stdout).toContain("1/1 examples passed");
   });
 
-  it("starts scaffolded TS app via fuchsia dev and reloads on file change", async () => {
+  it("starts scaffolded TS app via onacea dev and reloads on file change", async () => {
     const projectDir = createTempProjectFromFixture(tempDirs);
     const child = spawn(process.execPath, [BIN_PATH, "dev"], {
       cwd: projectDir,
@@ -54,12 +54,12 @@ describe("fuchsia dev and minimal-app fixture", () => {
 
     const firstUrl = await waitForNextListeningUrl(child);
     const firstResponse = await callRpc(firstUrl, "greeting.sayHello", {
-      name: "Fuchsia",
+      name: "Onacea",
     });
 
     expect(firstResponse).toEqual({
       ok: true,
-      data: { greeting: "Hello, Fuchsia" },
+      data: { greeting: "Hello, Onacea" },
     });
 
     const opPath = join(
@@ -74,21 +74,21 @@ describe("fuchsia dev and minimal-app fixture", () => {
 
     const reloadedUrl = await waitForNextListeningUrl(child);
     const reloadedResponse = await callRpc(reloadedUrl, "greeting.sayHello", {
-      name: "Fuchsia",
+      name: "Onacea",
     });
 
     expect(reloadedResponse).toEqual({
       ok: true,
-      data: { greeting: "Hi, Fuchsia!" },
+      data: { greeting: "Hi, Onacea!" },
     });
   }, 15_000);
 
   function createTempProjectFromFixture(dirs: string[]): string {
-    const dir = mkdtempSync(join(tmpdir(), "fuchsia-dev-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "onacea-dev-test-"));
     dirs.push(dir);
     cpSync(MINIMAL_APP_FIXTURE, dir, { recursive: true });
     mkdirSync(join(dir, "node_modules"), { recursive: true });
-    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/fuchsiajs"), "dir");
+    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/onaceajs"), "dir");
     return dir;
   }
 });

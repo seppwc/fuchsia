@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { checkProject, packageImportsRule } from "../../index";
 
 const BILLING_PACKAGE = {
-  "node_modules/fuchsiajs/index.d.ts":
+  "node_modules/onaceajs/index.d.ts":
     'export interface ContractDefinition { readonly kind: "contract" }\n',
   "node_modules/@acme/billing/index.d.ts": `
-    import type { ContractDefinition } from "fuchsiajs";
+    import type { ContractDefinition } from "onaceajs";
     export declare const Billing: ContractDefinition;
     export declare const billing: () => unknown;
   `,
@@ -95,7 +95,7 @@ describe("package imports", () => {
   it.each([
     ["src/contexts/ordering/adapters/orders.ts", 'import { Pool } from "pg";\n'],
     ["src/contexts/ordering/operations/list-orders.test.ts", 'import { it } from "vitest";\n'],
-    ["src/contexts/ordering/operations/list-orders.op.ts", 'import { query } from "fuchsiajs";\n'],
+    ["src/contexts/ordering/operations/list-orders.op.ts", 'import { query } from "onaceajs";\n'],
     ["src/contexts/ordering/operations/list-orders.op.ts", 'import "@/ordering/domain/missing.ts";\n'],
     ["src/app.ts", 'import { Pool } from "pg";\n'],
   ])("are allowed in %s: %s", (path, source) => {
@@ -128,7 +128,7 @@ describe("package imports", () => {
     source: string,
     otherFiles: Record<string, string> = {},
   ): string[] {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-package-imports-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-package-imports-"));
     tempDirs.push(projectDir);
     const tsconfig = JSON.stringify({ include: ["src"] });
     const files = { ...otherFiles, "tsconfig.json": tsconfig, [path]: source };

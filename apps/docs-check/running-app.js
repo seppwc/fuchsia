@@ -15,7 +15,7 @@ export function createDatabaseFile() {
 
 /** Runs `entry` on a free port, and waits until it prints its URL. */
 export async function startApp(appDir, databaseFile, entry = "src/server.ts") {
-  const child = spawn(process.execPath, ["--import", "@fuchsiajs/cli/aliases", entry], {
+  const child = spawn(process.execPath, ["--import", "@onacea/cli/aliases", entry], {
     cwd: appDir,
     env: { ...process.env, PORT: "0", DATABASE_FILE: databaseFile },
   });

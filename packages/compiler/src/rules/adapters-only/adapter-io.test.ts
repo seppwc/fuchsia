@@ -57,7 +57,7 @@ describe("adapter I/O", () => {
   });
 
   function check(path: string, source: string): string[] {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-adapter-io-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-adapter-io-"));
     tempDirs.push(projectDir);
     const tsconfig = JSON.stringify({ include: ["src"] });
     const files = { "tsconfig.json": tsconfig, [path]: source };

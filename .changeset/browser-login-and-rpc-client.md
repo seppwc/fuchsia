@@ -1,7 +1,7 @@
 ---
-"fuchsiajs": minor
-"@fuchsiajs/cli": minor
-"@fuchsiajs/rpc-client": minor
+"onaceajs": minor
+"@onacea/cli": minor
+"@onacea/rpc-client": minor
 ---
 
 Sign in from the browser, and call operations from typed clients.
@@ -13,6 +13,6 @@ Sign in from the browser, and call operations from typed clients.
 - Queries are called with `GET` and a query string, unless they set `method: "POST"`. Input with nested objects, `t.nullable()`, or `t.union()` needs `POST`. The wrong method gets a `405`.
 - Adds `t.string().min()` and `.max()`, `t.nullable()`, and `t.union()`.
 - `HEAD` works wherever `GET` does, and a malformed request target gets a `400` or `404` instead of a `500`.
-- Adds `@fuchsiajs/rpc-client` and `fuchsia new app`.
-- Adds `fuchsia rpc-types --url <openapi-url> --out <file>`, which requests the OpenAPI document of a running app and generates a typed `createClient()`.
+- Adds `@onacea/rpc-client` and `onacea new app`.
+- Adds `onacea rpc-types --url <openapi-url> --out <file>`, which requests the OpenAPI document of a running app and generates a typed `createClient()`.
 - `SessionStore` replaces the `SessionAuthReader` type.

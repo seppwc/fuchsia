@@ -1,4 +1,4 @@
-import type { OperationMethod, TypeIr } from "fuchsiajs";
+import type { OperationMethod, TypeIr } from "onaceajs";
 import type { RpcOperation } from "./rpc-operation";
 
 const SUPPORTED_VERSION = "3.1.0";
@@ -10,7 +10,7 @@ type JsonObject = Readonly<Record<string, unknown>>;
 
 function invalid(path: string, expected: string): Error {
   return new Error(
-    `Invalid OpenAPI document of a FuchsiaJS app: "${path}" must be ${expected}.`,
+    `Invalid OpenAPI document of an Onacea app: "${path}" must be ${expected}.`,
   );
 }
 
@@ -262,7 +262,7 @@ function parseOperation(path: string, value: unknown): RpcOperation {
 }
 
 /**
- * Reads the operations from the OpenAPI document of a FuchsiaJS app. It checks the
+ * Reads the operations from the OpenAPI document of an Onacea app. It checks the
  * document, because the operations are turned into source code.
  */
 export function parseOpenApiDocument(value: unknown): RpcOperation[] {

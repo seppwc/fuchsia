@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { parseTemplate, type TemplateNode } from "fuchsiajs";
+import { parseTemplate, type TemplateNode } from "onaceajs";
 import type ts from "typescript";
 import type { CheckRule, Diagnostic, RuleContext } from "../program";
 import { createDiagnostic, findDefinitions } from "./ast-helpers";

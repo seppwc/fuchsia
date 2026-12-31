@@ -1,4 +1,4 @@
-import { page, t } from "fuchsiajs";
+import { page, t } from "onaceajs";
 
 export const signIn = page({
   access: "public",

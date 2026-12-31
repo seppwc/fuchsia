@@ -1,4 +1,4 @@
-import { ImportAliases, VERSION } from "fuchsiajs";
+import { ImportAliases, VERSION } from "onaceajs";
 
 export interface AppFile {
   /** Relative to the app directory. */
@@ -17,15 +17,15 @@ function renderManifest(appName: string): string {
     type: "module",
     engines: { node: ">=22.18" },
     scripts: {
-      dev: "fuchsia dev",
-      check: "fuchsia check",
-      build: "fuchsia build",
+      dev: "onacea dev",
+      check: "onacea check",
+      build: "onacea build",
       start: "node dist/server.js",
     },
-    dependencies: { fuchsiajs: `^${VERSION}` },
+    dependencies: { onaceajs: `^${VERSION}` },
     devDependencies: {
-      "@fuchsiajs/cli": `^${VERSION}`,
-      "@fuchsiajs/compiler": `^${VERSION}`,
+      "@onacea/cli": `^${VERSION}`,
+      "@onacea/compiler": `^${VERSION}`,
       "@types/node": "^22.0.0",
       typescript: "^5.9.3 || ^6.0.0",
     },
@@ -53,7 +53,7 @@ dist/
 .env
 `;
 
-const APP_DEFINITION = `import { app } from "fuchsiajs";
+const APP_DEFINITION = `import { app } from "onaceajs";
 
 export const application = app({
   contexts: new URL("./contexts", import.meta.url),
@@ -62,7 +62,7 @@ export const application = app({
 });
 `;
 
-const SERVER_ENTRY = `import { serve } from "fuchsiajs";
+const SERVER_ENTRY = `import { serve } from "onaceajs";
 import { application } from "./app.ts";
 
 const server = await serve(application, { port: Number(process.env.PORT ?? 3000) });
@@ -72,7 +72,7 @@ console.log(\`Listening on \${server.url}\`);
 process.once("SIGTERM", () => void server.close());
 `;
 
-const SAY_HELLO = `import { query, t } from "fuchsiajs";
+const SAY_HELLO = `import { query, t } from "onaceajs";
 
 export const sayHello = query({
   access: "public",
@@ -98,7 +98,7 @@ export const sayHello = query({
 });
 `;
 
-const HOME_PAGE = `import { page, t } from "fuchsiajs";
+const HOME_PAGE = `import { page, t } from "onaceajs";
 
 export const index = page({
   access: "public",

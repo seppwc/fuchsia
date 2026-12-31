@@ -1,4 +1,4 @@
-import { rule, type TeamRuleConfig, type TeamRuleContext } from "fuchsiajs/rules";
+import { rule, type TeamRuleConfig, type TeamRuleContext } from "onaceajs/rules";
 import { describe, expect, it } from "vitest";
 import { testRule } from "./test-rule";
 
@@ -61,7 +61,7 @@ describe("the finders of a rule", () => {
           run: option("run") !== null,
         })),
       {
-        [ORDER_FILE]: `import { command as define, event, query, t } from "fuchsiajs";
+        [ORDER_FILE]: `import { command as define, event, query, t } from "onaceajs";
           export const placeOrder = define({ access: "public", run() {} } as never);
           export const getOrder = query({} as never);
           export const OrderPlaced = event("OrderPlaced", t.object({}));`,
@@ -81,16 +81,16 @@ describe("the finders of a rule", () => {
     ];
 
     const found = inspect(({ findDefinitions }) => findDefinitions().map(({ kind }) => kind), {
-      "src/all.ts": `import { ${kinds.join(", ")} } from "fuchsiajs";
+      "src/all.ts": `import { ${kinds.join(", ")} } from "onaceajs";
         ${kinds.map((kind) => `(${kind} as Function)();\n${kind}({} as never);`).join("\n")}`,
     });
 
     expect(found).toEqual(kinds);
   });
 
-  it("ignores a function that only has the name of one from fuchsiajs", () => {
+  it("ignores a function that only has the name of one from onaceajs", () => {
     const found = inspect(({ findDefinitions }) => findDefinitions("query"), {
-      "src/database.ts": 'import "fuchsiajs"; const query = (sql: object) => sql; query({});',
+      "src/database.ts": 'import "onaceajs"; const query = (sql: object) => sql; query({});',
     });
 
     expect(found).toEqual([]);

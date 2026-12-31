@@ -5,10 +5,10 @@ import {
   CONFIG_FILE,
   TYPESCRIPT_VERSION,
   type CheckedDiagnostic,
-} from "@fuchsiajs/compiler";
+} from "@onacea/compiler";
 import type ts from "typescript";
 
-const SOURCE = "fuchsia";
+const SOURCE = "onacea";
 /** TypeScript requires a number. Its own go up to five digits. */
 const DIAGNOSTIC_CODE = 100_000;
 
@@ -48,7 +48,7 @@ export class EditorDiagnostics {
     }
     const { diagnostics, failure } = this.check(program);
     if (failure !== undefined) {
-      const text = `The rules of FuchsiaJS cannot run. ${failure}`;
+      const text = `The rules of Onacea cannot run. ${failure}`;
       return [this.createDiagnostic(sourceFile, 0, 0, "warning", text)];
     }
     return diagnostics

@@ -9,7 +9,7 @@ import {
   page,
   query,
   t,
-} from "fuchsiajs";
+} from "onaceajs";
 import { describe, expect, it } from "vitest";
 import { lambda, type LambdaHttpEvent } from "./index";
 
@@ -114,7 +114,7 @@ describe("lambda", () => {
   });
 
   it("encodes public files as base64, and leaves the body out for HEAD", async () => {
-    const publicDir = mkdtempSync(join(tmpdir(), "fuchsia-lambda-"));
+    const publicDir = mkdtempSync(join(tmpdir(), "onacea-lambda-"));
     writeFileSync(join(publicDir, "logo.png"), Buffer.from([0x89, 0x50, 0xff]));
     const handler = lambda(app({ contexts: {}, publicDir }));
 

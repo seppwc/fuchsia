@@ -1,5 +1,5 @@
 import { relative, sep } from "node:path";
-import { ContextLayout } from "fuchsiajs";
+import { ContextLayout } from "onaceajs";
 import ts from "typescript";
 import type { CheckRule, RuleContext } from "../program";
 import { createDiagnostic, forEachDescendant, getFrameworkFunctionName } from "./ast-helpers";

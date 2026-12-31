@@ -3,7 +3,7 @@
 An app has two parts: `app()` describes it, and `serve()` starts it as a `node:http` server.
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { consoleMailer } from "./contexts/notifications/adapters/console-mailer.ts";
 import {
   inMemoryOrderLookup,
@@ -24,7 +24,7 @@ export const orderDesk = app({
 ```
 
 ```ts filename="src/server.ts"
-import { serve } from "fuchsiajs";
+import { serve } from "onaceajs";
 import { orderDesk } from "./app.ts";
 
 const server = await serve(orderDesk, { port: Number(process.env.PORT ?? 3000) });
@@ -34,7 +34,7 @@ console.log(`Listening on ${server.url}`);
 process.once("SIGTERM", () => void server.close());
 ```
 
-`fuchsia dev` and `fuchsia build` expect these file names. In development, the app finds your operations by reading `contexts/`. The [build](/docs/tools/cli#fuchsia-build) replaces that with a generated list. Keep `serve()` out of `app.ts`, so that other files can import the app without starting it.
+`onacea dev` and `onacea build` expect these file names. In development, the app finds your operations by reading `contexts/`. The [build](/docs/tools/cli#onacea-build) replaces that with a generated list. Keep `serve()` out of `app.ts`, so that other files can import the app without starting it.
 
 ## `app()`
 
@@ -50,7 +50,7 @@ process.once("SIGTERM", () => void server.close());
 One codebase can have a function for each context, or for each operation. `lambda()`, `cloudFunction()`, and `createRequestHandler()` take the parts to serve as their second argument:
 
 ```ts
-import { createRequestHandler } from "fuchsiajs";
+import { createRequestHandler } from "onaceajs";
 import { orderDesk } from "./app.ts";
 
 const handle = await createRequestHandler(orderDesk, {

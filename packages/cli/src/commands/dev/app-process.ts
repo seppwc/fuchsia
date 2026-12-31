@@ -4,7 +4,7 @@ import { findAliasesModule } from "../../import-aliases/enable-aliases";
 const DEBOUNCE_MS = 100;
 const KILL_TIMEOUT_MS = 2_000;
 
-/** The app that `fuchsia dev` runs, in a process that can be replaced. */
+/** The app that `onacea dev` runs, in a process that can be replaced. */
 export class AppProcess {
   private child: ChildProcess | null = null;
   private stopped = false;

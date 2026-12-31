@@ -1,4 +1,4 @@
-import type { SagaRecord, SagaStore } from "fuchsiajs";
+import type { SagaRecord, SagaStore } from "onaceajs";
 import type { ClientSession, Db } from "mongodb";
 
 interface SagaKey {
@@ -59,11 +59,11 @@ function toRecord({
 }
 
 /**
- * Stores the progress of sagas in the collection `fuchsia_sagas`. Use it with
+ * Stores the progress of sagas in the collection `onacea_sagas`. Use it with
  * `mongoTransaction()` and `mongoOutbox()`, on the same database.
  */
 export function mongoSagas(database: Db): SagaStore {
-  const sagas = database.collection<SagaDocument>("fuchsia_sagas");
+  const sagas = database.collection<SagaDocument>("onacea_sagas");
   return {
     async load(saga, id, tx) {
       // Reading does not lock a document, but changing it does.

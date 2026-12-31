@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { buildOpenApiDocument, loadContexts, readAppInfo } from "fuchsiajs";
+import { buildOpenApiDocument, loadContexts, readAppInfo } from "onaceajs";
 import {
   EXIT_SUCCESS,
   type CliCommand,

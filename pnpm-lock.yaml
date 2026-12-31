@@ -11,7 +11,7 @@ importers:
       '@changesets/cli':
         specifier: ^3.1.0
         version: 3.2.0
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:packages/eslint-config
       '@types/node':
@@ -81,34 +81,34 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.0.0
         version: 3.1198.0
-      '@fuchsiajs/cli':
+      '@onacea/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@fuchsiajs/cloud-function':
+      '@onacea/cloud-function':
         specifier: workspace:*
         version: link:../../packages/cloud-function
-      '@fuchsiajs/compiler':
+      '@onacea/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
-      '@fuchsiajs/explorer':
+      '@onacea/explorer':
         specifier: workspace:*
         version: link:../../packages/explorer
-      '@fuchsiajs/jwt':
+      '@onacea/jwt':
         specifier: workspace:*
         version: link:../../packages/jwt
-      '@fuchsiajs/lambda':
+      '@onacea/lambda':
         specifier: workspace:*
         version: link:../../packages/lambda
-      '@fuchsiajs/mongo':
+      '@onacea/mongo':
         specifier: workspace:*
         version: link:../../packages/mongo
-      '@fuchsiajs/opentelemetry':
+      '@onacea/opentelemetry':
         specifier: workspace:*
         version: link:../../packages/opentelemetry
-      '@fuchsiajs/postgres':
+      '@onacea/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
-      '@fuchsiajs/swagger':
+      '@onacea/swagger':
         specifier: workspace:*
         version: link:../../packages/swagger
       '@google-cloud/pubsub':
@@ -120,7 +120,7 @@ importers:
       '@types/pg':
         specifier: ^8.0.0
         version: 8.23.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../../packages/core
       mongodb:
@@ -138,14 +138,14 @@ importers:
 
   examples/support-desk:
     dependencies:
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../../packages/core
     devDependencies:
-      '@fuchsiajs/cli':
+      '@onacea/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@fuchsiajs/compiler':
+      '@onacea/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
       '@types/node':
@@ -157,20 +157,20 @@ importers:
 
   packages/cli:
     dependencies:
-      '@fuchsiajs/compiler':
+      '@onacea/compiler':
         specifier: workspace:*
         version: link:../compiler
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/rpc-client':
+      '@onacea/rpc-client':
         specifier: workspace:*
         version: link:../rpc-client
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
@@ -185,10 +185,10 @@ importers:
 
   packages/cloud-function:
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       '@google-cloud/functions-framework':
@@ -197,7 +197,7 @@ importers:
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       typescript:
@@ -209,17 +209,17 @@ importers:
 
   packages/compiler:
     dependencies:
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       typescript:
         specifier: ^5.9.3 || ^6.0.0
         version: 5.9.3
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
@@ -231,10 +231,10 @@ importers:
 
   packages/core:
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
@@ -273,16 +273,16 @@ importers:
 
   packages/explorer:
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       typescript:
@@ -298,16 +298,16 @@ importers:
         specifier: ^6.0.0
         version: 6.3.1
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       typescript:
@@ -319,16 +319,16 @@ importers:
 
   packages/lambda:
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       typescript:
@@ -340,16 +340,16 @@ importers:
 
   packages/mongo:
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       mongodb:
@@ -367,10 +367,10 @@ importers:
 
   packages/opentelemetry:
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       '@opentelemetry/api':
@@ -385,7 +385,7 @@ importers:
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       typescript:
@@ -400,10 +400,10 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.4
         version: 0.6.4
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       '@types/pg':
@@ -412,7 +412,7 @@ importers:
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       pg:
@@ -427,10 +427,10 @@ importers:
 
   packages/rpc-client:
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
@@ -449,16 +449,16 @@ importers:
         specifier: ^5.36.0
         version: 5.36.0
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       typescript:
@@ -472,20 +472,20 @@ importers:
 
   packages/typescript-plugin:
     dependencies:
-      '@fuchsiajs/compiler':
+      '@onacea/compiler':
         specifier: workspace:*
         version: link:../compiler
     devDependencies:
-      '@fuchsiajs/eslint-config':
+      '@onacea/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@fuchsiajs/typescript-config':
+      '@onacea/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
-      fuchsiajs:
+      onaceajs:
         specifier: workspace:*
         version: link:../core
       typescript:

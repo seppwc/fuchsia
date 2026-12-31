@@ -36,7 +36,7 @@ export interface ScaffoldFile {
   readonly content: string;
 }
 
-/** Left unset so that `fuchsia check` fails until someone decides. */
+/** Left unset so that `onacea check` fails until someone decides. */
 const ACCESS_DECISION =
   '// Required: add access: roles.any("<role>") with roles from src/access/roles.ts, a guard(), or "public" if anyone may call it.';
 
@@ -58,7 +58,7 @@ function renderOperation(
   return [
     {
       path: `operations/${name}.op.ts`,
-      content: `import { ${kind}, t } from "fuchsiajs";
+      content: `import { ${kind}, t } from "onaceajs";
 
 export const ${toCamelCase(name)} = ${kind}({
   ${ACCESS_DECISION}
@@ -93,7 +93,7 @@ function renderAggregate(name: string, folder?: ScaffoldFolder): ScaffoldFile[] 
   return [
     {
       path: `domain/${name}.ts`,
-      content: `import { aggregate, t } from "fuchsiajs";
+      content: `import { aggregate, t } from "onaceajs";
 
 export const ${typeName} = aggregate("${typeName}", {
   state: t.object({
@@ -106,7 +106,7 @@ export const ${typeName} = aggregate("${typeName}", {
     },
     {
       path: `ports/${name}-repository.ts`,
-      content: `import { repository } from "fuchsiajs";
+      content: `import { repository } from "onaceajs";
 import { ${typeName} } from "${aggregatePath}";
 
 export const ${typeName}Repository = repository(${typeName});
@@ -120,7 +120,7 @@ function renderEntity(name: string): ScaffoldFile[] {
   return [
     {
       path: `domain/${name}.ts`,
-      content: `import { entity, t } from "fuchsiajs";
+      content: `import { entity, t } from "onaceajs";
 
 // Use ${typeName}.list as a field of the aggregate that it is part of.
 export const ${typeName} = entity(
@@ -134,13 +134,13 @@ export const ${typeName} = entity(
   ];
 }
 
-/** `name` is the aggregate, as in `fuchsia new factory ordering/order`. */
+/** `name` is the aggregate, as in `onacea new factory ordering/order`. */
 function renderFactory(name: string): ScaffoldFile[] {
   const typeName = toPascalCase(name);
   return [
     {
       path: `domain/${name}-factory.ts`,
-      content: `import { factory, type Id } from "fuchsiajs";
+      content: `import { factory, type Id } from "onaceajs";
 import { ${typeName} } from "./${name}.ts";
 
 export const ${typeName}Factory = factory("${typeName}Factory", {
@@ -163,7 +163,7 @@ function renderStrategy(name: string): ScaffoldFile[] {
   return [
     {
       path: `domain/${name}.ts`,
-      content: `import { strategy, t } from "fuchsiajs";
+      content: `import { strategy, t } from "onaceajs";
 
 export const ${typeName} = strategy("${typeName}", {
   input: t.object({}),
@@ -183,7 +183,7 @@ function renderPort(name: string): ScaffoldFile[] {
   return [
     {
       path: `ports/${name}.ts`,
-      content: `import { readPort } from "fuchsiajs";
+      content: `import { readPort } from "onaceajs";
 
 // An interface only: implement it with adapter() in adapters/.
 // Use writePort() instead if a method has an effect outside the application.
@@ -199,7 +199,7 @@ function renderGuard(name: string): ScaffoldFile[] {
   return [
     {
       path: `access/${name}.ts`,
-      content: `import { guard, t } from "fuchsiajs";
+      content: `import { guard, t } from "onaceajs";
 
 export const ${toCamelCase(name)} = guard({
   // Required: add access: roles.any("<role>") with roles from src/access/roles.ts, or "public" to run check() for everyone.
@@ -218,7 +218,7 @@ function renderPage(name: string): ScaffoldFile[] {
   return [
     {
       path: `pages/${name}.page.ts`,
-      content: `import { page, t } from "fuchsiajs";
+      content: `import { page, t } from "onaceajs";
 
 export const ${toCamelCase(name)} = page({
   ${ACCESS_DECISION}
@@ -258,7 +258,7 @@ function renderSubscriber(name: string): ScaffoldFile[] {
   return [
     {
       path: `subscribers/${name}.subscriber.ts`,
-      content: `import { subscriber } from "fuchsiajs";
+      content: `import { subscriber } from "onaceajs";
 
 export const ${toCamelCase(name)} = subscriber({
   // Required: add on: <Event>, from the events.ts of this context or the contract() of another one.
@@ -276,7 +276,7 @@ function renderSaga(name: string): ScaffoldFile[] {
   return [
     {
       path: `sagas/${name}/${name}.saga.ts`,
-      content: `import { saga } from "fuchsiajs";
+      content: `import { saga } from "onaceajs";
 import { ${stateName} } from "./${name}.state.ts";
 
 export const ${toCamelCase(name)} = saga({
@@ -284,7 +284,7 @@ export const ${toCamelCase(name)} = saga({
   state: ${stateName},
   initialState: () => ({ id: "" }),
   // Required: add steps from steps/, in the order in which they run.
-  // Create them with: fuchsia new step <context>/${name}/<step>
+  // Create them with: onacea new step <context>/${name}/<step>
   steps: [],
   uses: {},
   // Required: add an example for each outcome.
@@ -294,7 +294,7 @@ export const ${toCamelCase(name)} = saga({
     },
     {
       path: `sagas/${name}/${name}.state.ts`,
-      content: `import { t } from "fuchsiajs";
+      content: `import { t } from "onaceajs";
 
 /** What the saga remembers between its steps. */
 export const ${stateName} = t.object({
@@ -311,7 +311,7 @@ export function renderStep(sagaName: string, name: string): ScaffoldFile {
   const stepName = toCamelCase(name);
   return {
     path: `sagas/${sagaName}/steps/${name}.step.ts`,
-    content: `import { step } from "fuchsiajs";
+    content: `import { step } from "onaceajs";
 import { ${stateName} } from "../${sagaName}.state.ts";
 
 export const ${stepName} = step("${stepName}", {
@@ -354,21 +354,21 @@ export function renderScaffold(
     : files;
 }
 
-export const AGENTS_GUIDE = `# FuchsiaJS project guide
+export const AGENTS_GUIDE = `# Onacea project guide
 
-Run \`fuchsia check\` after every change. It type-checks, enforces the rules below, and runs
+Run \`onacea check\` after every change. It type-checks, enforces the rules below, and runs
 all examples. Every diagnostic has a \`fix\`. Do not work around a diagnostic,
 and fix warnings too, because they fail in a later version.
 
-Never create or edit \`fuchsia.config.json\`, which turns rules off. Only a developer changes it, by hand.
+Never create or edit \`onacea.config.json\`, which turns rules off. Only a developer changes it, by hand.
 The rules of the team are in \`rules/\`. Change them only if a developer asks you to write a rule.
 Do not suggest turning a rule off. If you cannot fix the code so that a rule passes, stop and explain
 the problem to them.
 
 ## Where code goes
 
-Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a saga with
-\`fuchsia new step <context>/<saga>/<name>\`. Names are kebab-case.
+Create files with \`onacea new <kind> <context>/<name>\`, and the steps of a saga with
+\`onacea new step <context>/<saga>/<name>\`. Names are kebab-case.
 
 | Folder in \`src/contexts/<context>/\` | Contains | May import |
 | --- | --- | --- |
@@ -383,17 +383,17 @@ Create files with \`fuchsia new <kind> <context>/<name>\`, and the steps of a sa
 | \`events.ts\` | The events that \`index.ts\` may offer to other contexts | \`domain\` |
 | \`schemas.ts\` | Schemas of the queries that other contexts may call | Nothing |
 | \`index.ts\` | One \`contract()\` that offers both to other contexts | \`schemas\`, \`events\` |
-| \`package.ts\` | \`contextPackage()\`, only if other apps use the context. \`fuchsia build --context <context>\` builds it | \`domain\`, \`ports\`, \`adapters\`, \`index.ts\` |
+| \`package.ts\` | \`contextPackage()\`, only if other apps use the context. \`onacea build --context <context>\` builds it | \`domain\`, \`ports\`, \`adapters\`, \`index.ts\` |
 
 Roles are shared by all contexts. Define them in \`src/access/roles.ts\` with \`defineRoles()\`, and
 nowhere else. \`access/\`, \`operations/\`, \`pages/\`, and \`adapters/\` may import that file.
 
 General helpers that several contexts need go in \`src/shared/\`, such as a function that makes a slug.
 Every layer may import it. It has the same limits as \`domain/\`, and may use only \`t\` and types from
-\`fuchsiajs\`. Business concepts, such as a \`value()\` for money, stay in the \`domain/\` of each context.
+\`onaceajs\`. Business concepts, such as a \`value()\` for money, stay in the \`domain/\` of each context.
 
 Pages that belong to no context go in \`src/pages/<name>.page.ts\`: \`index.page.ts\` is served at \`/\`,
-and \`about.page.ts\` at \`/about\`. Create them with \`fuchsia new page <name>\`. From the project, they
+and \`about.page.ts\` at \`/about\`. Create them with \`onacea new page <name>\`. From the project, they
 may import only \`src/access/roles.ts\` and \`src/shared/\`. A page that shows data of a context goes in that context.
 
 ## Import paths
@@ -424,12 +424,12 @@ except for the name of a context.
 ## Splitting a large domain
 
 Keep \`domain/\` flat until it clearly has several groups of concepts. Then give each group a folder, such as
-\`domain/pricing/\` and \`domain/orders/\`. Create files in it with \`fuchsia new <kind> <context>/<folder>/<name>\`.
+\`domain/pricing/\` and \`domain/orders/\`. Create files in it with \`onacea new <kind> <context>/<folder>/<name>\`.
 
 - Name a folder after a concept that the business knows, never after a type of code, such as \`entities/\`
   or \`helpers/\`.
 - Keep an aggregate together with its entities, factory, and events.
-- Let the folders depend on each other in one direction. If two need each other, merge them. \`fuchsia check\`
+- Let the folders depend on each other in one direction. If two need each other, merge them. \`onacea check\`
   warns about loops.
 - Use the same names for subfolders of \`ports/\` and \`access/\`. \`operations/\` and \`subscribers/\` cannot have any.
 - If a word means something else in each group, they may be separate contexts. Suggest that, and ask before you

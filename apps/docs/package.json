@@ -2,7 +2,7 @@
   "name": "docs",
   "version": "0.0.1",
   "private": true,
-  "description": "FuchsiaJS Documentation",
+  "description": "Onacea Documentation",
   "scripts": {
     "dev": "WATCHPACK_POLLING=true next dev",
     "build": "next build",

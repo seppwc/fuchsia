@@ -3,7 +3,7 @@ import { command } from "../../application/operations/operation";
 import { defineRoles } from "../../application/access/roles";
 import { t } from "../../schema/t";
 import { app } from "../../composition/app";
-import { serve, type FuchsiaServer } from "../server/node-server";
+import { serve, type OnaceaServer } from "../server/node-server";
 import { createCookieSession } from "./cookie-session";
 import { hmacSign } from "./signature";
 
@@ -110,7 +110,7 @@ describe("createCookieSession", () => {
 });
 
 describe("serve form-urlencoded POST, cookie sessions, and CSRF", () => {
-  const activeServers: FuchsiaServer[] = [];
+  const activeServers: OnaceaServer[] = [];
 
   afterEach(async () => {
     while (activeServers.length > 0) {

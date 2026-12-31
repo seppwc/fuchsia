@@ -1,4 +1,4 @@
-import { readPort } from "fuchsiajs";
+import { readPort } from "onaceajs";
 
 export const Clock = readPort<{
   now(): Date;

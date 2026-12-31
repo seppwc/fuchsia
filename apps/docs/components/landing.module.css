@@ -16,7 +16,7 @@
   line-height: 1.6;
 }
 
-/* The notice that FuchsiaJS is unreleased is only for the documentation. */
+/* The notice that Onacea is unreleased is only for the documentation. */
 :global(body):has(.page) :global(.nextra-banner-container) {
   display: none;
 }

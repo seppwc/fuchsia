@@ -8,15 +8,15 @@ New to terms such as aggregate, port, and adapter? Read [Core Concepts](/docs/co
 
 - **Node.js `>=22.18`**, which runs TypeScript files directly.
 - **ES modules**: `"type": "module"` in `package.json`.
-- **TypeScript `5.9` or `6`**. FuchsiaJS does not support TypeScript 7 yet.
+- **TypeScript `5.9` or `6`**. Onacea does not support TypeScript 7 yet.
 
-To start from a working app instead of an empty folder, run `npx @fuchsiajs/cli new app billing-service`, then `npm install` in it, and continue at [step 3](#3-scaffold-a-context-and-a-command).
+To start from a working app instead of an empty folder, run `npx @onacea/cli new app billing-service`, then `npm install` in it, and continue at [step 3](#3-scaffold-a-context-and-a-command).
 
 ## 1. Install
 
 ```bash
-npm install fuchsiajs
-npm install -D @fuchsiajs/cli @fuchsiajs/compiler typescript@6 @types/node
+npm install onaceajs
+npm install -D @onacea/cli @onacea/compiler typescript@6 @types/node
 ```
 
 ## 2. Configure TypeScript
@@ -55,9 +55,9 @@ Node strips types but does not rewrite import paths, so relative imports need th
 Names must be kebab-case (`/^[a-z][a-z0-9-]*$/`).
 
 ```bash
-npx fuchsia new agents
-npx fuchsia new context billing
-npx fuchsia new command billing/issue-invoice
+npx onacea new agents
+npx onacea new context billing
+npx onacea new command billing/issue-invoice
 ```
 
 ```text
@@ -73,7 +73,7 @@ src/contexts/billing/
   events.ts
 ```
 
-`new agents` writes an `AGENTS.md` that teaches these conventions to coding agents. You can also [connect an agent](/docs/tools/coding-agents) to the project. The generated command has no `access` yet, so `fuchsia check` fails until you decide who may call it.
+`new agents` writes an `AGENTS.md` that teaches these conventions to coding agents. You can also [connect an agent](/docs/tools/coding-agents) to the project. The generated command has no `access` yet, so `onacea check` fails until you decide who may call it.
 
 See [Context Layout](/docs/building-blocks/layout) for what belongs in each folder.
 
@@ -82,7 +82,7 @@ See [Context Layout](/docs/building-blocks/layout) for what belongs in each fold
 An aggregate declares its `state` schema, typed `errors`, and `actions`. An action returns the next state, or a failure.
 
 ```ts filename="src/contexts/billing/domain/invoice.ts"
-import { aggregate, t } from "fuchsiajs";
+import { aggregate, t } from "onaceajs";
 
 export const Invoice = aggregate("Invoice", {
   state: t.object({
@@ -108,14 +108,14 @@ export const Invoice = aggregate("Invoice", {
 A port is an interface to something outside your application, such as a database. The operation depends on the port, and an adapter supplies the implementation. `repository()` declares the port that loads and saves an aggregate.
 
 ```ts filename="src/contexts/billing/ports/invoice-repository.ts"
-import { repository } from "fuchsiajs";
+import { repository } from "onaceajs";
 import { Invoice } from "../domain/invoice.ts";
 
 export const InvoiceRepository = repository(Invoice);
 ```
 
 ```ts filename="src/contexts/billing/adapters/in-memory-invoice-repository.ts"
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { Invoice } from "../domain/invoice.ts";
 import { InvoiceRepository } from "../ports/invoice-repository.ts";
 
@@ -145,7 +145,7 @@ export const inMemoryInvoiceRepository = adapter(InvoiceRepository, {
 Replace the scaffolded file:
 
 ```ts filename="src/contexts/billing/operations/issue-invoice.op.ts"
-import { command, t, type Id } from "fuchsiajs";
+import { command, t, type Id } from "onaceajs";
 import { Invoice } from "../domain/invoice.ts";
 import { InvoiceRepository } from "../ports/invoice-repository.ts";
 
@@ -206,10 +206,10 @@ export const issueInvoice = command({
 
 ## 7. Describe and start the app
 
-`app()` connects the ports to their adapters, and `serve()` starts the app. `fuchsia dev` runs `src/server.ts` and passes `--port` through the `PORT` environment variable, so that file has to read it.
+`app()` connects the ports to their adapters, and `serve()` starts the app. `onacea dev` runs `src/server.ts` and passes `--port` through the `PORT` environment variable, so that file has to read it.
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { inMemoryInvoiceRepository } from "./contexts/billing/adapters/in-memory-invoice-repository.ts";
 
 export const invoicing = app({
@@ -219,7 +219,7 @@ export const invoicing = app({
 ```
 
 ```ts filename="src/server.ts"
-import { serve } from "fuchsiajs";
+import { serve } from "onaceajs";
 import { invoicing } from "./app.ts";
 
 const server = await serve(invoicing, { port: Number(process.env.PORT ?? 3000) });
@@ -234,10 +234,10 @@ If you started from `new app`, keep `pages: new URL("./pages", import.meta.url)`
 ## 8. Check, run, and call it
 
 ```bash
-npx fuchsia check
+npx onacea check
 # Check passed: 3/3 examples passed
 
-npx fuchsia dev --port 3000
+npx onacea dev --port 3000
 ```
 
 ```bash
@@ -260,14 +260,14 @@ The file `issue-invoice.op.ts` in `billing/` became `billing.issueInvoice`: keba
 The [API Explorer](/docs/http/openapi#api-explorer) shows your operations, and runs them without `curl`:
 
 ```bash
-npm install @fuchsiajs/explorer
+npm install @onacea/explorer
 ```
 
 Add it to `app()`:
 
 ```ts filename="src/app.ts"
-import { explorer } from "@fuchsiajs/explorer";
-import { app } from "fuchsiajs";
+import { explorer } from "@onacea/explorer";
+import { app } from "onaceajs";
 import { inMemoryInvoiceRepository } from "./contexts/billing/adapters/in-memory-invoice-repository.ts";
 
 export const invoicing = app({

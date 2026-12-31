@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { isTeamRule, type TeamRule } from "fuchsiajs/rules";
+import { isTeamRule, type TeamRule } from "onaceajs/rules";
 import ts from "typescript";
 import { loadProjectConfig } from "../config/project-config";
 import {
@@ -67,7 +67,7 @@ export interface CheckProjectOptions {
 
 /** What `checkProject()` found. */
 export interface CheckedDiagnostic extends Diagnostic {
-  /** A warning does not fail `fuchsia check`. */
+  /** A warning does not fail `onacea check`. */
   readonly severity: "error" | "warning";
 }
 
@@ -131,7 +131,7 @@ function withSeverity(
   return { ...current, severity: current.failsFrom === undefined ? "error" : "warning" };
 }
 
-/** Runs the rules on a project, as its `fuchsia.config.json` configures them. */
+/** Runs the rules on a project, as its `onacea.config.json` configures them. */
 export function checkProject(
   projectRoot: string,
   options: CheckProjectOptions = {},
@@ -159,7 +159,7 @@ export function checkProject(
 
 /**
  * Runs the built-in rules on a program that exists already, such as that of an editor, as the
- * `fuchsia.config.json` of the project configures them. Leaves out TypeScript errors and the rules
+ * `onacea.config.json` of the project configures them. Leaves out TypeScript errors and the rules
  * of a team. The program must come from the minor version of TypeScript in `TYPESCRIPT_VERSION`.
  */
 export function checkProgram(program: ts.Program, projectRoot: string): CheckedDiagnostic[] {

@@ -1,7 +1,7 @@
 ---
-"fuchsiajs": minor
-"@fuchsiajs/postgres": minor
-"@fuchsiajs/mongo": minor
+"onaceajs": minor
+"@onacea/postgres": minor
+"@onacea/mongo": minor
 ---
 
 Give adapters the transaction, and tell them which request they work for.

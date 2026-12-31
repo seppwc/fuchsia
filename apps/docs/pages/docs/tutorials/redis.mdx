@@ -30,7 +30,7 @@ Without the `error` listener, a lost connection would stop the process.
 The cache is another adapter for the same `TicketLookup` port. It answers what it can, and passes the rest to the real one:
 
 ```ts filename="src/contexts/tickets/adapters/redis-ticket-cache.ts"
-import { adapter, type InferPortMethods, type PortAdapter } from "fuchsiajs";
+import { adapter, type InferPortMethods, type PortAdapter } from "onaceajs";
 import { redis } from "~/database/redis.ts";
 import { Ticket, type TicketState } from "../domain/ticket.ts";
 import { TicketCache } from "../ports/ticket-cache.ts";
@@ -87,7 +87,7 @@ export const redisTicketCache = adapter(TicketCache, {
 A closed ticket must not keep showing as open. Declare the ability to clear an entry, and use it when a ticket closes:
 
 ```ts filename="src/contexts/tickets/ports/ticket-cache.ts"
-import { writePort, type Id } from "fuchsiajs";
+import { writePort, type Id } from "onaceajs";
 
 export const TicketCache = writePort<{
   evict(ticketId: Id<"ticket">): Promise<void>;
@@ -95,7 +95,7 @@ export const TicketCache = writePort<{
 ```
 
 ```ts filename="src/contexts/tickets/subscribers/evict-closed-ticket.subscriber.ts"
-import { subscriber } from "fuchsiajs";
+import { subscriber } from "onaceajs";
 import { TicketClosed } from "../events.ts";
 import { TicketCache } from "../ports/ticket-cache.ts";
 
@@ -117,7 +117,7 @@ That is acceptable for display, but not for decisions. Commands always load thro
 ## 4. Wire it up
 
 ```ts filename="src/app.ts"
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 import { authenticate } from "./access/authenticate.ts";
 import { consoleStaffNotifier } from "./contexts/notifications/adapters/console-staff-notifier.ts";
 import {

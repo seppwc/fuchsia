@@ -7,7 +7,7 @@ Browsers limit what one site can do with another. `cors` allows more than they d
 Browsers do not let a page on one origin read responses from another. If your front end is on `https://app.example.com` and this app on `https://api.example.com`, allow the front end with `cors`:
 
 ```ts
-import { app, serve } from "fuchsiajs";
+import { app, serve } from "onaceajs";
 
 const server = await serve(app({
   contexts: {},
@@ -35,7 +35,7 @@ Every response has these headers:
 Pages that need more have to say so. `securityHeaders` replaces a header, adds one, or leaves one out with `null`:
 
 ```ts
-import { app } from "fuchsiajs";
+import { app } from "onaceajs";
 
 export const orderDesk = app({
   contexts: new URL("./contexts", import.meta.url),

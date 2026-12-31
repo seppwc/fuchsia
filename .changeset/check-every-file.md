@@ -1,9 +1,9 @@
 ---
-"@fuchsiajs/compiler": minor
-"@fuchsiajs/cli": minor
+"@onacea/compiler": minor
+"@onacea/cli": minor
 ---
 
-**Breaking:** `fuchsia check` no longer skips code that could escape its rules:
+**Breaking:** `onacea check` no longer skips code that could escape its rules:
 
 - A JavaScript file in `src/contexts/`, `src/pages/`, or `src/shared/` is rejected, unless `allowJs` makes it part of the TypeScript project. Before, only operations, pages, subscribers, and sagas were.
 - `// @ts-nocheck` is rejected in those folders and in `src/access/roles.ts`, except in tests. `noCheck` in `tsconfig.json` has no effect on the check.

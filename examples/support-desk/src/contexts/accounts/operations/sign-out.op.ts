@@ -1,4 +1,4 @@
-import { command, t } from "fuchsiajs";
+import { command, t } from "onaceajs";
 
 export const signOut = command({
   access: "public",

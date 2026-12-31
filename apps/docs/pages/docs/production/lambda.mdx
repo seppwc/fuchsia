@@ -1,28 +1,28 @@
 # AWS Lambda
 
-`lambda(app, parts?)` from `@fuchsiajs/lambda` turns an [app](/docs/http/server#app) into the handler of a Lambda function. URLs, access, sessions, and errors work as they do with `serve()`.
+`lambda(app, parts?)` from `@onacea/lambda` turns an [app](/docs/http/server#app) into the handler of a Lambda function. URLs, access, sessions, and errors work as they do with `serve()`.
 
 ```bash
-npm install @fuchsiajs/lambda
+npm install @onacea/lambda
 ```
 
 ## Serve the whole app
 
 ```ts filename="src/lambda/everything.ts"
-import { lambda } from "@fuchsiajs/lambda";
+import { lambda } from "@onacea/lambda";
 import { orderDesk } from "../app.ts";
 
 export const handler = lambda(orderDesk);
 ```
 
-Run `fuchsia build`, and deploy `dist/` with `node_modules/` and `package.json`. The handler is `dist/lambda/everything.handler`. To make it start faster, [bundle it](#cold-starts).
+Run `onacea build`, and deploy `dist/` with `node_modules/` and `package.json`. The handler is `dist/lambda/everything.handler`. To make it start faster, [bundle it](#cold-starts).
 
 ## Serve part of the app
 
 One codebase can have a function for each context, or for each operation. Name what the function serves:
 
 ```ts filename="src/lambda/ordering.ts"
-import { lambda } from "@fuchsiajs/lambda";
+import { lambda } from "@onacea/lambda";
 import { orderDesk } from "../app.ts";
 
 export const handler = lambda(orderDesk, { contexts: ["ordering"] });
@@ -34,13 +34,13 @@ Send `/rpc/ordering.placeOrder`, and the other URLs of the context, to this func
 
 ## Cold starts
 
-The first request to a new instance waits until your code is loaded. FuchsiaJS and your own code are a small part of that. Most of it is npm packages, such as the AWS SDK, so two steps help:
+The first request to a new instance waits until your code is loaded. Onacea and your own code are a small part of that. Most of it is npm packages, such as the AWS SDK, so two steps help:
 
 **1. Bundle the build.** Reading a few files is faster than searching `node_modules/`:
 
 ```bash
 npm install -D esbuild
-npx fuchsia build
+npx onacea build
 npx esbuild "dist/lambda/*.js" --bundle --splitting --minify \
   --platform=node --format=esm --outdir=bundle --out-extension:.js=.mjs \
   --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);'
@@ -48,12 +48,12 @@ npx esbuild "dist/lambda/*.js" --bundle --splitting --minify \
 
 Deploy `bundle/` without `node_modules/`. The handler is `everything.handler`. The `--banner:js` lets packages use `require()`. With `pg`, add `--external:pg-native`, which is optional and usually not installed.
 
-If you have pages, copy their templates to the same paths as in `dist/`, such as `bundle/contexts/ordering/pages/order-detail.html`. With a [page for your operations](/docs/http/openapi#pages-for-people), add `--external:@fuchsiajs/explorer`, and deploy that package in `node_modules/`. Do the same for `@fuchsiajs/swagger`, together with `swagger-ui-dist`.
+If you have pages, copy their templates to the same paths as in `dist/`, such as `bundle/contexts/ordering/pages/order-detail.html`. With a [page for your operations](/docs/http/openapi#pages-for-people), add `--external:@onacea/explorer`, and deploy that package in `node_modules/`. Do the same for `@onacea/swagger`, together with `swagger-ui-dist`.
 
 **2. Load large packages when they are needed.** Take an adapter that sends text messages, for this port:
 
 ```ts filename="src/contexts/notifications/ports/text-messages.ts"
-import { writePort } from "fuchsiajs";
+import { writePort } from "onaceajs";
 
 export const TextMessages = writePort<{
   send(phoneNumber: string, text: string): Promise<void>;
@@ -72,7 +72,7 @@ export const sns = new SNSClient({});
 Import that file inside the adapter, instead of at the top:
 
 ```ts filename="src/contexts/notifications/adapters/sns-text-messages.ts" {6}
-import { adapter } from "fuchsiajs";
+import { adapter } from "onaceajs";
 import { TextMessages } from "../ports/text-messages.ts";
 
 export const snsTextMessages = adapter(TextMessages, {

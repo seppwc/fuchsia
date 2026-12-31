@@ -3,7 +3,7 @@
 `createCookieSession(options)` signs and reads session cookies using HMAC-SHA256.
 
 ```ts
-import { createCookieSession } from "fuchsiajs";
+import { createCookieSession } from "onaceajs";
 
 const session = createCookieSession<{ id: string; role: string }>({
   secret: process.env.SESSION_SECRET ?? "development-only-secret",
@@ -17,7 +17,7 @@ const csrfToken = session.generateCsrfToken(token ?? undefined);
 | Option | Default | Description |
 | --- | --- | --- |
 | `secret` | Required | Signing key, or a [list of them](#changing-the-secret); must not be empty |
-| `cookieName` | `"fuchsia_session"` | Cookie name |
+| `cookieName` | `"onacea_session"` | Cookie name |
 | `maxAgeSeconds` | `86400`, a day | How long after signing in the session ends, enforced on the server too |
 | `path` | `"/"` | Cookie path |
 | `sameSite` | `"Lax"` | `"Lax"`, `"Strict"`, or `"None"` |
@@ -46,7 +46,7 @@ Pass the session to `app({ session })`. Data containing string `id` and `role` f
 A new secret signs everyone out, unless you keep accepting the old one. Pass both, with the new one first:
 
 ```ts
-import { createCookieSession } from "fuchsiajs";
+import { createCookieSession } from "onaceajs";
 
 const session = createCookieSession({ secret: ["new-secret", "old-secret"] });
 ```
@@ -58,7 +58,7 @@ The first secret signs, and all of them are accepted. Remove the old one once th
 Operations cannot set cookies. Instead, name the commands that sign in and out, and the app does it for them:
 
 ```ts
-import { app, command, createCookieSession, serve, t } from "fuchsiajs";
+import { app, command, createCookieSession, serve, t } from "onaceajs";
 
 const signIn = command({
   access: "public",

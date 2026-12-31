@@ -1,4 +1,4 @@
-import type { Actor, Authenticate, EntryPointCall } from "fuchsiajs";
+import type { Actor, Authenticate, EntryPointCall } from "onaceajs";
 import {
   createRemoteJWKSet,
   errors,

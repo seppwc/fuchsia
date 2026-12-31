@@ -1,4 +1,4 @@
-import { query, t } from "fuchsiajs";
+import { query, t } from "onaceajs";
 
 export const sayHello = query({
   access: "public",
@@ -18,9 +18,9 @@ export const sayHello = query({
   examples: [
     {
       name: "greets by name",
-      input: { name: "Fuchsia" },
+      input: { name: "Onacea" },
       expect: {
-        output: { greeting: "Hello, Fuchsia" },
+        output: { greeting: "Hello, Onacea" },
       },
     },
   ],

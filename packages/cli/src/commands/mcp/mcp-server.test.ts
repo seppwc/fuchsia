@@ -16,7 +16,7 @@ describe("McpServer", () => {
       result: {
         protocolVersion: offered,
         capabilities: { tools: {} },
-        serverInfo: { name: "fuchsia", version: "1.2.3" },
+        serverInfo: { name: "onacea", version: "1.2.3" },
       },
     });
   });

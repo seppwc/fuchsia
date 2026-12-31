@@ -22,7 +22,7 @@ const MINIMAL_APP_FIXTURE = resolve(
   "test/fixtures/minimal-app",
 );
 
-describe("fuchsia build", () => {
+describe("onacea build", () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -45,7 +45,7 @@ describe("fuchsia build", () => {
     ).toBe(true);
   });
 
-  it("runs fuchsia build CLI subcommand", () => {
+  it("runs onacea build CLI subcommand", () => {
     const projectDir = createTempProject(tempDirs);
 
     const cliResult = spawnSync(process.execPath, [BIN_PATH, "build"], {
@@ -59,7 +59,7 @@ describe("fuchsia build", () => {
     expect(existsSync(join(projectDir, "dist/server.js"))).toBe(true);
   });
 
-  it("supports --out <dir> on fuchsia build CLI subcommand", () => {
+  it("supports --out <dir> on onacea build CLI subcommand", () => {
     const projectDir = createTempProject(tempDirs);
 
     const cliResult = spawnSync(
@@ -105,11 +105,11 @@ describe("fuchsia build", () => {
   });
 
   function createTempProject(dirs: string[]): string {
-    const dir = mkdtempSync(join(tmpdir(), "fuchsia-build-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "onacea-build-test-"));
     dirs.push(dir);
     cpSync(MINIMAL_APP_FIXTURE, dir, { recursive: true });
     mkdirSync(join(dir, "node_modules"), { recursive: true });
-    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/fuchsiajs"), "dir");
+    symlinkSync(CORE_PACKAGE_ROOT, join(dir, "node_modules/onaceajs"), "dir");
     return dir;
   }
 });

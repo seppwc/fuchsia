@@ -304,7 +304,7 @@ describe("page", () => {
   }
 
   function writeTemplate(html: string): string {
-    const dir = mkdtempSync(join(tmpdir(), "fuchsia-template-"));
+    const dir = mkdtempSync(join(tmpdir(), "onacea-template-"));
     tempDirs.push(dir);
     const templatePath = join(dir, "page.html");
     writeFileSync(templatePath, html, "utf8");

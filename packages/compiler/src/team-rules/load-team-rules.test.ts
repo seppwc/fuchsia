@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { rule } from "fuchsiajs/rules";
+import { rule } from "onaceajs/rules";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkProject, loadTeamRules } from "../index";
 
@@ -25,7 +25,7 @@ describe("loadTeamRules", () => {
 
   it("finds the rules of packages and of rules/, also in subfolders", async () => {
     const projectDir = createProject({
-      "fuchsia.config.json": '{ "extends": ["acme-rules"], "rules": { "acme/shared": "off" } }',
+      "onacea.config.json": '{ "extends": ["acme-rules"], "rules": { "acme/shared": "off" } }',
       "node_modules/acme-rules/package.json": '{ "main": "index.mjs" }',
       "node_modules/acme-rules/index.mjs": renderRule("acme/shared"),
       "rules/names.rule.ts": renderRule("acme/names"),
@@ -45,13 +45,13 @@ describe("loadTeamRules", () => {
       { "rules/a.rule.ts": renderRule("acme/same"), "rules/b.rule.ts": renderRule("acme/same") },
     ],
     [
-      'Could not find "missing-rules", which fuchsia.config.json extends.',
-      { "fuchsia.config.json": '{ "extends": ["missing-rules"] }' },
+      'Could not find "missing-rules", which onacea.config.json extends.',
+      { "onacea.config.json": '{ "extends": ["missing-rules"] }' },
     ],
     [
       'there is no rule "acme/typo". Rules of your team: acme/name.',
       {
-        "fuchsia.config.json": '{ "rules": { "acme/typo": "on" } }',
+        "onacea.config.json": '{ "rules": { "acme/typo": "on" } }',
         "rules/name.rule.ts": renderRule("acme/name"),
       },
     ],
@@ -61,7 +61,7 @@ describe("loadTeamRules", () => {
 
   it("does not run a rule that is off", () => {
     const projectDir = createProject({
-      "fuchsia.config.json": '{ "rules": { "acme/broken": "off" } }',
+      "onacea.config.json": '{ "rules": { "acme/broken": "off" } }',
       "src/a.ts": "export {};",
     });
     const broken = rule("acme/broken", {
@@ -75,7 +75,7 @@ describe("loadTeamRules", () => {
   });
 
   function createProject(files: Readonly<Record<string, string>>): string {
-    const projectDir = mkdtempSync(join(tmpdir(), "fuchsia-load-rules-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "onacea-load-rules-"));
     tempDirs.push(projectDir);
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(dirname(join(projectDir, path)), { recursive: true });
